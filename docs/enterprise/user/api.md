@@ -29,12 +29,13 @@ curl -H 'Authorization: Bearer <token>' \
   'http://localhost:4000/v1/users/current'
 ```
 
-The token must identify an existing user unless restricted automatic
-provisioning is enabled; provisioning creates users only in the default catalog,
-`greptime`. Tokens cannot authenticate as the built-in lowercase `admin` account.
-Use an access token, not an OIDC ID token. See
-[SSO Authentication](/enterprise/deployments-administration/sso.md) for setup,
-user provisioning, and client usage.
+Use an access token, not an OIDC ID token. With
+[account-based SSO](/enterprise/deployments-administration/sso.md), the token
+must identify an existing user unless restricted automatic provisioning is
+enabled. Provisioning creates users only in the default catalog, `greptime`.
+[Okta group-to-role mapping](/enterprise/deployments-administration/okta-role-mapping.md)
+uses an SSO identity without a stored account. Tokens cannot authenticate as
+the built-in lowercase `admin` account.
 
 All `/v1/users` operations use the request's current catalog, which defaults to
 `greptime`. Usernames are unique within a catalog. Select another catalog with
@@ -180,7 +181,10 @@ curl -u '<username>:<password>' \
 ```
 
 Success: `200 OK` with a [user object](#user-object) from the authentication
-context.
+context. For a group-mapped SSO identity, the response includes
+`auth_source: "sso"`, `principal`, `display_name`, and the resolved `role_ids`.
+`username` equals `principal`, `created_at` and `updated_at` are `null`, and
+`acl_map` is omitted.
 
 ## Get a User
 

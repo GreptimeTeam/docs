@@ -256,9 +256,9 @@ must supply the lowercase spelling; management APIs use the exact stored name.
 For example, `Alice@Example.com` logs in as `alice@example.com`, but an API
 request to create `Alice@Example.com` is rejected rather than silently renamed.
 
-For SSO, use the same username in Okta and GreptimeDB. Keep usernames unique
-after normalization and do not reassign a former user's name. See
-[SSO Authentication](/enterprise/deployments-administration/sso.md).
+For account-based SSO, use the same username in Okta and GreptimeDB. Keep
+usernames unique after normalization and do not reassign a former user's name.
+See [SSO Authentication](/enterprise/deployments-administration/sso.md).
 
 ### Password
 
@@ -281,12 +281,13 @@ standalone server or frontend nodes that receive client requests:
   credentials alone do not create a GreptimeDB user. Local users can coexist
   with LDAP users.
 - **SSO and tokens (`jwt_auth`)**: Configure Okta SSO with an issuer and client
-  ID, or configure JWT authentication with a trusted key or JWKS URL. Create
-  matching database users or enable restricted automatic provisioning, then
-  assign privileges and ACLs in GreptimeDB. Provisioning only creates users in
-  the default catalog, `greptime`; the built-in lowercase `admin` cannot use
-  tokens. See [SSO Authentication](/enterprise/deployments-administration/sso.md)
-  for Okta setup, login, and client usage.
+  ID, or configure JWT authentication with a trusted key or JWKS URL. With
+  [account-based SSO](/enterprise/deployments-administration/sso.md), create
+  matching database users or enable restricted automatic provisioning.
+  Provisioning only creates users in the default catalog, `greptime`. To
+  assign roles without creating user accounts, see
+  [Map Okta Groups to GreptimeDB Roles](/enterprise/deployments-administration/okta-role-mapping.md).
+  Tokens cannot sign in as the built-in lowercase `admin` account.
 
 ## User Management in the Enterprise Dashboard
 

@@ -7,8 +7,10 @@ description: 配置 GreptimeDB 企业版 Okta SSO，开通数据库用户并登�
 
 通过 OpenID Connect（OIDC）将 Okta 单点登录（SSO）接入 GreptimeDB 企业版
 Dashboard。Dashboard 完成 Authorization Code + PKCE 流程，并将获取的
-access token 发送给 GreptimeDB。GreptimeDB 通过 Okta 验证 token，将其映射为
-数据库用户，再应用该用户的权限和 ACL。密码登录与 SSO 可以同时使用。
+access token 发送给 GreptimeDB。本文介绍基于数据库账号的 SSO：GreptimeDB 通过
+Okta 验证 token，再应用对应数据库用户的权限和 ACL。若要按组成员关系授予权限，
+参见[将 Okta 用户组映射到 GreptimeDB 角色](./okta-role-mapping.md)。
+密码登录与 SSO 可以同时使用。
 
 :::note 版本兼容性
 本文适用于 Nightly。请使用支持 SSO 的 GreptimeDB 企业版和 Dashboard，
@@ -119,8 +121,8 @@ GreptimeDB 在启动时执行 OIDC discovery。如果 discovery 无法访问或�
 但用户使用 SSO 时无需输入该密码。
 
 确保应用用户名归一化后唯一，不要将旧用户名分配给其他人。修改 Okta 用户名时，
-相应调整数据库账号并检查权限。在 GreptimeDB 中管理权限和 ACL；Okta 用户组不会
-自动授予数据库角色。
+相应调整数据库账号并检查权限。使用基于账号的 SSO 时，在 GreptimeDB 中管理该用户的
+权限和 ACL。
 
 内置的小写 `admin` 账号不能使用 SSO 或 token 登录。需要 SSO 管理权限时，使用
 其他用户名并显式授予 `Admin`。原先使用 `admin` JWT 的集成需要改用其他账号。

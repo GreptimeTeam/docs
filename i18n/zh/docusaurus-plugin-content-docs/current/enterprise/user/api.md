@@ -28,10 +28,11 @@ curl -H 'Authorization: Bearer <token>' \
   'http://localhost:4000/v1/users/current'
 ```
 
-默认情况下，token 必须标识已有用户；开启受限自动开户后，可以在默认 catalog
-`greptime` 中创建缺失用户。token 不能登录内置的小写 `admin` 账号。请使用
-access token，而不是 OIDC ID token。配置、用户开通和客户端用法详见
-[SSO 身份验证](/enterprise/deployments-administration/sso.md)。
+请使用 access token，而不是 OIDC ID token。使用
+[基于数据库账号的 SSO](/enterprise/deployments-administration/sso.md) 时，token 必须标识
+已有用户；开启受限自动开户后，可以在默认 catalog `greptime` 中创建缺失用户。
+[Okta 用户组到角色的映射](/enterprise/deployments-administration/okta-role-mapping.md)
+使用无需保存数据库账号的 SSO 身份。token 不能用于登录内置的小写 `admin` 账号。
 
 所有 `/v1/users` 操作都以请求的当前 catalog 为范围，默认值为 `greptime`。
 用户名在同一个 catalog 内唯一。通过 `db` 查询参数或 `x-greptime-db-name`
@@ -169,7 +170,10 @@ curl -u '<username>:<password>' \
   'http://localhost:4000/v1/users/current'
 ```
 
-成功时返回 `200 OK`，响应为身份验证上下文中的[用户对象](#用户对象)。
+成功时返回 `200 OK`，响应为身份验证上下文中的[用户对象](#用户对象)。通过组映射
+登录时，响应包含 `auth_source: "sso"`、`principal`、`display_name` 和解析出的
+`role_ids`。`username` 与 `principal` 相同，`created_at` 和 `updated_at` 为 `null`，
+响应不包含 `acl_map`。
 
 ## 查询指定用户
 

@@ -17,6 +17,7 @@ The following sections describe the enterprise-specific features and capabilitie
 - [Standalone Leader-Follower Mode](./standalone-follower.md): Run standalone nodes with leader election, automatic promotion, and optional follower reads.
 - [LDAP Authentication](authentication.md): Enhanced authentication capabilities for GreptimeDB Enterprise.
 - [SSO Authentication](./sso.md): Configure Okta login, database users, and access permissions.
+- [Map Okta Groups to GreptimeDB Roles](./okta-role-mapping.md): Grant database permissions based on Okta group membership.
 
 ## Monitoring
 

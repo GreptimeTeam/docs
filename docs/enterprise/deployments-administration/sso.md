@@ -8,9 +8,11 @@ description: Set up Okta SSO for GreptimeDB Enterprise, provision database users
 Use OpenID Connect (OIDC) single sign-on (SSO) with Okta to access the
 GreptimeDB Enterprise Dashboard. The Dashboard completes the Authorization
 Code + PKCE flow and sends the resulting access token to GreptimeDB.
-GreptimeDB verifies the token with Okta, maps it to a database user, and
-applies that user's privileges and ACLs. Password login remains available
-alongside SSO.
+This guide covers account-based SSO: GreptimeDB verifies the token with Okta
+and applies the privileges and ACLs of the corresponding database user.
+To derive permissions from group membership instead, see
+[Map Okta Groups to GreptimeDB Roles](./okta-role-mapping.md).
+Password login remains available alongside SSO.
 
 :::note Version compatibility
 These instructions apply to Nightly. Use GreptimeDB Enterprise and Dashboard
@@ -138,8 +140,8 @@ but users do not enter that password for SSO.
 
 Keep application usernames unique after normalization and do not reassign a
 former user's name. When changing an Okta username, update the database account
-accordingly and review its permissions. Manage privileges and ACLs in GreptimeDB;
-Okta groups do not automatically grant database roles.
+accordingly and review its permissions. With account-based SSO, manage the
+user's privileges and ACLs in GreptimeDB.
 
 The built-in lowercase `admin` account cannot sign in using SSO or tokens.
 For SSO administration, use another username and explicitly grant `Admin`.
