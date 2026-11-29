@@ -28,11 +28,13 @@ curl -H 'Authorization: Bearer <token>' \
   'http://localhost:4000/v1/users/current'
 ```
 
-请使用 access token，而不是 OIDC ID token。使用
+以 access token 作为 Bearer 凭证；OIDC ID token 用于客户端完成登录，保留在登录流程中。
+使用
 [基于数据库账号的 SSO](/enterprise/deployments-administration/sso.md) 时，token 必须标识
 已有用户；开启受限自动开户后，可以在默认 catalog `greptime` 中创建缺失用户。
-[Okta 用户组到角色的映射](/enterprise/deployments-administration/okta-role-mapping.md)
-使用无需保存数据库账号的 SSO 身份。token 不能用于登录内置的小写 `admin` 账号。
+使用 [Okta 用户组到角色的映射](/enterprise/deployments-administration/okta-role-mapping.md)
+时，token 解析为一个临时的 SSO 身份，其角色来自映射文件。内置的小写 `admin` 账号
+只使用密码认证。
 
 所有 `/v1/users` 操作都以请求的当前 catalog 为范围，默认值为 `greptime`。
 用户名在同一个 catalog 内唯一。通过 `db` 查询参数或 `x-greptime-db-name`

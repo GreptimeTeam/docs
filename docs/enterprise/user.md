@@ -285,9 +285,9 @@ standalone server or frontend nodes that receive client requests:
   [account-based SSO](/enterprise/deployments-administration/sso.md), create
   matching database users or enable restricted automatic provisioning.
   Provisioning only creates users in the default catalog, `greptime`. To
-  assign roles without creating user accounts, see
+  map Okta groups to roles, see
   [Map Okta Groups to GreptimeDB Roles](/enterprise/deployments-administration/okta-role-mapping.md).
-  Tokens cannot sign in as the built-in lowercase `admin` account.
+  The built-in lowercase `admin` account authenticates with its password only.
 
 ## User Management in the Enterprise Dashboard
 

@@ -29,13 +29,15 @@ curl -H 'Authorization: Bearer <token>' \
   'http://localhost:4000/v1/users/current'
 ```
 
-Use an access token, not an OIDC ID token. With
+Send the access token as the Bearer credential; the OIDC ID token serves the
+client's sign-in and stays out of GreptimeDB requests. With
 [account-based SSO](/enterprise/deployments-administration/sso.md), the token
 must identify an existing user unless restricted automatic provisioning is
 enabled. Provisioning creates users only in the default catalog, `greptime`.
-[Okta group-to-role mapping](/enterprise/deployments-administration/okta-role-mapping.md)
-uses an SSO identity without a stored account. Tokens cannot authenticate as
-the built-in lowercase `admin` account.
+With [Okta group-to-role mapping](/enterprise/deployments-administration/okta-role-mapping.md),
+the token resolves to a transient SSO identity whose roles come from the
+mapping file. The built-in lowercase `admin` account authenticates with its
+password only.
 
 All `/v1/users` operations use the request's current catalog, which defaults to
 `greptime`. Usernames are unique within a catalog. Select another catalog with

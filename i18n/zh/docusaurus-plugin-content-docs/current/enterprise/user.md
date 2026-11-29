@@ -263,9 +263,9 @@ ACL 控制数据库及其表的访问权限。在 HTTP API 中，`acl_map` 将�
   或使用受信任的密钥、JWKS URL 配置 JWT 认证。使用
   [基于数据库账号的 SSO](/enterprise/deployments-administration/sso.md) 时，预建对应的
   数据库用户或开启受限自动开户。自动开户仅在默认 catalog `greptime` 中创建用户。
-  如需直接授予角色而无需创建账号，参见
+  如需将 Okta 用户组映射为角色，参见
   [将 Okta 用户组映射到 GreptimeDB 角色](/enterprise/deployments-administration/okta-role-mapping.md)。
-  内置的小写 `admin` 账号不能通过 token 登录。
+  内置的小写 `admin` 账号只使用密码认证。
 
 ## Enterprise Dashboard 中的用户管理
 

@@ -10,7 +10,7 @@ GreptimeDB Enterprise Dashboard. The Dashboard completes the Authorization
 Code + PKCE flow and sends the resulting access token to GreptimeDB.
 This guide covers account-based SSO: GreptimeDB verifies the token with Okta
 and applies the privileges and ACLs of the corresponding database user.
-To derive permissions from group membership instead, see
+For permissions derived from Okta group membership, see
 [Map Okta Groups to GreptimeDB Roles](./okta-role-mapping.md).
 Password login remains available alongside SSO.
 
