@@ -100,6 +100,12 @@ curl --include --user '<admin-user>' \
 创建成功后返回 `201 Created` 和角色定义。核对返回的 `catalog`、`allowed_ops`
 和 `acl_map`，并记录角色的 `id`。映射文件使用角色**名称**，当前用户接口返回角色 **ID**。
 
+支持角色管理的 Enterprise Dashboard 会在**角色管理**页面列出已创建的角色和内置的
+`__ops_*` 系统角色。Dashboard 的角色编辑器只修改角色允许的操作，并保留已有的表级
+ACL，因此请按上例通过角色 API 创建 ACL。
+
+![企业版 Dashboard 的角色管理页面，列出两个只有 SELECT 权限的自定义角色和内置系统角色](/ent_user/role-management.png)
+
 ## 4. 编写用户组与角色的映射
 
 将以下内容保存为 `group-roles.json`：

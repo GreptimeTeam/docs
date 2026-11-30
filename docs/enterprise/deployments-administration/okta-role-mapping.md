@@ -113,6 +113,13 @@ Repeat with `beta_reader` and `beta_metrics`. Each successful request returns
 `allowed_ops`, and `acl_map`, and record the role `id` for verification. The
 mapping file uses role **names**; the current-user endpoint reports role **IDs**.
 
+An Enterprise Dashboard with role management lists the created roles and the
+built-in `__ops_*` system roles on the **Role Management** page. The Dashboard's
+role editor changes a role's allowed operations and keeps its existing table
+ACLs, so create the ACLs through the role API as shown above.
+
+![Enterprise Dashboard Role Management page with two custom SELECT-only roles and built-in system roles](/ent_user/role-management.png)
+
 ## 4. Write the Group-to-Role Mapping
 
 Save this file as `group-roles.json`:
