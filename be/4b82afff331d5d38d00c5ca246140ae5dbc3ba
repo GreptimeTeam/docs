@@ -1,0 +1,19 @@
+blog/release-1-3-2.md
+  s_b42cba56c4911e::t_69d6842e00bc7b 10,14,16,20,22,24,26,28,32-37,41-47,49,84-87,91-92
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "be4b82afff331d5d38d00c5ca246140ae5dbc3ba",
+  "prompts": {},
+  "sessions": {
+    "s_b42cba56c4911e": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a207af-50d0-7c80-bdbc-8fe4eee39295",
+        "model": "gpt-6-astra"
+      },
+      "human_author": "WenyXu <wenymedia@gmail.com>"
+    }
+  }
+}
