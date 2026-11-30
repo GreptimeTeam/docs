@@ -7,42 +7,46 @@ date: 2026-11-30
 
 Release date: November 30, 2026
 
-GreptimeDB v1.3.2 fixes incorrect query results, deleted values reappearing, and precision loss during imports. It also adds controls for SQL access to remote object storage and corrects authorization checks.
+GreptimeDB v1.3.2 fixes DELETE and query correctness issues, numeric precision loss during imports, and COPY authorization checks. It also adds remote storage access controls and bundles Dashboard v0.14.7.
 
 ### 👍 Highlights
 
-#### Deleted values stay deleted
+#### DELETE with `last_non_null`
 
-For tables using `last_non_null`, filtering and reinserting rows no longer exposes values from before a DELETE. The fixes cover flat-format reads, primary-key-format memtables, and field filtering over SSTs. DELETE also retains non-key partition values when routing requests to mito and metric tables.
+Fixes deleted rows reappearing when a field filter is applied, and deleted field values reappearing after a row is reinserted with NULL fields. The fixes cover SST filtering and reads using the flat and primary-key formats. ([#10707](https://github.com/GreptimeTeam/greptimedb/pull/10707), [#10717](https://github.com/GreptimeTeam/greptimedb/pull/10717), [#10726](https://github.com/GreptimeTeam/greptimedb/pull/10726))
 
 #### Large string and binary fields
 
-Flush and compaction choose smaller row groups for wide rows, addressing excessive compaction memory and Parquet decoding failures with large field values. Size estimates include decoded values, including estimates for older SSTs where size statistics are available. Row-group sizing targets 128 MiB based on average row width; it is not a hard limit for unevenly sized rows.
+Flush and compaction use smaller row groups for wide rows to reduce memory use and avoid Parquet byte-array decoding failures. Sizing targets 128 MiB per row group using estimated row widths; unevenly sized rows can exceed that target. ([#10528](https://github.com/GreptimeTeam/greptimedb/pull/10528), [#10585](https://github.com/GreptimeTeam/greptimedb/pull/10585))
 
-#### Exact numeric imports
+#### Numeric precision in COPY FROM
 
-`COPY FROM` preserves DECIMAL digits in CSV and JSON, and large BIGINT UNSIGNED values in JSON, instead of rounding through floating-point values. Values outside a DECIMAL column’s range now fail instead of silently becoming NULL.
+`COPY FROM` preserves numeric precision when importing DECIMAL columns from CSV or JSON and BIGINT UNSIGNED columns from JSON. DECIMAL values still round to the column's scale; out-of-range values now return an error instead of becoming NULL. ([#10560](https://github.com/GreptimeTeam/greptimedb/pull/10560))
 
-#### Dashboard
+#### Dashboard v0.14.7
 
-Dashboard v0.14.7 keeps formatted timestamps from being clipped and respects fixed column widths when fitting tables to their containers. It also includes metric-editor tooltip and flow/table parsing fixes.
+Table views allocate enough width for formatted timestamps, and the Flow list keeps action columns at their declared width when fitting the table to its container. PromQL completion and hover tooltips no longer get clipped by the editor or covered by the results pane. ([Dashboard #678](https://github.com/GreptimeTeam/dashboard/pull/678), [Dashboard #680](https://github.com/GreptimeTeam/dashboard/pull/680), [Dashboard #677](https://github.com/GreptimeTeam/dashboard/pull/677))
 
 ### Upgrade notes
 
-* Do not run v1.3.2 alongside v1.1.x or earlier readers, or downgrade newly written data to those versions. New SST index segments can span row-group boundaries; readers must be v1.2.0 or later.
-* Existing tables with primary key metadata reordered by an earlier ADD COLUMN are not automatically repaired. `ADMIN reconcile_table` restores table key order when region metadata is consistent; it does not rewrite SST data already encoded with a different key order.
-* A merge repartition now rejects participating regions that still reference files created for another partition. Abort the repartition, compact the affected regions to materialize their files, and retry. Enterprise shared SSTs require table compaction.
-* Review `query.remote_allowed_hosts` and `query.allow_server_credentials` on frontend, datanode, and standalone services when restricting SQL access to object storage. Defaults preserve unrestricted hosts and server-credential fallback; a configured host allowlist also disables HTTP redirects.
+* SSTs written by v1.3.2 can contain index segments that span row groups and require v1.2.0 or later readers. Do not mix v1.3.2 with v1.1.x or earlier readers, or downgrade to those versions. ([#10528](https://github.com/GreptimeTeam/greptimedb/pull/10528), [#10585](https://github.com/GreptimeTeam/greptimedb/pull/10585))
+* For tables whose primary key order changed after an earlier `ADD COLUMN`, run `ADMIN reconcile_table` only when the regions have consistent metadata. Reconciliation restores table metadata; it does not repair SSTs written with a different key order. ([#10591](https://github.com/GreptimeTeam/greptimedb/pull/10591), [#10251](https://github.com/GreptimeTeam/greptimedb/pull/10251))
+* Before merging partitions, compact regions whose SST partition expressions differ from the region's expression, including old SSTs with no recorded expression. If repartition has entered staging, abort it before compaction; enterprise shared SSTs require table compaction. ([#10646](https://github.com/GreptimeTeam/greptimedb/pull/10646))
+* Complete datanode upgrades before running merge repartitions with v1.3.2 metasrv: older datanodes reject the new ownership precheck. Splits and one-to-one repartitions do not run this check. ([#10646](https://github.com/GreptimeTeam/greptimedb/pull/10646))
+* To restrict SQL access to remote object storage, configure `query.remote_allowed_hosts` and `query.allow_server_credentials` on frontend and datanode services, or standalone. By default, the host list is empty (unrestricted) and server credentials are allowed. ([#10627](https://github.com/GreptimeTeam/greptimedb/pull/10627))
+* A nonempty `query.remote_allowed_hosts` list disables HTTP redirects and checks credential requests too; include required credential-service hosts, such as `oauth2.googleapis.com`, but do not allow instance-metadata or internal management services. With `query.allow_server_credentials = false`, supply credentials in connection options or use OSS anonymous access. ([#10627](https://github.com/GreptimeTeam/greptimedb/pull/10627))
 
 ### Breaking changes
 
-* With `user_provider` configured, frontend and standalone `/debug/*` requests require credentials. Update profiling and diagnostic scripts accordingly.
-* COPY exports now require the registered `copy.to` read permission as well as write permission. Custom permission checkers for experimental metric exports must migrate grants from `database.export` to `copy.to`; permission failures are not bypassed by `continue_on_error`.
-* Prometheus `prom_validation_mode = "unchecked"` now behaves like `lossy`: invalid UTF-8 is replaced with U+FFFD, preventing WAL records that cannot be replayed. The configuration value remains accepted.
-* Reads of SSTs with mismatched dense primary key order now fail with `primary key has different prefix` instead of silently returning incorrect aggregates. Sparse primary keys are unaffected by this check.
-* `COPY FROM` rejects out-of-range DECIMAL values instead of converting them to NULL. Explicit object-storage credentials must be complete and valid; GCS credentials must be service-account keys.
-
+* With `user_provider` configured, frontend and standalone `/debug/*` requests require credentials. Update profiling and diagnostic scripts accordingly. ([#10592](https://github.com/GreptimeTeam/greptimedb/pull/10592))
+* COPY exports require read permission through `copy.to` in addition to write permission, and database COPY checks the actual source or destination tables. Custom permission checkers for experimental metric exports must replace `database.export` grants with `copy.to`; `continue_on_error` does not bypass permission failures. ([#10375](https://github.com/GreptimeTeam/greptimedb/pull/10375))
+* Prometheus `prom_validation_mode = "unchecked"` now decodes like `lossy`, replacing invalid UTF-8 with U+FFFD to prevent unreadable WAL records. Existing configurations remain accepted. ([#10593](https://github.com/GreptimeTeam/greptimedb/pull/10593))
+* SST reads with mismatched dense primary key order fail with `primary key has different prefix` instead of returning incorrect results. This check does not apply to sparse primary keys. ([#10326](https://github.com/GreptimeTeam/greptimedb/pull/10326))
+* Numeric `COPY FROM` imports reject DECIMAL overflow instead of converting it to NULL. ([#10560](https://github.com/GreptimeTeam/greptimedb/pull/10560))
+* Explicit S3 and signed OSS connections require both access-key fields; an S3 session token also requires both fields. Azure account keys require an account name, supplied explicitly or derived from the endpoint. ([#10627](https://github.com/GreptimeTeam/greptimedb/pull/10627))
+* Explicit GCS `credential` values must be base64-encoded service-account keys with `private_key` and `client_email`; other credential types are rejected. Existing external tables with rejected connection options must have those options corrected or be recreated before they can be scanned. ([#10627](https://github.com/GreptimeTeam/greptimedb/pull/10627))
 * fix(servers)!: validate UTF-8 in unchecked Prometheus validation mode by [@killme2008](https://github.com/killme2008) in [#10593](https://github.com/GreptimeTeam/greptimedb/pull/10593)
+* fix!: restrict object storage access from SQL statements by [@killme2008](https://github.com/killme2008) in [#10627](https://github.com/GreptimeTeam/greptimedb/pull/10627)
 
 ### 🚀 Features
 
@@ -70,7 +74,6 @@ Dashboard v0.14.7 keeps formatted timestamps from being clipped and respects fix
 * fix(delete): route deletes using partition columns on value-partitioned tables by [@zaidrain06](https://github.com/zaidrain06) in [#10710](https://github.com/GreptimeTeam/greptimedb/pull/10710)
 * fix(mito): keep deleted values out of flat last_non_null reads by [@dayan02dev](https://github.com/dayan02dev) in [#10726](https://github.com/GreptimeTeam/greptimedb/pull/10726)
 * fix(mito): keep delete markers in time series memtable last_non_null dedup by [@vishalkotak](https://github.com/vishalkotak) in [#10717](https://github.com/GreptimeTeam/greptimedb/pull/10717)
-* Add host allowlists and credential controls for remote object storage accessed through SQL by [@killme2008](https://github.com/killme2008), included in [#10627](https://github.com/GreptimeTeam/greptimedb/pull/10627).
 
 ### ⚡ Performance
 
@@ -78,12 +81,14 @@ Dashboard v0.14.7 keeps formatted timestamps from being clipped and respects fix
 
 ## New Contributors
 
-* [@SAMARTHJAISWAL](https://github.com/SAMARTHJAISWAL) made their first contribution in [#10560](https://github.com/GreptimeTeam/greptimedb/pull/10560).
-* [@dayan02dev](https://github.com/dayan02dev) made their first contribution in [#10443](https://github.com/GreptimeTeam/greptimedb/pull/10443).
-* [@vishalkotak](https://github.com/vishalkotak) made their first contribution in [#10717](https://github.com/GreptimeTeam/greptimedb/pull/10717).
-* [@zaidrain06](https://github.com/zaidrain06) made their first contribution in [#10710](https://github.com/GreptimeTeam/greptimedb/pull/10710).
+* [@SAMARTHJAISWAL](https://github.com/SAMARTHJAISWAL) made their first contribution in [#10560](https://github.com/GreptimeTeam/greptimedb/pull/10560)
+* [@dayan02dev](https://github.com/dayan02dev) made their first contribution in [#10443](https://github.com/GreptimeTeam/greptimedb/pull/10443)
+* [@vishalkotak](https://github.com/vishalkotak) made their first contribution in [#10717](https://github.com/GreptimeTeam/greptimedb/pull/10717)
+* [@zaidrain06](https://github.com/zaidrain06) made their first contribution in [#10710](https://github.com/GreptimeTeam/greptimedb/pull/10710)
 
 ## All Contributors
+
+We would like to thank the following contributors from the GreptimeDB community:
 
 [@SAMARTHJAISWAL](https://github.com/SAMARTHJAISWAL), [@Tyagiquamar](https://github.com/Tyagiquamar), [@dayan02dev](https://github.com/dayan02dev), [@discord9](https://github.com/discord9), [@evenyag](https://github.com/evenyag), [@fengys1996](https://github.com/fengys1996), [@killme2008](https://github.com/killme2008), [@sunchanglong](https://github.com/sunchanglong), [@vishalkotak](https://github.com/vishalkotak), [@zaidrain06](https://github.com/zaidrain06)
 
