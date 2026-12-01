@@ -293,7 +293,7 @@ Profiling is platform-specific and may be unavailable on some platforms or build
 
 Profiling is node-local. Replace `127.0.0.1:4000` in the following examples with the HTTP address of the GreptimeDB node that has high CPU or memory usage.
 
-Starting in v1.3.2, if the target Frontend or Standalone uses `user_provider`, add `--user USERNAME` to the curl commands below. Replace `USERNAME` with your username and enter your password when prompted.
+If the Frontend or Standalone uses `user_provider`, add `--user USERNAME` to these curl commands and enter your password when prompted.
 
 ### CPU profiling
 

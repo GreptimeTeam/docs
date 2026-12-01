@@ -95,7 +95,7 @@ ORDER BY p.region_id, p.peer_addr;
 - [GC](/user-guide/deployments-administration/manage-data/gc.md)
 - [对象存储配置](/user-guide/deployments-administration/configuration.md#storage-options)
 
-从 v1.3.2 起，合并分区时会检查每个输入 SST 的分区表达式是否与其所在 Region 一致。如果 Region 定义了分区表达式，未记录表达式的 SST 也无法通过检查。拆分分区和一对一重新分区会跳过这项检查。
+合并分区时，如果某个输入 SST 的分区表达式与其所在 Region 不一致，SST 归属检查会失败。如果 Region 定义了分区表达式，未记录表达式的 SST 也无法通过检查。拆分分区和一对一重新分区会跳过这项检查。
 
 如果检查失败，且重新分区已进入 staging 阶段，请先中止该操作。子分区可能只继承了一个旧 SST，常规 compaction 可能跳过这样的文件。请将下面的 `table_name` 替换为目标表名，执行严格窗口 compaction，重写继承的 SST。
 

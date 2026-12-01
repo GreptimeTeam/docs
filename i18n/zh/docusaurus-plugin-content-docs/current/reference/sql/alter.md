@@ -140,7 +140,7 @@ ALTER TABLE monitor ADD COLUMN load_15 double AFTER memory;
 ALTER TABLE monitor ADD COLUMN app STRING DEFAULT 'shop' PRIMARY KEY;
 ```
 
-从 v1.3.2 起，`ADD COLUMN` 会保留已有主键列的顺序，也会保留新列的 `COMMENT`。即使用 `FIRST` 或 `AFTER` 指定了列在表中的位置，新主键列仍按语句中的声明顺序追加到主键末尾。
+`ADD COLUMN` 会保留已有主键列的顺序，也会保留新列的 `COMMENT`。即使用 `FIRST` 或 `AFTER` 指定了列在表中的位置，新主键列仍按语句中的声明顺序追加到主键末尾。
 
 
 ### 移除列

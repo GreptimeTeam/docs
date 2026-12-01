@@ -5,9 +5,9 @@ description: COPY 语句用于导入和导出表或数据库的数据。
 
 # COPY
 
-从 v1.3.2 起，导出数据需要写权限和源表的读权限（`copy.to`）。`COPY DATABASE` 在导出时检查源表权限，在导入时检查目标表权限。即使启用了 `continue_on_error`，权限校验失败也会终止操作。
+导出数据需要写权限和源表的读权限（`copy.to`）。`COPY DATABASE` 在导出时检查源表权限，在导入时检查目标表权限。即使启用了 `continue_on_error`，权限校验失败也会终止操作。
 
-从 v1.3.2 起，远程连接受 [SQL 远程存储访问配置](/user-guide/deployments-administration/configuration.md#sql-访问远程存储) 约束。显式提供 S3 凭据时须同时设置 `ACCESS_KEY_ID` 和 `SECRET_ACCESS_KEY`，使用 `SESSION_TOKEN` 时也须提供这两项。OSS 签名访问需要 `ACCESS_KEY_ID` 和 `ACCESS_KEY_SECRET`。使用 Azure 的 `ACCOUNT_KEY` 时，须提供 `ACCOUNT_NAME` 或可解析出账号名称的端点。
+远程连接受 [SQL 远程存储访问配置](/user-guide/deployments-administration/configuration.md#sql-访问远程存储) 约束。显式提供 S3 凭据时须同时设置 `ACCESS_KEY_ID` 和 `SECRET_ACCESS_KEY`，使用 `SESSION_TOKEN` 时也须提供这两项。OSS 签名访问需要 `ACCESS_KEY_ID` 和 `ACCESS_KEY_SECRET`。使用 Azure 的 `ACCOUNT_KEY` 时，须提供 `ACCOUNT_NAME` 或可解析出账号名称的端点。
 
 ## COPY TABLE
 ### COPY TO
@@ -78,7 +78,7 @@ COPY tbl TO '/path/to/file.csv.gz' WITH (
 
 ### COPY FROM
 
-从 v1.3.2 起，导入 CSV 或 JSON 时，`DECIMAL` 保留精度，并按目标列的小数位数舍入。数值超出目标列精度时会报错。导入 JSON 时也能精确读取 `BIGINT UNSIGNED` 全范围内的整数。
+导入 CSV 或 JSON 时，`DECIMAL` 保留精度，并按目标列的小数位数舍入。数值超出目标列精度时会报错。导入 JSON 时也能精确读取 `BIGINT UNSIGNED` 全范围内的整数。
 
 `COPY FROM` 被用来将文件中的数据导入到表中，其语法如下：
 
@@ -247,7 +247,7 @@ gcs://my-bucket/data.parquet
 | 选项  | 描述  | 是否必需 |
 |---|---|---|
 | `SCOPE` | GCS 访问范围，例如 `https://www.googleapis.com/auth/devstorage.read_write` | 可选 |
-| `CREDENTIAL` | 经 Base64 编码的服务账号 JSON 密钥。从 v1.3.2 起，`type` 必须为 `service_account`，且 `private_key` 与 `client_email` 均不能为空。 | 可选 |
+| `CREDENTIAL` | 经 Base64 编码的服务账号 JSON 密钥。`type` 必须为 `service_account`，且 `private_key` 与 `client_email` 均不能为空。 | 可选 |
 | `ENDPOINT` | GCS 服务的 Endpoint | 可选 |
 
 ### 连接 Azure Blob Storage

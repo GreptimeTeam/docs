@@ -57,7 +57,7 @@ description: 了解 GreptimeDB 的表协调机制，该机制可检测并修复 
 
 ### 添加列后的主键顺序
 
-从 v1.3.2 起，如果旧版 `ALTER TABLE ADD COLUMN` 改变了表元数据中的主键顺序，请用原始 DDL 核对 `SHOW CREATE TABLE` 的结果。如果所有 Region 的元数据一致且主键顺序正确，可执行 `ADMIN reconcile_table('table_name')` 修复表元数据。如果各 Region 的顺序不同，应先排查各自的 schema。已经按不兼容的稠密主键顺序写入的 SST 仍需单独处理。
+如果旧版 `ALTER TABLE ADD COLUMN` 改变了表元数据中的主键顺序，请用原始 DDL 核对 `SHOW CREATE TABLE` 的结果。如果所有 Region 的元数据一致且主键顺序正确，请在 v1.3.2 或更新版本上执行 `ADMIN reconcile_table('table_name')` 修复表元数据。如果各 Region 的顺序不同，应先排查各自的 schema。已经按不兼容的稠密主键顺序写入的 SST 仍需单独处理。
 
 ## 修复操作
 

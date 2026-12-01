@@ -94,7 +94,7 @@ More complex changes can also be done step by step.
 Object storage stores region files, while GC reclaims old files only after references are released.
 This helps prevent accidental deletion of data still in use.
 
-Starting in v1.3.2, a merge checks whether every input SST has the same partition expression as the region that holds it. An SST with no recorded expression fails this check if its region has a partition expression. Splits and one-to-one repartitions skip this check.
+A partition merge can fail the SST ownership check if an input file has a different partition expression from its region. An SST with no recorded expression fails this check if its region has a partition expression. Splits and one-to-one repartitions skip this check.
 
 If the check fails and the repartition is already in staging, abort it first. Regular compaction can skip a child partition’s only inherited SST. To rewrite even a single SST, replace `table_name` with the affected table and run strict-window compaction.
 

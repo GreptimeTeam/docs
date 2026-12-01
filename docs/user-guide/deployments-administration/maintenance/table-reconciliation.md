@@ -58,7 +58,7 @@ After a cluster is restored from specific metadata, write and query operations m
 
 ### Primary key order after adding a column
 
-From v1.3.2, if an earlier `ALTER TABLE ADD COLUMN` changed the primary key order in the table metadata, compare `SHOW CREATE TABLE` with the original DDL. When all regions have consistent metadata with the correct primary key order, run `ADMIN reconcile_table('table_name')` to restore it in the table metadata. If the regions disagree, investigate their schemas before attempting reconciliation. SSTs already written with an incompatible dense key order still require separate recovery.
+If an earlier `ALTER TABLE ADD COLUMN` changed the primary key order in the table metadata, compare `SHOW CREATE TABLE` with the original DDL. When all regions have consistent metadata with the correct primary key order, run `ADMIN reconcile_table('table_name')` to restore it in the table metadata. If the regions disagree, investigate their schemas before attempting reconciliation. SSTs already written with an incompatible dense key order still require separate recovery.
 
 ## Repair operations
 

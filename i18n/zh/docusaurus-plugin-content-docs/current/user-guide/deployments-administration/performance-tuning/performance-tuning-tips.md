@@ -291,7 +291,7 @@ CREATE TABLE IF NOT EXISTS cpu (
 
 性能分析是节点本地的。请将以下示例中的 `127.0.0.1:4000` 替换为 CPU 或内存使用率较高的 GreptimeDB 节点的 HTTP 地址。
 
-从 v1.3.2 起，如果目标 Frontend 或 Standalone 配置了 `user_provider`，请在以下 curl 命令中添加 `--user USERNAME`。将 `USERNAME` 替换为实际用户名，并按提示输入密码。
+如果 Frontend 或 Standalone 配置了 `user_provider`，请在以下 curl 命令中加上 `--user USERNAME`，按提示输入密码。
 
 ### CPU profiling
 

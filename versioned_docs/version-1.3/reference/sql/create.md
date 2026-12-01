@@ -465,7 +465,7 @@ Please refer to [Partition](/user-guide/deployments-administration/manage-data/t
 
 ## CREATE EXTERNAL TABLE
 
-From v1.3.2, creating or scanning a remote external table uses the [SQL remote storage policy](/user-guide/deployments-administration/configuration.md#sql-access-to-remote-storage) and the same credential requirements as [COPY](/reference/sql/copy.md). Check existing tables before upgrading. If a scan rejects stored connection options, correct the options or recreate the external table with valid credentials.
+Creating or scanning a remote external table uses the [SQL remote storage policy](/user-guide/deployments-administration/configuration.md#sql-access-to-remote-storage) and the same credential requirements as [COPY](/reference/sql/copy.md). If a scan rejects stored connection options, correct the options or recreate the external table with valid credentials.
 
 ### Syntax
 
