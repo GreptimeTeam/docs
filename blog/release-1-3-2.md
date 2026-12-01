@@ -11,9 +11,21 @@ GreptimeDB v1.3.2 fixes DELETE and query correctness issues, numeric precision l
 
 ### 👍 Highlights
 
-#### DELETE with `last_non_null`
+#### Security
 
-Fixes deleted rows reappearing when a field filter is applied, and deleted field values reappearing after a row is reinserted with NULL fields. The fixes cover SST filtering and reads using the flat and primary-key formats. ([#10707](https://github.com/GreptimeTeam/greptimedb/pull/10707), [#10717](https://github.com/GreptimeTeam/greptimedb/pull/10717), [#10726](https://github.com/GreptimeTeam/greptimedb/pull/10726))
+* `query.remote_allowed_hosts` restricts the hosts that SQL object-storage operations can reach, and `query.allow_server_credentials` controls whether those operations can use the server's credentials. The host list is empty (unrestricted) and server credentials are allowed by default; explicit connection credentials now undergo stricter validation. ([#10627](https://github.com/GreptimeTeam/greptimedb/pull/10627))
+* With `user_provider` configured, frontend and standalone `/debug/*` endpoints require authentication. COPY exports require read permission in addition to write permission, and database COPY checks the tables it actually reads or writes. ([#10592](https://github.com/GreptimeTeam/greptimedb/pull/10592), [#10375](https://github.com/GreptimeTeam/greptimedb/pull/10375))
+* Prometheus remote write no longer constructs unchecked UTF-8 strings in `unchecked` mode, preventing unreadable WAL records. Vector accessors now check bounds before reading array values. ([#10593](https://github.com/GreptimeTeam/greptimedb/pull/10593), [#10594](https://github.com/GreptimeTeam/greptimedb/pull/10594))
+
+#### Query and DELETE correctness
+
+Fixes these incorrect results:
+
+* With `merge_mode = 'last_non_null'`, deleted rows reappear when a field filter is applied, and deleted field values reappear after a row is reinserted with NULL fields. ([#10707](https://github.com/GreptimeTeam/greptimedb/pull/10707), [#10717](https://github.com/GreptimeTeam/greptimedb/pull/10717), [#10726](https://github.com/GreptimeTeam/greptimedb/pull/10726))
+* `DELETE` on a table partitioned by a non-primary-key column reports success but leaves the row in place. ([#10710](https://github.com/GreptimeTeam/greptimedb/pull/10710))
+* On file engine tables, filters on primary key and time index columns can be dropped, and `ORDER BY ... LIMIT` can return the wrong rows. ([#10547](https://github.com/GreptimeTeam/greptimedb/pull/10547))
+* A time index `IN` list that mixes literals and other expressions prunes matching rows. ([#10357](https://github.com/GreptimeTeam/greptimedb/pull/10357))
+* SSTs with a different dense primary key order are merged without deduplication, so `COUNT` and `SUM` can overcount. ([#10326](https://github.com/GreptimeTeam/greptimedb/pull/10326))
 
 #### Large string and binary fields
 
@@ -35,6 +47,7 @@ Table views allocate enough width for formatted timestamps, and the Flow list ke
 * Complete datanode upgrades before running merge repartitions with v1.3.2 metasrv: older datanodes reject the new ownership precheck. Splits and one-to-one repartitions do not run this check. ([#10646](https://github.com/GreptimeTeam/greptimedb/pull/10646))
 * To restrict SQL access to remote object storage, configure `query.remote_allowed_hosts` and `query.allow_server_credentials` on frontend and datanode services, or standalone. By default, the host list is empty (unrestricted) and server credentials are allowed. ([#10627](https://github.com/GreptimeTeam/greptimedb/pull/10627))
 * A nonempty `query.remote_allowed_hosts` list disables HTTP redirects and checks credential requests too; include required credential-service hosts, such as `oauth2.googleapis.com`, but do not allow instance-metadata or internal management services. With `query.allow_server_credentials = false`, supply credentials in connection options or use OSS anonymous access. ([#10627](https://github.com/GreptimeTeam/greptimedb/pull/10627))
+* In earlier versions, `ALTER TABLE ADD COLUMN` dropped `COMMENT` and `COMPRESSION WITH (...)` options. Upgrading does not restore these options on columns added before the fix. ([#10556](https://github.com/GreptimeTeam/greptimedb/pull/10556))
 
 ### Breaking changes
 
@@ -45,8 +58,6 @@ Table views allocate enough width for formatted timestamps, and the Flow list ke
 * Numeric `COPY FROM` imports reject DECIMAL overflow instead of converting it to NULL. ([#10560](https://github.com/GreptimeTeam/greptimedb/pull/10560))
 * Explicit S3 and signed OSS connections require both access-key fields; an S3 session token also requires both fields. Azure account keys require an account name, supplied explicitly or derived from the endpoint. ([#10627](https://github.com/GreptimeTeam/greptimedb/pull/10627))
 * Explicit GCS `credential` values must be base64-encoded service-account keys with `private_key` and `client_email`; other credential types are rejected. Existing external tables with rejected connection options must have those options corrected or be recreated before they can be scanned. ([#10627](https://github.com/GreptimeTeam/greptimedb/pull/10627))
-* fix(servers)!: validate UTF-8 in unchecked Prometheus validation mode by [@killme2008](https://github.com/killme2008) in [#10593](https://github.com/GreptimeTeam/greptimedb/pull/10593)
-* fix!: restrict object storage access from SQL statements by [@killme2008](https://github.com/killme2008) in [#10627](https://github.com/GreptimeTeam/greptimedb/pull/10627)
 
 ### 🚀 Features
 
@@ -54,6 +65,8 @@ Table views allocate enough width for formatted timestamps, and the Flow list ke
 
 ### 🐛 Bug Fixes
 
+* fix(servers)!: validate UTF-8 in unchecked Prometheus validation mode by [@killme2008](https://github.com/killme2008) in [#10593](https://github.com/GreptimeTeam/greptimedb/pull/10593)
+* fix!: restrict object storage access from SQL statements by [@killme2008](https://github.com/killme2008) in [#10627](https://github.com/GreptimeTeam/greptimedb/pull/10627)
 * fix(recordbatch): treat -0.0 and +0.0 as equal in SimpleFilterEvaluator by [@dayan02dev](https://github.com/dayan02dev) in [#10443](https://github.com/GreptimeTeam/greptimedb/pull/10443)
 * fix(servers): report the dryrun row limit instead of "data is required" by [@dayan02dev](https://github.com/dayan02dev) in [#10491](https://github.com/GreptimeTeam/greptimedb/pull/10491)
 * fix(auth): enforce COPY export read and database table permissions by [@killme2008](https://github.com/killme2008) in [#10375](https://github.com/GreptimeTeam/greptimedb/pull/10375)
