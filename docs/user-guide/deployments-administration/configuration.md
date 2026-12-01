@@ -795,6 +795,23 @@ scan mode. Review its alert thresholds when changing modes or upgrading. See the
 [scan-memory upgrade guidance](/user-guide/deployments-administration/upgrade.md#scan-memory-accounting-changes)
 for changes that affect existing configurations.
 
+`greptime_mito_scan_max_concurrent_files` is a Prometheus histogram (labeled by
+`type="query"` or `type="compaction"`) that records the planned maximum number
+of concurrent files per region scan evaluation or compaction reader, rather than
+the live count of currently open files:
+
+- `type="query"`: recorded when evaluating scan limits for sequential and series
+  region scans. It counts planned concurrent sources (including memtable
+  sources) for that region scan evaluation, including scans rejected by
+  `max_concurrent_scan_files` and scans covered by `scan_memory_limit`. A single
+  SQL query can produce multiple region scan evaluations.
+- `type="compaction"`: recorded when building a compaction reader. It counts all
+  input SST files merged by that reader.
+
+The official Grafana dashboards display p95, p99, and average values for this
+metric in the **Scan Max Concurrent Files per Instance** panel. The p95 and p99
+series are histogram estimates, not exact per-query maxima.
+
 ### Specify meta client
 
 The `meta_client` options are valid in `datanode` and `frontend` mode, which specify the Metasrv client information.

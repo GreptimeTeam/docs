@@ -788,6 +788,21 @@ Mito 根据表选项和 SST format 为每个 Region 选择 memtable 实现。`de
 切换模式或升级时，请检查相关告警阈值。现有配置受哪些影响，请参阅
 [扫描内存升级指南](/user-guide/deployments-administration/upgrade.md#扫描内存计量变更)。
 
+`greptime_mito_scan_max_concurrent_files` 是一个 Prometheus histogram 指标（带
+`type="query"` 或 `type="compaction"` 标签），用于记录每次 region 扫描限制评估或
+compaction reader 计划并发扫描的文件数，而不是当前同时打开的文件数：
+
+- `type="query"`：在对顺序扫描（sequential scan）和序列扫描（series scan）执行
+  region 扫描限制评估时记录，统计该次评估计划并发读取的数据源数量（包含 memtable
+  数据源），覆盖因超过 `max_concurrent_scan_files` 被拒绝的扫描以及使用
+  `scan_memory_limit` 控制的扫描。一条 SQL 查询可能产生多次 region 扫描评估。
+- `type="compaction"`：在构建 compaction reader 时记录，统计该 reader 合并的全部输入
+  SST 文件数量。
+
+官方 Grafana 仪表盘的 **Scan Max Concurrent Files per Instance** 面板展示了该指标的
+p95、p99 和平均值。其中的 p95 和 p99 是基于直方图桶估算的分位数，不代表单条查询的精确
+最大值。
+
 ### 设定 meta client
 
 `meta_client` 选项适用于 `datanode` 和 `frontend` 模块，用于指定 Metasrv 的相关信息。

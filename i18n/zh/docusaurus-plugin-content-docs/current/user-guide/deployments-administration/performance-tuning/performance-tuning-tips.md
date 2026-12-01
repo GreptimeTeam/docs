@@ -56,6 +56,7 @@ EXPLAIN ANALYZE VERBOSE <SQL>;
 | 指标 | 类型 | 描述 |
 |---|---|---|
 | greptime_mito_read_stage_elapsed_bucket | histogram | 存储引擎中查询不同阶段的耗时。 |
+| greptime_mito_scan_max_concurrent_files | histogram | 每次 region 扫描限制评估或 compaction reader 计划并发扫描的文件数（查询包含 memtable 数据源），通过 `type` 标签区分 `query` 和 `compaction`。反映的是计划并发扫描数，而非当前同时打开的文件数。详见[扫描内存计量](/user-guide/deployments-administration/configuration.md#扫描内存计量)。 |
 | greptime_mito_cache_bytes | gauge | 缓存内容的大小。`type` 标签表示缓存类型。 |
 | greptime_mito_cache_hit | counter | 缓存命中总数。`type` 标签表示缓存类型。 |
 | greptime_mito_cache_miss | counter | 缓存未命中总数。`type` 标签表示缓存类型。 |
