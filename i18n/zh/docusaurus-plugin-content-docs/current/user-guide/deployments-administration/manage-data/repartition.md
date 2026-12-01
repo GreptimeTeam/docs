@@ -95,7 +95,16 @@ ORDER BY p.region_id, p.peer_addr;
 - [GC](/user-guide/deployments-administration/manage-data/gc.md)
 - [对象存储配置](/user-guide/deployments-administration/configuration.md#storage-options)
 
-从 v1.3.2 起，合并分区时会检查每个输入 SST 的分区表达式是否与其所在 Region 一致。如果 Region 定义了分区表达式，未记录表达式的 SST 也无法通过检查。如果检查失败，请对每个受影响的 Region 执行 `ADMIN compact_region(region_id)`，待相关 SST 重写后再重试。如果重新分区已进入 staging 阶段，请先中止该操作，再执行 compaction。企业版如使用共享 SST，请对整张表执行 `ADMIN compact_table('table_name')`。拆分分区和一对一重新分区会跳过这项检查。
+从 v1.3.2 起，合并分区时会检查每个输入 SST 的分区表达式是否与其所在 Region 一致。如果 Region 定义了分区表达式，未记录表达式的 SST 也无法通过检查。拆分分区和一对一重新分区会跳过这项检查。
+
+如果检查失败，且重新分区已进入 staging 阶段，请先中止该操作。子分区可能只继承了一个旧 SST，常规 compaction 可能跳过这样的文件。请将下面的 `table_name` 替换为目标表名，执行严格窗口 compaction，重写继承的 SST。
+
+```sql
+ADMIN COMPACT_TABLE('table_name', 'strict_window', 'window=3600');
+```
+
+该命令对整张表的所有 Region 执行 compaction，包括本次合并以外的 Region。企业版使用共享 SST 时也需对整表执行。
+`window=3600` 指定一小时的窗口宽度，处理范围覆盖表中的所有时间窗口。待 compaction 完成后再重试合并。
 
 ### 通过 GreptimeDB Operator
 

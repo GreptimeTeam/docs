@@ -183,7 +183,7 @@ CPU profiling:
 Example:
 
 ```bash
-curl -X POST -s 'http://127.0.0.1:4000/debug/prof/cpu?seconds=10&output=flamegraph' > greptime-cpu.svg
+curl --fail --silent --show-error -X POST 'http://127.0.0.1:4000/debug/prof/cpu?seconds=10&output=flamegraph' --output greptime-cpu.svg
 ```
 
 Memory profiling:
@@ -201,7 +201,7 @@ Memory profiling:
 Examples:
 
 ```bash
-curl -X POST -s 'http://127.0.0.1:4000/debug/prof/mem?output=flamegraph' > greptime-mem.svg
+curl --fail --silent --show-error -X POST 'http://127.0.0.1:4000/debug/prof/mem?output=flamegraph' --output greptime-mem.svg
 curl -X GET 'http://127.0.0.1:4000/debug/prof/mem/status'
 curl -X POST 'http://127.0.0.1:4000/debug/prof/mem/gdump' -d 'activate=true'
 ```

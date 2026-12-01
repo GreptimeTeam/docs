@@ -291,12 +291,14 @@ CREATE TABLE IF NOT EXISTS cpu (
 
 性能分析是节点本地的。请将以下示例中的 `127.0.0.1:4000` 替换为 CPU 或内存使用率较高的 GreptimeDB 节点的 HTTP 地址。
 
+从 v1.3.2 起，如果目标 Frontend 或 Standalone 配置了 `user_provider`，请在以下 curl 命令中添加 `--user USERNAME`。将 `USERNAME` 替换为实际用户名，并按提示输入密码。
+
 ### CPU profiling
 
 在 CPU 使用率较高时采集 10 秒 CPU 火焰图：
 
 ```bash
-curl -X POST -s 'http://127.0.0.1:4000/debug/prof/cpu?seconds=10&output=flamegraph' > greptime-cpu.svg
+curl --fail --silent --show-error -X POST 'http://127.0.0.1:4000/debug/prof/cpu?seconds=10&output=flamegraph' --output greptime-cpu.svg
 ```
 
 ### Memory profiling
@@ -310,14 +312,14 @@ MALLOC_CONF=prof:true ./greptime standalone start
 当内存使用率较高时采集内存火焰图，尤其是在内存仍在增长或达到新峰值时：
 
 ```bash
-curl -X POST -s 'http://127.0.0.1:4000/debug/prof/mem?output=flamegraph' > greptime-mem.svg
+curl --fail --silent --show-error -X POST 'http://127.0.0.1:4000/debug/prof/mem?output=flamegraph' --output greptime-mem.svg
 ```
 
 也可以在不同时间采集两份内存 profile 并进行对比，以识别新增分配：
 
 ```bash
-curl -X POST -s 'http://127.0.0.1:4000/debug/prof/mem?output=proto' > greptime-mem-before.pprof
-curl -X POST -s 'http://127.0.0.1:4000/debug/prof/mem?output=proto' > greptime-mem-after.pprof
+curl --fail --silent --show-error -X POST 'http://127.0.0.1:4000/debug/prof/mem?output=proto' --output greptime-mem-before.pprof
+curl --fail --silent --show-error -X POST 'http://127.0.0.1:4000/debug/prof/mem?output=proto' --output greptime-mem-after.pprof
 ```
 
 端点参考请参阅[性能分析工具](/reference/http-endpoints.md#性能分析工具)。

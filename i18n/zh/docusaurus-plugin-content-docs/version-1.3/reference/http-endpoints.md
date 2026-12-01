@@ -183,7 +183,7 @@ CPU 性能分析：
 示例：
 
 ```bash
-curl -X POST -s 'http://127.0.0.1:4000/debug/prof/cpu?seconds=10&output=flamegraph' > greptime-cpu.svg
+curl --fail --silent --show-error -X POST 'http://127.0.0.1:4000/debug/prof/cpu?seconds=10&output=flamegraph' --output greptime-cpu.svg
 ```
 
 内存性能分析：
@@ -201,7 +201,7 @@ curl -X POST -s 'http://127.0.0.1:4000/debug/prof/cpu?seconds=10&output=flamegra
 示例：
 
 ```bash
-curl -X POST -s 'http://127.0.0.1:4000/debug/prof/mem?output=flamegraph' > greptime-mem.svg
+curl --fail --silent --show-error -X POST 'http://127.0.0.1:4000/debug/prof/mem?output=flamegraph' --output greptime-mem.svg
 curl -X GET 'http://127.0.0.1:4000/debug/prof/mem/status'
 curl -X POST 'http://127.0.0.1:4000/debug/prof/mem/gdump' -d 'activate=true'
 ```

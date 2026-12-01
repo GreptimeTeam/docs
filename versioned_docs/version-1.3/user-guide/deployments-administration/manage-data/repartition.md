@@ -94,7 +94,16 @@ More complex changes can also be done step by step.
 Object storage stores region files, while GC reclaims old files only after references are released.
 This helps prevent accidental deletion of data still in use.
 
-Starting in v1.3.2, a merge checks whether every input SST has the same partition expression as the region that holds it. An SST with no recorded expression fails this check if its region has a partition expression. If the check fails, run `ADMIN compact_region(region_id)` for each affected region and wait for their SSTs to be rewritten before retrying. Abort a repartition already in staging before compacting. For shared SSTs in GreptimeDB Enterprise, run `ADMIN compact_table('table_name')` for the whole table. Splits and one-to-one repartitions skip this check.
+Starting in v1.3.2, a merge checks whether every input SST has the same partition expression as the region that holds it. An SST with no recorded expression fails this check if its region has a partition expression. Splits and one-to-one repartitions skip this check.
+
+If the check fails and the repartition is already in staging, abort it first. Regular compaction can skip a child partition’s only inherited SST. To rewrite even a single SST, replace `table_name` with the affected table and run strict-window compaction.
+
+```sql
+ADMIN COMPACT_TABLE('table_name', 'strict_window', 'window=3600');
+```
+
+This command compacts every region of the table, including regions outside the merge. Table-wide compaction is also required for shared SSTs in GreptimeDB Enterprise.
+`window=3600` sets the window width to one hour. The command covers all time windows in the table. Wait for compaction to finish before retrying the merge.
 
 ### Through GreptimeDB Operator
 
