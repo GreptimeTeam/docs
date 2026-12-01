@@ -94,6 +94,8 @@ More complex changes can also be done step by step.
 Object storage stores region files, while GC reclaims old files only after references are released.
 This helps prevent accidental deletion of data still in use.
 
+Starting in v1.3.2, a merge checks whether every input SST has the same partition expression as the region that holds it. An SST with no recorded expression fails this check if its region has a partition expression. If the check fails, run `ADMIN compact_region(region_id)` for each affected region and wait for their SSTs to be rewritten before retrying. Abort a repartition already in staging before compacting. For shared SSTs in GreptimeDB Enterprise, run `ADMIN compact_table('table_name')` for the whole table. Splits and one-to-one repartitions skip this check.
+
 ### Through GreptimeDB Operator
 
 If you deploy GreptimeDB with the GreptimeDB Operator, refer to [Common Helm Chart Configurations](/user-guide/deployments-administration/deploy-on-kubernetes/common-helm-chart-configurations.md) for GC and object storage setup.

@@ -67,6 +67,24 @@ If you are running a version earlier than v0.16, you must first upgrade to v0.16
 
 ## Breaking Changes by Version
 
+### Upgrading to v1.3.2
+
+#### Check clients and import jobs
+
+- Add authentication to `/debug/*` requests if Frontend or Standalone uses `user_provider`.
+- Check export accounts for both write and read permissions on source tables. Database imports check destination table permissions. Custom permission checkers for experimental metric exports must grant `copy.to` in place of `database.export`.
+- Review stored external-table options and object-storage credentials against the [COPY requirements](/reference/sql/copy.md). Configure [remote storage access](/user-guide/deployments-administration/configuration.md#sql-access-to-remote-storage) on every Frontend and Datanode if SQL clients should have restricted access. The default host list is unrestricted and the default credential policy allows server credentials.
+- With `prom_validation_mode = "unchecked"`, Prometheus Remote Write now replaces invalid UTF-8 with U+FFFD, as in `lossy` mode. Existing configurations are accepted.
+- Check CSV and JSON inputs for `DECIMAL` overflow. Imports that previously produced NULL can now fail. Compare previously imported high-precision decimals and JSON unsigned integers with the source if exact values matter.
+
+#### Check stored data and cluster versions
+
+- SSTs written by v1.3.2 may contain inverted index segments spanning multiple row groups. Older readers can silently omit matching rows. Use v1.2.0 or newer for every reader, including during rollback.
+- Finish upgrading Datanodes before merging partitions with a v1.3.2 Metasrv. Older Datanodes reject its ownership check. Follow the [repartition prerequisites](/user-guide/deployments-administration/manage-data/repartition.md#prerequisites) if a merge reports SSTs with missing or mismatched partition expressions.
+- For tables altered with `ADD COLUMN`, compare the primary key order in `SHOW CREATE TABLE` with the intended definition. If table metadata is wrong and all regions have consistent metadata with the correct key order, run [`ADMIN reconcile_table`](/user-guide/deployments-administration/maintenance/table-reconciliation.md#primary-key-order-after-adding-a-column). Reconciliation updates metadata only. Reads of SSTs with incompatible dense primary key order now fail with `primary key has different prefix`. Reconciliation cannot repair those files. Also check previously added columns for missing comments, which upgrading does not restore.
+- On tables partitioned by a non-primary-key column, verify the rows targeted by earlier `DELETE` statements. A successful delete on an older version could leave rows in place. Recheck affected results before repeating a delete.
+- Recompute saved results if they depended on field filters or deleted values on `last_non_null` tables, primary key or time filters or top-N queries on external tables, or time-index `IN` lists mixing literals and expressions. These queries could omit matching rows or return stale values before v1.3.2.
+
 ### Upgrading to v1.3.1
 
 These changes apply from v1.3.1. Upgrades from v1.2 or earlier also require the v1.3 checks.

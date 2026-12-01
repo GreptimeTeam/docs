@@ -95,6 +95,8 @@ ORDER BY p.region_id, p.peer_addr;
 - [GC](/user-guide/deployments-administration/manage-data/gc.md)
 - [对象存储配置](/user-guide/deployments-administration/configuration.md#storage-options)
 
+从 v1.3.2 起，合并分区时会检查每个输入 SST 的分区表达式是否与其所在 Region 一致。如果 Region 定义了分区表达式，未记录表达式的 SST 也无法通过检查。如果检查失败，请对每个受影响的 Region 执行 `ADMIN compact_region(region_id)`，待相关 SST 重写后再重试。如果重新分区已进入 staging 阶段，请先中止该操作，再执行 compaction。企业版如使用共享 SST，请对整张表执行 `ADMIN compact_table('table_name')`。拆分分区和一对一重新分区会跳过这项检查。
+
 ### 通过 GreptimeDB Operator
 
 如果你使用 GreptimeDB Operator 部署，可以参考 [常见 Helm Chart 配置项](/user-guide/deployments-administration/deploy-on-kubernetes/common-helm-chart-configurations.md) 快速完成 GC 和对象存储配置。

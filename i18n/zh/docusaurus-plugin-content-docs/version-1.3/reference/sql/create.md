@@ -477,6 +477,8 @@ Query OK, 0 rows affected (0.01 sec)
 
 ## CREATE EXTERNAL TABLE
 
+从 v1.3.2 起，创建或扫描远程外部表时会应用 [SQL 远程存储访问配置](/user-guide/deployments-administration/configuration.md#sql-访问远程存储)，凭据要求与 [COPY](/reference/sql/copy.md) 相同。升级前请检查已有外部表。如果扫描时存储的连接选项未通过校验，请修正连接选项，或用有效凭据重新创建外部表。
+
 ### Syntax
 
 在 `db` 或当前数据库中创建新的文件外部表：

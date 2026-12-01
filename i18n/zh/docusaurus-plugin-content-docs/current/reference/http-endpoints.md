@@ -40,6 +40,8 @@ api_server_addr = "0.0.0.0:4006"
 管理 API 端点**仅**在主 HTTP Server（默认端口 `4000`）上可用。即使启用了 `http.enable_api_server`，专用公共 API Server 也不会暴露这些端点。
 :::
 
+从 v1.3.2 起，配置了 `user_provider` 的 Frontend 和 Standalone 要求对 `/debug/*` 请求进行身份验证。性能分析和跟踪脚本须携带凭据，例如在下文的 curl 命令中添加 `--user USERNAME`。
+
 ### 健康检查
 
 - **路径**: `/health`

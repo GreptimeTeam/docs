@@ -40,6 +40,8 @@ Unversioned endpoints outside `/v1`, used for health checks, status, metrics, an
 Admin API endpoints are available **only** on the main HTTP server (default port `4000`). They are not exposed by the dedicated public API server even when `http.enable_api_server` is enabled.
 :::
 
+Starting in v1.3.2, Frontend and Standalone require authentication for `/debug/*` when `user_provider` is configured. Supply credentials in profiling and tracing requests, for example by adding `--user USERNAME` to the curl commands below.
+
 ### Health Check
 
 - **Path**: `/health`

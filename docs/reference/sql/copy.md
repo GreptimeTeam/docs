@@ -5,6 +5,10 @@ description: Describes the `COPY` statement used to export and import table or d
 
 # COPY
 
+Starting in v1.3.2, exports require both write permission and read permission (`copy.to`) on the source. `COPY DATABASE` checks the source tables for export and the destination tables for import. Permission failures stop the operation even with `continue_on_error` enabled.
+
+Starting in v1.3.2, remote connections follow the [SQL remote storage policy](/user-guide/deployments-administration/configuration.md#sql-access-to-remote-storage). When supplying credentials explicitly, use both `ACCESS_KEY_ID` and `SECRET_ACCESS_KEY` for S3, including when using `SESSION_TOKEN`. Signed OSS connections require `ACCESS_KEY_ID` and `ACCESS_KEY_SECRET`. An Azure `ACCOUNT_KEY` requires an `ACCOUNT_NAME` or an endpoint from which the account name can be derived.
+
 ## COPY TABLE
 ### COPY TO
 
@@ -76,6 +80,8 @@ When using compression, ensure the file extension matches the compression type: 
 `COPY TO` supports exporting data to cloud storage services. See [connect-to-s3](#connect-to-s3), [connect-to-gcs](#connect-to-gcs), or [connect-to-azure-blob-storage](#connect-to-azure-blob-storage) for more details.
 
 ### COPY FROM
+
+Starting in v1.3.2, CSV and JSON imports preserve `DECIMAL` precision and round to the target column’s scale. Values outside its precision raise an error. JSON imports also preserve the full range of `BIGINT UNSIGNED`.
 
 `COPY FROM` is used to import data from a file into a table.
 
@@ -248,7 +254,7 @@ gcs://my-bucket/data.parquet
 | Option  | Description  | Required |
 |---|---|---|
 | `SCOPE` | The scope for GCS access, e.g., `https://www.googleapis.com/auth/devstorage.read_write` | Optional |
-| `CREDENTIAL` | The service account credential content in JSON format. | Optional |
+| `CREDENTIAL` | Base64-encoded service account JSON key. From v1.3.2, the key must have `type` set to `service_account` and contain nonempty `private_key` and `client_email` fields. | Optional |
 | `ENDPOINT` | The endpoint of the GCS service. | Optional |
 
 ### Connect to Azure Blob Storage

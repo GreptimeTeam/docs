@@ -19,7 +19,7 @@ Under ideal conditions, table metadata between Metasrv and Datanode should remai
 - Ensures the system can recover from abnormal states to a consistent, available state
 
 ## Before starting
-Before starting the table reconciliation process, you need to:
+For reconciliation after a metadata backup restore, complete these steps first:
 1. Restore the cluster from a specific [metadata backup](/user-guide/deployments-administration/manage-metadata/restore-backup.md)
 2. Set the [Next Table ID](/user-guide/deployments-administration/maintenance/sequence-management.md) to the original cluster's next table ID
 
@@ -55,6 +55,10 @@ After a cluster is restored from specific metadata, write and query operations m
 ### Missing Column Indexes
 
 After a cluster is restored from specific metadata, write and query operations may run normally, but `SHOW CREATE TABLE`/`SHOW INDEX FROM [table_name]` shows that certain columns don't include expected indexes. This occurs because the original cluster modified indexes (executed `MODIFY INDEX [column_name] SET [index_type] INDEX`) after the metadata backup, causing the index change metadata to not be included in the backup. For this situation, you need to manually execute the `ADMIN reconcile_table('table_name')` command to repair the table metadata.
+
+### Primary key order after adding a column
+
+From v1.3.2, if an earlier `ALTER TABLE ADD COLUMN` changed the primary key order in the table metadata, compare `SHOW CREATE TABLE` with the original DDL. When all regions have consistent metadata with the correct primary key order, run `ADMIN reconcile_table('table_name')` to restore it in the table metadata. If the regions disagree, investigate their schemas before attempting reconciliation. SSTs already written with an incompatible dense key order still require separate recovery.
 
 ## Repair operations
 

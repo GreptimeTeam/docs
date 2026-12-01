@@ -18,7 +18,7 @@ description: 了解 GreptimeDB 的表协调机制，该机制可检测并修复 
 - 确保系统能够从异常状态恢复到一致、可用的状态
 
 ## 在开始之前
-在开始表元数据修复之前，你需要：
+如果要修复从元数据备份恢复的集群，请先完成以下两步：
 1. 从[元数据备份](/user-guide/deployments-administration/manage-metadata/restore-backup.md)中恢复集群
 2. 将[待分配表 ID](/user-guide/deployments-administration/maintenance/sequence-management.md) 设置为原集群的待分配表 ID
 
@@ -54,6 +54,10 @@ description: 了解 GreptimeDB 的表协调机制，该机制可检测并修复 
 ### 列缺少索引
 
 当集群从特定元数据恢复后，写入和查询可能正常运行，但是 `SHOW CREATE TABLE`/`SHOW INDEX FROM [table_name]` 显示某些列未包含预期索引。这是因为原集群在备份元数据后修改了索引（即执行 `MODIFY INDEX [column_name] SET [index_type] INDEX`），导致索引变更后的元数据未包含在备份中。针对这种情况，你需要手动执行 `ADMIN reconcile_table('table_name')` 命令修复表元信息。
+
+### 添加列后的主键顺序
+
+从 v1.3.2 起，如果旧版 `ALTER TABLE ADD COLUMN` 改变了表元数据中的主键顺序，请用原始 DDL 核对 `SHOW CREATE TABLE` 的结果。如果所有 Region 的元数据一致且主键顺序正确，可执行 `ADMIN reconcile_table('table_name')` 修复表元数据。如果各 Region 的顺序不同，应先排查各自的 schema。已经按不兼容的稠密主键顺序写入的 SST 仍需单独处理。
 
 ## 修复操作
 

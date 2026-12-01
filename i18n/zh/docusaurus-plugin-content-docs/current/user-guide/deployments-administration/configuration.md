@@ -331,7 +331,7 @@ OTLP/HTTP 累积或增量指数直方图。
 | prom_store |                              |        | Prometheus 远程存储选项。 |
 |            | enable                       | 布尔值 | 是否在 HTTP API 中启用 Prometheus 远程读写，默认为 true                                                                                                                                                         |
 |            | with_metric_engine           | 布尔值 | 是否在 Prometheus 远程写入中使用 metric engine，默认为 true                                                                                                                                                     |
-|            | prom_validation_mode     | 字符串 | 在 Prometheus Remote Write 协议中是否检查字符串是否为有效的 UTF-8 字符串。可用选项：`strict`（拒绝任何包含无效 UTF-8 字符串的请求），`lossy`（用 [UTF-8 REPLACEMENT CHARACTER](https://www.unicode.org/versions/Unicode16.0.0/core-spec/chapter-23/#G24272)（即 `�` ） 替换无效字符），`unchecked`（不验证字符串有效性）。默认为 `strict`。 |
+|            | prom_validation_mode     | 字符串 | 在 Prometheus Remote Write 协议中是否检查字符串是否为有效的 UTF-8 字符串。可用选项：`strict`（拒绝任何包含无效 UTF-8 字符串的请求），`lossy`（用 [UTF-8 REPLACEMENT CHARACTER](https://www.unicode.org/versions/Unicode16.0.0/core-spec/chapter-23/#G24272)（即 `�` ） 替换无效字符），`unchecked`（从 v1.3.2 起与 `lossy` 相同，更早的补丁版本会跳过校验）。默认为 `strict`。 |
 | postgres   |                    |        | PostgresSQL 服务器选项                                       |
 |            | enable             | 布尔值 | 是否启用 PostgresSQL 协议，默认为 true                       |
 |            | addr               | 字符串 | 服务器地址，默认为 "127.0.0.1:4003"                          |
@@ -403,6 +403,19 @@ experimental_spill_compression = "zstd"
 ```
 
 <AnchorAlias id="storage-options" />
+
+#### SQL 访问远程存储
+
+从 v1.3.2 起，可在 Frontend 和 Datanode 上配置以下选项。单机部署只需配置 Standalone。这些选项适用于 `COPY`、数据库导出导入和外部表访问的对象存储。Frontend 检查 SQL 语句，Datanode 在扫描外部表时也会执行检查。
+
+```toml
+[query]
+remote_allowed_hosts = ["storage.example.com:9000"]
+allow_server_credentials = false
+```
+
+- `remote_allowed_hosts` 默认为空列表，允许访问任意主机。可填写主机名，也可用 `*.example.com` 匹配子域名（不包括父域名）。指定端口后，只允许访问该端口。列表非空时，GreptimeDB 禁用重定向，并检查每个请求，包括获取凭据的请求。请列入实际需要的端点，例如 GCS 服务账号需要的 `oauth2.googleapis.com` 或 OSS 使用的 `*.oss-<region>.aliyuncs.com`。匹配主机上的所有路径均可访问，因此请勿列入实例元数据服务或内部管理服务。
+- `allow_server_credentials` 默认为 `true`。设为 `false` 后，须在 SQL 连接选项中提供凭据，或对支持匿名访问的 OSS 设置 `allow_anonymous = 'true'`。如果部署允许执行不受信任的 SQL，请按示例同时配置这两项，仅列入所需主机。
 
 ### 存储选项
 
