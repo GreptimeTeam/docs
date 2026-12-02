@@ -80,7 +80,7 @@ included in responses.
 | --- | --- | --- |
 | `username` | string | Username within the catalog. For a group-mapped SSO identity, an opaque name that starts with `sso:` and equals `principal`. |
 | `principal` | string | Group-mapped SSO identities only: the identity's principal name, equal to `username`. Omitted for stored accounts. |
-| `display_name` | string | Group-mapped SSO identities only: the UserInfo username claim, `preferred_username` by default. |
+| `display_name` | string | Group-mapped SSO identities only: the claim selected by `jwt_auth.username_claim`. With remote OIDC it comes from UserInfo, `preferred_username` by default. With JWKS verification it comes from the verified access token, `sub` by default. |
 | `role_ids` | array of strings | Group-mapped SSO identities only: IDs of the roles resolved from the mapping. |
 | `catalog` | string | Catalog where the account is stored, or the role catalog for a group-mapped identity. |
 | `auth_source` | string | `local` or `ldap` for stored accounts; `sso` for a group-mapped identity. `unknown` appears when the server reports a source this Frontend cannot decode. |

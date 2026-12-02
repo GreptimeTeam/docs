@@ -74,7 +74,7 @@ curl -u '<admin-user>:<admin-password>' \
 | --- | --- | --- |
 | `username` | string | catalog 内的用户名。组映射的 SSO 身份使用以 `sso:` 开头的不透明名称，与 `principal` 相同。 |
 | `principal` | string | 仅组映射的 SSO 身份返回：身份的主体名称，与 `username` 相同。已存储的账号省略此字段。 |
-| `display_name` | string | 仅组映射的 SSO 身份返回：UserInfo 中的用户名声明，默认为 `preferred_username`。 |
+| `display_name` | string | 仅组映射的 SSO 身份返回：由 `jwt_auth.username_claim` 选中的声明。远程 OIDC 从 UserInfo 读取，默认为 `preferred_username`；JWKS 验签从已验证的 access token 读取，默认为 `sub`。 |
 | `role_ids` | string 数组 | 仅组映射的 SSO 身份返回：按映射解析出的角色 ID。 |
 | `catalog` | string | 账号所属的 catalog；组映射身份为其角色所在的 catalog。 |
 | `auth_source` | string | 已存储的账号为 `local` 或 `ldap`，组映射身份为 `sso`。服务端返回当前 Frontend 无法解码的来源时为 `unknown`。 |
