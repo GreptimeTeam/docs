@@ -28,10 +28,13 @@ curl -H 'Authorization: Bearer <token>' \
   'http://localhost:4000/v1/users/current'
 ```
 
-默认情况下，token 必须标识已有用户；开启受限自动开户后，可以在默认 catalog
-`greptime` 中创建缺失用户。token 不能登录内置的小写 `admin` 账号。请使用
-access token，而不是 OIDC ID token。配置、用户开通和客户端用法详见
-[SSO 身份验证](/enterprise/deployments-administration/sso.md)。
+以 access token 作为 Bearer 凭证；OIDC ID token 用于客户端完成登录，保留在登录流程中。
+使用
+[基于数据库账号的 SSO](/enterprise/deployments-administration/sso.md) 时，token 必须标识
+已有用户；开启受限自动开户后，可以在默认 catalog `greptime` 中创建缺失用户。
+使用 [Okta 用户组到角色的映射](/enterprise/deployments-administration/okta-role-mapping.md)
+时，token 解析为一个临时的 SSO 身份，其角色来自映射文件。内置的小写 `admin` 账号
+只使用密码认证。
 
 所有 `/v1/users` 操作都以请求的当前 catalog 为范围，默认值为 `greptime`。
 用户名在同一个 catalog 内唯一。通过 `db` 查询参数或 `x-greptime-db-name`
@@ -69,19 +72,24 @@ curl -u '<admin-user>:<admin-password>' \
 
 | 字段 | 类型 | 说明 |
 | --- | --- | --- |
-| `username` | string | catalog 内的用户名。 |
-| `catalog` | string | 账号所属的 catalog。 |
-| `auth_source` | string | 密码身份验证来源：`local` 或 `ldap`。 |
-| `privileges` | 32 位无符号整数 | [权限位掩码](#权限)。 |
-| `acl_map` | object | [数据库和表的 ACL](#acl-映射)。 |
-| `created_at` | 64 位有符号整数 | 创建时间，Unix 毫秒时间戳。 |
-| `updated_at` | 64 位有符号整数 | 最后更新时间，Unix 毫秒时间戳。 |
+| `username` | string | catalog 内的用户名。组映射的 SSO 身份使用以 `sso:` 开头的不透明名称，与 `principal` 相同。 |
+| `principal` | string | 仅组映射的 SSO 身份返回：身份的主体名称，与 `username` 相同。已存储的账号省略此字段。 |
+| `display_name` | string | 仅组映射的 SSO 身份返回：由 `jwt_auth.username_claim` 选中的声明。远程 OIDC 从 UserInfo 读取，默认为 `preferred_username`；JWKS 验签从已验证的 access token 读取，默认为 `sub`。 |
+| `role_ids` | string 数组 | 仅组映射的 SSO 身份返回：按映射解析出的角色 ID。 |
+| `catalog` | string | 账号所属的 catalog；组映射身份为其角色所在的 catalog。 |
+| `auth_source` | string | 已存储的账号为 `local` 或 `ldap`，组映射身份为 `sso`。服务端返回当前 Frontend 无法解码的来源时为 `unknown`。 |
+| `authorization_mode` | string | 已存储的账号：`legacy_direct` 或 `role_based`。组映射身份省略此字段。 |
+| `privileges` | 32 位无符号整数 | [权限位掩码](#权限)。组映射身份为其所有角色操作的并集。 |
+| `acl_map` | object | [数据库和表的 ACL](#acl-映射)。组映射身份省略此字段，其授权来自角色。 |
+| `created_at` | 64 位有符号整数或 `null` | 创建时间，Unix 毫秒时间戳。组映射身份为 `null`。 |
+| `updated_at` | 64 位有符号整数或 `null` | 最后更新时间，Unix 毫秒时间戳。组映射身份为 `null`。 |
 
 ```json
 {
   "username": "alice",
   "catalog": "greptime",
   "auth_source": "local",
+  "authorization_mode": "legacy_direct",
   "privileges": 8,
   "acl_map": {
     "public": [{"type": "match", "table": "cpu_metrics"}]
@@ -90,6 +98,19 @@ curl -u '<admin-user>:<admin-password>' \
   "updated_at": 1705312345678
 }
 ```
+
+### 按身份类型区分字段
+
+`GET /v1/users/current` 返回已存储的账号或组映射的 SSO 身份；其余接口只返回已存储的账号。
+
+| 字段 | 已存储的账号 | 组映射的 SSO 身份 |
+| --- | --- | --- |
+| `username` | 账号名 | 以 `sso:` 开头的不透明名称 |
+| `principal`、`display_name`、`role_ids` | 省略 | 返回 |
+| `auth_source` | `local` 或 `ldap` | `sso` |
+| `authorization_mode` | `legacy_direct` 或 `role_based` | 省略 |
+| `acl_map` | 返回；为空时是 `{}` | 省略 |
+| `created_at`、`updated_at` | Unix 毫秒时间戳 | `null` |
 
 ### 权限
 
@@ -169,7 +190,8 @@ curl -u '<username>:<password>' \
   'http://localhost:4000/v1/users/current'
 ```
 
-成功时返回 `200 OK`，响应为身份验证上下文中的[用户对象](#用户对象)。
+成功时返回 `200 OK`，响应为身份验证上下文中的[用户对象](#用户对象)。组映射的 SSO 身份
+返回的字段有所不同，见[按身份类型区分字段](#按身份类型区分字段)。
 
 ## 查询指定用户
 

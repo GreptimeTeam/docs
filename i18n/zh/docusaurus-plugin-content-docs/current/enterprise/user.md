@@ -238,8 +238,8 @@ ACL 控制数据库及其表的访问权限。在 HTTP API 中，`acl_map` 将�
 精确的已存储名称。例如，`Alice@Example.com` 登录时对应 `alice@example.com`，
 但通过 API 创建 `Alice@Example.com` 会被拒绝，不会静默改名。
 
-使用 SSO 时，Okta 和 GreptimeDB 中的用户名应一致。确保用户名归一化后唯一，
-不要将旧用户名分配给其他人。参阅 [SSO 身份验证](/enterprise/deployments-administration/sso.md)。
+使用基于数据库账号的 SSO 时，Okta 和 GreptimeDB 中的用户名应一致。确保用户名
+归一化后唯一，不要将旧用户名分配给其他人。参阅 [SSO 身份验证](/enterprise/deployments-administration/sso.md)。
 
 ### 密码
 
@@ -260,10 +260,12 @@ ACL 控制数据库及其表的访问权限。在 HTTP API 中，`acl_map` 将�
   仅有有效的 LDAP 凭据不会自动创建 GreptimeDB 用户。本地用户可以与 LDAP
   用户共存。
 - **SSO 与 token (`jwt_auth`)**：通过 issuer 和 client ID 配置 Okta SSO，
-  或使用受信任的密钥、JWKS URL 配置 JWT 认证。预建对应的数据库用户，或开启受限
-  自动开户，然后在 GreptimeDB 中分配权限和 ACL。自动开户仅在默认 catalog
-  `greptime` 创建用户，内置的小写 `admin` 不能使用 token。Okta 配置、登录和
-  客户端用法详见 [SSO 身份验证](/enterprise/deployments-administration/sso.md)。
+  或使用受信任的密钥、JWKS URL 配置 JWT 认证。使用
+  [基于数据库账号的 SSO](/enterprise/deployments-administration/sso.md) 时，预建对应的
+  数据库用户或开启受限自动开户。自动开户仅在默认 catalog `greptime` 中创建用户。
+  如需将 Okta 用户组映射为角色，参见
+  [将 Okta 用户组映射到 GreptimeDB 角色](/enterprise/deployments-administration/okta-role-mapping.md)。
+  内置的小写 `admin` 账号只使用密码认证。
 
 ## Enterprise Dashboard 中的用户管理
 

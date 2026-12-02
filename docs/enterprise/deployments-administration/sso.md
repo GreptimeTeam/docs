@@ -8,9 +8,11 @@ description: Set up Okta SSO for GreptimeDB Enterprise, provision database users
 Use OpenID Connect (OIDC) single sign-on (SSO) with Okta to access the
 GreptimeDB Enterprise Dashboard. The Dashboard completes the Authorization
 Code + PKCE flow and sends the resulting access token to GreptimeDB.
-GreptimeDB verifies the token with Okta, maps it to a database user, and
-applies that user's privileges and ACLs. Password login remains available
-alongside SSO.
+This guide covers account-based SSO: GreptimeDB verifies the token with Okta
+and applies the privileges and ACLs of the corresponding database user.
+For permissions derived from Okta group membership, see
+[Map Okta Groups to GreptimeDB Roles](./okta-role-mapping.md).
+Password login remains available alongside SSO.
 
 :::note Version compatibility
 These instructions apply to Nightly. Use GreptimeDB Enterprise and Dashboard
@@ -91,6 +93,7 @@ user_provider = "greptime_ee_user_provider:"
 [[plugins]]
 jwt_auth.issuer = "https://your-org.okta.com"
 jwt_auth.client_id = "your-oidc-app-client-id"
+jwt_auth.introspection_client_id_location = "query"
 ```
 
 - Place the top-level `user_provider` before any TOML tables, such as `[http]`
@@ -122,6 +125,7 @@ Add optional settings to the same `[[plugins]]` entry:
 | `jwt_auth.username_claim` | `"preferred_username"` | Top-level UserInfo field used as the database username. There is no fallback to `email` or `sub` if the selected field is missing or empty. |
 | `jwt_auth.scopes` | `["openid", "profile", "email"]` | Requested login scopes; must include `openid`. |
 | `jwt_auth.display_name` | `"SSO"` | Name displayed on the login button, for example `"Okta"`. |
+| `jwt_auth.introspection_client_id_location` | `"form"` | Where the introspection request carries the public client's `client_id`: the request body (`"form"`) or the URL query string (`"query"`). Okta's org authorization server requires `"query"` for public clients. See [Okta introspection requirements](https://developer.okta.com/docs/api/openapi/okta-oauth/oauth/orgas/introspect). |
 | `jwt_auth.auto_provision` | `false` | Create missing users on first SSO login. |
 | `jwt_auth.auto_provision_privileges` | `[]` | Initial privileges for new users; required when provisioning is enabled and must not include `Admin`. |
 | `jwt_auth.auto_provision_databases` | `[]` | Databases new users can access; required when provisioning is enabled. |
@@ -138,8 +142,8 @@ but users do not enter that password for SSO.
 
 Keep application usernames unique after normalization and do not reassign a
 former user's name. When changing an Okta username, update the database account
-accordingly and review its permissions. Manage privileges and ACLs in GreptimeDB;
-Okta groups do not automatically grant database roles.
+accordingly and review its permissions. With account-based SSO, manage the
+user's privileges and ACLs in GreptimeDB.
 
 The built-in lowercase `admin` account cannot sign in using SSO or tokens.
 For SSO administration, use another username and explicitly grant `Admin`.

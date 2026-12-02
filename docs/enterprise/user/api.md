@@ -29,12 +29,15 @@ curl -H 'Authorization: Bearer <token>' \
   'http://localhost:4000/v1/users/current'
 ```
 
-The token must identify an existing user unless restricted automatic
-provisioning is enabled; provisioning creates users only in the default catalog,
-`greptime`. Tokens cannot authenticate as the built-in lowercase `admin` account.
-Use an access token, not an OIDC ID token. See
-[SSO Authentication](/enterprise/deployments-administration/sso.md) for setup,
-user provisioning, and client usage.
+Send the access token as the Bearer credential; the OIDC ID token serves the
+client's sign-in and stays out of GreptimeDB requests. With
+[account-based SSO](/enterprise/deployments-administration/sso.md), the token
+must identify an existing user unless restricted automatic provisioning is
+enabled. Provisioning creates users only in the default catalog, `greptime`.
+With [Okta group-to-role mapping](/enterprise/deployments-administration/okta-role-mapping.md),
+the token resolves to a transient SSO identity whose roles come from the
+mapping file. The built-in lowercase `admin` account authenticates with its
+password only.
 
 All `/v1/users` operations use the request's current catalog, which defaults to
 `greptime`. Usernames are unique within a catalog. Select another catalog with
@@ -75,19 +78,24 @@ included in responses.
 
 | Field | Type | Description |
 | --- | --- | --- |
-| `username` | string | Username within the catalog. |
-| `catalog` | string | Catalog where the account is stored. |
-| `auth_source` | string | Password authentication source: `local` or `ldap`. |
-| `privileges` | unsigned 32-bit integer | [Privilege bitmask](#privileges). |
-| `acl_map` | object | [Database and table ACLs](#acl-map). |
-| `created_at` | signed 64-bit integer | Creation time, in Unix milliseconds. |
-| `updated_at` | signed 64-bit integer | Last update time, in Unix milliseconds. |
+| `username` | string | Username within the catalog. For a group-mapped SSO identity, an opaque name that starts with `sso:` and equals `principal`. |
+| `principal` | string | Group-mapped SSO identities only: the identity's principal name, equal to `username`. Omitted for stored accounts. |
+| `display_name` | string | Group-mapped SSO identities only: the claim selected by `jwt_auth.username_claim`. With remote OIDC it comes from UserInfo, `preferred_username` by default. With JWKS verification it comes from the verified access token, `sub` by default. |
+| `role_ids` | array of strings | Group-mapped SSO identities only: IDs of the roles resolved from the mapping. |
+| `catalog` | string | Catalog where the account is stored, or the role catalog for a group-mapped identity. |
+| `auth_source` | string | `local` or `ldap` for stored accounts; `sso` for a group-mapped identity. `unknown` appears when the server reports a source this Frontend cannot decode. |
+| `authorization_mode` | string | Stored accounts: `legacy_direct` or `role_based`. Omitted for group-mapped identities. |
+| `privileges` | unsigned 32-bit integer | [Privilege bitmask](#privileges). For a group-mapped identity, the union of its roles' operations. |
+| `acl_map` | object | [Database and table ACLs](#acl-map). Omitted for group-mapped identities, whose grants belong to their roles. |
+| `created_at` | signed 64-bit integer or `null` | Creation time, in Unix milliseconds. `null` for a group-mapped identity. |
+| `updated_at` | signed 64-bit integer or `null` | Last update time, in Unix milliseconds. `null` for a group-mapped identity. |
 
 ```json
 {
   "username": "alice",
   "catalog": "greptime",
   "auth_source": "local",
+  "authorization_mode": "legacy_direct",
   "privileges": 8,
   "acl_map": {
     "public": [{"type": "match", "table": "cpu_metrics"}]
@@ -96,6 +104,20 @@ included in responses.
   "updated_at": 1705312345678
 }
 ```
+
+### Fields by Identity Type
+
+`GET /v1/users/current` returns a stored account or a group-mapped SSO
+identity. The other endpoints return stored accounts only.
+
+| Field | Stored account | Group-mapped SSO identity |
+| --- | --- | --- |
+| `username` | Account name | Opaque name starting with `sso:` |
+| `principal`, `display_name`, `role_ids` | Omitted | Present |
+| `auth_source` | `local` or `ldap` | `sso` |
+| `authorization_mode` | `legacy_direct` or `role_based` | Omitted |
+| `acl_map` | Present; `{}` when empty | Omitted |
+| `created_at`, `updated_at` | Unix milliseconds | `null` |
 
 ### Privileges
 
@@ -180,7 +202,8 @@ curl -u '<username>:<password>' \
 ```
 
 Success: `200 OK` with a [user object](#user-object) from the authentication
-context.
+context. The response differs for a group-mapped SSO identity; see
+[Fields by Identity Type](#fields-by-identity-type).
 
 ## Get a User
 
