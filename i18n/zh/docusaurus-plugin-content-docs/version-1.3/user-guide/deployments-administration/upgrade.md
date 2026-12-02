@@ -67,16 +67,16 @@ description: 介绍如何将 GreptimeDB 升级到最新版本，包括一些不�
 #### 检查客户端和导入任务
 
 - 如果 Frontend 或 Standalone 配置了 `user_provider`，请为 `/debug/*` 请求添加身份验证。
-- 检查导出账号是否具备写权限和源表的读权限。数据库导入会检查目标表权限。实验性指标导出的自定义权限检查器须将原来的 `database.export` 授权改为 `copy.to`。
+- 如果导出到服务端文件，请检查导出账号是否具备写权限和源表的读权限。数据库导入会检查目标表权限。实验性指标导出的自定义权限检查器须将原来的 `database.export` 授权改为 `copy.to`。
 - 按 [COPY 的凭据要求](/reference/sql/copy.md) 检查已有外部表的连接选项和对象存储凭据。如需限制 SQL 客户端的访问范围，请在每个 Frontend 和 Datanode 上配置[远程存储访问策略](/user-guide/deployments-administration/configuration.md#sql-访问远程存储)。默认主机列表不限制访问范围，默认凭据策略允许使用服务端凭据。
-- 使用 `prom_validation_mode = "unchecked"` 时，Prometheus Remote Write 会将无效 UTF-8 替换为 U+FFFD，行为与 `lossy` 相同。已有配置仍可使用。
-- 检查 CSV 和 JSON 输入中的 `DECIMAL` 是否溢出。原本导入为 NULL 的值现在可能导致导入失败。对精度有要求时，请对照原始数据核验此前导入的高精度小数和 JSON 无符号整数。
+- Prometheus Remote Write 1.0 的 `unchecked` 模式现在与 `lossy` 一样，将标签值中的无效 UTF-8 替换为 U+FFFD。标签名有单独的校验规则。Remote Write 2.0 忽略 `prom_validation_mode`，符号表中包含无效 UTF-8 时会拒绝请求。
+- 检查推断为数值类型的源列是否有 `DECIMAL` 溢出。导入 JSON 或在 `SKIP_BAD_RECORDS=false` 时导入 CSV，原本产生 NULL 的值现在可能导致导入失败。对精度有要求时，请对照原始数据核验此前导入的高精度小数和 JSON 无符号整数。
 
 #### 检查已有数据和集群版本
 
 - v1.3.2 写出的 SST 可能包含跨行组的倒排索引段。旧版读取时可能漏掉匹配行且不报错。读取这些 SST 的节点须使用 v1.2.0 或更新版本，回滚时也要满足此要求。
 - 使用 v1.3.2 Metasrv 合并分区前，请先升级所有 Datanode。旧版 Datanode 会拒绝新的 SST 归属检查。如果合并时报告 SST 分区表达式缺失或不匹配，请按[重新分区的前置条件](/user-guide/deployments-administration/manage-data/repartition.md#前置条件)处理。
-- 对执行过 `ADD COLUMN` 的表，请用 `SHOW CREATE TABLE` 核对主键顺序。如果表元数据中的顺序有误，且所有 Region 的元数据一致、主键顺序正确，可执行 [`ADMIN reconcile_table`](/user-guide/deployments-administration/maintenance/table-reconciliation.md#添加列后的主键顺序) 修复表元数据。读取稠密主键顺序不兼容的 SST 时会报 `primary key has different prefix`，此命令无法修复这类文件。还需检查此前添加的列是否缺失注释，升级后仍需手动补齐。
+- 对执行过 `ADD COLUMN` 的表，请用 `SHOW CREATE TABLE` 核对主键顺序。在分布式部署中，如果表元数据中的顺序有误，且所有 Region 的元数据一致、主键顺序正确，可执行 [`ADMIN reconcile_table`](/user-guide/deployments-administration/maintenance/table-reconciliation.md#添加列后的主键顺序) 修复表元数据。读取稠密主键顺序不兼容的 SST 时会报 `primary key has different prefix`，此命令无法修复这类文件。还需检查此前添加的列是否缺失注释，升级后仍需手动补齐。
 - 如果表按非主键列分区，请核验旧版 `DELETE` 涉及的行。旧版可能返回成功但仍保留这些行。再次执行删除前，请确认这些行仍应删除。
 - 如果已保存的查询结果依赖以下行为，请重新计算：`last_non_null` 表上的字段过滤或删除后的字段值，外部表上的主键或时间过滤、Top-N 查询，以及时间索引上混用字面量和表达式的 `IN` 列表。v1.3.2 之前这些查询可能漏掉匹配行或返回旧值。
 

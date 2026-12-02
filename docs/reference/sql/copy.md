@@ -5,9 +5,9 @@ description: Describes the `COPY` statement used to export and import table or d
 
 # COPY
 
-Exports require both write permission and read permission (`copy.to`) on the source. `COPY DATABASE` checks the source tables for export and the destination tables for import. Permission failures stop the operation even with `continue_on_error` enabled.
+Exporting to a server-side file requires both write permission and read permission (`copy.to`) on the source. PostgreSQL `COPY (query) TO STDOUT` streams results to the client and checks the permissions of the inner query. `COPY DATABASE` checks the source tables for export and the destination tables for import. Permission failures stop the operation even with `continue_on_error` enabled.
 
-Remote connections follow the [SQL remote storage policy](/user-guide/deployments-administration/configuration.md#sql-access-to-remote-storage). When supplying credentials explicitly, use both `ACCESS_KEY_ID` and `SECRET_ACCESS_KEY` for S3, including when using `SESSION_TOKEN`. Signed OSS connections require `ACCESS_KEY_ID` and `ACCESS_KEY_SECRET`. An Azure `ACCOUNT_KEY` requires an `ACCOUNT_NAME` or an endpoint from which the account name can be derived.
+Remote connections follow the [SQL remote storage policy](/user-guide/deployments-administration/configuration.md#sql-access-to-remote-storage). When supplying credentials explicitly, use both `ACCESS_KEY_ID` and `SECRET_ACCESS_KEY` for S3, including when using `SESSION_TOKEN`. For signed OSS requests, supply both `ACCESS_KEY_ID` and `ACCESS_KEY_SECRET`, or omit both to use server credentials when the policy permits it. An Azure `ACCOUNT_KEY` requires an `ACCOUNT_NAME` or an endpoint from which the account name can be derived.
 
 ## COPY TABLE
 ### COPY TO
@@ -81,7 +81,9 @@ When using compression, ensure the file extension matches the compression type: 
 
 ### COPY FROM
 
-CSV and JSON imports preserve `DECIMAL` precision and round to the target column’s scale. Values outside its precision raise an error. JSON imports also preserve the full range of `BIGINT UNSIGNED`.
+For source columns inferred as numeric, JSON imports and CSV imports with `SKIP_BAD_RECORDS=false` parse `DECIMAL` values at full precision, round to the target scale, and report overflow. Numeric JSON columns also support the full range of `BIGINT UNSIGNED`.
+
+With `SKIP_BAD_RECORDS=true`, CSV imports can truncate extra fractional digits and skip rows with parsing errors. Quoted JSON numbers can be inferred as strings. Casting an out-of-range string to a nullable `DECIMAL` can produce `NULL`.
 
 `COPY FROM` is used to import data from a file into a table.
 

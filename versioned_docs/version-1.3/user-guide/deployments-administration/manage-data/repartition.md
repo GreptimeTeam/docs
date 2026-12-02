@@ -96,14 +96,18 @@ This helps prevent accidental deletion of data still in use.
 
 A partition merge can fail the SST ownership check if an input file has a different partition expression from its region. An SST with no recorded expression fails this check if its region has a partition expression. Splits and one-to-one repartitions skip this check.
 
-If the check fails and the repartition is already in staging, abort it first. Regular compaction can skip a child partition’s only inherited SST. To rewrite even a single SST, replace `table_name` with the affected table and run strict-window compaction.
+The ownership check runs before the staging routes are published. If a later remap fails during staging, wait for the repartition to roll back. Before compacting, check [`information_schema.region_info`](/reference/sql/information-schema/region-info.md) for the affected region IDs and confirm that each leader is back in `Leader(Writable)`. A compaction request for a region in `EnteringStaging` or `Staging` can succeed without rewriting any files.
+
+Regular compaction can skip a child partition’s only inherited SST. To rewrite even a single SST, replace `table_name` with the affected table and run strict-window compaction.
 
 ```sql
 ADMIN COMPACT_TABLE('table_name', 'strict_window', 'window=3600');
 ```
 
-This command compacts every region of the table, including regions outside the merge. Table-wide compaction is also required for shared SSTs in GreptimeDB Enterprise.
+This command sends a region compaction request to every region of the table, including regions outside the merge.
 `window=3600` sets the window width to one hour. The command covers all time windows in the table. Wait for compaction to finish before retrying the merge.
+
+In GreptimeDB Enterprise, region compaction skips shared SSTs. If a shared SST blocks the merge, use the separate Enterprise table compaction workflow on the owner Datanode. See the table compaction section of the `datanode.example.toml` shipped with your Enterprise version. Retry the merge after that workflow has rewritten the affected shared SSTs.
 
 ### Through GreptimeDB Operator
 

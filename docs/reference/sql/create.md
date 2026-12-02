@@ -498,7 +498,7 @@ Please refer to [Partition](/user-guide/deployments-administration/manage-data/t
 
 ## CREATE EXTERNAL TABLE
 
-Creating or scanning a remote external table uses the [SQL remote storage policy](/user-guide/deployments-administration/configuration.md#sql-access-to-remote-storage) and the same credential requirements as [COPY](/reference/sql/copy.md). If a scan rejects stored connection options, correct the options or recreate the external table with valid credentials.
+Creating or scanning a remote external table uses the [SQL remote storage policy](/user-guide/deployments-administration/configuration.md#sql-access-to-remote-storage) and the same credential requirements as [COPY](/reference/sql/copy.md). If the stored credentials are invalid, recreate the external table with corrected connection options. The file engine stores those options in the region manifest and cannot update them in place. If the remote storage policy denies access, check the host and server credential settings on both Frontends and Datanodes, or on the standalone server.
 
 ### Syntax
 

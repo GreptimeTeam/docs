@@ -7,6 +7,8 @@ description: Guide for understanding GreptimeDB's table reconciliation mechanism
 
 ## Overview
 
+The reconciliation commands in this guide require a distributed deployment. Open-source Standalone returns `Unsupported operation reconcile` for `ADMIN reconcile_table`.
+
 GreptimeDB uses a layered metadata management architecture in distributed environments:
 - **Metasrv**: Acts as the metadata management layer, responsible for maintaining metadata information for all tables in the cluster
 - **Datanode**: Handles actual data storage and query execution, while also persisting some table metadata

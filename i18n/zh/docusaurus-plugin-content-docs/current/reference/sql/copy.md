@@ -5,9 +5,9 @@ description: COPY 语句用于导入和导出表或数据库的数据。
 
 # COPY
 
-导出数据需要写权限和源表的读权限（`copy.to`）。`COPY DATABASE` 在导出时检查源表权限，在导入时检查目标表权限。即使启用了 `continue_on_error`，权限校验失败也会终止操作。
+导出到服务端文件需要写权限和源表的读权限（`copy.to`）。PostgreSQL 的 `COPY (query) TO STDOUT` 将结果发送给客户端，按内部查询检查权限。`COPY DATABASE` 在导出时检查源表权限，在导入时检查目标表权限。即使启用了 `continue_on_error`，权限校验失败也会终止操作。
 
-远程连接受 [SQL 远程存储访问配置](/user-guide/deployments-administration/configuration.md#sql-访问远程存储) 约束。显式提供 S3 凭据时须同时设置 `ACCESS_KEY_ID` 和 `SECRET_ACCESS_KEY`，使用 `SESSION_TOKEN` 时也须提供这两项。OSS 签名访问需要 `ACCESS_KEY_ID` 和 `ACCESS_KEY_SECRET`。使用 Azure 的 `ACCOUNT_KEY` 时，须提供 `ACCOUNT_NAME` 或可解析出账号名称的端点。
+远程连接受 [SQL 远程存储访问配置](/user-guide/deployments-administration/configuration.md#sql-访问远程存储) 约束。显式提供 S3 凭据时须同时设置 `ACCESS_KEY_ID` 和 `SECRET_ACCESS_KEY`，使用 `SESSION_TOKEN` 时也须提供这两项。对 OSS 签名请求，显式指定密钥时须同时提供 `ACCESS_KEY_ID` 和 `ACCESS_KEY_SECRET`。如果策略允许使用服务端凭据，可以同时省略这两项。使用 Azure 的 `ACCOUNT_KEY` 时，须提供 `ACCOUNT_NAME` 或可解析出账号名称的端点。
 
 ## COPY TABLE
 ### COPY TO
@@ -78,7 +78,9 @@ COPY tbl TO '/path/to/file.csv.gz' WITH (
 
 ### COPY FROM
 
-导入 CSV 或 JSON 时，`DECIMAL` 保留精度，并按目标列的小数位数舍入。数值超出目标列精度时会报错。导入 JSON 时也能精确读取 `BIGINT UNSIGNED` 全范围内的整数。
+如果源列被推断为数值类型，导入 JSON 或在 `SKIP_BAD_RECORDS=false` 时导入 CSV，会以完整精度解析 `DECIMAL`，按目标列的小数位数舍入，溢出时报错。JSON 数值列也支持 `BIGINT UNSIGNED` 的完整取值范围。
+
+使用 `SKIP_BAD_RECORDS=true` 导入 CSV 时，多余的小数位可能被截断，解析出错的行可能被跳过。带引号的 JSON 数字可能被推断为字符串。将超出范围的字符串转换为允许为空的 `DECIMAL` 时，结果可能为 `NULL`。
 
 `COPY FROM` 被用来将文件中的数据导入到表中，其语法如下：
 

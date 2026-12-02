@@ -6,6 +6,8 @@ description: 了解 GreptimeDB 的表协调机制，该机制可检测并修复 
 
 ## 概述
 
+本指南中的元数据修复命令需要分布式部署。在开源版 Standalone 中执行 `ADMIN reconcile_table` 会返回 `Unsupported operation reconcile`。
+
 在 GreptimeDB 分布式环境中，系统采用了分层的元数据管理架构：
 - **Metasrv**：作为元数据管理层，负责维护集群中所有表的元信息
 - **Datanode**：负责实际的数据存储和查询执行，同时会持久化部分表元信息

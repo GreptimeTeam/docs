@@ -318,7 +318,7 @@ OTLP/HTTP 累积指数直方图。
 | prom_store |                              |        | Prometheus 远程存储选项。 |
 |            | enable                       | 布尔值 | 是否在 HTTP API 中启用 Prometheus 远程读写，默认为 true                                                                                                                                                         |
 |            | with_metric_engine           | 布尔值 | 是否在 Prometheus 远程写入中使用 metric engine，默认为 true                                                                                                                                                     |
-|            | prom_validation_mode     | 字符串 | 在 Prometheus Remote Write 协议中是否检查字符串是否为有效的 UTF-8 字符串。可用选项：`strict`（拒绝任何包含无效 UTF-8 字符串的请求），`lossy`（用 [UTF-8 REPLACEMENT CHARACTER](https://www.unicode.org/versions/Unicode16.0.0/core-spec/chapter-23/#G24272)（即 `�` ） 替换无效字符），`unchecked`（与 `lossy` 相同，v1.3.0 和 v1.3.1 会跳过校验）。默认为 `strict`。 |
+|            | prom_validation_mode     | 字符串 | 控制 Prometheus Remote Write 1.0 标签值的 UTF-8 解码。默认的 `strict` 模式拒绝无效 UTF-8，`lossy` 和 `unchecked` 会将其替换为 U+FFFD。在 v1.3.0 和 v1.3.1 中，`unchecked` 会跳过校验。标签名有单独的校验规则。Remote Write 2.0 忽略此选项，符号表中包含无效 UTF-8 时会拒绝请求。 |
 | postgres   |                    |        | PostgresSQL 服务器选项                                       |
 |            | enable             | 布尔值 | 是否启用 PostgresSQL 协议，默认为 true                       |
 |            | addr               | 字符串 | 服务器地址，默认为 "127.0.0.1:4003"                          |

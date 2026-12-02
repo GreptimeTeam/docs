@@ -510,7 +510,7 @@ SHOW CREATE TABLE spans;
 
 ## CREATE EXTERNAL TABLE
 
-创建或扫描远程外部表时会应用 [SQL 远程存储访问配置](/user-guide/deployments-administration/configuration.md#sql-访问远程存储)，凭据要求与 [COPY](/reference/sql/copy.md) 相同。如果扫描时存储的连接选项未通过校验，请修正连接选项，或用有效凭据重新创建外部表。
+创建或扫描远程外部表时会应用 [SQL 远程存储访问配置](/user-guide/deployments-administration/configuration.md#sql-访问远程存储)，凭据要求与 [COPY](/reference/sql/copy.md) 相同。如果已保存的凭据无效，请使用正确的连接选项重新创建外部表。文件引擎将这些选项保存在 Region manifest 中，不支持原地修改。如果是远程存储策略拒绝访问，请检查 Frontend 和 Datanode 上的主机和服务端凭据配置。单机部署时检查 Standalone 配置。
 
 ### Syntax
 
