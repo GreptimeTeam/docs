@@ -200,8 +200,9 @@ and `groups`, and keep `profile` for the default UserInfo display name,
 `preferred_username`. Okta must grant the `groups` scope and return the claim
 according to the app's Group Claims settings.
 
-Serve the Dashboard over HTTPS. Allow the browser to reach Okta's authorization
-and token endpoints and GreptimeDB to reach discovery, introspection, and
+Serve the Dashboard over HTTPS. Allow the browser to reach Okta's discovery
+document (`<issuer>/.well-known/openid-configuration`), authorization endpoint,
+and token endpoint. Allow GreptimeDB to reach discovery, introspection, and
 UserInfo over trusted HTTPS. If you use dashboard-apiserver, point the instance
 at the configured Frontend and set `enableUserAuthentication: true` in the
 dashboard-apiserver configuration.

@@ -175,7 +175,8 @@ Dashboard 会在 OIDC 授权请求中使用 `scopes`。加入 `openid` 和 `grou
 `profile` 以获取 UserInfo 中默认用于显示用户名的 `preferred_username`。Okta 需要
 授予 `groups` scope，再根据应用的 Group Claims 设置返回组声明。
 
-通过 HTTPS 提供 Dashboard 服务。浏览器需要访问 Okta 授权和令牌端点，GreptimeDB
+通过 HTTPS 提供 Dashboard 服务。浏览器需要访问 Okta 的发现文档
+（`<issuer>/.well-known/openid-configuration`）、授权端点和令牌端点；GreptimeDB
 需要通过可信 HTTPS 访问 discovery、内省和 UserInfo 端点。如果通过 dashboard-apiserver
 部署，将实例指向已配置的 Frontend，并在 dashboard-apiserver 配置中设置
 `enableUserAuthentication: true`。
