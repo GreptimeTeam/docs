@@ -251,10 +251,6 @@ path and give the GreptimeDB process read access.
 
 Apply the Helm or `GreptimeDBCluster` changes and wait for all serving
 Frontends to be ready. Outside Kubernetes, restart the configured processes.
-When enabling or disabling the mapping, switch traffic only between replicas
-that share the same authentication settings. On a replica that lacks group
-mapping, GreptimeDB looks up a stored account by the UserInfo username and
-applies that account's permissions.
 
 GreptimeDB checks the mapping file during startup, fails to start when the file
 is unreadable or invalid, and reads the file again on each SSO authentication.
