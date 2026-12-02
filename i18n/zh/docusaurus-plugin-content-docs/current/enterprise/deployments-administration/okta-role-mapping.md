@@ -27,6 +27,14 @@ Authorization Code + PKCE，并将 **Client authentication** 设为 **None**。I
 Dashboard 登录回调 URI，例如 `https://dashboard.example.com/dashboard/auth/callback`，
 并记录应用的 client ID。
 
+Okta Org Authorization Server 签发的 access token 用于访问 Okta 自身的资源，其受众
+（audience）无法自定义。在远程 OIDC 模式下，GreptimeDB 通过内省把 token 绑定到
+`jwt_auth.issuer` 和 `jwt_auth.client_id`，不校验 audience；Okta 为该 client 签发、带
+`openid` scope 的每个有效 Bearer access token 都能通过这项检查。需要为专属 API 受众签发
+token 的部署，应使用 Okta 的
+[自定义 Authorization Server](https://developer.okta.com/docs/concepts/auth-servers/#org-authorization-server)，
+这超出本文的范围。
+
 本例使用 `greptimedb-alpha-readers` 和 `greptimedb-beta-readers` 两个 Okta
 用户组，每组各加入一名测试用户。在应用的 **Assignments** 中分配这两个组，并分别
 核对应用分配和组成员关系。若使用已有组，请在后续步骤中替换组名。
