@@ -801,7 +801,9 @@ compaction reader 计划并发扫描的文件数，而不是当前同时打开�
 
 官方 Grafana 仪表盘的 **Scan Max Concurrent Files per Instance** 面板展示了该指标的
 p95、p99 和平均值。其中的 p95 和 p99 是基于直方图桶估算的分位数，不代表单条查询的精确
-最大值。
+最大值。如果大量 `type="query"` 评估超过 100 个并发文件，可能存在过多小 SST 文件；请查询
+[`INFORMATION_SCHEMA.SSTS_MANIFEST`](/reference/sql/information-schema/ssts-manifest.md)
+排查，并参考[查询报 `Too many files to read concurrently` 怎么处理](/faq-and-others/faq.md#查询报-too-many-files-to-read-concurrently-怎么处理)执行诊断和 compaction。
 
 ### 设定 meta client
 

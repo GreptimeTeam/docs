@@ -810,7 +810,12 @@ the live count of currently open files:
 
 The official Grafana dashboards display p95, p99, and average values for this
 metric in the **Scan Max Concurrent Files per Instance** panel. The p95 and p99
-series are histogram estimates, not exact per-query maxima.
+series are histogram estimates, not exact per-query maxima. If many
+`type="query"` evaluations exceed 100 concurrent files, check
+[`INFORMATION_SCHEMA.SSTS_MANIFEST`](/reference/sql/information-schema/ssts-manifest.md)
+for excessive small SST files and see
+[Queries fail with `Too many files to read concurrently`](/faq-and-others/faq.md#queries-fail-with-too-many-files-to-read-concurrently-what-should-i-do)
+for diagnosis and compaction steps.
 
 ### Specify meta client
 

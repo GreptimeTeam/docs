@@ -62,6 +62,8 @@ EXPLAIN ANALYZE VERBOSE <SQL>;
 | greptime_mito_cache_miss | counter | 缓存未命中总数。`type` 标签表示缓存类型。 |
 | greptime_mito_cache_eviction | counter | 缓存淘汰总数。`type` 标签表示缓存类型。 |
 
+如果 `greptime_mito_scan_max_concurrent_files`（`type="query"`）显示大量扫描评估超过 100 个并发文件，可能说明表中存在过多小 SST 文件。可以查询 [`INFORMATION_SCHEMA.SSTS_MANIFEST`](/reference/sql/information-schema/ssts-manifest.md) 排查，并参考[查询报 `Too many files to read concurrently` 怎么处理](/faq-and-others/faq.md#查询报-too-many-files-to-read-concurrently-怎么处理)执行诊断和 compaction。
+
 ### 增大缓存大小
 
 将 `greptime_mito_cache_bytes{type="..."}` 作为判断缓存压力的主要信号。如果该指标经常接近对应缓存的配置容量，可以考虑增大该缓存。如果该指标长期远低于容量，可以考虑减小该缓存，为其他缓存释放内存或磁盘空间。使用 `greptime_mito_cache_hit`、`greptime_mito_cache_miss` 和 `greptime_mito_cache_eviction` 作为辅助信号，判断调整某个缓存是否有价值。
