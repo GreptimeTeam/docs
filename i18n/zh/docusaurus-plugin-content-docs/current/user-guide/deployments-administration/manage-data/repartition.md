@@ -97,7 +97,7 @@ ORDER BY p.region_id, p.peer_addr;
 
 合并分区时，如果某个输入 SST 的分区表达式与其所在 Region 不一致，SST 归属检查会失败。如果 Region 定义了分区表达式，未记录表达式的 SST 也无法通过检查。拆分分区和一对一重新分区会跳过这项检查。
 
-归属检查在发布 staging 路由前执行。如果后续 remap 在 staging 阶段失败，请等待重新分区回滚完成。执行 compaction 前，按受影响的 Region ID 查询 [`information_schema.region_info`](/reference/sql/information-schema/region-info.md)，确认每个 Leader 都已恢复到 `Leader(Writable)`。如果 Region 仍处于 `EnteringStaging` 或 `Staging`，compaction 请求可能返回成功，但不会重写文件。
+归属检查在发布 staging 路由前执行。如果后续 remap 在 staging 阶段失败，请等待重新分区回滚完成。执行 compaction 前，按受影响的 Region ID 查询 [`information_schema.region_info`](/reference/sql/information-schema/region-info.md)，确认每个 Leader 都已恢复到 `Leader(Writable)`。在 `EnteringStaging` 状态下，Region 尚不可写，会拒绝手动 compaction 请求。在 `Staging` 状态下，请求会返回成功，但不会重写文件。
 
 子分区可能只继承了一个旧 SST，常规 compaction 可能跳过这样的文件。请将下面的 `table_name` 替换为目标表名，执行严格窗口 compaction，重写继承的 SST。
 
@@ -108,7 +108,7 @@ ADMIN COMPACT_TABLE('table_name', 'strict_window', 'window=3600');
 该命令向表中的每个 Region 发送 Region compaction 请求，包括本次合并以外的 Region。
 `window=3600` 指定一小时的窗口宽度，处理范围覆盖表中的所有时间窗口。待 compaction 完成后再重试合并。
 
-在 GreptimeDB 企业版中，Region compaction 会跳过共享 SST。如果共享 SST 阻塞了合并，请使用负责该表的 Datanode 上的企业版表级 compaction 流程，配置见对应企业版随附的 `datanode.example.toml` 中的表级 compaction 小节。待受影响的共享 SST 重写后，再重试合并。
+在已启用实验性表级 compaction 的企业版中，Region compaction 无法重写共享层的 SST。Region 0 的 Leader 所在的 Datanode 会在同一时间窗口内凑齐 `min_sources` 个符合条件的 SST 后调度表级 compaction，默认需要 `8` 个。如果没有新文件满足条件，剩余文件会一直等待。要处理单个符合条件的 SST，请在该 Datanode 的 `[enterprise_datanode.experimental_table_compaction]` 下设置 `min_sources = 1`，重启该节点使配置生效。这个阈值对该节点调度的所有表生效。该文件须由 Region 0 导入，且所有参与的 Region 均已接收。待压缩结果发布后，再重试合并。
 
 ### 通过 GreptimeDB Operator
 
