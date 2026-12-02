@@ -89,6 +89,7 @@ curl -u '<admin-user>:<admin-password>' \
   "username": "alice",
   "catalog": "greptime",
   "auth_source": "local",
+  "authorization_mode": "legacy_direct",
   "privileges": 8,
   "acl_map": {
     "public": [{"type": "match", "table": "cpu_metrics"}]
