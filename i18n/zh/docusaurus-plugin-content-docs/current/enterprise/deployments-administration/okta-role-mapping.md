@@ -32,7 +32,7 @@ Okta Org Authorization Server 签发的 access token 用于访问 Okta 自身的
 `jwt_auth.issuer` 和 `jwt_auth.client_id`，不校验 audience；Okta 为该 client 签发、带
 `openid` scope 的每个有效 Bearer access token 都能通过这项检查。需要为专属 API 受众签发
 token 的部署，应使用 Okta 的
-[自定义 Authorization Server](https://developer.okta.com/docs/concepts/auth-servers/#org-authorization-server)，
+[自定义 Authorization Server](https://developer.okta.com/docs/concepts/auth-servers/#custom-authorization-server)，
 这超出本文的范围。
 
 本例使用 `greptimedb-alpha-readers` 和 `greptimedb-beta-readers` 两个 Okta

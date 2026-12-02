@@ -37,7 +37,7 @@ binds a token to `jwt_auth.issuer` and `jwt_auth.client_id` through
 introspection and accepts it without checking an audience. Every active Bearer
 access token that Okta issues to this client with the `openid` scope passes
 that check. Deployments that require tokens minted for a dedicated API
-audience need Okta's [custom authorization servers](https://developer.okta.com/docs/concepts/auth-servers/#org-authorization-server),
+audience need Okta's [custom authorization servers](https://developer.okta.com/docs/concepts/auth-servers/#custom-authorization-server),
 which is outside this guide's scope.
 
 For this example, use two Okta groups, `greptimedb-alpha-readers` and
