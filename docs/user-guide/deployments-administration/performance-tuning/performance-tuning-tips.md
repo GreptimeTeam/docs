@@ -56,10 +56,13 @@ The following metrics help diagnose query performance issues:
 | Metric | Type | Description |
 |---|---|---|
 | greptime_mito_read_stage_elapsed_bucket | histogram | The elapsed time of different phases of a query in the storage engine. |
+| greptime_mito_scan_max_concurrent_files | histogram | Planned maximum concurrent files (including memtable sources for queries) per region scan limit evaluation or compaction reader, labeled by `type` (`query` or `compaction`). Reflects planned scan concurrency rather than live open files. See [Scan memory accounting](/user-guide/deployments-administration/configuration.md#scan-memory-accounting). |
 | greptime_mito_cache_bytes | gauge | Size of cached contents. The `type` label indicates the cache type. |
 | greptime_mito_cache_hit | counter | Total count of cache hit. The `type` label indicates the cache type. |
 | greptime_mito_cache_miss | counter | Total count of cache miss. The `type` label indicates the cache type. |
 | greptime_mito_cache_eviction | counter | Total count of cache eviction. The `type` label indicates the cache type. |
+
+If `greptime_mito_scan_max_concurrent_files` with `type="query"` shows many scan evaluations exceeding 100 concurrent files, your tables may have too many small SST files. Inspect [`INFORMATION_SCHEMA.SSTS_MANIFEST`](/reference/sql/information-schema/ssts-manifest.md) and see [Queries fail with `Too many files to read concurrently`](/faq-and-others/faq.md#queries-fail-with-too-many-files-to-read-concurrently-what-should-i-do) for diagnosis and compaction steps.
 
 
 ### Enlarging cache size

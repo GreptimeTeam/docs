@@ -56,10 +56,13 @@ EXPLAIN ANALYZE VERBOSE <SQL>;
 | 指标 | 类型 | 描述 |
 |---|---|---|
 | greptime_mito_read_stage_elapsed_bucket | histogram | 存储引擎中查询不同阶段的耗时。 |
+| greptime_mito_scan_max_concurrent_files | histogram | 每次 region 扫描限制评估或 compaction reader 计划并发扫描的文件数（查询包含 memtable 数据源），通过 `type` 标签区分 `query` 和 `compaction`。反映的是计划并发扫描数，而非当前同时打开的文件数。详见[扫描内存计量](/user-guide/deployments-administration/configuration.md#扫描内存计量)。 |
 | greptime_mito_cache_bytes | gauge | 缓存内容的大小。`type` 标签表示缓存类型。 |
 | greptime_mito_cache_hit | counter | 缓存命中总数。`type` 标签表示缓存类型。 |
 | greptime_mito_cache_miss | counter | 缓存未命中总数。`type` 标签表示缓存类型。 |
 | greptime_mito_cache_eviction | counter | 缓存淘汰总数。`type` 标签表示缓存类型。 |
+
+如果 `greptime_mito_scan_max_concurrent_files`（`type="query"`）显示大量扫描评估超过 100 个并发文件，可能说明表中存在过多小 SST 文件。可以查询 [`INFORMATION_SCHEMA.SSTS_MANIFEST`](/reference/sql/information-schema/ssts-manifest.md) 排查，并参考[查询报 `Too many files to read concurrently` 怎么处理](/faq-and-others/faq.md#查询报-too-many-files-to-read-concurrently-怎么处理)执行诊断和 compaction。
 
 ### 增大缓存大小
 
