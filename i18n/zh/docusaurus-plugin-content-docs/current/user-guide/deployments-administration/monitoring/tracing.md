@@ -13,6 +13,8 @@ GreptimeDB 支持分布式链路追踪。GreptimeDB 使用基于 gRPC 的 OTLP �
 
 GreptimeDB 提供了通过 HTTP API 在运行时动态启用或禁用链路追踪的功能，无需重启服务器。这对于排查生产环境问题或临时启用追踪进行调试非常有用。
 
+如果 Frontend 或 Standalone 配置了 `user_provider`，请在以下 curl 命令中加上 `--user USERNAME`，按提示输入密码。
+
 启用链路追踪：
 
 ```bash

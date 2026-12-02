@@ -40,6 +40,8 @@ Unversioned endpoints outside `/v1`, used for health checks, status, metrics, an
 Admin API endpoints are available **only** on the main HTTP server (default port `4000`). They are not exposed by the dedicated public API server even when `http.enable_api_server` is enabled.
 :::
 
+When `user_provider` is configured on Frontend or Standalone, send credentials with `/debug/*` requests. For example, add `--user USERNAME` to the profiling and tracing commands below.
+
 ### Health Check
 
 - **Path**: `/health`
@@ -181,7 +183,7 @@ CPU profiling:
 Example:
 
 ```bash
-curl -X POST -s 'http://127.0.0.1:4000/debug/prof/cpu?seconds=10&output=flamegraph' > greptime-cpu.svg
+curl --fail --silent --show-error -X POST 'http://127.0.0.1:4000/debug/prof/cpu?seconds=10&output=flamegraph' --output greptime-cpu.svg
 ```
 
 Memory profiling:
@@ -199,7 +201,7 @@ Memory profiling:
 Examples:
 
 ```bash
-curl -X POST -s 'http://127.0.0.1:4000/debug/prof/mem?output=flamegraph' > greptime-mem.svg
+curl --fail --silent --show-error -X POST 'http://127.0.0.1:4000/debug/prof/mem?output=flamegraph' --output greptime-mem.svg
 curl -X GET 'http://127.0.0.1:4000/debug/prof/mem/status'
 curl -X POST 'http://127.0.0.1:4000/debug/prof/mem/gdump' -d 'activate=true'
 ```

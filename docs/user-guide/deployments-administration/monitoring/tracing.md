@@ -13,6 +13,8 @@ In the [logging section](/user-guide/deployments-administration/configuration.md
 
 GreptimeDB provides the ability to enable or disable tracing dynamically at runtime using the HTTP API without requiring a server restart. This is useful for troubleshooting production issues or temporarily enabling tracing for debugging purposes.
 
+If the Frontend or Standalone uses `user_provider`, add `--user USERNAME` to these curl commands and enter your password when prompted.
+
 To enable tracing:
 
 ```bash

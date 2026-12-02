@@ -141,6 +141,8 @@ Adds a new column as a tag(primary key) with a default value:
 ALTER TABLE monitor ADD COLUMN app STRING DEFAULT 'shop' PRIMARY KEY;
 ```
 
+`ADD COLUMN` preserves the order of existing primary key columns and retains the new column’s `COMMENT`. New primary key columns are appended to the key in statement order, even when `FIRST` or `AFTER` changes their position in the table.
+
 ### Remove column
 
 Removes a column from the table:

@@ -339,7 +339,7 @@ The following table describes the options in detail:
 | prom_store |                              |         | Prometheus remote storage options. |
 |            | enable                       | Boolean | Whether to enable Prometheus Remote Write and read in HTTP API, true by default                                                                                                                                                                                                                                                                                                            |
 |            | with_metric_engine           | Boolean | Whether to use the metric engine on Prometheus Remote Write, true by default                                                                                                                                                                                                                                                                                                               |
-|            | prom_validation_mode         | String  | Whether to check if strings are valid UTF-8 strings in Prometheus remote write requests. Available options: `strict`(reject any request with invalid UTF-8 strings), `lossy`(replace invalid characters with [UTF-8 REPLACEMENT CHARACTER U+FFFD, which looks like �](https://www.unicode.org/versions/Unicode16.0.0/core-spec/chapter-23/#G24272)), `unchecked`(do not validate strings). `strict` by default. |
+|            | prom_validation_mode         | String  | Controls UTF-8 decoding of Prometheus Remote Write 1.0 label values. `strict` (default) rejects invalid UTF-8. `lossy` and `unchecked` replace it with U+FFFD. Label names are validated separately. Remote Write 2.0 ignores this option and rejects invalid UTF-8 in its symbol table. |
 | postgres   |                      |         | PostgresSQL server options                                                                                                                                                                                                                                                                                                                                                                 |
 |            | enable               | Boolean | Whether to enable PostgresSQL protocol, true by default                                                                                                                                                                                                                                                                                                                                    |
 |            | addr                 | String  | Server address, "127.0.0.1:4003" by default                                                                                                                                                                                                                                                                                                                                                |
@@ -410,6 +410,19 @@ experimental_spill_path = "/var/lib/greptimedb/spill"
 experimental_spill_max_temp_directory_size = "10GiB"
 experimental_spill_compression = "zstd"
 ```
+
+#### SQL access to remote storage
+
+Configure these options on Frontends and Datanodes, or on the standalone server. They apply to object storage accessed by `COPY`, database export/import, and external tables. Frontends check SQL statements and Datanodes enforce the policy when scanning external tables.
+
+```toml
+[query]
+remote_allowed_hosts = ["storage.example.com:9000"]
+allow_server_credentials = false
+```
+
+- `remote_allowed_hosts` defaults to an empty list, which allows any host. Use hostnames or wildcard subdomains such as `*.example.com` (excludes the parent domain). Add a port to restrict the match to that port. A nonempty list disables redirects and checks every request, including requests for credentials. Include the endpoints your client needs, such as `oauth2.googleapis.com` for GCS service accounts or `*.oss-<region>.aliyuncs.com` for OSS. Keep instance metadata and internal management services off the list because the policy allows all paths on a matching host.
+- `allow_server_credentials` defaults to `true`. Set it to `false` to require credentials in SQL connection options, or `allow_anonymous = 'true'` for anonymous OSS access. For deployments accepting untrusted SQL, set both options as in the example and list only the required hosts.
 
 ### Storage options
 

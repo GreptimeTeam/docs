@@ -47,7 +47,7 @@ Table views allocate enough width for formatted timestamps, and the Flow list ke
 * Complete datanode upgrades before running merge repartitions with v1.3.2 metasrv: older datanodes reject the new ownership precheck. Splits and one-to-one repartitions do not run this check. ([#10646](https://github.com/GreptimeTeam/greptimedb/pull/10646))
 * To restrict SQL access to remote object storage, configure `query.remote_allowed_hosts` and `query.allow_server_credentials` on frontend and datanode services, or standalone. By default, the host list is empty (unrestricted) and server credentials are allowed. ([#10627](https://github.com/GreptimeTeam/greptimedb/pull/10627))
 * A nonempty `query.remote_allowed_hosts` list disables HTTP redirects and checks credential requests too; include required credential-service hosts, such as `oauth2.googleapis.com`, but do not allow instance-metadata or internal management services. With `query.allow_server_credentials = false`, supply credentials in connection options or use OSS anonymous access. ([#10627](https://github.com/GreptimeTeam/greptimedb/pull/10627))
-* In earlier versions, `ALTER TABLE ADD COLUMN` dropped `COMMENT` and `COMPRESSION WITH (...)` options. Upgrading does not restore these options on columns added before the fix. ([#10556](https://github.com/GreptimeTeam/greptimedb/pull/10556))
+* In earlier versions, `ALTER TABLE ADD COLUMN` dropped column comments. Check previously added columns for missing comments after upgrading. ([#10556](https://github.com/GreptimeTeam/greptimedb/pull/10556))
 
 ### Breaking changes
 

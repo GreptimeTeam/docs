@@ -94,6 +94,21 @@ More complex changes can also be done step by step.
 Object storage stores region files, while GC reclaims old files only after references are released.
 This helps prevent accidental deletion of data still in use.
 
+A partition merge can fail the SST ownership check if an input file has a different partition expression from its region. An SST with no recorded expression fails this check if its region has a partition expression. Splits and one-to-one repartitions skip this check.
+
+The ownership check runs before the staging routes are published. If a later remap fails during staging, wait for the repartition to roll back. Before compacting, check [`information_schema.region_info`](/reference/sql/information-schema/region-info.md) for the affected region IDs and confirm that each leader is back in `Leader(Writable)`. In `EnteringStaging`, the region rejects manual compaction because it is not writable. In `Staging`, the request succeeds without rewriting any files.
+
+Regular compaction can skip a child partition’s only inherited SST. To rewrite even a single SST, replace `table_name` with the affected table and run strict-window compaction.
+
+```sql
+ADMIN COMPACT_TABLE('table_name', 'strict_window', 'window=3600');
+```
+
+This command sends a region compaction request to every region of the table, including regions outside the merge.
+`window=3600` sets the window width to one hour. The command covers all time windows in the table. Wait for compaction to finish before retrying the merge.
+
+In Enterprise deployments with experimental table compaction enabled, region compaction cannot rewrite SSTs in the shared level. The Datanode that leads region 0 schedules table compaction when a time window contains `min_sources` eligible SSTs (default `8`). It leaves smaller batches pending indefinitely if no more eligible files arrive. To process a single eligible SST, set `min_sources = 1` under `[enterprise_datanode.experimental_table_compaction]` on that Datanode and restart it to apply the setting. The threshold applies to all tables it schedules. The file must have been imported by region 0 and admitted by every participating region. Retry the merge after the compaction result has been published.
+
 ### Through GreptimeDB Operator
 
 If you deploy GreptimeDB with the GreptimeDB Operator, refer to [Common Helm Chart Configurations](/user-guide/deployments-administration/deploy-on-kubernetes/common-helm-chart-configurations.md) for GC and object storage setup.

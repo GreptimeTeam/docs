@@ -5,6 +5,12 @@ description: Describes the `COPY` statement used to export and import table or d
 
 # COPY
 
+The export permissions, remote credential checks, and numeric import behavior described below apply to v1.3.2 and later patches.
+
+Exporting to a server-side file requires both write permission and read permission (`copy.to`) on the source. PostgreSQL `COPY (query) TO STDOUT` streams results to the client and checks the permissions of the inner query. `COPY DATABASE` checks the source tables for export and the destination tables for import. Permission failures stop the operation even with `continue_on_error` enabled.
+
+Remote connections follow the [SQL remote storage policy](/user-guide/deployments-administration/configuration.md#sql-access-to-remote-storage). When supplying credentials explicitly, use both `ACCESS_KEY_ID` and `SECRET_ACCESS_KEY` for S3, including when using `SESSION_TOKEN`. For signed OSS requests, supply both `ACCESS_KEY_ID` and `ACCESS_KEY_SECRET`, or omit both to use server credentials when the policy permits it. An Azure `ACCOUNT_KEY` requires an `ACCOUNT_NAME` or an endpoint from which the account name can be derived.
+
 ## COPY TABLE
 ### COPY TO
 
@@ -76,6 +82,10 @@ When using compression, ensure the file extension matches the compression type: 
 `COPY TO` supports exporting data to cloud storage services. See [connect-to-s3](#connect-to-s3), [connect-to-gcs](#connect-to-gcs), or [connect-to-azure-blob-storage](#connect-to-azure-blob-storage) for more details.
 
 ### COPY FROM
+
+For source columns inferred as numeric, JSON imports and CSV imports with `SKIP_BAD_RECORDS=false` parse `DECIMAL` values at full precision, round to the target scale, and report overflow. Numeric JSON columns also support the full range of `BIGINT UNSIGNED`.
+
+With `SKIP_BAD_RECORDS=true`, CSV imports can truncate extra fractional digits and skip rows with parsing errors. Quoted JSON numbers can be inferred as strings. Casting an out-of-range string to a nullable `DECIMAL` can produce `NULL`.
 
 `COPY FROM` is used to import data from a file into a table.
 
@@ -248,7 +258,7 @@ gcs://my-bucket/data.parquet
 | Option  | Description  | Required |
 |---|---|---|
 | `SCOPE` | The scope for GCS access, e.g., `https://www.googleapis.com/auth/devstorage.read_write` | Optional |
-| `CREDENTIAL` | The service account credential content in JSON format. | Optional |
+| `CREDENTIAL` | Base64-encoded service account JSON key. The key must have `type` set to `service_account` and contain nonempty `private_key` and `client_email` fields. | Optional |
 | `ENDPOINT` | The endpoint of the GCS service. | Optional |
 
 ### Connect to Azure Blob Storage

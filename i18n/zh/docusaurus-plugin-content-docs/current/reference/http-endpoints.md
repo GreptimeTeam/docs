@@ -40,6 +40,8 @@ api_server_addr = "0.0.0.0:4006"
 管理 API 端点**仅**在主 HTTP Server（默认端口 `4000`）上可用。即使启用了 `http.enable_api_server`，专用公共 API Server 也不会暴露这些端点。
 :::
 
+访问配置了 `user_provider` 的 Frontend 或 Standalone 时，请为 `/debug/*` 请求提供凭据。例如，在下文的性能分析和跟踪命令中添加 `--user USERNAME`。
+
 ### 健康检查
 
 - **路径**: `/health`
@@ -181,7 +183,7 @@ CPU 性能分析：
 示例：
 
 ```bash
-curl -X POST -s 'http://127.0.0.1:4000/debug/prof/cpu?seconds=10&output=flamegraph' > greptime-cpu.svg
+curl --fail --silent --show-error -X POST 'http://127.0.0.1:4000/debug/prof/cpu?seconds=10&output=flamegraph' --output greptime-cpu.svg
 ```
 
 内存性能分析：
@@ -199,7 +201,7 @@ curl -X POST -s 'http://127.0.0.1:4000/debug/prof/cpu?seconds=10&output=flamegra
 示例：
 
 ```bash
-curl -X POST -s 'http://127.0.0.1:4000/debug/prof/mem?output=flamegraph' > greptime-mem.svg
+curl --fail --silent --show-error -X POST 'http://127.0.0.1:4000/debug/prof/mem?output=flamegraph' --output greptime-mem.svg
 curl -X GET 'http://127.0.0.1:4000/debug/prof/mem/status'
 curl -X POST 'http://127.0.0.1:4000/debug/prof/mem/gdump' -d 'activate=true'
 ```

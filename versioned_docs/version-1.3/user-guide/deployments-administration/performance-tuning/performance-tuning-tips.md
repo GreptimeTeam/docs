@@ -296,12 +296,14 @@ Profiling is platform-specific and may be unavailable on some platforms or build
 
 Profiling is node-local. Replace `127.0.0.1:4000` in the following examples with the HTTP address of the GreptimeDB node that has high CPU or memory usage.
 
+If the Frontend or Standalone uses `user_provider`, add `--user USERNAME` to these curl commands and enter your password when prompted.
+
 ### CPU profiling
 
 Collect a 10-second CPU flamegraph while CPU usage is high:
 
 ```bash
-curl -X POST -s 'http://127.0.0.1:4000/debug/prof/cpu?seconds=10&output=flamegraph' > greptime-cpu.svg
+curl --fail --silent --show-error -X POST 'http://127.0.0.1:4000/debug/prof/cpu?seconds=10&output=flamegraph' --output greptime-cpu.svg
 ```
 
 ### Memory profiling
@@ -315,14 +317,14 @@ MALLOC_CONF=prof:true ./greptime standalone start
 Collect a memory flamegraph whenever memory usage is high, especially if it is still increasing or has reached a new peak:
 
 ```bash
-curl -X POST -s 'http://127.0.0.1:4000/debug/prof/mem?output=flamegraph' > greptime-mem.svg
+curl --fail --silent --show-error -X POST 'http://127.0.0.1:4000/debug/prof/mem?output=flamegraph' --output greptime-mem.svg
 ```
 
 You can also collect two memory profiles at different times and compare them to identify increased allocations:
 
 ```bash
-curl -X POST -s 'http://127.0.0.1:4000/debug/prof/mem?output=proto' > greptime-mem-before.pprof
-curl -X POST -s 'http://127.0.0.1:4000/debug/prof/mem?output=proto' > greptime-mem-after.pprof
+curl --fail --silent --show-error -X POST 'http://127.0.0.1:4000/debug/prof/mem?output=proto' --output greptime-mem-before.pprof
+curl --fail --silent --show-error -X POST 'http://127.0.0.1:4000/debug/prof/mem?output=proto' --output greptime-mem-after.pprof
 ```
 
 See [Profiling Tools](/reference/http-endpoints.md#profiling-tools) for the endpoint reference.
