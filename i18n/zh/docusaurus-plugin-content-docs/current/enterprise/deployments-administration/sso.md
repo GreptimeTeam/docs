@@ -82,6 +82,7 @@ user_provider = "greptime_ee_user_provider:"
 [[plugins]]
 jwt_auth.issuer = "https://your-org.okta.com"
 jwt_auth.client_id = "your-oidc-app-client-id"
+jwt_auth.introspection_client_id_location = "query"
 ```
 
 - 顶层 `user_provider` 放在 `[http]`、`[[plugins]]` 等所有 TOML 表段之前。
@@ -108,6 +109,7 @@ GreptimeDB 在启动时执行 OIDC discovery。如果 discovery 无法访问或�
 | `jwt_auth.username_claim` | `"preferred_username"` | 用作数据库用户名的 UserInfo 顶层字段。若所选字段缺失或为空，不会回退到 `email` 或 `sub`。 |
 | `jwt_auth.scopes` | `["openid", "profile", "email"]` | 登录请求的 scopes，必须包含 `openid`。 |
 | `jwt_auth.display_name` | `"SSO"` | 登录按钮名称，例如 `"Okta"`。 |
+| `jwt_auth.introspection_client_id_location` | `"form"` | 内省请求携带公共客户端 `client_id` 的位置：请求体（`"form"`）或 URL 查询参数（`"query"`）。Okta Org Authorization Server 的公共客户端要求 `"query"`。参见 [Okta 内省要求](https://developer.okta.com/docs/api/openapi/okta-oauth/oauth/orgas/introspect)。 |
 | `jwt_auth.auto_provision` | `false` | 是否在首次 SSO 登录时创建缺失用户。 |
 | `jwt_auth.auto_provision_privileges` | `[]` | 新用户的初始权限；自动开户时必填，不能包含 `Admin`。 |
 | `jwt_auth.auto_provision_databases` | `[]` | 新用户可访问的数据库；自动开户时必填。 |

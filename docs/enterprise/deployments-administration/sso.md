@@ -93,6 +93,7 @@ user_provider = "greptime_ee_user_provider:"
 [[plugins]]
 jwt_auth.issuer = "https://your-org.okta.com"
 jwt_auth.client_id = "your-oidc-app-client-id"
+jwt_auth.introspection_client_id_location = "query"
 ```
 
 - Place the top-level `user_provider` before any TOML tables, such as `[http]`
@@ -124,6 +125,7 @@ Add optional settings to the same `[[plugins]]` entry:
 | `jwt_auth.username_claim` | `"preferred_username"` | Top-level UserInfo field used as the database username. There is no fallback to `email` or `sub` if the selected field is missing or empty. |
 | `jwt_auth.scopes` | `["openid", "profile", "email"]` | Requested login scopes; must include `openid`. |
 | `jwt_auth.display_name` | `"SSO"` | Name displayed on the login button, for example `"Okta"`. |
+| `jwt_auth.introspection_client_id_location` | `"form"` | Where the introspection request carries the public client's `client_id`: the request body (`"form"`) or the URL query string (`"query"`). Okta's org authorization server requires `"query"` for public clients. See [Okta introspection requirements](https://developer.okta.com/docs/api/openapi/okta-oauth/oauth/orgas/introspect). |
 | `jwt_auth.auto_provision` | `false` | Create missing users on first SSO login. |
 | `jwt_auth.auto_provision_privileges` | `[]` | Initial privileges for new users; required when provisioning is enabled and must not include `Admin`. |
 | `jwt_auth.auto_provision_databases` | `[]` | Databases new users can access; required when provisioning is enabled. |
