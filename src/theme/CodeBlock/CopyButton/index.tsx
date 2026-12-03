@@ -12,6 +12,14 @@ export default function CopyButton({code, className}: Props): JSX.Element {
   const [isCopied, setIsCopied] = useState(false);
   const copyTimeout = useRef<number | undefined>(undefined);
 
+  const markCopied = () => {
+    setIsCopied(true);
+    copyTimeout.current = window.setTimeout(() => {
+      setIsCopied(false);
+    }, 1000);
+    window.gtag?.('event', 'code_copy', {page_path: window.location.pathname});
+  };
+
   const handleCopyCode = useCallback(async () => {
     try {
       // Prefer modern clipboard API: preserves whitespace reliably
@@ -19,21 +27,19 @@ export default function CopyButton({code, className}: Props): JSX.Element {
         await navigator.clipboard.writeText(code);
       } else {
         // Fallback for older browsers
-        copy(code);
+        if (!copy(code)) {
+          return;
+        }
       }
 
-      setIsCopied(true);
-      copyTimeout.current = window.setTimeout(() => {
-        setIsCopied(false);
-      }, 1000);
+      markCopied();
     } catch (error) {
       // As a last resort, try the fallback again if primary path failed
       try {
-        copy(code);
-        setIsCopied(true);
-        copyTimeout.current = window.setTimeout(() => {
-          setIsCopied(false);
-        }, 1000);
+        if (!copy(code)) {
+          return;
+        }
+        markCopied();
       } catch (fallbackError) {
         // eslint-disable-next-line no-console
         console.error('Failed to copy code block content', fallbackError);

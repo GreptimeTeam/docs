@@ -37,6 +37,11 @@ export default function AgentOnboarding({ label, url, prompt }: Props): JSX.Elem
       setCopied(true);
       setTimeout(() => setCopied(false), 1500);
       trackEvent('agent_onboarding_copy');
+      // Same event shape as the greptime.com site, for cross-site prompt copy reports.
+      window.gtag?.('event', 'prompt_copy', {
+        page_path: window.location.pathname,
+        copy_source: 'docs_agent_onboarding',
+      });
     }
   };
 

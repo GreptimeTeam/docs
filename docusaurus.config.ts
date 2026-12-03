@@ -281,7 +281,8 @@ const config: Config = {
           ],
         },
         gtag: {
-          trackingID: 'G-BYNN8J57JZ',
+          // The second ID is the greptime.com main-site property.
+          trackingID: ['G-BYNN8J57JZ', 'G-NZ5YFGCPMY'],
           anonymizeIP: false,
         },
         sitemap: {
