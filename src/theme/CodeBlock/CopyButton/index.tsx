@@ -27,14 +27,18 @@ export default function CopyButton({code, className}: Props): JSX.Element {
         await navigator.clipboard.writeText(code);
       } else {
         // Fallback for older browsers
-        copy(code);
+        if (!copy(code)) {
+          return;
+        }
       }
 
       markCopied();
     } catch (error) {
       // As a last resort, try the fallback again if primary path failed
       try {
-        copy(code);
+        if (!copy(code)) {
+          return;
+        }
         markCopied();
       } catch (fallbackError) {
         // eslint-disable-next-line no-console
