@@ -13,9 +13,9 @@ GreptimeDB v1.3.2 fixes DELETE and query correctness issues, numeric precision l
 
 #### Security
 
-* `query.remote_allowed_hosts` restricts the hosts that SQL object-storage operations can reach, and `query.allow_server_credentials` controls whether those operations can use the server's credentials. The host list is empty (unrestricted) and server credentials are allowed by default; explicit connection credentials now undergo stricter validation. ([#10627](https://github.com/GreptimeTeam/greptimedb/pull/10627))
+* `query.remote_allowed_hosts` restricts the hosts that SQL object-storage operations can reach, and `query.allow_server_credentials` controls whether those operations can use the server's credentials. The host list is empty (unrestricted) and server credentials are allowed by default; explicit connection credentials now undergo stricter validation. ([#10627](https://github.com/GreptimeTeam/greptimedb/pull/10627), [GHSA-qrqc-44gj-v7qr](https://github.com/GreptimeTeam/greptimedb/security/advisories/GHSA-qrqc-44gj-v7qr))
 * With `user_provider` configured, frontend and standalone `/debug/*` endpoints require authentication. COPY exports require read permission in addition to write permission, and database COPY checks the tables it actually reads or writes. ([#10592](https://github.com/GreptimeTeam/greptimedb/pull/10592), [#10375](https://github.com/GreptimeTeam/greptimedb/pull/10375))
-* Prometheus remote write no longer constructs unchecked UTF-8 strings in `unchecked` mode, preventing unreadable WAL records. Vector accessors now check bounds before reading array values. ([#10593](https://github.com/GreptimeTeam/greptimedb/pull/10593), [#10594](https://github.com/GreptimeTeam/greptimedb/pull/10594))
+* Prometheus remote write no longer constructs unchecked UTF-8 strings in `unchecked` mode, preventing unreadable WAL records. Vector accessors now check bounds before reading array values. ([#10593](https://github.com/GreptimeTeam/greptimedb/pull/10593), [#10594](https://github.com/GreptimeTeam/greptimedb/pull/10594), [GHSA-2mvg-fq4p-v48x](https://github.com/GreptimeTeam/greptimedb/security/advisories/GHSA-2mvg-fq4p-v48x))
 
 #### Query and DELETE correctness
 
