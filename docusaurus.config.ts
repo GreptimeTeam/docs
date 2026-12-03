@@ -281,7 +281,8 @@ const config: Config = {
           ],
         },
         gtag: {
-          trackingID: 'G-BYNN8J57JZ',
+          // The second ID is the greptime.com main-site property; only the English docs report to it.
+          trackingID: locale === 'en' ? ['G-BYNN8J57JZ', 'G-NZ5YFGCPMY'] : 'G-BYNN8J57JZ',
           anonymizeIP: false,
         },
         sitemap: {
