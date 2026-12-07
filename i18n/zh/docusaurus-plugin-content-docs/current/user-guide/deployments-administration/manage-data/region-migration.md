@@ -79,4 +79,6 @@ ADMIN procedure_state('538b7476-9f79-4e50-aa9c-b1de90710839')
  {"status":"Done"}
 ```
 
+使用[企业版集群的对象存储 WAL](/enterprise/deployments-administration/object-store-wal.md)时，数据 Region 在迁移完成之后才在后台回放 WAL。`replay_timeout` 不包含这段回放时间，回放完成之前，读取会被拒绝。
+
 当然，最终可以通过从 `information_schema` 中查询 `region_peers` 和 `partitions` 来确认 Region 分布是否符合预期。

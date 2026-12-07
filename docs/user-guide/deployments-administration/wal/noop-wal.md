@@ -10,6 +10,8 @@ Noop WAL is a special WAL provider for emergency situations when the configured 
 
 Noop WAL is **only available in cluster mode**, not in standalone mode.
 
+Do not use it in a cluster that uses the [object store WAL](/enterprise/deployments-administration/object-store-wal.md). Regions then open without replaying the WAL, and acknowledged writes that were not flushed can be lost.
+
 ## Use Cases
 
 - **Temporary WAL Unavailability**: When the WAL provider (e.g., Kafka) is temporarily unavailable, switch the Datanode to Noop WAL to keep the cluster running.

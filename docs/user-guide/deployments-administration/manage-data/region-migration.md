@@ -80,4 +80,6 @@ If it's done, outputs the state in JSON:
  {"status":"Done"}
 ```
 
+With the [object store WAL for Enterprise clusters](/enterprise/deployments-administration/object-store-wal.md), data regions replay the WAL in the background after the migration is done. `replay_timeout` does not cover this replay, and reads are rejected until it finishes.
+
 Of course, you can confirm the region distribution by querying from `region_peers` and `partitions` in `information_schema`.

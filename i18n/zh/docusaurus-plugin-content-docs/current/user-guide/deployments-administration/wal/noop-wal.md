@@ -10,6 +10,8 @@ Noop WAL 是一种特殊的 WAL 提供者，用于 WAL 暂时不可用时的紧�
 
 Noop WAL **仅在集群模式下可用**，单机模式不支持。
 
+不要在使用[对象存储 WAL](/enterprise/deployments-administration/object-store-wal.md)的集群中使用 Noop WAL。否则 Region 打开时不会回放 WAL，已确认但尚未 flush 的写入可能丢失。
+
 ## 使用场景
 
 - **WAL 暂时不可用**：当 WAL 提供者（如 Kafka）暂时不可用时，可以将 Datanode 切换到 Noop WAL 保持集群运行。

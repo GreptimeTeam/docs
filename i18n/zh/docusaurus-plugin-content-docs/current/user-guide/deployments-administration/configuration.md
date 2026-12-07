@@ -573,7 +573,7 @@ enable_refill_cache_on_read = true
 
 ### WAL 选项
 
-GreptimeDB 支持四种 WAL 存储方式：本地 WAL、Remote WAL、对象存储 WAL（实验性，仅支持单机模式）和 Noop WAL。关于它们的对比，请参见 [WAL 概述](/user-guide/deployments-administration/wal/overview.md)。具体配置可参考 [本地 WAL](/user-guide/deployments-administration/wal/local-wal.md)、[Remote WAL](/user-guide/deployments-administration/wal/remote-wal/configuration.md)、[对象存储 WAL](/user-guide/deployments-administration/wal/object-store-wal.md) 和 [Noop WAL](/user-guide/deployments-administration/wal/noop-wal.md) 文档。
+GreptimeDB 支持四种 WAL 存储方式：本地 WAL、Remote WAL、对象存储 WAL（单机模式为实验性功能，[集群模式](/enterprise/deployments-administration/object-store-wal.md)为企业版预览功能）和 Noop WAL。关于它们的对比，请参见 [WAL 概述](/user-guide/deployments-administration/wal/overview.md)。具体配置可参考 [本地 WAL](/user-guide/deployments-administration/wal/local-wal.md)、[Remote WAL](/user-guide/deployments-administration/wal/remote-wal/configuration.md)、[对象存储 WAL](/user-guide/deployments-administration/wal/object-store-wal.md) 和 [Noop WAL](/user-guide/deployments-administration/wal/noop-wal.md) 文档。
 
 
 ### Logging 选项
@@ -917,7 +917,7 @@ meta_election_lock_id = 1
 selector = "round_robin"
 # 是否启用 region failover。
 # 该功能仅适用于运行在集群模式下的 GreptimeDB，并且需要满足以下条件：
-# - 使用 Remote WAL，或使用 Local WAL 且将 `allow_region_failover_on_local_wal` 设置为 `true`
+# - 使用 Remote WAL 或对象存储 WAL（企业版，预览），或使用 Local WAL 且将 `allow_region_failover_on_local_wal` 设置为 `true`
 # - 使用共享存储（例如 S3）
 enable_region_failover = false
 ## 设置启动 region 故障检测的延迟时间。
@@ -1083,7 +1083,7 @@ timeout = "5s"
 | `server_addr`                                 | String  | 未设置 | 已废弃，请改用 `grpc.server_addr`。设置后会覆盖 `grpc.server_addr`。 |
 | `store_addrs`                                 | Array   | `["127.0.0.1:2379"]`     | 元数据服务地址，默认值为 `["127.0.0.1:2379"]`。支持配置多个服务地址，格式为 `["ip1:port1","ip2:port2",...]`。默认使用 Etcd 作为元数据后端。<br/>根据你的存储服务器类型配置地址，例如：<br/>- 使用 `127.0.0.1:2379` 连接到 etcd<br/>- 使用 `"password=password dbname=postgres user=postgres host=localhost port=5432"` 连接到 postgres<br/>- 使用 `"mysql://user:password@ip:port/dbname"` 连接到 mysql |
 | `selector`                                    | String  | `round_robin`                | Datanode 选择器类型。<br/>- `round_robin`（默认值）<br/>- `lease_based`<br/>- `load_based`<br/>详见 [选择器](/contributor-guide/metasrv/selector.md)。                                      |
-| `enable_region_failover`                      | Bool    | `false`                      | 是否启用 region failover。<br/>该功能仅适用于运行在集群模式下的 GreptimeDB，并且需要满足以下条件：<br/>- 使用 Remote WAL，或使用 Local WAL 且将 `allow_region_failover_on_local_wal` 设置为 `true`<br/>- 使用共享存储（例如 S3）。   |
+| `enable_region_failover`                      | Bool    | `false`                      | 是否启用 region failover。<br/>该功能仅适用于运行在集群模式下的 GreptimeDB，并且需要满足以下条件：<br/>- 使用 Remote WAL 或对象存储 WAL（企业版，预览），或使用 Local WAL 且将 `allow_region_failover_on_local_wal` 设置为 `true`<br/>- 使用共享存储（例如 S3）。   |
 | `region_failure_detector_initialization_delay` | String  | `10m`                        | 设置启动 region 故障检测的延迟时间。该延迟有助于避免在所有 Datanode 尚未完全启动时，Metasrv 过早启动 region 故障检测，从而导致不必要的 region failover。尤其适用于未通过 GreptimeDB Operator 部署的集群，此时可能未正确启用集群维护模式，提前检测可能会引发误判。 |
 | `allow_region_failover_on_local_wal`          | Bool    | `false` | 是否允许在本地 WAL 上进行 region failover。<br/>**此选项不建议设置为 true，因为这可能会在故障转移期间导致数据丢失。** |
 | `node_max_idle_time`                          | String  | `24hours`            | 从 metasrv 内存中删除节点信息前允许的最大空闲时间。超过该时间未发送心跳的节点将被视为不活跃并被删除。                 |

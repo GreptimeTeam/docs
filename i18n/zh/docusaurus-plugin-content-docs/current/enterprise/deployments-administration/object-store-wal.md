@@ -58,13 +58,14 @@ root = "<root>"
 :::warning 注意
 
 - **所有节点的 `prefix` 相同**：Metasrv 和所有 Datanode 必须使用相同的 `prefix`。不要为每个节点设置不同的 `prefix`，GreptimeDB 会自动加上节点 ID。
-- **所有 Datanode 的对象存储位置相同**：在每个 Datanode 上，`storage_provider` 选中的存储必须使用相同的 bucket 和 root。
+- **之后不要修改 `prefix`**：每张表一直使用创建时的 `prefix`。如果建表之后再修改，即使所有节点一起改，这些表的 Region 也无法打开，并报错 `Object store WAL prefix mismatch`。
+- **所有 Datanode 的对象存储位置相同**：在每个 Datanode 上，`storage_provider` 选中的存储必须使用相同的 bucket 和 root。表数据的存储也必须如此，即使 WAL 使用另一个存储。
 
 配置不一致时，Region 无法打开，或者迁移、故障切换、WAL 尾部回放持续失败。
 
 :::
 
-Metasrv 只读取 `prefix`，不访问 WAL 文件，因此也可以直接使用与 Datanode 相同的 `[wal]` 配置。默认值为 `prefix = "wal"`、`storage_provider = ""` 和 `ack_mode = "durable"`。Datanode 的其他选项参见[选项](/user-guide/deployments-administration/wal/object-store-wal.md#选项)。
+Metasrv 根据 `provider` 选择 WAL，并为新表记录 `prefix`。它忽略这种 WAL 的其他选项，也不访问 WAL 文件，因此也可以直接使用与 Datanode 相同的 `[wal]` 配置。默认值为 `prefix = "wal"`、`storage_provider = ""` 和 `ack_mode = "durable"`。Datanode 的其他选项参见[选项](/user-guide/deployments-administration/wal/object-store-wal.md#选项)。
 
 使用这种 WAL 时，Region Failover 不需要设置 `allow_region_failover_on_local_wal`。
 
@@ -82,17 +83,17 @@ Metasrv 只读取 `prefix`，不访问 WAL 文件，因此也可以直接使用�
 ### 集群和 Datanode
 
 - **只用于新集群**：请在创建集群时就选定这种 WAL。
-- **每个节点 ID 只能有一个进程**：旧进程退出之后，才能用相同的节点 ID 启动新进程。Kubernetes StatefulSet 可以保证这一点，但强制删除 Pod 时除外；Deployment 的滚动更新不能保证。如果节点失联，请先确认它已经断电或被隔离。新旧进程同时运行，可能丢失已确认的写入、使新进程的 WAL 停止工作，或导致 Datanode 无法启动。如果 `greptime_logstore_object_store_wal_poisoned_total` 增长，请先确认旧进程已经退出，再重启 Datanode。
+- **每个节点 ID 只能有一个进程**：旧进程退出之后，才能用相同的节点 ID 启动新进程。Kubernetes StatefulSet 可以保证这一点，但强制删除 Pod 时除外；Deployment 的滚动更新不能保证。如果节点失联，请先确认进程已经退出，或者机器已经断电。仅仅网络隔离是不够的，因为旧进程可能仍在运行，并且仍能访问对象存储。新旧进程同时运行，可能丢失已确认的写入、使新进程的 WAL 停止工作，或导致 Datanode 无法启动。如果 `greptime_logstore_object_store_wal_poisoned_total` 增长，请先确认旧进程已经退出，再重启 Datanode。
 - **优雅停机**：请留出足够的时间，让 Datanode 把内存中的 WAL 数据写入对象存储。对象存储没有响应时，停机可能需要约 2 分钟，因此在 Kubernetes 上请把 `terminationGracePeriodSeconds` 设置得比这更长。进程提前被终止时，按崩溃处理。
 - **不要挂起 Datanode**：不要让 Datanode 休眠或冻结，也不要从内存快照克隆 Datanode。租约依赖本机的单调时钟，恢复运行的 Datanode 可能在租约过期后仍然确认写入。
-- **删除节点的 WAL**：只有在节点已永久下线、它的所有 Region 都已移走，并且没有 Region 还需要回放它的 WAL 尾部时，才能删除该 Datanode 的目录。
+- **保留已下线 Datanode 的 WAL**：不要删除 Datanode 的目录，即使该节点已经下线。其他 Region 可能还需要回放其中的 WAL 尾部，而 GreptimeDB 不提供查看方法。迁移已完成、节点上没有 Region，或者失败计数不再增长，都不能证明可以删除。**过早删除目录，会永久丢失已确认但尚未 flush 的写入。**
 
 ### Metasrv 和元数据
 
 - **时钟**：Metasrv 的系统时钟不能向前跳变，否则故障切换可能在旧租约过期之前开始。Metasrv 和 Datanode 的系统时钟相差不能超过 5 分钟。如果 Datanode 启动时的时钟超前更多，Metasrv 会拒绝该节点。
 - **只有一个活跃的 Metasrv**：同一时刻只能有一个 Metasrv 发放租约，所有 Metasrv 实例必须使用相同的 `heartbeat_interval`。
 - **元数据存储**：元数据存储的读写必须是线性一致的。
-- **恢复元数据快照**：执行 `greptime cli meta snapshot restore` 之前，请停止所有 Datanode。如果快照中有任何 Region 的 Leader 与当前不同，请先停止写入并 flush 相关的表，再停止 Datanode。Datanode 运行期间，不要修改 Metasrv 记录的 Datanode epoch。
+- **恢复元数据快照**：执行 `greptime cli meta snapshot restore` 之前，请先停止写入，flush 所有表（包括 Metric Engine 的物理表），再停止所有 Datanode。如果无法 flush，凡是快照中的 Leader 与当前不同的 Region，都可能丢失尚未 flush 的写入。请恢复到空的元数据存储，不要使用 `--force`，并检查命令输出：元数据存储非空时，该命令不会恢复任何内容，但仍然返回成功。恢复之后的检查参见[导入操作](/user-guide/deployments-administration/disaster-recovery/back-up-&-restore-meta-data.md#导入操作)。Datanode 运行期间，不要修改 Metasrv 记录的 Datanode epoch。
 - **不要手动修改路由**：只通过 [Region Migration](/user-guide/deployments-administration/manage-data/region-migration.md) 移动 Region，参见下一节。
 
 ## 不要手动修改路由
@@ -119,19 +120,42 @@ table <table> uses the object-store WAL; use region migration instead
 ### WAL 提供者和版本
 
 - **不能切换**：已有的集群或表不能在这种 WAL 与 `raft_engine`、`kafka` 之间切换，即使事先 flush 过也一样。
-- **不能降级**：不支持集群模式对象存储 WAL 的版本，使用该配置会拒绝启动；换成其他 WAL 提供者，也无法打开这些表。
+- **不能使用 Noop WAL**：不要把 Datanode 切换到 [Noop WAL](/user-guide/deployments-administration/wal/noop-wal.md)，即使对象存储不可用也不行。GreptimeDB 不会拒绝这种配置，但 Region 打开时不会回放 WAL，**已确认但尚未 flush 的写入可能丢失**。请恢复对象存储的访问。
+- **不能降级**：不支持集群模式对象存储 WAL 的版本，使用该配置会拒绝启动；换成 `raft_engine` 或 `kafka`，也无法打开这些表。
 
 ### 持久性
 
-- **`enqueued` 模式可能丢失写入**：Datanode 崩溃或与 Metasrv 失联时，已确认但尚未写入对象存储的数据会丢失。迁移时，如果原 Datanode 没有完成交接、Region 只能被接管，而原 Datanode 的上传又被卡住，也可能丢失这部分数据。如果不能丢失已确认的写入，请使用默认的 `durable` 模式。
-- **`skip_wal` 的行**：使用 `skip_wal` 写入的行在 flush 之后才会持久化。有计划的迁移会先 flush 这些行，无法 flush 时会回滚。Datanode 崩溃、与 Metasrv 失联或重新加载 Region 时，这些行可能丢失。
+- **`enqueued` 模式可能丢失写入**：如果 Datanode 崩溃、在无法上传时停机，或者 Region 在上传之前被另一个 Datanode 接管，已确认但尚未写入对象存储的数据会丢失。与 Metasrv 失联的 Datanode 在租约过期后停止上传，续约后继续上传，因此短暂失联本身不会丢失这些数据。如果不能丢失已确认的写入，请使用默认的 `durable` 模式。
+- **`skip_wal` 的行**：使用 `skip_wal` 写入的行在 flush 之后才会持久化。有计划的迁移会先 flush 这些行，无法 flush 时会回滚。Datanode 崩溃或重新加载 Region 时，或者 Region 在故障后被另一个 Datanode 接管时，这些行可能丢失。
 
 ### 回放 WAL 尾部期间
 
-- **拒绝读取**：查询失败，返回可重试的错误 `Region <region_id> still has WAL tails to recover`。有计划的迁移之后，这段时间通常很短；故障切换之后，可能持续几秒到几分钟。只要查询涉及的任意一个 Region 受影响，整个查询就会失败，[读副本](/enterprise/read-replicas/overview.md)上的查询也是如此。如果受影响的是 Metric Engine 的物理 Region，该物理表上所有指标的查询都会失败。客户端应当重试。
+- **拒绝读取**：查询失败，返回可重试的错误 `Region <region_id> still has WAL tails to recover`。有计划的迁移之后，这段时间通常很短；故障切换之后，可能持续几秒到几分钟。只要查询涉及的任意一个 Region 受影响，整个查询就会失败，[读副本](/enterprise/read-replicas/overview.md)上的查询也是如此。如果受影响的是 Metric Engine 的物理 Region，该物理表上所有指标的查询都会失败。客户端应当重试。迁移状态为 `Done` 时，Region 已接受写入，但可能仍然拒绝读取。要确认能否读取，请执行一个会读取该 Region 的查询；`information_schema` 不显示回放状态。
 - **拒绝部分操作**：`TRUNCATE`、`ADMIN discard_unflushed`、大多数 `ALTER TABLE` 操作、[soft-drop](/enterprise/soft-drop.md) 和 repartition 会失败，并返回可重试的错误。修改表选项，以及添加可为空且没有默认值的列，仍然可以执行。
 - **暂停 Compaction 和 GC**：该 Region 不执行 Compaction，SST 文件数量会增加；GC 也不清理它的孤儿文件。
-- **回放持续失败**：读取会一直被拒绝，原 Datanode 的 WAL 也无法完全回收。此时 `greptime_mito_tail_replay_failure_total` 增长，Datanode 日志中出现 `Failed to replay the pending WAL tails of region`。GreptimeDB 会持续重试，请先排除故障原因，例如缺少权限。万不得已时，可以执行 `ADMIN discard_pending_tails(<table_name_or_region_id>, <node_id>)`，放弃由 Datanode `<node_id>` 写入的 WAL 尾部。**其中尚未 flush 的写入会永久丢失。**
+- **回放持续失败**：读取会一直被拒绝，原 Datanode 的 WAL 也无法完全回收。此时 `greptime_mito_tail_replay_failure_total` 增长，Datanode 日志中出现 `Failed to replay the pending WAL tails of region`。GreptimeDB 会持续重试，请排除故障原因，例如缺少权限。如果 WAL 已无法恢复，参见下一节。
+
+### 丢弃无法回放的 WAL 尾部
+
+:::danger 危险操作
+
+`ADMIN discard_pending_tails` 会永久删除只存在于这些 WAL 尾部中的已确认写入。只有在原 Datanode 的 WAL 丢失或损坏，并且无法恢复时，才能使用。
+
+:::
+
+1. 在该 Region 当前 Leader 所在 Datanode 的日志中，找到 `Failed to replay the pending WAL tails of region`。日志中的 Region 形如 `4398046511104(1024, 0)`，括号前的数字就是 Region ID。
+2. 在该错误的原因中，找到写入这段 WAL 尾部的节点，例如 `Failed to read the WAL of node 1 for region 4398046511104(1024, 0)`。不要使用 `region_peers` 中的节点 ID，它显示的是 Region 现在所在的节点。如果错误原因中没有节点，请不要猜测，也不要丢弃任何内容，请联系 Greptime 技术支持。
+3. 丢弃该节点为这个 Region 写入的 WAL 尾部：
+
+   ```sql
+   ADMIN discard_pending_tails(4398046511104, 1);
+   ```
+
+该语句返回丢弃的 WAL 尾部数量，没有匹配时返回 0。一个 Region 可能有来自多个节点的 WAL 尾部；如果回放仍然失败，请再次查看日志。
+
+如果传入表名，例如 `ADMIN discard_pending_tails('my_table', 1)`，该语句会丢弃节点 1 在这张表的**所有** Region 中写入的 WAL 尾部，包括仍然可以回放的部分。如果返回错误，部分 Region 可能已经完成丢弃。该语句不接受 Metric Engine 的逻辑表；对物理表或物理 Region 执行时，会影响共享它的所有逻辑表。
+
+不要与 [`ADMIN discard_unflushed`](/reference/sql/admin.md#丢弃未刷盘数据) 混淆。后者用于 flush 反复失败并阻塞写入的 Region，会永久删除其中所有尚未 flush 的数据。它不能解决回放失败，而且在回放完成之前会被拒绝。
 
 ### 可用性
 

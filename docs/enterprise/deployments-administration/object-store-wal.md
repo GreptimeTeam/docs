@@ -58,13 +58,14 @@ root = "<root>"
 :::warning
 
 - **The same `prefix` everywhere**: Metasrv and all Datanodes must use the same `prefix`. Do not set a different `prefix` for each node; GreptimeDB adds the node ID itself.
-- **The same object store location on all Datanodes**: the storage that `storage_provider` selects must have the same bucket and root on every Datanode.
+- **Do not change `prefix` later**: each table keeps the `prefix` it was created with. If you change it after creating tables, even on all nodes together, their regions fail to open with `Object store WAL prefix mismatch`.
+- **The same object store locations on all Datanodes**: the storage that `storage_provider` selects must have the same bucket and root on every Datanode. So must the storage of the table data, even if the WAL uses a different one.
 
 With a mismatch, regions fail to open, or migrations, failovers and tail replays keep failing.
 
 :::
 
-Metasrv reads only `prefix` and does not access the WAL files, so it can also use the same `[wal]` section as the Datanodes. The defaults are `prefix = "wal"`, `storage_provider = ""` and `ack_mode = "durable"`. For the other Datanode options, see [Options](/user-guide/deployments-administration/wal/object-store-wal.md#options).
+Metasrv uses `provider` to select the WAL and records `prefix` for new tables. It ignores the other options of this WAL and does not access the WAL files, so it can also use the same `[wal]` section as the Datanodes. The defaults are `prefix = "wal"`, `storage_provider = ""` and `ack_mode = "durable"`. For the other Datanode options, see [Options](/user-guide/deployments-administration/wal/object-store-wal.md#options).
 
 Region Failover does not need `allow_region_failover_on_local_wal` with this WAL.
 
@@ -82,17 +83,17 @@ Not meeting these requirements can lose acknowledged writes or make regions unav
 ### Cluster and Datanodes
 
 - **New clusters only**: choose this WAL when you create the cluster.
-- **One process per node ID**: start a new process with the same node ID only after the old process has exited. A Kubernetes StatefulSet ensures this unless you force-delete a Pod. A rolling update of a Deployment does not. If a node is unreachable, make sure it is powered off or isolated first. Overlapping processes can lose acknowledged writes, stop the WAL of the new process, or prevent the Datanode from starting. If `greptime_logstore_object_store_wal_poisoned_total` increases, confirm that the old process has exited before you restart the Datanode.
+- **One process per node ID**: start a new process with the same node ID only after the old process has exited. A Kubernetes StatefulSet ensures this unless you force-delete a Pod. A rolling update of a Deployment does not. If a node is unreachable, first confirm that the process has exited or that the machine is powered off. A network partition is not enough, because the old process may still be running and able to reach the object store. Overlapping processes can lose acknowledged writes, stop the WAL of the new process, or prevent the Datanode from starting. If `greptime_logstore_object_store_wal_poisoned_total` increases, confirm that the old process has exited before you restart the Datanode.
 - **Graceful shutdown**: give Datanodes enough time to store the WAL data still in memory. If the object store is not responding, a shutdown can take about 2 minutes, so on Kubernetes set `terminationGracePeriodSeconds` above that. A process killed earlier is treated as crashed.
 - **No suspended Datanodes**: do not suspend or freeze a Datanode, or clone it from a memory snapshot. Leases rely on the monotonic clock of the machine, and a resumed Datanode could acknowledge writes after its lease expired.
-- **Removing a node's WAL**: delete the directory of a Datanode only after the node is permanently gone, all its regions have been moved, and no region still has to replay a tail from it.
+- **Keep the WAL of removed Datanodes**: do not delete the directory of a Datanode, even after you have removed the node. Other regions may still have to replay a tail from it, and GreptimeDB does not show whether any do. Completed migrations, a node without regions, or a failure counter that does not increase are no proof. **Deleting the directory too early permanently loses acknowledged writes that were not flushed.**
 
 ### Metasrv and metadata
 
 - **Clocks**: the Metasrv wall clock must not jump forward, or a failover can start before the old lease expires. Keep the wall clocks of Metasrv and Datanodes within 5 minutes of each other. Metasrv refuses a Datanode whose clock was further ahead when it started.
 - **One active Metasrv**: only one Metasrv may issue leases at a time, and all Metasrv instances must use the same `heartbeat_interval`.
 - **Metadata store**: reads and writes of the metadata store must be linearizable.
-- **Restoring a metadata snapshot**: stop all Datanodes before you run `greptime cli meta snapshot restore`. If any region leader in the snapshot differs from the current one, stop writes and flush the tables before you stop the Datanodes. Do not edit the Datanode epochs that Metasrv records while the Datanodes are running.
+- **Restoring a metadata snapshot**: stop writes, flush all tables, including the physical tables of the metric engine, and then stop all Datanodes before you run `greptime cli meta snapshot restore`. If you cannot flush, unflushed writes can be lost in every region whose leader in the snapshot differs from the current one. Restore into an empty metadata store without `--force`, and check the command output: with a non-empty store, the command restores nothing but still exits successfully. See [Import Operations](/user-guide/deployments-administration/disaster-recovery/back-up-&-restore-meta-data.md#import-operations) for the checks after the restore. Do not edit the Datanode epochs that Metasrv records while the Datanodes are running.
 - **No manual route changes**: move regions only with [Region Migration](/user-guide/deployments-administration/manage-data/region-migration.md). See the next section.
 
 ## Do not change routes manually
@@ -119,19 +120,42 @@ The [`greptime cli meta`](/reference/command-lines/utilities/metadata-interactio
 ### WAL provider and versions
 
 - **No switching**: an existing cluster or table cannot switch between this WAL and `raft_engine` or `kafka`, even after a flush.
-- **No downgrade**: versions that do not support this WAL in cluster mode refuse to start with it, and the tables cannot be opened with another WAL provider.
+- **No Noop WAL**: do not switch Datanodes to [Noop WAL](/user-guide/deployments-administration/wal/noop-wal.md), even while the object store is unavailable. GreptimeDB does not reject this, but the regions then open without replaying the WAL, and **acknowledged writes that were not flushed can be lost**. Restore access to the object store instead.
+- **No downgrade**: versions that do not support this WAL in cluster mode refuse to start with it, and the tables cannot be opened with `raft_engine` or `kafka`.
 
 ### Durability
 
-- **`enqueued` mode can lose writes**: if a Datanode crashes or loses its connection to Metasrv, acknowledged writes that are not in the object store yet are lost. The same can happen when a migration has to take a region over because the previous Datanode did not hand it over, and that Datanode's uploads are stalled. Use the default `durable` mode if you cannot lose acknowledged writes.
-- **`skip_wal` rows**: rows written with `skip_wal` are durable only after a flush. A planned migration flushes them first, and rolls back if it cannot. They can be lost when a Datanode crashes, loses its connection to Metasrv, or reloads a region.
+- **`enqueued` mode can lose writes**: acknowledged writes that are not in the object store yet are lost if the Datanode crashes, if it stops while it cannot upload them, or if another Datanode takes the region over before they are uploaded. A Datanode that loses its connection to Metasrv stops uploading when its lease expires and continues when the lease is renewed, so a short interruption alone does not lose them. Use the default `durable` mode if you cannot lose acknowledged writes.
+- **`skip_wal` rows**: rows written with `skip_wal` are durable only after a flush. A planned migration flushes them first, and rolls back if it cannot. They can be lost when a Datanode crashes or reloads a region, or when another Datanode takes the region over after a failure.
 
 ### While a WAL tail is being replayed
 
-- **Reads are rejected**: queries fail with the retryable error `Region <region_id> still has WAL tails to recover`. This is usually short after a planned migration, and can last from seconds to minutes after a failover. A query fails if any region it reads is affected, including queries on [Read Replicas](/enterprise/read-replicas/overview.md). If a physical region of the metric engine is affected, queries on all metrics in that physical table fail. Clients should retry.
+- **Reads are rejected**: queries fail with the retryable error `Region <region_id> still has WAL tails to recover`. This is usually short after a planned migration, and can last from seconds to minutes after a failover. A query fails if any region it reads is affected, including queries on [Read Replicas](/enterprise/read-replicas/overview.md). If a physical region of the metric engine is affected, queries on all metrics in that physical table fail. Clients should retry. A migration in state `Done` accepts writes but may still reject reads. To check, run a query that reads the region; `information_schema` does not show the replay.
 - **Some operations are rejected**: `TRUNCATE`, `ADMIN discard_unflushed`, most `ALTER TABLE` operations, [soft-drop](/enterprise/soft-drop.md) and repartition fail with a retryable error. Changing table options and adding nullable columns without a default value still work.
 - **Compaction and GC pause**: the region is not compacted, so its number of SST files grows, and GC does not clean up its orphan files.
-- **A replay that keeps failing**: reads stay rejected, and the WAL of the previous Datanode cannot be fully reclaimed. `greptime_mito_tail_replay_failure_total` increases, and the Datanode logs `Failed to replay the pending WAL tails of region`. GreptimeDB keeps retrying, so fix the cause first, such as missing permissions. As a last resort, `ADMIN discard_pending_tails(<table_name_or_region_id>, <node_id>)` gives up the tails written by Datanode `<node_id>`. **The unflushed writes in these tails are permanently lost.**
+- **A replay that keeps failing**: reads stay rejected, and the WAL of the previous Datanode cannot be fully reclaimed. `greptime_mito_tail_replay_failure_total` increases, and the Datanode logs `Failed to replay the pending WAL tails of region`. GreptimeDB keeps retrying, so fix the cause, such as missing permissions. If the WAL cannot be recovered, see the next section.
+
+### Discard a tail that cannot be replayed
+
+:::danger
+
+`ADMIN discard_pending_tails` permanently deletes the acknowledged writes that exist only in the discarded tails. Use it only if the WAL of the previous Datanode is missing or damaged and cannot be restored.
+
+:::
+
+1. In the log of the Datanode that now leads the region, find `Failed to replay the pending WAL tails of region`. The region is printed as `4398046511104(1024, 0)`; the region ID is the number before the parenthesis.
+2. In the cause of that error, find the node that wrote the tail, for example `Failed to read the WAL of node 1 for region 4398046511104(1024, 0)`. Do not take the node ID from `region_peers`, which shows where the region is now. If the cause names no node, do not guess and do not discard anything. Contact Greptime support.
+3. Discard the tails that this node wrote for this region:
+
+   ```sql
+   ADMIN discard_pending_tails(4398046511104, 1);
+   ```
+
+The statement returns the number of discarded tails, or 0 if none match. A region can have tails from several nodes; if the replay still fails, check the log again.
+
+With a table name, such as `ADMIN discard_pending_tails('my_table', 1)`, the statement discards the tails that node 1 wrote in **every** region of the table, including tails that could still be replayed. If it returns an error, some regions may already have discarded theirs. Logical tables of the metric engine are rejected. Discarding the tails of a physical table or region affects all logical tables that share it.
+
+Do not confuse it with [`ADMIN discard_unflushed`](/reference/sql/admin.md#discard-unflushed-data), which permanently deletes all unflushed data of a region whose flushes keep failing and block writes. It does not help with a failing replay, and is rejected until the replay has finished.
 
 ### Availability
 
