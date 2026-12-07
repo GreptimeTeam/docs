@@ -77,7 +77,7 @@ Metasrv 根据 `provider` 选择 WAL，并为新表记录 `prefix`。它忽略�
 
 - **受支持的存储**：对象存储必须支持条件创建、强一致的列举（LIST）和写后读一致性。请使用[受支持的对象存储](/user-guide/deployments-administration/wal/object-store-wal.md#受支持的对象存储)，并使用未开启版本控制的 bucket。不要使用 Google Cloud Storage 的 S3 兼容端点，也不要使用 HDFS。每个 Datanode 启动时会检查 WAL 存储是否支持条件创建，但不会检查一致性。
 - **表数据的存储**：如果 WAL 和表数据存放在不同的存储中，表数据的存储也必须满足上述要求。GreptimeDB 启动时不检查这一点。
-- **权限**：请为每个 Datanode 授予整个 `<prefix>/` 的读、写、列举和删除权限。最低要求是：对自己的目录 `<prefix>/datanodes/<node_id>/` 拥有这四种权限，对其他所有 Datanode 的目录拥有读和列举权限。启动时的存储检查还需要对存储根目录下的 `.greptime_probe/` 拥有这四种权限，除非在 `[storage]` 中设置 `probe_on_startup = false`。
+- **权限**：每个 Datanode 需要对自己的目录 `<prefix>/datanodes/<node_id>/` 拥有读、写、列举和删除权限，对其他所有 Datanode 的目录拥有读和列举权限。启动时的存储检查还需要对存储根目录下的 `.greptime_probe/` 拥有读、写、列举和删除权限，除非在 `[storage]` 中设置 `probe_on_startup = false`。如果所有 Datanode 共用一套凭证，例如同一个 StatefulSet 的 Pod 使用相同的 service account，它们都需要对整个 `<prefix>/` 拥有读、写、列举和删除权限。**这种情况下，出现故障或配置错误的 Datanode 可能删除其他 Datanode 的 WAL，包括只存在于其中、尚未 flush 的写入。**
 - **每个集群使用独立的位置**：不要让两个集群，或者一个集群和一个单机实例，使用相同的 bucket 和 root 存放表数据。`prefix` 只隔离 WAL，因此只有在不存放表数据的存储中，使用不同的 `prefix` 才足够。
 
 ### 集群和 Datanode
