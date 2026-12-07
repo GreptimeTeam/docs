@@ -12,7 +12,7 @@ description: 介绍 GreptimeDB 中的 WAL（预写日志），包括本地 WAL �
 
 - **Remote WAL**: 使用 [Apache Kafka](https://kafka.apache.org/) 作为外部的 WAL 存储组件。
 
-- **对象存储 WAL**: 实验性的单机模式 WAL 提供者，把 WAL 以对象的形式写入 S3 等对象存储。
+- **对象存储 WAL**: 实验性的 WAL 提供者，把 WAL 以对象的形式写入 S3 等对象存储。开源版 GreptimeDB 支持单机模式，[GreptimeDB 企业版支持集群模式](/enterprise/deployments-administration/object-store-wal.md)（预览）。
 
 - **Noop WAL**: 无操作 WAL 提供者，用于 WAL 暂时不可用的紧急情况，不存储任何数据。
 
@@ -50,7 +50,7 @@ description: 介绍 GreptimeDB 中的 WAL（预写日志），包括本地 WAL �
 
 ## 对象存储 WAL
 
-对象存储 WAL 是单机模式下的实验性 WAL 提供者，它把 WAL 存放在 S3 等对象存储中。
+对象存储 WAL 是实验性的 WAL 提供者，它把 WAL 存放在 S3 等对象存储中。开源版 GreptimeDB 只在单机模式下支持它，GreptimeDB 企业版还支持集群模式（预览）。
 
 ### 优点
 
@@ -66,9 +66,9 @@ description: 介绍 GreptimeDB 中的 WAL（预写日志），包括本地 WAL �
 
 - **请求成本**：每次写入对象存储都是一次请求。默认配置下，仅定时写出每个节点每秒最多 10 次，负载较高时还会更多。
 
-- **实验性且仅支持单机模式**：不支持集群模式，配置和行为后续可能调整。
+- **实验性**：配置和行为后续可能调整。只有 GreptimeDB 企业版支持集群模式（预览）。
 
-详细配置说明请参阅[对象存储 WAL](/user-guide/deployments-administration/wal/object-store-wal.md)。
+详细配置说明请参阅[对象存储 WAL](/user-guide/deployments-administration/wal/object-store-wal.md)。GreptimeDB 企业版集群请参阅[集群模式的对象存储 WAL](/enterprise/deployments-administration/object-store-wal.md)。
 
 ## Noop WAL
 
@@ -82,6 +82,6 @@ Noop WAL 是一种特殊的 WAL 提供者，用于 WAL 暂时不可用的紧急�
 
 - [Remote WAL](/user-guide/deployments-administration/wal/remote-wal/configuration.md)——把 Kafka 作为 WAL 后端的配置方式。
 
-- [对象存储 WAL](/user-guide/deployments-administration/wal/object-store-wal.md)——单机模式下把 WAL 存入对象存储的配置方式（实验性）。
+- [对象存储 WAL](/user-guide/deployments-administration/wal/object-store-wal.md)——单机模式下把 WAL 存入对象存储的配置方式（实验性）。GreptimeDB 企业版集群请参阅[集群模式的对象存储 WAL](/enterprise/deployments-administration/object-store-wal.md)（预览）。
 
 - [Noop WAL](/user-guide/deployments-administration/wal/noop-wal.md)——应急用的空实现 provider。

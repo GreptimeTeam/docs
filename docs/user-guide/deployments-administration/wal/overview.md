@@ -11,7 +11,7 @@ The [Write-Ahead Logging](/contributor-guide/datanode/wal.md#introduction)(WAL) 
 
 - **Remote WAL**: Uses [Apache Kafka](https://kafka.apache.org/) as the external(remote) WAL storage component.
 
-- **Object Store WAL**: An experimental provider for standalone mode that stores the WAL as objects in an object store such as S3.
+- **Object Store WAL**: An experimental provider that stores the WAL as objects in an object store such as S3. It supports standalone mode in open-source GreptimeDB, and [cluster mode in GreptimeDB Enterprise](/enterprise/deployments-administration/object-store-wal.md) as a preview.
 
 - **Noop WAL**: A no-op WAL provider for emergency situations when WAL becomes unavailable. Does not store any data. 
 
@@ -47,7 +47,7 @@ The [Write-Ahead Logging](/contributor-guide/datanode/wal.md#introduction)(WAL) 
 
 ## Object Store WAL
 
-Object Store WAL is an experimental WAL provider for standalone mode. It stores the WAL in an object store such as S3.
+Object Store WAL is an experimental WAL provider that stores the WAL in an object store such as S3. Open-source GreptimeDB supports it in standalone mode only. GreptimeDB Enterprise also supports it in cluster mode as a preview.
 
 ### Advantages
 
@@ -63,9 +63,9 @@ Object Store WAL is an experimental WAL provider for standalone mode. It stores 
 
 - **Request cost**: Every write to the object store is a request. At the default settings, periodic writes alone make up to 10 requests per second per node, and heavy load adds more.
 
-- **Experimental and standalone only**: It is not supported in cluster mode, and its configuration and behavior may change.
+- **Experimental**: Its configuration and behavior may change. Cluster mode is available only in GreptimeDB Enterprise, as a preview.
 
-For detailed configuration, see the [Object Store WAL](/user-guide/deployments-administration/wal/object-store-wal.md) page.
+For detailed configuration, see the [Object Store WAL](/user-guide/deployments-administration/wal/object-store-wal.md) page. For GreptimeDB Enterprise clusters, see [Object Store WAL for Clusters](/enterprise/deployments-administration/object-store-wal.md).
 
 ## Noop WAL
 
@@ -79,6 +79,6 @@ For detailed configuration, see the [Noop WAL](/user-guide/deployments-administr
 
 - [Remote WAL](/user-guide/deployments-administration/wal/remote-wal/configuration.md) — configuring Kafka as the WAL backend.
 
-- [Object Store WAL](/user-guide/deployments-administration/wal/object-store-wal.md) — storing the WAL in an object store in standalone mode (experimental).
+- [Object Store WAL](/user-guide/deployments-administration/wal/object-store-wal.md) — storing the WAL in an object store in standalone mode (experimental). For GreptimeDB Enterprise clusters, see [Object Store WAL for Clusters](/enterprise/deployments-administration/object-store-wal.md) (preview).
 
 - [Noop WAL](/user-guide/deployments-administration/wal/noop-wal.md) — the emergency no-op provider.

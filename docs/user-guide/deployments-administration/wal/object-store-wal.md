@@ -6,13 +6,13 @@ description: This section describes how to use the experimental object store WAL
 
 :::warning
 
-The object store WAL is experimental and works in standalone mode only. Its configuration and behavior may change in future versions.
+The object store WAL is experimental. Open-source GreptimeDB supports it in standalone mode only. GreptimeDB Enterprise also supports it in cluster mode as a preview, see [Object Store WAL for Clusters](/enterprise/deployments-administration/object-store-wal.md). Its configuration and behavior may change in future versions.
 
 :::
 
 The object store WAL stores the WAL in an object store such as S3, usually the same one that holds your data files. You don't need to deploy or operate any extra component. In the default `durable` mode, a write is acknowledged only after it is stored in the object store, so acknowledged writes are as durable as the object store itself. The `enqueued` mode acknowledges writes earlier and can lose some of them in a crash, see [Durability modes](#durability-modes).
 
-The provider is named `experimental_object_store`. It is supported only in standalone mode. In cluster mode, the Metasrv does not accept this provider, and a Datanode connected to a Metasrv refuses to start with the error `Object store WAL is only supported in standalone mode`.
+The provider is named `experimental_object_store`. This page describes standalone mode. In open-source GreptimeDB, the Metasrv does not accept this provider, and a Datanode connected to a Metasrv refuses to start with the error `Object store WAL supports standalone only in this build; metasrv-controlled deployment requires a build with distributed object-store WAL integration`. To use it in a GreptimeDB Enterprise cluster, see [Object Store WAL for Clusters](/enterprise/deployments-administration/object-store-wal.md).
 
 ## Requirements
 
@@ -165,7 +165,7 @@ Things to know:
 
 ## Limitations
 
-- **Standalone only**: cluster mode is not supported.
+- **Standalone only in open-source GreptimeDB**: cluster mode is available only in GreptimeDB Enterprise, as a preview. See [Object Store WAL for Clusters](/enterprise/deployments-administration/object-store-wal.md).
 - **One instance per location**: two instances that use the same storage provider and `prefix` can fail to start, or one of them can stop accepting writes. An increase of `greptime_logstore_object_store_wal_create_conflicts_total` is a sign of this.
 - **Unrecoverable errors**: after an unrecoverable error, such as finding data written by another instance, the WAL rejects all writes until GreptimeDB restarts, and `greptime_logstore_object_store_wal_poisoned_total` increases. Check the logs before you restart. Denied access or a missing bucket is not such an error: in `enqueued` mode GreptimeDB keeps retrying, see [Write failures and recovery](#write-failures-and-recovery).
 - **No switching of an existing instance**: a table keeps the WAL provider it was created with. Tables created under `raft_engine` or `kafka` cannot be opened after you switch an instance to `experimental_object_store`, and the reverse is also true. GreptimeDB reports `Incompatible WAL provider change` and, by default, fails to start. Even if the tables are flushed before the switch, they still cannot be opened. Choose the WAL provider when you create the instance.

@@ -6,13 +6,13 @@ description: 介绍如何在 GreptimeDB 单机模式下使用实验性的对象�
 
 :::warning
 
-对象存储 WAL 目前是实验性功能，只支持单机模式。它的配置和行为在后续版本中可能会调整。
+对象存储 WAL 目前是实验性功能。开源版 GreptimeDB 只在单机模式下支持它；GreptimeDB 企业版还支持集群模式（预览），参见[集群模式的对象存储 WAL](/enterprise/deployments-administration/object-store-wal.md)。它的配置和行为在后续版本中可能会调整。
 
 :::
 
 对象存储 WAL 把 WAL 存放在 S3 等对象存储中，通常就是存放数据文件的那个对象存储。使用它不需要额外部署和运维任何组件。在默认的 `durable` 模式下，写入持久化到对象存储之后才会确认，因此已确认写入的持久性与对象存储本身一致。`enqueued` 模式会更早确认写入，崩溃时可能丢失其中一部分，参见[持久性模式](#持久性模式)。
 
-该 WAL 提供者的名称是 `experimental_object_store`，只支持单机模式。集群模式下 Metasrv 不接受这个提供者；连接了 Metasrv 的 Datanode 会拒绝启动，并报错 `Object store WAL is only supported in standalone mode`。
+该 WAL 提供者的名称是 `experimental_object_store`。本文介绍单机模式。在开源版 GreptimeDB 中，Metasrv 不接受这个提供者；连接了 Metasrv 的 Datanode 会拒绝启动，并报错 `Object store WAL supports standalone only in this build; metasrv-controlled deployment requires a build with distributed object-store WAL integration`。如需在 GreptimeDB 企业版集群中使用，参见[集群模式的对象存储 WAL](/enterprise/deployments-administration/object-store-wal.md)。
 
 ## 使用前提
 
@@ -165,7 +165,7 @@ wal/datanodes/0/epochs/0/objects/
 
 ## 限制
 
-- **仅支持单机模式**：不支持集群模式。
+- **开源版仅支持单机模式**：只有 GreptimeDB 企业版支持集群模式（预览），参见[集群模式的对象存储 WAL](/enterprise/deployments-administration/object-store-wal.md)。
 - **一个位置只能对应一个实例**：两个实例使用同一个存储提供商和 `prefix` 时，可能无法启动，或者其中一个停止接受写入。`greptime_logstore_object_store_wal_create_conflicts_total` 增长就是这种情况的迹象。
 - **不可恢复的错误**：遇到不可恢复的错误（例如发现其他实例写入的数据）后，WAL 会拒绝所有写入，直到 GreptimeDB 重启，同时 `greptime_logstore_object_store_wal_poisoned_total` 会增长。重启前请先检查日志。没有访问权限或 bucket 不存在不属于这类错误：在 `enqueued` 模式下 GreptimeDB 会持续重试，参见[写入失败与恢复](#写入失败与恢复)。
 - **已有实例不能切换提供者**：表会沿用创建时的 WAL 提供者。在 `raft_engine` 或 `kafka` 下创建的表，在实例切换到 `experimental_object_store` 后无法打开，反之亦然。GreptimeDB 会报错 `Incompatible WAL provider change`，默认情况下无法启动。即使切换前已执行 flush，仍无法打开这些表。请在创建实例时就选定 WAL 提供者。

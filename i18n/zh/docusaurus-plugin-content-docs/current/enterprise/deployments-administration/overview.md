@@ -15,6 +15,7 @@ description: GreptimeDB 企业版的部署指南，包括鉴权认证、Kubernet
 
 - [在 Kubernetes 上部署 GreptimeDB 企业版](./deploy-on-kubernetes/overview.md): 了解如何获取专用的 GreptimeDB 企业版镜像。
 - [Standalone Leader-Follower 模式](./standalone-follower.md)：部署支持 Leader 选举、自动升主和可选 Follower 读取的 Standalone 节点。
+- [集群模式的对象存储 WAL](./object-store-wal.md)：把集群的 WAL 存放在对象存储中（预览）。
 - [LDAP 鉴权](authentication.md): 为 GreptimeDB 企业版提供增强的认证能力。
 - [SSO 身份验证](./sso.md)：配置 Okta 登录、数据库用户及访问权限。
 - [将 Okta 用户组映射到 GreptimeDB 角色](./okta-role-mapping.md)：根据 Okta 用户的组成员关系授予数据库权限。
