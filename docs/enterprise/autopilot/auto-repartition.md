@@ -19,7 +19,7 @@ Auto Repartition depends on GreptimeDB Repartition. It is only available in dist
 
 Otherwise, Repartition cannot be executed.
 
-Do not enable Auto Repartition in production for tables that use the [object store WAL](/enterprise/deployments-administration/object-store-wal.md#preview-limitations). Acknowledged writes can be lost or replaced by older values.
+Auto Repartition applies to the whole cluster. Do not configure `plugins.auto_repartition` on a production cluster that uses the [object store WAL](/enterprise/deployments-administration/object-store-wal.md#preview-limitations). Acknowledged writes can be lost or replaced by older values.
 :::
 
 Object storage stores Region files. GC reclaims old files after their references are released, which prevents files still in use from being deleted during Repartition.

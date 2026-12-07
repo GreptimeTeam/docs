@@ -64,6 +64,8 @@ greptime cli meta get table [OPTIONS]
 
 ## Put key-value pair
 
+Do not use this command to change the metadata of tables that use the object store WAL. [Unflushed writes can be lost](/enterprise/deployments-administration/object-store-wal.md#do-not-change-routes-manually).
+
 ### Command syntax
 
 ```bash
@@ -103,7 +105,7 @@ greptime cli meta put table info [OPTIONS]
 
 ### Put table route
 
-Do not use this command on tables that use the object store WAL. Use [Region Migration](/user-guide/deployments-administration/manage-data/region-migration.md) instead.
+Do not use this command on tables that use the object store WAL. [Unflushed writes can be lost](/enterprise/deployments-administration/object-store-wal.md#do-not-change-routes-manually). Use [Region Migration](/user-guide/deployments-administration/manage-data/region-migration.md) instead.
 
 #### Command syntax
 
@@ -123,6 +125,8 @@ greptime cli meta put table route [OPTIONS]
 
 ## Delete key-value pair
 
+Do not delete the metadata of tables that use the object store WAL. [Datanodes can then delete their WAL](/enterprise/deployments-administration/object-store-wal.md#do-not-change-routes-manually). Use `DROP TABLE` to remove a table.
+
 ### Command syntax
 
 ```bash
@@ -138,6 +142,8 @@ greptime cli meta del key [OPTIONS] [KEY]
 
 
 ## Delete table metadata
+
+Do not delete the metadata of tables that use the object store WAL. [Datanodes can then delete their WAL](/enterprise/deployments-administration/object-store-wal.md#do-not-change-routes-manually). Use `DROP TABLE` to remove a table.
 
 ### Command syntax
 
@@ -300,6 +306,8 @@ Table(1059) info updated
 
 ### Put table route
 
+Do not use this command on tables that use the object store WAL. [Unflushed writes can be lost](/enterprise/deployments-administration/object-store-wal.md#do-not-change-routes-manually). Use [Region Migration](/user-guide/deployments-administration/manage-data/region-migration.md) instead.
+
 ```bash
 cat table_route.json | greptime cli meta put table route \
     --table-id=1059 \
@@ -328,6 +336,8 @@ Output(Return deleted key-value pairs count):
 
 ## Delete a key-value pair
 
+Do not delete the metadata of tables that use the object store WAL. [Datanodes can then delete their WAL](/enterprise/deployments-administration/object-store-wal.md#do-not-change-routes-manually). Use `DROP TABLE` to remove a table.
+
 ```bash
 greptime cli meta del key  --store-addrs=$ENDPOINT \
     --backend=postgres-store \
@@ -340,6 +350,8 @@ Output(Return deleted key-value pairs count):
 ```
 
 ## Delete a table metadata
+
+Do not delete the metadata of tables that use the object store WAL. [Datanodes can then delete their WAL](/enterprise/deployments-administration/object-store-wal.md#do-not-change-routes-manually). Use `DROP TABLE` to remove a table.
 
 ```bash
 greptime cli meta del table --table-id=1059 \

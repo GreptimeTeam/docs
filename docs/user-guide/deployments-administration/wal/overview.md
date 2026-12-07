@@ -13,7 +13,7 @@ The [Write-Ahead Logging](/contributor-guide/datanode/wal.md#introduction)(WAL) 
 
 - **Object Store WAL**: An experimental provider that stores the WAL as objects in an object store such as S3. It supports standalone mode in open-source GreptimeDB, and [cluster mode in GreptimeDB Enterprise](/enterprise/deployments-administration/object-store-wal.md) as a preview.
 
-- **Noop WAL**: A no-op WAL provider for emergency situations when WAL becomes unavailable. Does not store any data. 
+- **Noop WAL**: A no-op WAL provider for emergency situations when Kafka or the local WAL becomes unavailable. Does not store any data.
 
 ## Local WAL
 
@@ -69,7 +69,7 @@ For detailed configuration, see the [Object Store WAL](/user-guide/deployments-a
 
 ## Noop WAL
 
-Noop WAL is a special WAL provider for emergency situations when the configured WAL provider becomes temporarily unavailable. It does not store any WAL data and is only available in cluster mode.
+Noop WAL is a special WAL provider for emergency situations when the configured WAL provider becomes temporarily unavailable. It does not store any WAL data and is only available in cluster mode. Do not use it in a cluster that uses the object store WAL, or acknowledged writes can be lost.
 
 For detailed configuration, see the [Noop WAL](/user-guide/deployments-administration/wal/noop-wal.md) page.
 

@@ -100,6 +100,8 @@ To use object storage for storing exported metadata, enable one of the following
 greptime cli meta snapshot restore [OPTIONS]
 ```
 
+If the cluster uses the object store WAL, follow [Restore a metadata snapshot](/enterprise/deployments-administration/object-store-wal.md#restore-a-metadata-snapshot). Otherwise, unflushed writes can be lost.
+
 ### Options
 
 #### Storage Backend Options

@@ -14,7 +14,7 @@ description: 介绍 GreptimeDB 中的 WAL（预写日志），包括本地 WAL �
 
 - **对象存储 WAL**: 实验性的 WAL 提供者，把 WAL 以对象的形式写入 S3 等对象存储。开源版 GreptimeDB 支持单机模式，[GreptimeDB 企业版支持集群模式](/enterprise/deployments-administration/object-store-wal.md)（预览）。
 
-- **Noop WAL**: 无操作 WAL 提供者，用于 WAL 暂时不可用的紧急情况，不存储任何数据。
+- **Noop WAL**: 无操作 WAL 提供者，用于 Kafka 或本地 WAL 暂时不可用的紧急情况，不存储任何数据。
 
 ## 本地 WAL
 
@@ -72,7 +72,7 @@ description: 介绍 GreptimeDB 中的 WAL（预写日志），包括本地 WAL �
 
 ## Noop WAL
 
-Noop WAL 是一种特殊的 WAL 提供者，用于 WAL 暂时不可用的紧急情况。它不会存储任何 WAL 数据，仅在集群模式下可用。
+Noop WAL 是一种特殊的 WAL 提供者，用于 WAL 暂时不可用的紧急情况。它不会存储任何 WAL 数据，仅在集群模式下可用。不要在使用对象存储 WAL 的集群中使用它，否则已确认的写入可能丢失。
 
 详细配置说明请参阅 [Noop WAL](/user-guide/deployments-administration/wal/noop-wal.md)。
 

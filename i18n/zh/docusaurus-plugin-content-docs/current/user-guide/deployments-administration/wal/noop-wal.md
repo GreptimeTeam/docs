@@ -14,7 +14,7 @@ Noop WAL **仅在集群模式下可用**，单机模式不支持。
 
 ## 使用场景
 
-- **WAL 暂时不可用**：当 WAL 提供者（如 Kafka）暂时不可用时，可以将 Datanode 切换到 Noop WAL 保持集群运行。
+- **WAL 暂时不可用**：当 Kafka 或本地 WAL 暂时不可用时，可以将 Datanode 切换到 Noop WAL 保持集群运行。如果集群使用对象存储 WAL，请恢复对象存储的访问。
 - **测试和开发**：适用于不需要 WAL 持久化的测试场景。
 
 ## 数据丢失警告
@@ -23,7 +23,7 @@ Noop WAL **仅在集群模式下可用**，单机模式不支持。
 
 ## 配置
 
-为 Datanode 配置 Noop WAL：
+在不使用对象存储 WAL 的集群中，为 Datanode 配置 Noop WAL：
 
 ```toml
 [wal]
@@ -33,7 +33,7 @@ provider = "noop"
 在 GreptimeDB 集群中，WAL 配置分为两部分：
 
 - **Metasrv** - 负责为新 Region 生成 WAL 元数据，应配置为 `raft_engine` 或 `kafka`。
-- **Datanode** - 负责 WAL 数据读写，可在 WAL 提供者不可用时配置为 `noop`。
+- **Datanode** - 负责 WAL 数据读写，可在 Kafka 或本地 WAL 不可用时配置为 `noop`。
 
 注意：Noop WAL 只能配置在 Datanode 上，Metasrv 不支持。使用 Noop WAL 时，Metasrv 仍使用原配置的 WAL 提供者。
 

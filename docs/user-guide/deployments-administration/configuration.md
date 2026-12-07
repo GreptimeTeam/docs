@@ -1048,6 +1048,8 @@ max_send_message_size = "512MB"
 # Available wal providers:
 # - `raft_engine` (default): there're none raft-engine wal config since metasrv only involves in remote wal currently.
 # - `kafka`: metasrv **have to be** configured with kafka wal config when using kafka wal provider in datanode.
+# - `experimental_object_store` (GreptimeDB Enterprise only, preview): set the same `provider` and `prefix` as in datanode.
+#   See "https://docs.greptime.com/nightly/enterprise/deployments-administration/object-store-wal".
 provider = "raft_engine"
 
 # Kafka wal config.

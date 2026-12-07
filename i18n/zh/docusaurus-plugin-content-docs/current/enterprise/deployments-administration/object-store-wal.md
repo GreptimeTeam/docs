@@ -78,7 +78,7 @@ Metasrv 根据 `provider` 选择 WAL，并为新表记录 `prefix`。它忽略�
 - **受支持的存储**：对象存储必须支持条件创建、强一致的列举（LIST）和写后读一致性。请使用[受支持的对象存储](/user-guide/deployments-administration/wal/object-store-wal.md#受支持的对象存储)，并使用未开启版本控制的 bucket。不要使用 Google Cloud Storage 的 S3 兼容端点，也不要使用 HDFS。每个 Datanode 启动时会检查 WAL 存储是否支持条件创建，但不会检查一致性。
 - **表数据的存储**：如果 WAL 和表数据存放在不同的存储中，表数据的存储也必须满足上述要求。GreptimeDB 启动时不检查这一点。
 - **权限**：请为每个 Datanode 授予整个 `<prefix>/` 的读、写、列举和删除权限。最低要求是：对自己的目录 `<prefix>/datanodes/<node_id>/` 拥有这四种权限，对其他所有 Datanode 的目录拥有读和列举权限。启动时的存储检查还需要对存储根目录下的 `.greptime_probe/` 拥有这四种权限，除非在 `[storage]` 中设置 `probe_on_startup = false`。
-- **每个集群使用独立的位置**：不要让两个集群，或者一个集群和一个单机实例，使用相同的存储位置和 `prefix`。
+- **每个集群使用独立的位置**：不要让两个集群，或者一个集群和一个单机实例，使用相同的 bucket 和 root 存放表数据。`prefix` 只隔离 WAL，因此只有在不存放表数据的存储中，使用不同的 `prefix` 才足够。
 
 ### 集群和 Datanode
 
@@ -86,7 +86,7 @@ Metasrv 根据 `provider` 选择 WAL，并为新表记录 `prefix`。它忽略�
 - **每个节点 ID 只能有一个进程**：旧进程退出之后，才能用相同的节点 ID 启动新进程。Kubernetes StatefulSet 可以保证这一点，但强制删除 Pod 时除外；Deployment 的滚动更新不能保证。如果节点失联，请先确认进程已经退出，或者机器已经断电。仅仅网络隔离是不够的，因为旧进程可能仍在运行，并且仍能访问对象存储。新旧进程同时运行，可能丢失已确认的写入、使新进程的 WAL 停止工作，或导致 Datanode 无法启动。如果 `greptime_logstore_object_store_wal_poisoned_total` 增长，请先确认旧进程已经退出，再重启 Datanode。
 - **优雅停机**：请留出足够的时间，让 Datanode 把内存中的 WAL 数据写入对象存储。对象存储没有响应时，停机可能需要约 2 分钟，因此在 Kubernetes 上请把 `terminationGracePeriodSeconds` 设置得比这更长。进程提前被终止时，按崩溃处理。
 - **不要挂起 Datanode**：不要让 Datanode 休眠或冻结，也不要从内存快照克隆 Datanode。租约依赖本机的单调时钟，恢复运行的 Datanode 可能在租约过期后仍然确认写入。
-- **保留已下线 Datanode 的 WAL**：不要删除 Datanode 的目录，即使该节点已经下线。其他 Region 可能还需要回放其中的 WAL 尾部，而 GreptimeDB 不提供查看方法。迁移已完成、节点上没有 Region，或者失败计数不再增长，都不能证明可以删除。**过早删除目录，会永久丢失已确认但尚未 flush 的写入。** 如果 Datanode 不再恢复运行，GreptimeDB 不会删除它的目录，该目录会一直占用存储空间。
+- **保留已下线 Datanode 的 WAL**：不要删除 Datanode 的目录，即使该节点已经下线。其他 Region 可能还需要回放其中的 WAL 尾部，而 GreptimeDB 不提供查看方法。迁移已完成、节点上没有 Region，或者失败计数不再增长，都不能证明可以删除。对象存储的生命周期规则和其他自动删除机制，也必须排除整个 `<prefix>/`。**过早删除目录，会永久丢失已确认但尚未 flush 的写入。** 如果 Datanode 不再恢复运行，GreptimeDB 不会删除它的目录，该目录会一直占用存储空间。
 - **目录已被删除的节点 ID 不要再使用**：仍然需要这些 WAL 的 Region 可能无法打开、使新 Datanode 的 WAL 停止工作，或者丢失尚未 flush 的写入而不报任何错误。如果目录仍然完整，并且旧进程已经退出，可以安全地重新使用该节点 ID。
 
 ### Metasrv 和元数据
@@ -94,7 +94,7 @@ Metasrv 根据 `provider` 选择 WAL，并为新表记录 `prefix`。它忽略�
 - **时钟**：Metasrv 的系统时钟不能向前跳变，否则故障切换可能在旧租约过期之前开始。Metasrv 和 Datanode 的系统时钟相差不能超过 5 分钟。如果 Datanode 启动时的时钟超前更多，Metasrv 会拒绝该节点。
 - **只有一个活跃的 Metasrv**：同一时刻只能有一个 Metasrv 发放租约，所有 Metasrv 实例必须使用相同的 `heartbeat_interval`。
 - **元数据存储**：元数据存储的读写必须是线性一致的。
-- **恢复元数据快照**：执行 `greptime cli meta snapshot restore` 之前，请先停止写入，flush 所有表（包括 Metric Engine 的物理表），再停止所有 Datanode。**只能恢复所有 Region 的 Leader 都与当前相同的快照。** 在最近一次 Region 迁移或故障切换之前生成的快照不满足这一要求。如果 Leader 不同，即使已经 flush，Region 也可能无法打开，错误中包含 `does not hold the history of region`；尚未 flush 的写入还可能丢失。如果没有合适的快照，请在恢复之前联系 Greptime 技术支持，不要按错误提示设置 `accept_missing_history`。请恢复到空的元数据存储，不要使用 `--force`，并检查命令输出：元数据存储非空时，该命令不会恢复任何内容，但仍然返回成功。恢复之后的检查参见[导入操作](/user-guide/deployments-administration/disaster-recovery/back-up-&-restore-meta-data.md#导入操作)。Datanode 运行期间，不要修改 Metasrv 记录的 Datanode epoch。
+- **元数据快照**：请按照[恢复元数据快照](#恢复元数据快照)操作。Datanode 运行期间，不要修改 Metasrv 记录的 Datanode epoch。
 - **不要手动修改路由**：只通过 [Region Migration](/user-guide/deployments-administration/manage-data/region-migration.md) 移动 Region，参见下一节。
 
 ## 不要手动修改路由
@@ -116,6 +116,35 @@ table <table> uses the object-store WAL; use region migration instead
 | `greptime cli meta del key`、`greptime cli meta del table` | 删除表的元数据。之后 Datanode 可能认为表已被删除，并删除它的 WAL。 |
 | 在 Datanode 运行时执行 `greptime cli meta snapshot restore`，尤其是带 `--force` 时 | 替换正在使用的路由和 Datanode epoch。元数据存储非空时，`--force` 会覆盖它们。 |
 
+## 恢复元数据快照
+
+**只能恢复所有 Region 的 Leader 都与当前相同的快照。** 如果 Leader 不同，即使已经 flush，Region 也可能无法打开，错误中包含 `does not hold the history of region`；尚未 flush 的写入还可能丢失。如果第 1 到第 3 步中有任何一步无法完成，请不要恢复。请联系 Greptime 技术支持，不要按错误提示设置 `accept_missing_history`。
+
+1. 启用[集群维护模式](/user-guide/deployments-administration/maintenance/maintenance-mode.md)并[暂停 Procedure Manager](/user-guide/deployments-administration/maintenance/prevent-metadata-changes.md)，避免 Region 移动。然后等待以下查询不再返回任何行：
+
+   ```sql
+   SELECT * FROM information_schema.procedure_info WHERE status NOT IN ('Done', 'Failed');
+   ```
+
+2. 停止写入，并 flush 所有表，包括 Metric Engine 的物理表。
+3. 把[当前的元数据导出](/user-guide/deployments-administration/disaster-recovery/back-up-&-restore-meta-data.md#导出操作)到新的快照文件。分别输出新快照和待恢复快照中的表路由：
+
+   ```bash
+   greptime cli meta snapshot info --file-path <snapshot_file> --inspect-key '__table_route/*'
+   ```
+
+   在类型为 `physical` 的路由中，两者必须包含相同的 `region.id`，并且每个 Region 的 `leader_peer.id` 相同。
+
+   待恢复的快照也不能包含未完成的 procedure，因为即使 Procedure Manager 已暂停，Metasrv 启动时仍会重新执行它们。对该快照执行以下命令，不能输出任何键：
+
+   ```bash
+   greptime cli meta snapshot info --file-path <snapshot_file> --inspect-key '/__procedure__/*'
+   ```
+
+4. 停止整个集群，包括所有 Datanode 和 Metasrv。
+5. 把[快照恢复](/user-guide/deployments-administration/disaster-recovery/back-up-&-restore-meta-data.md#导入操作)到空的元数据存储，不要使用 `--force`。请检查命令输出：元数据存储非空时，该命令不会恢复任何内容，但仍然返回成功。
+6. 启动 Metasrv。再次启用维护模式并暂停 Procedure Manager，因为恢复快照也会替换这些设置。然后启动 Datanode 和其他组件。所有组件恢复正常后，关闭维护模式，并恢复 Procedure Manager。
+
 ## 已知限制
 
 ### WAL 提供者和版本
@@ -131,7 +160,7 @@ table <table> uses the object-store WAL; use region migration instead
 
 ### 回放 WAL 尾部期间
 
-- **拒绝读取**：查询失败，返回可重试的错误 `Region <region_id> still has WAL tails to recover`。有计划的迁移之后，这段时间通常很短；故障切换之后，可能持续几秒到几分钟。只要查询涉及的任意一个 Region 受影响，整个查询就会失败，[读副本](/enterprise/read-replicas/overview.md)上的查询也是如此。如果受影响的是 Metric Engine 的物理 Region，该物理表上所有指标的查询都会失败。客户端应当重试。迁移状态为 `Done` 时，Region 已接受写入，但可能仍然拒绝读取。要确认能否读取，请执行一个会读取该 Region 的查询；`information_schema` 不显示回放状态。
+- **拒绝读取**：查询失败，返回可重试的错误 `Region <region_id> still has WAL tails to recover`。有计划的迁移之后，这段时间通常很短；故障切换之后，可能持续几秒到几分钟。只要查询涉及的任意一个 Region 受影响，整个查询就会失败，[读副本](/enterprise/read-replicas/overview.md)上的查询也是如此。Metric Engine 的多个指标可以共用一个物理 Region；如果它受影响，其中任何指标的查询只要读取该 Region 就会失败。客户端应当重试。迁移状态为 `Done` 时，Region 已接受写入，但可能仍然拒绝读取。要确认能否读取，请执行一个会读取该 Region 的查询；`information_schema` 不显示回放状态。
 - **拒绝部分操作**：`TRUNCATE`、`ADMIN discard_unflushed`、大多数 `ALTER TABLE` 操作、[soft-drop](/enterprise/soft-drop.md) 和 repartition 会失败，并返回可重试的错误。修改表选项，以及添加可为空且没有默认值的列，仍然可以执行。
 - **暂停 Compaction 和 GC**：该 Region 不执行 Compaction，SST 文件数量会增加。`ADMIN compact_table` 会返回成功，但不会对它执行 Compaction。GC 也不清理它的孤儿文件。
 - **回放持续失败**：读取会一直被拒绝，原 Datanode 的 WAL 也无法完全回收。此时 `greptime_mito_tail_replay_failure_total` 增长，Datanode 日志中出现 `Failed to replay the pending WAL tails of region`。GreptimeDB 会持续重试，请排除故障原因，例如缺少权限。如果 WAL 已无法恢复，参见下一节。

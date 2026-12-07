@@ -65,6 +65,8 @@ greptime cli meta get table [OPTIONS]
 
 ## 写入键值对
 
+不要用该命令修改使用对象存储 WAL 的表的元数据，否则[尚未 flush 的写入可能丢失](/enterprise/deployments-administration/object-store-wal.md#不要手动修改路由)。
+
 ### 命令语法
 
 ```bash
@@ -104,7 +106,7 @@ greptime cli meta put table info [OPTIONS]
 
 ### 写入表路由
 
-不要对使用对象存储 WAL 的表执行该命令，请改用 [Region Migration](/user-guide/deployments-administration/manage-data/region-migration.md)。
+不要对使用对象存储 WAL 的表执行该命令，否则[尚未 flush 的写入可能丢失](/enterprise/deployments-administration/object-store-wal.md#不要手动修改路由)。请改用 [Region Migration](/user-guide/deployments-administration/manage-data/region-migration.md)。
 
 #### 命令语法
 
@@ -126,6 +128,8 @@ greptime cli meta put table route [OPTIONS]
 
 ## 删除键值对
 
+不要删除使用对象存储 WAL 的表的元数据，否则 [Datanode 可能删除它们的 WAL](/enterprise/deployments-administration/object-store-wal.md#不要手动修改路由)。如需删除表，请使用 `DROP TABLE`。
+
 ### 命令语法
 
 ```bash
@@ -141,6 +145,8 @@ greptime cli meta del key [OPTIONS] [KEY]
 
 
 ## 删除表元数据
+
+不要删除使用对象存储 WAL 的表的元数据，否则 [Datanode 可能删除它们的 WAL](/enterprise/deployments-administration/object-store-wal.md#不要手动修改路由)。如需删除表，请使用 `DROP TABLE`。
 
 ### 命令语法
 
@@ -302,6 +308,8 @@ Table(1059) info updated
 
 ### 写入表路由
 
+不要对使用对象存储 WAL 的表执行该命令，否则[尚未 flush 的写入可能丢失](/enterprise/deployments-administration/object-store-wal.md#不要手动修改路由)。请改用 [Region Migration](/user-guide/deployments-administration/manage-data/region-migration.md)。
+
 ```bash
 cat table_route.json | greptime cli meta put table route \
     --table-id=1059 \
@@ -330,6 +338,8 @@ greptime cli meta del key  --store-addrs=$ENDPOINT \
 
 ## 删除键值对
 
+不要删除使用对象存储 WAL 的表的元数据，否则 [Datanode 可能删除它们的 WAL](/enterprise/deployments-administration/object-store-wal.md#不要手动修改路由)。如需删除表，请使用 `DROP TABLE`。
+
 ```bash
 greptime cli meta del key  --store-addrs=$ENDPOINT \
     --backend=postgres-store \
@@ -342,6 +352,8 @@ greptime cli meta del key  --store-addrs=$ENDPOINT \
 ```
 
 ## 删除表元数据
+
+不要删除使用对象存储 WAL 的表的元数据，否则 [Datanode 可能删除它们的 WAL](/enterprise/deployments-administration/object-store-wal.md#不要手动修改路由)。如需删除表，请使用 `DROP TABLE`。
 
 ```bash
 greptime cli meta del table --table-id=1059 \
