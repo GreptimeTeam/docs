@@ -165,4 +165,4 @@ COPY FROM STDIN WITH (FORMAT promwrite, version 2, zstd, physical_table 'metrics
 | `pipeline_name` | 可选字符串 | 为 v1 选择 Pipeline。 |
 | `pipeline_version` | 可选字符串 | 为 v1 选择 Pipeline 版本。 |
 
-与 HTTP 接口一样，v2 不执行 Pipeline。若 v2 请求包含 exemplar，指定 `pipeline_name` 会导致请求被拒绝。仅指定 `pipeline_version` 不会触发这项检查。
+与 HTTP 接口一样，v2 不执行 Pipeline。启用 `prom_store.store_exemplars`（默认关闭）时，若 v2 请求包含被保留的 exemplar，指定 `pipeline_name` 会导致请求被拒绝；关闭 `prom_store.store_exemplars` 时，exemplar 会被丢弃，其余指标行正常写入且忽略 `pipeline_name`。仅指定 `pipeline_version` 不会触发这项检查。

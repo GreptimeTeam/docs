@@ -165,4 +165,4 @@ COPY FROM STDIN WITH (FORMAT promwrite, version 2, zstd, physical_table 'metrics
 | `pipeline_name` | Optional string | Selects a pipeline for v1. |
 | `pipeline_version` | Optional string | Selects the pipeline version for v1. |
 
-As on the HTTP endpoint, v2 does not apply pipelines. A v2 request with exemplars is rejected if `pipeline_name` is set. Setting only `pipeline_version` does not trigger this check.
+As on the HTTP endpoint, v2 does not apply pipelines. When `prom_store.store_exemplars` is enabled (disabled by default), a v2 request with retained exemplars is rejected if `pipeline_name` is set; when `prom_store.store_exemplars` is disabled, exemplars are dropped and the remaining metric rows are accepted while `pipeline_name` is ignored. Setting only `pipeline_version` does not trigger this check.
