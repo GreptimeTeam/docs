@@ -94,7 +94,7 @@ If the target backend is not empty and you do **not** pass `--force`, the comman
 
 `--force` only bypasses the non-empty check. It does not clear the target first: the restore writes the keys contained in the snapshot and leaves any other existing keys in place, which is how a restored cluster ends up mixing two generations of metadata. Prefer restoring into an empty backend, then restart the whole cluster and verify catalogs, table routes, and procedures.
 
-If the cluster uses the object store WAL, stop writes, flush all tables and stop all Datanodes before the import, or unflushed writes can be lost. See [Metasrv and metadata](/enterprise/deployments-administration/object-store-wal.md#metasrv-and-metadata).
+If the cluster uses the object store WAL, stop writes, flush all tables and stop all Datanodes before the import. Import only a snapshot in which every region has the same leader as now. Otherwise, regions can fail to open and unflushed writes can be lost. See [Metasrv and metadata](/enterprise/deployments-administration/object-store-wal.md#metasrv-and-metadata).
 
 :::
 
