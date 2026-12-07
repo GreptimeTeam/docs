@@ -7,6 +7,10 @@ description: 使用 CLI 与 GreptimeDB 元数据交互的指南，包括键值�
 
 `greptime cli meta` 命令可以用于与 GreptimeDB 集群的元数据进行交互。
 
+:::warning 警告
+如果表使用对象存储 WAL，不要用 `put` 和 `del` 命令修改它的路由或删除它的元数据，否则尚未 flush 的写入可能丢失，而且不报任何错误。参见[不要手动修改路由](/enterprise/deployments-administration/object-store-wal.md#不要手动修改路由)。
+:::
+
 
 ## 公共选项
 
@@ -99,6 +103,8 @@ greptime cli meta put table info [OPTIONS]
 | `--value-stdin`                 | 从标准输入读取 JSON 编码的 `TableInfoValue`（必填）   | -        |
 
 ### 写入表路由
+
+不要对使用对象存储 WAL 的表执行该命令，请改用 [Region Migration](/user-guide/deployments-administration/manage-data/region-migration.md)。
 
 #### 命令语法
 

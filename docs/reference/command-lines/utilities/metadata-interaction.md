@@ -7,6 +7,10 @@ description: Guide for interacting with GreptimeDB metadata using the CLI, inclu
 
 The `greptime cli meta` command can be used to interact with the metadata of GreptimeDB cluster.
 
+:::warning
+If a table uses the object store WAL, do not change its routes or delete its metadata with the `put` and `del` commands. Unflushed writes can be lost without any error. See [Do not change routes manually](/enterprise/deployments-administration/object-store-wal.md#do-not-change-routes-manually).
+:::
+
 
 ## Common options
 
@@ -98,6 +102,8 @@ greptime cli meta put table info [OPTIONS]
 | `--value-stdin`                 | Read the JSON-encoded `TableInfoValue` from standard input (required)  | -        |
 
 ### Put table route
+
+Do not use this command on tables that use the object store WAL. Use [Region Migration](/user-guide/deployments-administration/manage-data/region-migration.md) instead.
 
 #### Command syntax
 

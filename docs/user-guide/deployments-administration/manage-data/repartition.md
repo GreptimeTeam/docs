@@ -10,6 +10,10 @@ GreptimeDB does this through `ALTER TABLE` partition, split, and merge operation
 
 Repartition is only supported in distributed clusters.
 
+:::warning
+Do not repartition tables that use the [object store WAL](/enterprise/deployments-administration/object-store-wal.md#preview-limitations) in production. Acknowledged writes can be lost or replaced by older values.
+:::
+
 ## How it works
 
 The core idea is to adjust partition rules and Region routing online instead of manually moving data into a new table.

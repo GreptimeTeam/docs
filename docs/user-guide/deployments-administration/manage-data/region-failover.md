@@ -5,7 +5,7 @@ description: Covers enabling and understanding region failover in GreptimeDB, in
 
 # Region Failover
 
-Region Failover provides the ability to recover regions from region failures. With Kafka WAL (Remote WAL) or the [object store WAL for Enterprise clusters](/enterprise/deployments-administration/object-store-wal.md) (preview, in `durable` mode), and shared storage, Region Failover can recover regions without losing data. This is implemented via [Region Migration](/user-guide/deployments-administration/manage-data/region-migration.md).
+Region Failover provides the ability to recover regions from region failures. With Kafka WAL (Remote WAL) or the [object store WAL for Enterprise clusters](/enterprise/deployments-administration/object-store-wal.md) (preview, in `durable` mode), and shared storage, Region Failover can recover regions without losing data, except rows written with `skip_wal` that were not flushed. This is implemented via [Region Migration](/user-guide/deployments-administration/manage-data/region-migration.md).
 
 ## Enable the Region Failover
 

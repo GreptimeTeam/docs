@@ -18,6 +18,8 @@ Auto Repartition depends on GreptimeDB Repartition. It is only available in dist
 - [GC](/user-guide/deployments-administration/manage-data/gc.md) enabled on Metasrv and all Datanodes.
 
 Otherwise, Repartition cannot be executed.
+
+Do not enable Auto Repartition in production for tables that use the [object store WAL](/enterprise/deployments-administration/object-store-wal.md#preview-limitations). Acknowledged writes can be lost or replaced by older values.
 :::
 
 Object storage stores Region files. GC reclaims old files after their references are released, which prevents files still in use from being deleted during Repartition.

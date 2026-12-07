@@ -9,6 +9,10 @@ description: 介绍 GreptimeDB 的重分区流程，以及在执行前需要准�
 
 重分区仅支持分布式集群。
 
+:::warning 警告
+不要在生产环境中对使用[对象存储 WAL](/enterprise/deployments-administration/object-store-wal.md#预览阶段的限制)的表执行重分区，否则已确认的写入可能丢失，或被旧值覆盖。
+:::
+
 ## 原理
 
 重分区的核心是在线调整分区规则和 Region 路由，而不是把数据手工迁移到新的表。

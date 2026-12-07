@@ -155,7 +155,9 @@ The statement returns the number of discarded tails, or 0 if none match. A regio
 
 With a table name, such as `ADMIN discard_pending_tails('my_table', 1)`, the statement discards the tails that node 1 wrote in **every** region of the table, including tails that could still be replayed. If it returns an error, some regions may already have discarded theirs. Logical tables of the metric engine are rejected. Discarding the tails of a physical table or region affects all logical tables that share it.
 
-Do not confuse it with [`ADMIN discard_unflushed`](/reference/sql/admin.md#discard-unflushed-data), which permanently deletes all unflushed data of a region whose flushes keep failing and block writes. It does not help with a failing replay, and is rejected until the replay has finished.
+The Datanode options `accept_missing_history` and `on_corrupted_segment` do not help here. They apply when a Datanode reads its own WAL, not when it replays the tail of another Datanode. Do not set `accept_missing_history = true` to fix a failing replay: it applies to every region that the Datanode opens, and can lose their unflushed writes.
+
+Do not confuse `discard_pending_tails` with [`ADMIN discard_unflushed`](/reference/sql/admin.md#discard-unflushed-data), which permanently deletes all unflushed data of a region whose flushes keep failing and block writes. It does not help with a failing replay, and is rejected until the replay has finished.
 
 ### Availability
 

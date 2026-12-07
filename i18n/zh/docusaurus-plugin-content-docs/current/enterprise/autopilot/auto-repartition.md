@@ -18,6 +18,8 @@ Auto Repartition 依赖 GreptimeDB 的重分区能力，仅支持分布式集群
 - 在 Metasrv 和所有 Datanode 上启用 [GC](/user-guide/deployments-administration/manage-data/gc.md)。
 
 否则无法执行重分区。
+
+不要在生产环境中对使用[对象存储 WAL](/enterprise/deployments-administration/object-store-wal.md#预览阶段的限制)的表启用 Auto Repartition，否则已确认的写入可能丢失，或被旧值覆盖。
 :::
 
 对象存储用于保存 Region 文件，GC 负责在引用释放后再回收旧文件，避免重分区过程中误删仍在使用的数据。

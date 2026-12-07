@@ -5,7 +5,7 @@ description: 介绍 Region Failover 功能及其在 GreptimeDB 中的应用，�
 
 # Region Failover
 
-Region Failover 提供了从 Region 故障中恢复的能力。使用 Kafka WAL (Remote WAL) 或[企业版集群的对象存储 WAL](/enterprise/deployments-administration/object-store-wal.md)（预览，`durable` 模式），并使用共享存储时，Region Failover 可以在不丢失数据的情况下恢复 Region。这是通过 [Region 迁移](/user-guide/deployments-administration/manage-data/region-migration.md) 实现的。
+Region Failover 提供了从 Region 故障中恢复的能力。使用 Kafka WAL (Remote WAL) 或[企业版集群的对象存储 WAL](/enterprise/deployments-administration/object-store-wal.md)（预览，`durable` 模式），并使用共享存储时，Region Failover 可以在不丢失数据的情况下恢复 Region，但使用 `skip_wal` 写入且尚未 flush 的行除外。这是通过 [Region 迁移](/user-guide/deployments-administration/manage-data/region-migration.md) 实现的。
 
 ## 开启 Region Failover 
 

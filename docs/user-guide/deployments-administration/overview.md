@@ -36,7 +36,7 @@ This section covers running GreptimeDB on your own infrastructure. Start with [A
 
 ## Durability and recovery
 
-- [Write-Ahead Logging (WAL)](./wal/overview.md) — local and Remote WAL, including the [Remote WAL setup](./wal/remote-wal/configuration.md) that cluster failover depends on.
+- [Write-Ahead Logging (WAL)](./wal/overview.md) — the WAL options, including [Remote WAL](./wal/remote-wal/configuration.md) on Kafka. For the WALs that cluster failover supports, see [Region Failover](./manage-data/region-failover.md).
 - [Disaster Recovery](./disaster-recovery/overview.md) — backup, restore, and cross-region options.
 
 <AnchorAlias id="data-management-and-performance" />

@@ -155,7 +155,9 @@ table <table> uses the object-store WAL; use region migration instead
 
 如果传入表名，例如 `ADMIN discard_pending_tails('my_table', 1)`，该语句会丢弃节点 1 在这张表的**所有** Region 中写入的 WAL 尾部，包括仍然可以回放的部分。如果返回错误，部分 Region 可能已经完成丢弃。该语句不接受 Metric Engine 的逻辑表；对物理表或物理 Region 执行时，会影响共享它的所有逻辑表。
 
-不要与 [`ADMIN discard_unflushed`](/reference/sql/admin.md#丢弃未刷盘数据) 混淆。后者用于 flush 反复失败并阻塞写入的 Region，会永久删除其中所有尚未 flush 的数据。它不能解决回放失败，而且在回放完成之前会被拒绝。
+Datanode 选项 `accept_missing_history` 和 `on_corrupted_segment` 在这里不起作用。它们只在 Datanode 读取自己的 WAL 时生效，回放其他 Datanode 的 WAL 尾部时不生效。不要为了解决回放失败而设置 `accept_missing_history = true`：它对该 Datanode 打开的所有 Region 生效，可能丢失这些 Region 尚未 flush 的写入。
+
+不要把 `discard_pending_tails` 与 [`ADMIN discard_unflushed`](/reference/sql/admin.md#丢弃未刷盘数据) 混淆。后者用于 flush 反复失败并阻塞写入的 Region，会永久删除其中所有尚未 flush 的数据。它不能解决回放失败，而且在回放完成之前会被拒绝。
 
 ### 可用性
 
