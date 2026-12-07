@@ -7,7 +7,7 @@ description: Configure the object store WAL for a GreptimeDB Enterprise cluster,
 
 :::warning Preview
 
-The object store WAL in cluster mode is a preview feature of GreptimeDB Enterprise. Use it only for new clusters. After a cluster has used it, you cannot downgrade the cluster to a version that does not support it.
+The object store WAL in cluster mode is a preview feature of GreptimeDB Enterprise. It requires a GreptimeDB Enterprise version based on GreptimeDB (open source engine) v1.4 or later; the 26.05 series does not include it. Use it only for new clusters. After a cluster has used it, you cannot downgrade the cluster to a version that does not support it.
 
 :::
 
