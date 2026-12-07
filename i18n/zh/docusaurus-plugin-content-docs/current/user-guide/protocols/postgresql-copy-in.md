@@ -1,6 +1,6 @@
 ---
-keywords: [PostgreSQL, COPY FROM STDIN, CSV, JSONL, InfluxDB, Arrow IPC, OTLP, Prometheus Remote Write]
-description: 通过 PostgreSQL 连接使用 COPY FROM STDIN 向 GreptimeDB 写入数据，了解各格式的数据编码、目标表和写入选项。
+keywords: [PostgreSQL, COPY FROM STDIN, CSV, JSONL, InfluxDB, Arrow IPC, OTLP, Prometheus Remote Write, max_copy_in_payload]
+description: 通过 PostgreSQL 连接使用 COPY FROM STDIN 向 GreptimeDB 写入数据，了解各格式的数据编码、目标表、写入选项，以及载荷和内存限制。
 ---
 
 # PostgreSQL COPY FROM STDIN
@@ -23,7 +23,7 @@ description: 通过 PostgreSQL 连接使用 COPY FROM STDIN 向 GreptimeDB 写�
 | `otlp`（日志或链路） | 一条未经压缩的日志或链路导出请求 | 可选，不支持列名列表 | 默认不需要，指定表名时也一样 |
 | `promwrite` | 一条压缩后的 Remote Write protobuf 请求 | 不支持，由各时间序列的指标名称决定表名 | 默认不需要 |
 
-对于 InfluxDB、OTLP 和 Remote Write，**每次 COPY 缓冲一个完整请求**，发送的数据最多为 64 MiB。共享的请求内存限额也可能使较小的请求被拒绝。数据量较大时，请拆成多个完整请求，分别执行 COPY；将同一请求分多次发送不能绕过限制。CSV、JSONL 和 Arrow 则按批次写入，后续批次失败时，先前的批次可能已经写入表中。
+对于 InfluxDB、OTLP 和 Remote Write，**每次 COPY 缓冲一个完整请求**，因此每次 COPY 的载荷默认不超过 64 MiB；CSV、JSONL 和 Arrow 则按批次写入。所有格式都会占用共享的写入内存配额。导入大量数据前，请先阅读[载荷大小与内存限制](#载荷大小与内存限制)。
 
 ## Python 客户端示例（Psycopg 3）
 
@@ -166,3 +166,28 @@ COPY FROM STDIN WITH (FORMAT promwrite, version 2, zstd, physical_table 'metrics
 | `pipeline_version` | 可选字符串 | 为 v1 选择 Pipeline 版本。 |
 
 与 HTTP 接口一样，v2 不执行 Pipeline。若 v2 请求包含 exemplar，指定 `pipeline_name` 会导致请求被拒绝。仅指定 `pipeline_version` 不会触发这项检查。
+
+## 载荷大小与内存限制
+
+### 载荷上限
+
+`influxdb`、`otlp` 和 `promwrite` 格式会把整个载荷缓冲到 COPY 结束，类似于一个 HTTP 请求体。`postgres.max_copy_in_payload` 用于限制该载荷的大小。默认值为 `64MB`；可以在 Frontend 或 standalone 服务器上调整该值以接受更大的请求，设为 `0` 则不限制。它支持与 `http.body_limit` 相同的单位，例如 `512KiB`、`64MB` 或 `1GiB`：
+
+```toml
+[postgres]
+max_copy_in_payload = "128MiB"
+```
+
+该限制作用于整个载荷，与客户端如何拆分网络写入无关，因此更大的导入必须拆成多个完整请求，分别执行 COPY。该限制先于写入内存配额检查，因此超出上限的载荷会立即失败而不是等待内存，返回 SQLSTATE `22P04`，错误信息形如 `COPY FROM STDIN payload exceeds the 64.0MiB limit; split the import into multiple COPY statements`。该 COPY 不会写入任何数据，连接可以继续使用。`csv`、`jsonl` 和 `arrow` 格式边接收边写出，不受该选项限制。
+
+### 写入内存配额
+
+所有 COPY 格式都会计入共享的写入内存配额 `max_in_flight_write_bytes`，该配额与 HTTP、gRPC 和 Arrow Flight 写入共享，默认不限制。配额耗尽时，COPY 会按照 `write_bytes_exhausted_policy` 等待内存或直接失败，因此未超过载荷上限的请求也可能被拒绝。参见[写入内存限制选项](/user-guide/deployments-administration/configuration.md#写入内存限制选项)。
+
+| 格式 | 计入配额的内存 |
+| --- | --- |
+| `influxdb`、`otlp`、`promwrite` | 缓冲的载荷，随数据块到达逐步计入，直到请求完成才释放。 |
+| `csv`、`jsonl` | 解码器工作内存和目前已写入最大批次的估算值，在解析前计入。它不随导入总大小增长，但表列较多或配额较小时，原本可以完成的 COPY 也可能被拒绝。 |
+| `arrow` | 未完成的帧和解压内存，在解码前计入。与其他格式不同，这里与 Arrow Flight 一样，内存不足时立即失败，不会等待。 |
+
+COPY 完成、失败或连接断开时释放内存。由于 `csv`、`jsonl` 和 `arrow` 按批次写入，后续批次失败时，先前批次的可能已经写入表中。
