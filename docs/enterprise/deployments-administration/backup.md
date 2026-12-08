@@ -18,7 +18,7 @@ Please refer to [Metadata Export & Import documentation](/user-guide/deployments
 Since object storage typically maintains multiple replicas,
 if GreptimeDB data is stored on object storage,
 additional database backups are usually unnecessary.
-You may also consider enabling versioning features of object storage to prevent data loss from accidental operations.
+You may also consider enabling versioning features of object storage to prevent data loss from accidental operations. Do not enable versioning on a bucket that a cluster with the [object store WAL](/enterprise/deployments-administration/object-store-wal.md#object-store) uses.
 
 You can also use GreptimeDB's `COPY DATABASE` functionality to create backups.
 For more information, please refer to the [Data Export & Import documentation](/user-guide/deployments-administration/disaster-recovery/back-up-&-restore-data.md).

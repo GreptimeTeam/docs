@@ -36,7 +36,7 @@ description: 在自有基础设施上运行 GreptimeDB——部署、配置、�
 
 ## 持久性与恢复
 
-- [预写日志（WAL）](./wal/overview.md)——本地 WAL 与 Remote WAL，其中 [Remote WAL 配置](./wal/remote-wal/configuration.md)是集群 failover 的前提。
+- [预写日志（WAL）](./wal/overview.md)——各种 WAL 选项，包括基于 Kafka 的 [Remote WAL](./wal/remote-wal/configuration.md)。集群 failover 支持哪些 WAL，参见 [Region Failover](./manage-data/region-failover.md)。
 - [容灾](./disaster-recovery/overview.md)——备份、恢复和跨区域方案。
 
 <AnchorAlias id="数据管理和性能" />

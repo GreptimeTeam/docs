@@ -7,6 +7,10 @@ description: Guide for interacting with GreptimeDB metadata using the CLI, inclu
 
 The `greptime cli meta` command can be used to interact with the metadata of GreptimeDB cluster.
 
+:::warning
+If a table uses the object store WAL, do not change its routes or delete its metadata with the `put` and `del` commands. Unflushed writes can be lost without any error. See [Do not change routes manually](/enterprise/deployments-administration/object-store-wal.md#do-not-change-routes-manually).
+:::
+
 
 ## Common options
 
@@ -60,6 +64,8 @@ greptime cli meta get table [OPTIONS]
 
 ## Put key-value pair
 
+Do not use this command to change the metadata of tables that use the object store WAL. [Unflushed writes can be lost](/enterprise/deployments-administration/object-store-wal.md#do-not-change-routes-manually).
+
 ### Command syntax
 
 ```bash
@@ -99,6 +105,8 @@ greptime cli meta put table info [OPTIONS]
 
 ### Put table route
 
+Do not use this command on tables that use the object store WAL. [Unflushed writes can be lost](/enterprise/deployments-administration/object-store-wal.md#do-not-change-routes-manually). Use [Region Migration](/user-guide/deployments-administration/manage-data/region-migration.md) instead.
+
 #### Command syntax
 
 ```bash
@@ -117,6 +125,8 @@ greptime cli meta put table route [OPTIONS]
 
 ## Delete key-value pair
 
+Do not delete the metadata of tables that use the object store WAL. [Datanodes can then delete their WAL](/enterprise/deployments-administration/object-store-wal.md#do-not-change-routes-manually). Use `DROP TABLE` to remove a table.
+
 ### Command syntax
 
 ```bash
@@ -132,6 +142,8 @@ greptime cli meta del key [OPTIONS] [KEY]
 
 
 ## Delete table metadata
+
+Do not delete the metadata of tables that use the object store WAL. [Datanodes can then delete their WAL](/enterprise/deployments-administration/object-store-wal.md#do-not-change-routes-manually). Use `DROP TABLE` to remove a table.
 
 ### Command syntax
 

@@ -19,6 +19,8 @@ GreptimeDB 通过其 CLI 工具提供元数据备份和恢复功能。该功能�
 
 ## 恢复
 
+如果集群使用对象存储 WAL，请先阅读[恢复元数据快照](/enterprise/deployments-administration/object-store-wal.md#恢复元数据快照)。Region 可能无法打开，尚未 flush 的写入可能丢失。
+
 从备份恢复的步骤：
 
 1. 使用 CLI 工具恢复元数据，按照[备份和恢复](/user-guide/deployments-administration/disaster-recovery/back-up-&-restore-meta-data.md)指南中的导入元数据步骤操作
@@ -29,6 +31,8 @@ GreptimeDB 通过其 CLI 工具提供元数据备份和恢复功能。该功能�
 ## 迁移
 
 我们建议在 DDL（数据定义语言）操作（即建表、删表、修改表结构等）较少的时段进行元数据迁移，以确保数据一致性并降低部分或不完整迁移的风险。
+
+如果集群使用对象存储 WAL，请先阅读[恢复元数据快照](/enterprise/deployments-administration/object-store-wal.md#恢复元数据快照)。Region 可能无法打开，尚未 flush 的写入可能丢失。
 
 将元数据从一个存储后端迁移到另一个存储后端的步骤：
 

@@ -64,7 +64,7 @@ ADMIN migrate_region(region_id, from_peer_id, to_peer_id, replay_timeout);
 | `region_id`      | The region id.                                                                                                                                                                            | **Required** |     |
 | `from_peer_id`   | The peer id of the migration source(Datanode).                                                                                                                                            | **Required** |     |
 | `to_peer_id`     | The peer id of the migration destination(Datanode).                                                                                                                                       | **Required** |     |
-| `replay_timeout` | The timeout (in seconds) for replaying data. Defaults to 300 seconds if omitted. If the new Region fails to replay the data within the specified timeout, the migration will fail, however the data in the old Region will not be lost. | Optional     |     |
+| `replay_timeout` | The timeout (in seconds) for replaying data. Defaults to 300 seconds if omitted. If the new Region fails to replay the data within the specified timeout, the migration will fail, however the data in the old Region will not be lost. With the object store WAL, it covers the handover but not the background replay of data regions; see [Query the migration state](#query-the-migration-state). If such a migration times out, `skip_wal` rows written to the old Region after the rollback [can be lost](/enterprise/deployments-administration/object-store-wal.md#preview-limitations). | Optional     |     |
 
 ## Query the migration state
 
@@ -79,5 +79,7 @@ If it's done, outputs the state in JSON:
 ```json
  {"status":"Done"}
 ```
+
+With the [object store WAL for Enterprise clusters](/enterprise/deployments-administration/object-store-wal.md), data regions replay the WAL in the background after the migration is done. `replay_timeout` does not cover this replay, and reads are rejected until it finishes.
 
 Of course, you can confirm the region distribution by querying from `region_peers` and `partitions` in `information_schema`.

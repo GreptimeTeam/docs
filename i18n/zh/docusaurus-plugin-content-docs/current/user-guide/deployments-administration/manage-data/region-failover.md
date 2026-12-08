@@ -5,14 +5,14 @@ description: 介绍 Region Failover 功能及其在 GreptimeDB 中的应用，�
 
 # Region Failover
 
-Region Failover 提供了从 Region 故障中恢复的能力。使用 Kafka WAL (Remote WAL) 和共享存储时，Region Failover 可以在不丢失数据的情况下恢复 Region。这是通过 [Region 迁移](/user-guide/deployments-administration/manage-data/region-migration.md) 实现的。
+Region Failover 提供了从 Region 故障中恢复的能力。使用 Kafka WAL (Remote WAL) 或[企业版集群的对象存储 WAL](/enterprise/deployments-administration/object-store-wal.md)（预览，`durable` 模式），并使用共享存储时，Region Failover 可以在不丢失数据的情况下恢复 Region，但使用 `skip_wal` 写入且尚未 flush 的行除外。这是通过 [Region 迁移](/user-guide/deployments-administration/manage-data/region-migration.md) 实现的。
 
 ## 开启 Region Failover 
 
 
 该功能仅在 GreptimeDB 集群模式下可用，并且需要满足以下条件
 
-- 使用 Kafka WAL (Remote WAL)，或者使用 Local WAL 并设置 `allow_region_failover_on_local_wal=true`（在 Local WAL 上启用 Region Failover，Failover 过程中可能会导致数据丢失）
+- 使用 Kafka WAL (Remote WAL) 或[企业版集群的对象存储 WAL](/enterprise/deployments-administration/object-store-wal.md)（预览），或者使用 Local WAL 并设置 `allow_region_failover_on_local_wal=true`（在 Local WAL 上启用 Region Failover，Failover 过程中可能会导致数据丢失）
 - 使用[共享存储](/user-guide/deployments-administration/configuration.md#storage-options) (例如：AWS S3)
 
 如果想要在本地 WAL 上启用 Region Failover，需要设置 `allow_region_failover_on_local_wal=true` 在 [metasrv](/user-guide/deployments-administration/configuration.md#metasrv-only-configuration) 配置文件中。不建议启用此选项，因为它可能会导致数据丢失。

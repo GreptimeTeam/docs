@@ -5,13 +5,13 @@ description: Covers enabling and understanding region failover in GreptimeDB, in
 
 # Region Failover
 
-Region Failover provides the ability to recover regions from region failures. With Kafka WAL (Remote WAL) and shared storage, Region Failover can recover regions without losing data. This is implemented via [Region Migration](/user-guide/deployments-administration/manage-data/region-migration.md).
+Region Failover provides the ability to recover regions from region failures. With Kafka WAL (Remote WAL) or the [object store WAL for Enterprise clusters](/enterprise/deployments-administration/object-store-wal.md) (preview, in `durable` mode), and shared storage, Region Failover can recover regions without losing data, except rows written with `skip_wal` that were not flushed. This is implemented via [Region Migration](/user-guide/deployments-administration/manage-data/region-migration.md).
 
 ## Enable the Region Failover
 
 This feature is only available on GreptimeDB running on distributed mode and
 
-- Using Kafka WAL (Remote WAL) or Local WAL with `allow_region_failover_on_local_wal=true` (enabling region failover on Local WAL may lead to data loss during failover)
+- Using Kafka WAL (Remote WAL), the [object store WAL for Enterprise clusters](/enterprise/deployments-administration/object-store-wal.md) (preview), or Local WAL with `allow_region_failover_on_local_wal=true` (enabling region failover on Local WAL may lead to data loss during failover)
 - Using [shared storage](/user-guide/deployments-administration/configuration.md#storage-options) (e.g., AWS S3)
 
 If you want to enable region failover on local WAL, you need to set `allow_region_failover_on_local_wal=true` in [metasrv](/user-guide/deployments-administration/configuration.md#metasrv-only-configuration) configuration file. It's not recommended to enable this option, because it may lead to data loss.

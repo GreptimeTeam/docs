@@ -580,7 +580,7 @@ Read [Performance Tuning Tips](/user-guide/deployments-administration/performanc
 
 ### WAL options
 
-GreptimeDB supports four WAL storage options—Local WAL, Remote WAL, Object Store WAL (experimental, standalone only), and Noop WAL. See the [WAL Overview](/user-guide/deployments-administration/wal/overview.md) for a comparison of the options. For detailed configurations, refer to the [Local WAL](/user-guide/deployments-administration/wal/local-wal.md), [Remote WAL](/user-guide/deployments-administration/wal/remote-wal/configuration.md), [Object Store WAL](/user-guide/deployments-administration/wal/object-store-wal.md), and [Noop WAL](/user-guide/deployments-administration/wal/noop-wal.md) documentation.
+GreptimeDB supports four WAL storage options—Local WAL, Remote WAL, Object Store WAL (experimental in standalone mode; [cluster mode](/enterprise/deployments-administration/object-store-wal.md) is an Enterprise preview), and Noop WAL. See the [WAL Overview](/user-guide/deployments-administration/wal/overview.md) for a comparison of the options. For detailed configurations, refer to the [Local WAL](/user-guide/deployments-administration/wal/local-wal.md), [Remote WAL](/user-guide/deployments-administration/wal/remote-wal/configuration.md), [Object Store WAL](/user-guide/deployments-administration/wal/object-store-wal.md), and [Noop WAL](/user-guide/deployments-administration/wal/noop-wal.md) documentation.
 
 ### Logging options
 
@@ -928,7 +928,7 @@ meta_election_lock_id = 1
 selector = "round_robin"
 # Whether to enable region failover.
 # This feature is only available on GreptimeDB running on cluster mode and:
-# - Using Remote WAL, or Local WAL with `allow_region_failover_on_local_wal` set to `true`
+# - Using Remote WAL, the object store WAL (Enterprise, preview), or Local WAL with `allow_region_failover_on_local_wal` set to `true`
 # - Using shared storage (e.g., S3)
 enable_region_failover = false
 ## The delay before starting region failure detection.
@@ -1046,8 +1046,9 @@ max_send_message_size = "512MB"
 
 [wal]
 # Available wal providers:
-# - `raft_engine` (default): there're none raft-engine wal config since metasrv only involves in remote wal currently.
+# - `raft_engine` (default): metasrv has no raft-engine wal config.
 # - `kafka`: metasrv **have to be** configured with kafka wal config when using kafka wal provider in datanode.
+# - `experimental_object_store` (GreptimeDB Enterprise only, preview): set the same `provider` and `prefix` as in datanode.
 provider = "raft_engine"
 
 # Kafka wal config.
@@ -1112,7 +1113,7 @@ timeout = "5s"
 | `server_addr`                                 | String  | Unset | Deprecated. Use `grpc.server_addr` instead. If set, it overrides `grpc.server_addr`. |
 | `store_addrs`                                 | Array   | `["127.0.0.1:2379"]`         | Store server address. Configure the address based on your backend type, for example:<br/>- Use `127.0.0.1:2379` to connect to etcd<br/>- Use `"password=password dbname=postgres user=postgres host=localhost port=5432"` to connect to postgres<br/>- Use `"mysql://user:password@ip:port/dbname"` to connect to mysql                                                                                                                                                                                                                                                                                               |
 | `selector`                                    | String  | `round_robin`                | Datanode selector type.<br/>- `round_robin` (default value)<br/>- `lease_based`<br/>- `load_based`<br/>For details, see [Selector](/contributor-guide/metasrv/selector.md)                                                                                                                                                                                                                                                                                                                                                                                                                                               |
-| `enable_region_failover`                      | Bool    | `false`                      | Whether to enable region failover.<br/>This feature is only available on GreptimeDB running on cluster mode and:<br/>- Using Remote WAL, or Local WAL with `allow_region_failover_on_local_wal` set to `true`<br/>- Using shared storage (e.g., S3).                                                                                                                                                                                                                                                                                                                                                                                                                                           |
+| `enable_region_failover`                      | Bool    | `false`                      | Whether to enable region failover.<br/>This feature is only available on GreptimeDB running on cluster mode and:<br/>- Using Remote WAL, the object store WAL (Enterprise, preview), or Local WAL with `allow_region_failover_on_local_wal` set to `true`<br/>- Using shared storage (e.g., S3).                                                                                                                                                                                                                                                                                                                                                                                                                                           |
 | `region_failure_detector_initialization_delay` | String  | `10m`                        | The delay before starting region failure detection. This delay helps prevent Metasrv from triggering unnecessary region failovers before all Datanodes are fully started. Especially useful when the cluster is not deployed with GreptimeDB Operator and maintenance mode is not enabled. |
 | `allow_region_failover_on_local_wal`          | Bool    | `false`                      | Whether to allow region failover on local WAL.<br/>**This option is not recommended to be set to true, because it may lead to data loss during failover.**                                                                                                                                                                                                                                                                                                                                                                                                                                                              |
 | `node_max_idle_time`                          | String  | `24hours`                    | Max allowed idle time before removing node info from metasrv memory. Nodes that haven't sent heartbeats for this duration will be considered inactive and removed.                                                                                                                                                                                                                                                                                                                                                                                                                                                      |

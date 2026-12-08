@@ -15,6 +15,7 @@ The following sections describe the enterprise-specific features and capabilitie
 
 - [Deploy GreptimeDB Enterprise on Kubernetes](./deploy-on-kubernetes/overview.md): Learn how to obtain the dedicated GreptimeDB Enterprise image.
 - [Standalone Leader-Follower Mode](./standalone-follower.md): Run standalone nodes with leader election, automatic promotion, and optional follower reads.
+- [Object Store WAL for Clusters](./object-store-wal.md): Store the WAL of a cluster in an object store (preview).
 - [LDAP Authentication](authentication.md): Enhanced authentication capabilities for GreptimeDB Enterprise.
 - [SSO Authentication](./sso.md): Configure Okta login, database users, and access permissions.
 - [Map Okta Groups to GreptimeDB Roles](./okta-role-mapping.md): Grant database permissions based on Okta group membership.
