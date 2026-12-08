@@ -65,9 +65,9 @@ root = "<root>"
 
 :::
 
-Metasrv 根据 `provider` 选择 WAL，并为新表记录 `prefix`。它忽略这种 WAL 的其他选项，也不访问 WAL 文件，因此也可以直接使用与 Datanode 相同的 `[wal]` 配置。默认值为 `prefix = "wal"`、`storage_provider = ""` 和 `ack_mode = "durable"`。Datanode 的其他选项参见[选项](/user-guide/deployments-administration/wal/object-store-wal.md#选项)。
+Metasrv 根据 `provider` 选择 WAL，并为新表记录 `prefix`。它忽略该 WAL 的其他选项，也不访问 WAL 文件，因此也可以直接使用与 Datanode 相同的 `[wal]` 配置。默认值为 `prefix = "wal"`、`storage_provider = ""` 和 `ack_mode = "durable"`。Datanode 的其他选项参见[选项](/user-guide/deployments-administration/wal/object-store-wal.md#选项)。
 
-使用这种 WAL 时，Region Failover 不需要设置 `allow_region_failover_on_local_wal`。
+使用该 WAL 时，Region Failover 不需要设置 `allow_region_failover_on_local_wal`。
 
 ## 部署要求
 
@@ -82,12 +82,12 @@ Metasrv 根据 `provider` 选择 WAL，并为新表记录 `prefix`。它忽略�
 
 ### 集群和 Datanode
 
-- **只用于新集群**：请在创建集群时就选定这种 WAL。
-- **每个节点 ID 只能有一个进程**：旧进程退出之后，才能用相同的节点 ID 启动新进程。如果每个 Datanode Pod 都有自己的节点 ID，Kubernetes StatefulSet 可以保证这一点，但强制删除 Pod 时除外；Deployment 的滚动更新不能保证。如果节点失联，请先确认进程已经退出，或者机器已经断电。仅仅网络隔离是不够的，因为旧进程可能仍在运行，并且仍能访问对象存储。新旧进程同时运行，可能丢失已确认的写入、使新进程的 WAL 停止工作，或导致 Datanode 无法启动。如果 `greptime_logstore_object_store_wal_poisoned_total` 增长，请先确认旧进程已经退出，再重启 Datanode。
+- **只用于新集群**：请在创建集群时就选定该 WAL。
+- **每个节点 ID 只能有一个进程**：旧进程退出之后，才能用相同的节点 ID 启动新进程。如果每个 Datanode Pod 都有自己的节点 ID，Kubernetes StatefulSet 可以保证这一点，但强制删除 Pod 时除外；Deployment 的滚动更新不能保证。如果节点失联，请先确认进程已经退出，或者机器已经断电。仅仅网络隔离是不够的，因为旧进程可能仍在运行，并且仍能访问对象存储。新旧进程同时运行，可能丢失已确认的写入、使新进程的 WAL 停止接受写入，或导致 Datanode 无法启动。如果 `greptime_logstore_object_store_wal_poisoned_total` 增长，请先确认旧进程已经退出，再重启 Datanode。
 - **优雅停机**：请留出足够的时间，让 Datanode 把内存中的 WAL 数据写入对象存储。如果对象存储没有响应，使用默认设置时，停机可能需要约 2 分钟。这是根据对象存储客户端的超时和重试次数估算的，不是实测的上限，因此在 Kubernetes 上请把 `terminationGracePeriodSeconds` 设置得明显更长。进程提前被终止时，按崩溃处理。
 - **不要挂起 Datanode**：不要让 Datanode 休眠或冻结，也不要从内存快照克隆 Datanode。租约依赖本机的单调时钟，恢复运行的 Datanode 可能在租约过期后仍然确认写入。
 - **保留已下线 Datanode 的 WAL**：不要删除 Datanode 的目录，即使该节点已经下线。其他 Region 可能还需要回放其中的 WAL 尾部，而 GreptimeDB 不提供查看方法。迁移已完成、节点上没有 Region，或者失败计数不再增长，都不能证明可以删除。对象存储的生命周期规则和其他自动删除机制，也必须排除整个 `<prefix>/`。**过早删除目录，会永久丢失已确认但尚未 flush 的写入。** 如果 Datanode 不再恢复运行，GreptimeDB 不会删除它的目录，该目录会一直占用存储空间。
-- **目录已被删除的节点 ID 不要再使用**：仍然需要这些 WAL 的 Region 可能无法打开、使新 Datanode 的 WAL 停止工作，或者丢失尚未 flush 的写入而不报任何错误。如果目录仍然完整，并且旧进程已经退出，可以安全地重新使用该节点 ID。
+- **目录已被删除的节点 ID 不要再使用**：仍然需要这些 WAL 的 Region 可能无法打开、使新 Datanode 的 WAL 停止接受写入，或者丢失尚未 flush 的写入而不报任何错误。如果目录仍然完整，并且旧进程已经退出，可以安全地重新使用该节点 ID。
 
 ### Metasrv 和元数据
 
@@ -99,7 +99,7 @@ Metasrv 根据 `provider` 选择 WAL，并为新表记录 `prefix`。它忽略�
 
 ## 不要手动修改路由
 
-直接修改表路由会跳过 WAL 交接，尚未 flush 的 WAL 尾部可能丢失，而且不报任何错误；Region 也可能无法在新 Datanode 上打开。如果该 Datanode 启动时 WAL 目录为空，它的 WAL 还可能停止工作，之后它会拒绝写入其所有使用 WAL 的 Region。
+直接修改表路由会跳过 WAL 交接，尚未 flush 的 WAL 尾部可能丢失，而且不报任何错误；Region 也可能无法在新 Datanode 上打开。如果该 Datanode 启动时 WAL 目录为空，它的 WAL 也可能停止接受写入，之后该 Datanode 上所有使用 WAL 的 Region 都会拒绝写入。
 
 企业版命令 `greptime cli migrate-region-route` 用于改写元数据快照文件中的 Region 路由。它遇到第一张使用对象存储 WAL 的表就会停止，带 `--dry-run` 时也一样。此时它不会写出任何快照，其他表的改动也不会写出，并返回 `Unsupported` 错误，其中包含以下内容：
 
@@ -124,7 +124,7 @@ table <table> uses the object-store WAL; use region migration instead
 
 ### WAL 提供者和版本
 
-- **不能切换**：已有的集群或表不能在这种 WAL 与 `raft_engine`、`kafka` 之间切换，即使事先 flush 过也一样。
+- **不能切换**：已有的集群或表不能在该 WAL 与 `raft_engine`、`kafka` 之间切换，即使事先 flush 过也一样。
 - **不能使用 Noop WAL**：不要把 Datanode 切换到 [Noop WAL](/user-guide/deployments-administration/wal/noop-wal.md)，即使对象存储不可用也不行。GreptimeDB 不会拒绝这种配置，但 Region 打开时不会回放 WAL，**已确认但尚未 flush 的写入可能丢失**。请恢复对象存储的访问。
 - **不能降级**：不支持集群模式对象存储 WAL 的版本，使用该配置会拒绝启动；换成 `raft_engine` 或 `kafka`，也无法打开这些表。
 - **不能迁移位置**：[迁移 WAL](/user-guide/deployments-administration/wal/object-store-wal.md#迁移-wal) 中的步骤只适用于单机模式。更改集群的 WAL 位置，或者用副本恢复 WAL 文件之前，请先联系 Greptime 技术支持。GreptimeDB 不一定能检测出较旧的 WAL 副本，只存在于当前 WAL 中的写入会丢失。
@@ -173,4 +173,4 @@ Datanode 选项 `accept_missing_history` 和 `on_corrupted_segment` 在这里不
 ### 预览阶段的限制
 
 - **迁移回滚**：如果迁移超时并回滚，而目标 Datanode 仍在完成交接，目标 Datanode 仍可能提交对该 Region manifest 的修改，源 Datanode 随后需要重新加载该 Region。已写入 WAL 的数据会保留，但回滚之后在源 Datanode 上写入的 `skip_wal` 行可能丢失。
-- **Repartition**：不要在生产环境中对使用这种 WAL 的表执行 repartition，无论是手动执行还是通过 [Auto Repartition](/enterprise/autopilot/auto-repartition.md)。如果 repartition 失败并回滚，或者表在 repartition 期间有写入，已确认的写入可能丢失，或被旧值覆盖。
+- **Repartition**：不要在生产环境中对使用该 WAL 的表执行 repartition，无论是手动执行还是通过 [Auto Repartition](/enterprise/autopilot/auto-repartition.md)。如果 repartition 失败并回滚，或者表在 repartition 期间有写入，已确认的写入可能丢失，或被旧值覆盖。
