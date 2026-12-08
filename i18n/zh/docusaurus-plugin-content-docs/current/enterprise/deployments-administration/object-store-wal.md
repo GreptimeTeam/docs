@@ -7,7 +7,7 @@ description: 介绍如何在 GreptimeDB 企业版集群中配置对象存储 WAL
 
 :::warning 预览功能
 
-集群模式的对象存储 WAL 是 GreptimeDB 企业版的预览功能。它要求 GreptimeDB 企业版基于 GreptimeDB 开源引擎 v1.4 或更高版本构建，26.05 系列不包含该功能。它只能用于新集群。集群使用过它之后，不能降级到不支持该功能的版本。
+集群模式的对象存储 WAL 是 GreptimeDB 企业版的预览功能。它要求 GreptimeDB 企业版基于 GreptimeDB 开源引擎 v1.4 或更高版本构建。它只能用于新集群。集群使用过它之后，不能降级到不支持该功能的版本。
 
 :::
 
