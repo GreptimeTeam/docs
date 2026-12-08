@@ -94,7 +94,7 @@ Not meeting these requirements can lose acknowledged writes or make regions unav
 - **Clocks**: the Metasrv wall clock must not jump forward, or a failover can start before the old lease expires. Keep the wall clocks of Metasrv and Datanodes within 5 minutes of each other. Metasrv refuses a Datanode whose clock was further ahead when it started.
 - **One active Metasrv**: only one Metasrv may issue leases at a time, and all Metasrv instances must use the same `heartbeat_interval`.
 - **Metadata store**: reads and writes of the metadata store must be linearizable.
-- **Metadata snapshots**: follow [Restore a metadata snapshot](#restore-a-metadata-snapshot). Do not edit the Datanode epochs that Metasrv records while the Datanodes are running.
+- **Metadata snapshots**: see [Restore a metadata snapshot](#restore-a-metadata-snapshot) before you restore one. Do not edit the Datanode epochs that Metasrv records while the Datanodes are running.
 - **No manual route changes**: move regions only with [Region Migration](/user-guide/deployments-administration/manage-data/region-migration.md). See the next section.
 
 ## Do not change routes manually
@@ -118,34 +118,7 @@ The [`greptime cli meta`](/reference/command-lines/utilities/metadata-interactio
 
 ## Restore a metadata snapshot
 
-**Restore only a snapshot in which every region has the same leader as now.** With a different leader, a region can fail to open with an error that contains `does not hold the history of region`, even after a flush, and writes that were not flushed can be lost. If you cannot complete one of steps 1 to 3, do not restore. Contact Greptime support, and do not set `accept_missing_history` as the error suggests.
-
-1. Enable [Cluster Maintenance Mode](/user-guide/deployments-administration/maintenance/maintenance-mode.md) and [pause the Procedure Manager](/user-guide/deployments-administration/maintenance/prevent-metadata-changes.md), so that no region moves. Then wait until this query returns no rows:
-
-   ```sql
-   SELECT * FROM information_schema.procedure_info WHERE status NOT IN ('Done', 'Failed');
-   ```
-
-2. Stop writes and flush all tables, including the physical tables of the metric engine. Record the [next table ID](/user-guide/deployments-administration/maintenance/sequence-management.md#get-next-table-id).
-3. [Save the current metadata](/user-guide/deployments-administration/disaster-recovery/back-up-&-restore-meta-data.md#export-operations) to a new snapshot file with its own `--file-path`. If Metasrv sets `store_key_prefix`, pass the same `--store-key-prefix` here and in step 5. Print the table routes of both the new snapshot and the one to restore:
-
-   ```bash
-   greptime cli meta snapshot info --file-path <snapshot_file> --inspect-key '__table_route/*'
-   ```
-
-   In the routes of type `physical`, both must contain the same `region.id` values, each with the same `leader_peer.id`. An empty list, or a list without all regions of the cluster, is a failed check.
-
-   Run the command again with `--inspect-key '__table_info/*'`. The output must be identical for both snapshots. Otherwise, tables were created, altered or dropped after the snapshot was taken.
-
-   The snapshot to restore must also contain no unfinished procedures, because Metasrv runs them again when it starts, even if the Procedure Manager is paused. This command must print no keys for it:
-
-   ```bash
-   greptime cli meta snapshot info --file-path <snapshot_file> --inspect-key '/__procedure__/*'
-   ```
-
-4. Stop the whole cluster, including all Datanodes and Metasrv.
-5. [Restore the snapshot](/user-guide/deployments-administration/disaster-recovery/back-up-&-restore-meta-data.md#import-operations) into an empty metadata store without `--force`. Pass the file that you checked in step 3 with `--file-path`. Check the command output: with a non-empty store, the command restores nothing but still exits successfully.
-6. Start Metasrv. Enable maintenance mode and pause the Procedure Manager again, because the restore also replaces these settings. If the next table ID is now lower than the recorded one, [set it to the recorded value](/user-guide/deployments-administration/maintenance/sequence-management.md#set-next-table-id), but keep the Procedure Manager paused. Otherwise, new tables can reuse the IDs of dropped tables. Make sure that recovery mode is disabled. Then start the Datanodes and the other components. After all components are healthy, disable maintenance mode, resume the Procedure Manager and then resume writes.
+**Contact Greptime support before you restore a metadata snapshot into a cluster that uses the object store WAL.** A snapshot records which Datanode led each region when it was taken. If a region has moved since then, the region can fail to open after the restore with an error that contains `does not hold the history of region`, even if it was flushed, and writes that were not flushed can be lost. Do not set `accept_missing_history` as the error suggests.
 
 ## Known limitations
 

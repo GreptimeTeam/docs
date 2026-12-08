@@ -94,7 +94,7 @@ greptime cli meta snapshot save \
 
 `--force` 只会跳过非空检查，不会清空目标后端。恢复时，快照中的键会直接写入，其他已有键仍会保留，因此可能导致元数据不一致。建议恢复到一个空的目标后端，并在重启集群后检查 catalog、表路由和 Procedure 状态。
 
-如果集群使用对象存储 WAL，请改为按照[恢复元数据快照](/enterprise/deployments-administration/object-store-wal.md#恢复元数据快照)操作，否则 Region 可能无法打开，尚未 flush 的写入可能丢失。
+如果集群使用对象存储 WAL，请先阅读[恢复元数据快照](/enterprise/deployments-administration/object-store-wal.md#恢复元数据快照)。Region 可能无法打开，尚未 flush 的写入可能丢失。
 :::
 
 ### 从 S3 云存储导入

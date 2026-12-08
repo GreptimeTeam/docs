@@ -94,7 +94,7 @@ Metasrv 根据 `provider` 选择 WAL，并为新表记录 `prefix`。它忽略�
 - **时钟**：Metasrv 的系统时钟不能向前跳变，否则故障切换可能在旧租约过期之前开始。Metasrv 和 Datanode 的系统时钟相差不能超过 5 分钟。如果 Datanode 启动时的时钟超前更多，Metasrv 会拒绝该节点。
 - **只有一个活跃的 Metasrv**：同一时刻只能有一个 Metasrv 发放租约，所有 Metasrv 实例必须使用相同的 `heartbeat_interval`。
 - **元数据存储**：元数据存储的读写必须是线性一致的。
-- **元数据快照**：请按照[恢复元数据快照](#恢复元数据快照)操作。Datanode 运行期间，不要修改 Metasrv 记录的 Datanode epoch。
+- **元数据快照**：恢复快照之前，请先阅读[恢复元数据快照](#恢复元数据快照)。Datanode 运行期间，不要修改 Metasrv 记录的 Datanode epoch。
 - **不要手动修改路由**：只通过 [Region Migration](/user-guide/deployments-administration/manage-data/region-migration.md) 移动 Region，参见下一节。
 
 ## 不要手动修改路由
@@ -118,34 +118,7 @@ table <table> uses the object-store WAL; use region migration instead
 
 ## 恢复元数据快照
 
-**只能恢复所有 Region 的 Leader 都与当前相同的快照。** 如果 Leader 不同，即使已经 flush，Region 也可能无法打开，错误中包含 `does not hold the history of region`；尚未 flush 的写入还可能丢失。如果第 1 到第 3 步中有任何一步无法完成，请不要恢复。请联系 Greptime 技术支持，不要按错误提示设置 `accept_missing_history`。
-
-1. 启用[集群维护模式](/user-guide/deployments-administration/maintenance/maintenance-mode.md)并[暂停 Procedure Manager](/user-guide/deployments-administration/maintenance/prevent-metadata-changes.md)，避免 Region 移动。然后等待以下查询不再返回任何行：
-
-   ```sql
-   SELECT * FROM information_schema.procedure_info WHERE status NOT IN ('Done', 'Failed');
-   ```
-
-2. 停止写入，并 flush 所有表，包括 Metric Engine 的物理表。记录当前[待分配的表 ID](/user-guide/deployments-administration/maintenance/sequence-management.md#获取待分配的表-id)。
-3. 把[当前的元数据导出](/user-guide/deployments-administration/disaster-recovery/back-up-&-restore-meta-data.md#导出操作)到新的快照文件，并用 `--file-path` 指定单独的文件名。如果 Metasrv 设置了 `store_key_prefix`，请在这里和第 5 步中传入相同的 `--store-key-prefix`。分别输出新快照和待恢复快照中的表路由：
-
-   ```bash
-   greptime cli meta snapshot info --file-path <snapshot_file> --inspect-key '__table_route/*'
-   ```
-
-   在类型为 `physical` 的路由中，两者必须包含相同的 `region.id`，并且每个 Region 的 `leader_peer.id` 相同。如果列表为空，或者没有包含集群的所有 Region，则检查不通过。
-
-   再用 `--inspect-key '__table_info/*'` 执行该命令，两个快照的输出必须完全相同。否则，说明生成快照之后创建、修改或删除过表。
-
-   待恢复的快照也不能包含未完成的 procedure，因为即使 Procedure Manager 已暂停，Metasrv 启动时仍会重新执行它们。对该快照执行以下命令，不能输出任何键：
-
-   ```bash
-   greptime cli meta snapshot info --file-path <snapshot_file> --inspect-key '/__procedure__/*'
-   ```
-
-4. 停止整个集群，包括所有 Datanode 和 Metasrv。
-5. 把[快照恢复](/user-guide/deployments-administration/disaster-recovery/back-up-&-restore-meta-data.md#导入操作)到空的元数据存储，不要使用 `--force`。请用 `--file-path` 指定第 3 步中检查过的文件。请检查命令输出：元数据存储非空时，该命令不会恢复任何内容，但仍然返回成功。
-6. 启动 Metasrv。再次启用维护模式并暂停 Procedure Manager，因为恢复快照也会替换这些设置。如果现在待分配的表 ID 小于之前记录的值，请[把它设置为记录的值](/user-guide/deployments-administration/maintenance/sequence-management.md#设置待分配的表-id)，但保持 Procedure Manager 暂停。否则，新表可能重复使用已删除的表的 ID。请确认恢复模式已关闭。然后启动 Datanode 和其他组件。所有组件恢复正常后，关闭维护模式，恢复 Procedure Manager，然后恢复写入。
+**把元数据快照恢复到使用对象存储 WAL 的集群之前，请先联系 Greptime 技术支持。** 快照记录了生成时每个 Region 的 Leader 在哪个 Datanode 上。如果之后 Region 移动过，恢复后该 Region 可能无法打开，错误中包含 `does not hold the history of region`，即使已经 flush 也是如此；尚未 flush 的写入还可能丢失。不要按错误提示设置 `accept_missing_history`。
 
 ## 已知限制
 

@@ -98,7 +98,7 @@ greptime cli meta snapshot save [OPTIONS]
 greptime cli meta snapshot restore [OPTIONS]
 ```
 
-如果集群使用对象存储 WAL，请按照[恢复元数据快照](/enterprise/deployments-administration/object-store-wal.md#恢复元数据快照)操作，否则尚未 flush 的写入可能丢失。
+如果集群使用对象存储 WAL，请先阅读[恢复元数据快照](/enterprise/deployments-administration/object-store-wal.md#恢复元数据快照)。Region 可能无法打开，尚未 flush 的写入可能丢失。
 
 ### 选项
 
