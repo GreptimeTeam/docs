@@ -77,14 +77,14 @@ Metasrv 根据 `provider` 选择 WAL，并为新表记录 `prefix`。它忽略�
 
 - **受支持的存储**：对象存储必须支持条件创建、强一致的列举（LIST）和写后读一致性。请使用[受支持的对象存储](/user-guide/deployments-administration/wal/object-store-wal.md#受支持的对象存储)，并使用未开启版本控制的 bucket。该列表只针对条件创建，因此请查阅所用存储的文档，确认它也满足另外两项一致性要求。不要使用 Google Cloud Storage 的 S3 兼容端点，也不要使用 HDFS。每个 Datanode 启动时会检查 WAL 存储是否支持条件创建，但不会检查一致性。
 - **表数据的存储**：如果 WAL 和表数据存放在不同的存储中，表数据的存储也必须满足上述要求。GreptimeDB 启动时不检查这一点。
-- **权限**：每个 Datanode 需要对自己的目录 `<prefix>/datanodes/<node_id>/` 拥有读、写、列举和删除权限，对其他所有 Datanode 的目录拥有读和列举权限。启动时的存储检查还需要对存储根目录下的 `.greptime_probe/` 拥有读、写、列举和删除权限，除非在 `[storage]` 中设置 `probe_on_startup = false`。如果所有 Datanode 共用一套凭证，例如同一个 StatefulSet 的 Pod 使用相同的 service account，它们都需要对整个 `<prefix>/` 拥有读、写、列举和删除权限。**这种情况下，出现故障或配置错误的 Datanode 可能删除其他 Datanode 的 WAL，包括只存在于其中、尚未 flush 的写入。**
+- **权限**：每个 Datanode 需要对自己的目录 `<prefix>/datanodes/<node_id>/` 拥有读、写、列举和删除权限，对其他所有 Datanode 的目录拥有读和列举权限。启动时的存储检查还需要对存储根目录下的 `.greptime_probe/` 拥有读、写、列举和删除权限，除非在 `[storage]` 中设置 `probe_on_startup = false`。如果所有 Datanode 共用一套凭证，例如同一个 StatefulSet 的 Pod 使用相同的 service account，这套凭证需要对每个运行中的 Datanode 的目录拥有读、写、列举和删除权限，例如授予整个 `<prefix>/` 的这些权限。**这种情况下，出现故障或配置错误的 Datanode 可能删除其他 Datanode 的 WAL，包括只存在于其中、尚未 flush 的写入。**
 - **每个集群使用独立的位置**：不要让两个集群，或者一个集群和一个单机实例，使用相同的 bucket 和 root 存放表数据。`prefix` 只隔离 WAL，因此只有在不存放表数据的存储中，使用不同的 `prefix` 才足够。
 
 ### 集群和 Datanode
 
 - **只用于新集群**：请在创建集群时就选定这种 WAL。
 - **每个节点 ID 只能有一个进程**：旧进程退出之后，才能用相同的节点 ID 启动新进程。如果每个 Datanode Pod 都有自己的节点 ID，Kubernetes StatefulSet 可以保证这一点，但强制删除 Pod 时除外；Deployment 的滚动更新不能保证。如果节点失联，请先确认进程已经退出，或者机器已经断电。仅仅网络隔离是不够的，因为旧进程可能仍在运行，并且仍能访问对象存储。新旧进程同时运行，可能丢失已确认的写入、使新进程的 WAL 停止工作，或导致 Datanode 无法启动。如果 `greptime_logstore_object_store_wal_poisoned_total` 增长，请先确认旧进程已经退出，再重启 Datanode。
-- **优雅停机**：请留出足够的时间，让 Datanode 把内存中的 WAL 数据写入对象存储。对象存储没有响应时，停机可能需要约 2 分钟，因此在 Kubernetes 上请把 `terminationGracePeriodSeconds` 设置得比这更长。进程提前被终止时，按崩溃处理。
+- **优雅停机**：请留出足够的时间，让 Datanode 把内存中的 WAL 数据写入对象存储。如果对象存储没有响应，使用默认设置时，停机可能需要约 2 分钟。这是根据对象存储客户端的超时和重试次数估算的，不是实测的上限，因此在 Kubernetes 上请把 `terminationGracePeriodSeconds` 设置得明显更长。进程提前被终止时，按崩溃处理。
 - **不要挂起 Datanode**：不要让 Datanode 休眠或冻结，也不要从内存快照克隆 Datanode。租约依赖本机的单调时钟，恢复运行的 Datanode 可能在租约过期后仍然确认写入。
 - **保留已下线 Datanode 的 WAL**：不要删除 Datanode 的目录，即使该节点已经下线。其他 Region 可能还需要回放其中的 WAL 尾部，而 GreptimeDB 不提供查看方法。迁移已完成、节点上没有 Region，或者失败计数不再增长，都不能证明可以删除。对象存储的生命周期规则和其他自动删除机制，也必须排除整个 `<prefix>/`。**过早删除目录，会永久丢失已确认但尚未 flush 的写入。** 如果 Datanode 不再恢复运行，GreptimeDB 不会删除它的目录，该目录会一直占用存储空间。
 - **目录已被删除的节点 ID 不要再使用**：仍然需要这些 WAL 的 Region 可能无法打开、使新 Datanode 的 WAL 停止工作，或者丢失尚未 flush 的写入而不报任何错误。如果目录仍然完整，并且旧进程已经退出，可以安全地重新使用该节点 ID。
@@ -101,7 +101,7 @@ Metasrv 根据 `provider` 选择 WAL，并为新表记录 `prefix`。它忽略�
 
 直接修改表路由会跳过 WAL 交接，尚未 flush 的 WAL 尾部可能丢失，而且不报任何错误；Region 也可能无法在新 Datanode 上打开。如果该 Datanode 启动时 WAL 目录为空，它的 WAL 还可能停止工作，之后它会拒绝写入其所有使用 WAL 的 Region。
 
-企业版命令 `greptime cli migrate-region-route` 用于改写元数据快照文件中的 Region 路由。它遇到第一张使用对象存储 WAL 的表就会停止，带 `--dry-run` 时也一样。此时它不会写出快照，其他表也不会处理，并返回 `Unsupported` 错误，其中包含以下内容：
+企业版命令 `greptime cli migrate-region-route` 用于改写元数据快照文件中的 Region 路由。它遇到第一张使用对象存储 WAL 的表就会停止，带 `--dry-run` 时也一样。此时它不会写出任何快照，其他表的改动也不会写出，并返回 `Unsupported` 错误，其中包含以下内容：
 
 ```text
 table <table> uses the object-store WAL; use region migration instead
@@ -112,7 +112,7 @@ table <table> uses the object-store WAL; use region migration instead
 | 命令 | 风险 |
 | --- | --- |
 | `greptime cli meta put table route` | 不经过 WAL 交接，直接替换表路由。 |
-| `greptime cli meta put key --no-validate` | 可以不经任何校验，直接覆盖表路由和 Datanode 表元数据。 |
+| `greptime cli meta put key --no-validate` | 可以不经任何校验，直接覆盖表路由和 Datanode 表元数据。不带 `--no-validate` 时，该命令会拒绝写入这些键。 |
 | `greptime cli meta del key`、`greptime cli meta del table` | 删除表的元数据。之后 Datanode 可能认为表已被删除，并删除它的 WAL。 |
 | 在 Datanode 运行时执行 `greptime cli meta snapshot restore`，尤其是带 `--force` 时 | 替换正在使用的路由和 Datanode epoch。元数据存储非空时，`--force` 会覆盖它们。 |
 
@@ -127,6 +127,7 @@ table <table> uses the object-store WAL; use region migration instead
 - **不能切换**：已有的集群或表不能在这种 WAL 与 `raft_engine`、`kafka` 之间切换，即使事先 flush 过也一样。
 - **不能使用 Noop WAL**：不要把 Datanode 切换到 [Noop WAL](/user-guide/deployments-administration/wal/noop-wal.md)，即使对象存储不可用也不行。GreptimeDB 不会拒绝这种配置，但 Region 打开时不会回放 WAL，**已确认但尚未 flush 的写入可能丢失**。请恢复对象存储的访问。
 - **不能降级**：不支持集群模式对象存储 WAL 的版本，使用该配置会拒绝启动；换成 `raft_engine` 或 `kafka`，也无法打开这些表。
+- **不能迁移位置**：[迁移 WAL](/user-guide/deployments-administration/wal/object-store-wal.md#迁移-wal) 中的步骤只适用于单机模式。更改集群的 WAL 位置，或者用副本恢复 WAL 文件之前，请先联系 Greptime 技术支持。GreptimeDB 不一定能检测出较旧的 WAL 副本，只存在于当前 WAL 中的写入会丢失。
 
 ### 持久性
 
@@ -166,7 +167,7 @@ Datanode 选项 `accept_missing_history` 和 `on_corrupted_segment` 在这里不
 
 ### 可用性
 
-- **请求限流**：Region 较多的 Datanode 发生故障切换时，多个 Datanode 会同时读取同一个 WAL 目录。Amazon S3 的每个前缀每秒支持约 5,500 次 GET 请求，因此限流可能拖慢回放，延长拒绝读取的时间。
+- **请求限流**：Region 较多的 Datanode 发生故障切换时，多个 Datanode 会同时读取同一个 WAL 目录。如果对象存储对这些请求限流，回放会变慢，读取被拒绝的时间也会更长。
 - **暂时拒绝写入**：对象存储限流时，Region 可能与自己之前的元数据更新发生冲突，并重新加载。该 Region 会在几秒到几十秒内拒绝写入，之后自动恢复。如果频繁出现，请检查对象存储是否限流。
 
 ### 预览阶段的限制

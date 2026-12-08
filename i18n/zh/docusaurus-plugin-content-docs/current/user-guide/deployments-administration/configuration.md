@@ -1039,7 +1039,6 @@ max_send_message_size = "512MB"
 # - `raft_engine`（默认）：metasrv 没有 raft-engine WAL 配置。
 # - `kafka`：在 datanode 中使用 kafka WAL 提供者时，metasrv **必须** 配置 kafka WAL 配置。
 # - `experimental_object_store`（仅 GreptimeDB 企业版，预览）：`provider` 和 `prefix` 必须与 datanode 相同。
-#   参见 "https://docs.greptime.cn/nightly/enterprise/deployments-administration/object-store-wal"。
 provider = "raft_engine"
 
 # Kafka WAL 配置。
