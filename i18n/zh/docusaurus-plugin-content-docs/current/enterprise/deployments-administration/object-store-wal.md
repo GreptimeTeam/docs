@@ -75,7 +75,7 @@ Metasrv 根据 `provider` 选择 WAL，并为新表记录 `prefix`。它忽略�
 
 ### 对象存储
 
-- **受支持的存储**：对象存储必须支持条件创建、强一致的列举（LIST）和写后读一致性。请使用[受支持的对象存储](/user-guide/deployments-administration/wal/object-store-wal.md#受支持的对象存储)，并使用未开启版本控制的 bucket。不要使用 Google Cloud Storage 的 S3 兼容端点，也不要使用 HDFS。每个 Datanode 启动时会检查 WAL 存储是否支持条件创建，但不会检查一致性。
+- **受支持的存储**：对象存储必须支持条件创建、强一致的列举（LIST）和写后读一致性。请使用[受支持的对象存储](/user-guide/deployments-administration/wal/object-store-wal.md#受支持的对象存储)，并使用未开启版本控制的 bucket。该列表只针对条件创建，因此请查阅所用存储的文档，确认它也满足另外两项一致性要求。不要使用 Google Cloud Storage 的 S3 兼容端点，也不要使用 HDFS。每个 Datanode 启动时会检查 WAL 存储是否支持条件创建，但不会检查一致性。
 - **表数据的存储**：如果 WAL 和表数据存放在不同的存储中，表数据的存储也必须满足上述要求。GreptimeDB 启动时不检查这一点。
 - **权限**：每个 Datanode 需要对自己的目录 `<prefix>/datanodes/<node_id>/` 拥有读、写、列举和删除权限，对其他所有 Datanode 的目录拥有读和列举权限。启动时的存储检查还需要对存储根目录下的 `.greptime_probe/` 拥有读、写、列举和删除权限，除非在 `[storage]` 中设置 `probe_on_startup = false`。如果所有 Datanode 共用一套凭证，例如同一个 StatefulSet 的 Pod 使用相同的 service account，它们都需要对整个 `<prefix>/` 拥有读、写、列举和删除权限。**这种情况下，出现故障或配置错误的 Datanode 可能删除其他 Datanode 的 WAL，包括只存在于其中、尚未 flush 的写入。**
 - **每个集群使用独立的位置**：不要让两个集群，或者一个集群和一个单机实例，使用相同的 bucket 和 root 存放表数据。`prefix` 只隔离 WAL，因此只有在不存放表数据的存储中，使用不同的 `prefix` 才足够。
@@ -83,7 +83,7 @@ Metasrv 根据 `provider` 选择 WAL，并为新表记录 `prefix`。它忽略�
 ### 集群和 Datanode
 
 - **只用于新集群**：请在创建集群时就选定这种 WAL。
-- **每个节点 ID 只能有一个进程**：旧进程退出之后，才能用相同的节点 ID 启动新进程。Kubernetes StatefulSet 可以保证这一点，但强制删除 Pod 时除外；Deployment 的滚动更新不能保证。如果节点失联，请先确认进程已经退出，或者机器已经断电。仅仅网络隔离是不够的，因为旧进程可能仍在运行，并且仍能访问对象存储。新旧进程同时运行，可能丢失已确认的写入、使新进程的 WAL 停止工作，或导致 Datanode 无法启动。如果 `greptime_logstore_object_store_wal_poisoned_total` 增长，请先确认旧进程已经退出，再重启 Datanode。
+- **每个节点 ID 只能有一个进程**：旧进程退出之后，才能用相同的节点 ID 启动新进程。如果每个 Datanode Pod 都有自己的节点 ID，Kubernetes StatefulSet 可以保证这一点，但强制删除 Pod 时除外；Deployment 的滚动更新不能保证。如果节点失联，请先确认进程已经退出，或者机器已经断电。仅仅网络隔离是不够的，因为旧进程可能仍在运行，并且仍能访问对象存储。新旧进程同时运行，可能丢失已确认的写入、使新进程的 WAL 停止工作，或导致 Datanode 无法启动。如果 `greptime_logstore_object_store_wal_poisoned_total` 增长，请先确认旧进程已经退出，再重启 Datanode。
 - **优雅停机**：请留出足够的时间，让 Datanode 把内存中的 WAL 数据写入对象存储。对象存储没有响应时，停机可能需要约 2 分钟，因此在 Kubernetes 上请把 `terminationGracePeriodSeconds` 设置得比这更长。进程提前被终止时，按崩溃处理。
 - **不要挂起 Datanode**：不要让 Datanode 休眠或冻结，也不要从内存快照克隆 Datanode。租约依赖本机的单调时钟，恢复运行的 Datanode 可能在租约过期后仍然确认写入。
 - **保留已下线 Datanode 的 WAL**：不要删除 Datanode 的目录，即使该节点已经下线。其他 Region 可能还需要回放其中的 WAL 尾部，而 GreptimeDB 不提供查看方法。迁移已完成、节点上没有 Region，或者失败计数不再增长，都不能证明可以删除。对象存储的生命周期规则和其他自动删除机制，也必须排除整个 `<prefix>/`。**过早删除目录，会永久丢失已确认但尚未 flush 的写入。** 如果 Datanode 不再恢复运行，GreptimeDB 不会删除它的目录，该目录会一直占用存储空间。
@@ -150,10 +150,10 @@ table <table> uses the object-store WAL; use region migration instead
 
 1. 在该 Region 当前 Leader 所在 Datanode 的日志中，找到 `Failed to replay the pending WAL tails of region`。日志中的 Region 形如 `4398046511104(1024, 0)`，括号前的数字就是 Region ID。
 2. 在该错误的原因中，找到写入这段 WAL 尾部的节点，例如 `Failed to read the WAL of node 1 for region 4398046511104(1024, 0)`。不要使用 `region_peers` 中的节点 ID，它显示的是 Region 现在所在的节点。如果错误原因中没有节点，请不要猜测，也不要丢弃任何内容，请联系 Greptime 技术支持。
-3. 丢弃该节点为这个 Region 写入的 WAL 尾部：
+3. 丢弃该节点为这个 Region 写入的 WAL 尾部。Region ID 和节点 ID 必须来自同一条错误：
 
    ```sql
-   ADMIN discard_pending_tails(4398046511104, 1);
+   ADMIN discard_pending_tails(<region_id>, <node_id>);
    ```
 
 该 Region 必须是可写的 Leader，否则该语句会失败。该语句返回丢弃的 WAL 尾部数量，没有匹配时返回 0。一个 Region 可能有来自多个节点的 WAL 尾部；如果回放仍然失败，请再次查看日志。
