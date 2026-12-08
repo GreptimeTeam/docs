@@ -63,7 +63,7 @@ ADMIN migrate_region(region_id, from_peer_id, to_peer_id, replay_timeout);
 | `region_id`      | Region Id                                                                                                              | **Required** |     |
 | `from_peer_id`   | 迁移起始节点 (Datanode) 的 peer id。                                                                                    | **Required** |     |
 | `to_peer_id`     | 迁移目标节点 (Datanode) 的 peer id。                                                                                    | **Required** |     |
-| `replay_timeout` | 迁移时回放数据的超时时间（单位：秒）。省略时默认 300 秒。如果新 Region 未能在指定时间内回放数据，迁移将失败，旧 Region 中的数据不会丢失。使用对象存储 WAL 时，它包含交接过程，但不包含数据 Region 的后台回放，参见[查询迁移状态](#查询迁移状态)。 | Optional     |     |
+| `replay_timeout` | 迁移时回放数据的超时时间（单位：秒）。省略时默认 300 秒。如果新 Region 未能在指定时间内回放数据，迁移将失败，旧 Region 中的数据不会丢失。使用对象存储 WAL 时，它包含交接过程，但不包含数据 Region 的后台回放，参见[查询迁移状态](#查询迁移状态)。如果这种迁移超时，回滚之后写入旧 Region 的 `skip_wal` 数据[可能丢失](/enterprise/deployments-administration/object-store-wal.md#预览阶段的限制)。 | Optional     |     |
 
 ## 查询迁移状态
 

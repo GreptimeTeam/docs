@@ -126,14 +126,16 @@ table <table> uses the object-store WAL; use region migration instead
    SELECT * FROM information_schema.procedure_info WHERE status NOT IN ('Done', 'Failed');
    ```
 
-2. 停止写入，并 flush 所有表，包括 Metric Engine 的物理表。
-3. 把[当前的元数据导出](/user-guide/deployments-administration/disaster-recovery/back-up-&-restore-meta-data.md#导出操作)到新的快照文件。分别输出新快照和待恢复快照中的表路由：
+2. 停止写入，并 flush 所有表，包括 Metric Engine 的物理表。记录当前[待分配的表 ID](/user-guide/deployments-administration/maintenance/sequence-management.md#获取待分配的表-id)。
+3. 把[当前的元数据导出](/user-guide/deployments-administration/disaster-recovery/back-up-&-restore-meta-data.md#导出操作)到新的快照文件，并用 `--file-path` 指定单独的文件名。如果 Metasrv 设置了 `store_key_prefix`，请在这里和第 5 步中传入相同的 `--store-key-prefix`。分别输出新快照和待恢复快照中的表路由：
 
    ```bash
    greptime cli meta snapshot info --file-path <snapshot_file> --inspect-key '__table_route/*'
    ```
 
-   在类型为 `physical` 的路由中，两者必须包含相同的 `region.id`，并且每个 Region 的 `leader_peer.id` 相同。
+   在类型为 `physical` 的路由中，两者必须包含相同的 `region.id`，并且每个 Region 的 `leader_peer.id` 相同。如果列表为空，或者没有包含集群的所有 Region，则检查不通过。
+
+   再用 `--inspect-key '__table_info/*'` 执行该命令，两个快照的输出必须完全相同。否则，说明生成快照之后创建、修改或删除过表。
 
    待恢复的快照也不能包含未完成的 procedure，因为即使 Procedure Manager 已暂停，Metasrv 启动时仍会重新执行它们。对该快照执行以下命令，不能输出任何键：
 
@@ -142,8 +144,8 @@ table <table> uses the object-store WAL; use region migration instead
    ```
 
 4. 停止整个集群，包括所有 Datanode 和 Metasrv。
-5. 把[快照恢复](/user-guide/deployments-administration/disaster-recovery/back-up-&-restore-meta-data.md#导入操作)到空的元数据存储，不要使用 `--force`。请检查命令输出：元数据存储非空时，该命令不会恢复任何内容，但仍然返回成功。
-6. 启动 Metasrv。再次启用维护模式并暂停 Procedure Manager，因为恢复快照也会替换这些设置。然后启动 Datanode 和其他组件。所有组件恢复正常后，关闭维护模式，并恢复 Procedure Manager。
+5. 把[快照恢复](/user-guide/deployments-administration/disaster-recovery/back-up-&-restore-meta-data.md#导入操作)到空的元数据存储，不要使用 `--force`。请用 `--file-path` 指定第 3 步中检查过的文件。请检查命令输出：元数据存储非空时，该命令不会恢复任何内容，但仍然返回成功。
+6. 启动 Metasrv。再次启用维护模式并暂停 Procedure Manager，因为恢复快照也会替换这些设置。如果现在待分配的表 ID 小于之前记录的值，请[把它设置为记录的值](/user-guide/deployments-administration/maintenance/sequence-management.md#设置待分配的表-id)，但保持 Procedure Manager 暂停。否则，新表可能重复使用已删除的表的 ID。请确认恢复模式已关闭。然后启动 Datanode 和其他组件。所有组件恢复正常后，关闭维护模式，恢复 Procedure Manager，然后恢复写入。
 
 ## 已知限制
 
