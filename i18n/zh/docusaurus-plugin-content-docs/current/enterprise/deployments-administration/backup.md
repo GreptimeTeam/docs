@@ -13,7 +13,7 @@ GreptimeDB 集群的元数据存储可以存储在 etcd 或者关系数据库中
 
 ## 备份数据库
 
-由于对象存储一般会存储多个副本，如果 GreptimeDB 的数据存储在对象存储上，则通常无需再额外备份数据库。你也可以考虑开启对象存储的多版本特性，以避免出现误操作导致的数据丢失。
+由于对象存储一般会存储多个副本，如果 GreptimeDB 的数据存储在对象存储上，则通常无需再额外备份数据库。你也可以考虑开启对象存储的多版本特性，以避免出现误操作导致的数据丢失。如果集群使用[对象存储 WAL](/enterprise/deployments-administration/object-store-wal.md#对象存储)，不要为它使用的 bucket 开启多版本特性。
 
 你还可以使用 GreptimeDB 的 `COPY DATABASE` 功能来创建备份。
 请参考[数据导出和导入工具](/user-guide/deployments-administration/disaster-recovery/back-up-&-restore-data.md)文档了解更多信息。
