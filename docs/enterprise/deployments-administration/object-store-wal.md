@@ -61,7 +61,7 @@ root = "<root>"
 - **Do not change `prefix` later**: each table keeps the `prefix` it was created with. If you change it after creating tables, even on all nodes together, their regions fail to open with `Object store WAL prefix mismatch`.
 - **The same object store locations on all Datanodes**: the storage that `storage_provider` selects must have the same bucket and root on every Datanode. So must the storage of the table data, even if the WAL uses a different one.
 
-With a mismatch, regions fail to open, or migrations, failovers and tail replays keep failing.
+With a mismatch, regions fail to open, or migrations, failovers and tail replays keep failing. If a Datanode points at a location that holds an older copy of the WAL, writes can be lost without any error.
 
 :::
 
@@ -75,7 +75,7 @@ Not meeting these requirements can lose acknowledged writes or make regions unav
 
 ### Object store
 
-- **Supported store**: the object store must support conditional create, strongly consistent listing and read-after-write consistency. Use one of the [supported object stores](/user-guide/deployments-administration/wal/object-store-wal.md#supported-object-stores), and a bucket without versioning. That list covers conditional create only, so confirm in the documentation of your store that it also meets the two consistency requirements. Do not use the S3-compatible endpoint of Google Cloud Storage, or HDFS. Each Datanode checks conditional create on the WAL storage at startup, but nothing checks consistency.
+- **Supported store**: the object store must support conditional create, strongly consistent listing and read-after-write consistency. Use one of the [supported object stores](/user-guide/deployments-administration/wal/object-store-wal.md#supported-object-stores) and follow the notes in that list: some stores need a bucket without versioning. That list covers conditional create only, so confirm in the documentation of your store that it also meets the two consistency requirements. Do not use the S3-compatible endpoint of Google Cloud Storage, or HDFS. Each Datanode checks conditional create on the WAL storage at startup, but nothing checks consistency.
 - **Table data storage**: if the WAL and the table data are in different storages, the table data storage must meet the same requirements. GreptimeDB does not check it at startup.
 - **Permissions**: each Datanode needs read, write, list and delete on its own directory `<prefix>/datanodes/<node_id>/`, and read and list on the directories of all other Datanodes. The storage check at startup also needs read, write, list and delete on `.greptime_probe/` under the storage root, unless you set `probe_on_startup = false` in `[storage]`. If all Datanodes share one set of credentials, for example Pods of one StatefulSet that use the same service account, that set needs read, write, list and delete on the directory of every running Datanode, for example by granting them on the whole `<prefix>/`. **In that setup, a faulty or misconfigured Datanode can delete the WAL of another Datanode, including unflushed writes that exist nowhere else.**
 - **One location per cluster**: do not let two clusters, or a cluster and a standalone instance, use the same bucket and root for table data. `prefix` separates only the WAL, so a different `prefix` is enough only in a storage that holds no table data.
