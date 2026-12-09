@@ -114,7 +114,7 @@ Metasrv 成为 Leader 之后，只有在 Region 的 Leader 所在 Datanode 通�
 
 - **含义**：该 Datanode 的 WAL 遇到了无法恢复的错误。在 Datanode 重启之前，所有需要该 WAL 的写入都会失败。`enqueued` 模式下，WAL 还会丢掉积压中已确认但尚未上传的写入，其中没有 flush 到 SST 文件的部分会在 Datanode 重启时丢失。Datanode 日志中的错误会说明原因。可能的原因之一是另一个进程也在向同一个 WAL 目录写入，例如两个进程使用了相同的节点 ID。
 - **确认**：Datanode 日志中会记录写入失败的原因，例如 `WAL object already exists with different content`。如果 `greptime_logstore_object_store_wal_create_conflicts_total` 也有增长，很可能有其他进程写过这个目录。
-- **处理**：检查所有可能以相同节点 ID 启动过其他进程的主机和 Pod。如果两个进程都还在运行，请停止对集群的写入，并在停止其中任何一个之前联系 Greptime 技术支持，因为每个进程的内存中都可能有另一个进程没有的写入。确认只有该 Datanode 在使用这个节点 ID 之后，请注意：重启 Datanode 会丢失该 Datanode 上既没有 flush 到 SST 文件、也不在 WAL 中的写入：`enqueued` 模式下被丢掉的积压，以及两种模式下所有跳过 WAL（`skip_wal`）写入的行。如果要保留这些写入，请先停止对该 Datanode 上 Region 的所有写入，包括在会话或单个请求中跳过 WAL 的写入，并保持停止直到重启。在写入停止期间、重启之前，用 [`ADMIN flush_region`](/reference/sql/admin.md) flush 该 Datanode 作为 Leader 的 Region。这些 Region 可以在 [`REGION_PEERS`](/reference/sql/information-schema/region-peers.md) 中查到：`peer_id` 为它的节点 ID，`is_leader` 为 `Yes`。对每个 Region 重复执行该语句，直到成功为止。WAL 进入不可恢复状态后，即使 flush 保存了数据，也可能因为之后清理 WAL 的步骤失败而返回错误。等到该 Region 在内存中已经没有数据时，该语句会立即成功。因此，成功就表示该 Region 当前在这个 Datanode 内存中的数据已经在 SST 文件中。它不能找回此前已经丢失的写入，例如 WAL 进入不可恢复状态之后，Region 被移走或被重新打开时丢失的写入。如果某个 Region 一直失败、在 WAL 进入不可恢复状态之后可能被移走或被重新打开，或者不能接受丢失这些写入，请在重启之前联系 Greptime 技术支持；否则重启 Datanode。如果无法启动，请联系 Greptime 技术支持。
+- **处理**：检查所有可能以相同节点 ID 启动过其他进程的主机和 Pod。如果两个进程都还在运行，请停止对集群的写入，并在停止其中任何一个之前联系 Greptime 技术支持，因为每个进程的内存中都可能有另一个进程没有的写入。确认只有该 Datanode 在使用这个节点 ID 之后，重启该 Datanode。重启会丢失该 Datanode 上既没有 flush 到 SST 文件、也不在 WAL 中的写入：`enqueued` 模式下被丢掉的积压，以及两种模式下所有跳过 WAL（`skip_wal`）写入的行。如果不能接受这些损失，请在重启之前联系 Greptime 技术支持。如果 Datanode 无法启动，请联系 Greptime 技术支持。
 - **不要**：删除或修改 WAL 目录中的对象，为同一个节点 ID 再启动一个进程，或者把 Datanode 切换到 Noop WAL。
 
 ### WAL 尾部回放持续失败
