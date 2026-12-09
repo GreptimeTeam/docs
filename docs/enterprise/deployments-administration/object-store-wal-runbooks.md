@@ -36,11 +36,11 @@ No metric shows which regions have a pending WAL tail, how long a region has wai
 
 ### Missing series
 
-Many of these metrics appear on `/metrics` only after their first event. On a healthy Datanode, `greptime_logstore_object_store_wal_poisoned_total`, `greptime_mito_tail_replay_failure_total` and `greptime_logstore_object_store_wal_failing` are missing, and each `opendal_*` label combination appears with its first error. The rules below are written for that:
+Many of these metrics appear on `/metrics` only after their first event in the current Datanode process. Until then, `greptime_logstore_object_store_wal_poisoned_total`, `greptime_mito_tail_replay_failure_total` and `greptime_logstore_object_store_wal_failing` are missing, and each label combination of `opendal_http_status_errors_total` and `opendal_operation_errors_total` appears with its first error. Once a series exists, it stays until the Datanode restarts: a counter keeps its value after the problem is resolved, and `failing` returns to 0. The rules below are written for that:
 
-- `increase(metric[5m]) > 0` does not fire on the event that creates the series. Prometheus has no earlier sample, so it does not see the step from 0 to 1. It fires on the next event, so use it only for events that repeat while the problem persists.
-- `metric > 0` fires as soon as the series appears. A counter keeps its value until the Datanode restarts, so the alert keeps firing until then.
-- Do not use `absent(metric)`. It fires on every healthy Datanode, where the series is missing, and stops firing when the event happens.
+- `increase(metric[5m])` needs a rise between two samples in the range. The first scraped value of a new series has no earlier sample, so the events before that scrape are not seen, and the expression becomes true only on a later rise. An alert with `for` fires once the expression has stayed true that long. Use such rules only for events that repeat while the problem persists.
+- `metric > 0` is true as soon as the series appears. For a counter it stays true until the Datanode restarts.
+- Do not alert on `absent(metric)`. A missing series is the normal state, and `absent()` returns a result, without an `instance` label, only when no target exports the series at all. It cannot tell which Datanode is affected, and it stops as soon as any Datanode has the event.
 
 ## Alert rules
 
@@ -72,28 +72,34 @@ groups:
         for: 5m
         labels:
           severity: warning
+      # Detects writes that keep being held back, not one write that waits.
       - alert: ObjectStoreWalStalled
         expr: increase(greptime_logstore_object_store_wal_stalled_appends_total[5m]) > 0
         for: 10m
         labels:
           severity: warning
-      - alert: ObjectStoreThrottled
+      # Throttling or unavailability, for table data and the WAL alike.
+      - alert: ObjectStoreThrottledOrUnavailable
         expr: sum by (instance) (increase(opendal_http_status_errors_total{status_code=~"429|503"}[5m])) > 0
         for: 10m
         labels:
           severity: warning
 ```
 
-Object stores report throttling with different status codes. Amazon S3 returns 503 (`SlowDown`). Check the documentation of your object store and adjust `status_code`.
+Object stores report throttling with different status codes. Amazon S3 returns 503 with the error code `SlowDown`, but 503 can also mean that the service is unavailable. Check the documentation of your object store and adjust `status_code`. If the WAL uses a storage provider of its own, add its `namespace` or `root` to the selector to watch only the WAL.
+
+`ObjectStoreWalStalled` counts writes when they start to wait. While one write waits, the WAL takes no further writes, so if uploads stop completely the counter increases once and the alert can stay silent. Watch the write rate of the Datanode as well, for example `rate(greptime_mito_write_rows_total[5m])`, and `rate(greptime_logstore_object_store_wal_created_objects_total[5m])`, which stays at 0 while no WAL object is stored.
 
 ## During a failover
 
-When a Datanode fails, clients see two phases:
+This section applies when `enable_region_failover = true` is set on Metasrv. When a Datanode fails, clients see two phases:
 
 1. **Until Metasrv moves the regions**, the Frontend still sends requests for them to the failed Datanode. Reads and writes of these regions fail with error code 1003 (`Internal`, HTTP status 500).
-2. **After the move**, writes are accepted. Reads fail with error code 4008 (HTTP status 503) and `Region <region_id> still has WAL tails to recover` until the tail is replayed.
+2. **After the move**, writes are accepted. Reads of a data region that has a WAL tail to replay fail with error code 4008 (HTTP status 503) and `Region <region_id> still has WAL tails to recover` until the tail is replayed. Metadata regions of the metric engine have no such phase, see [How it works](/enterprise/deployments-administration/object-store-wal.md#how-it-works).
 
-In one test with default settings, a small dataset and a Datanode killed with `kill -9`, the first phase lasted about 14 to 16 seconds and the second about 2 to 3.5 seconds, most of it waiting for the next lease. These are observations from one test, not guarantees. They grow with larger tails, more regions and a slower or throttled object store. Clients should retry both errors with backoff.
+In one test with the default `heartbeat_interval` and failure detection settings, a small dataset and a Datanode killed with `kill -9`, the first phase lasted about 14 to 16 seconds and the second about 2 to 3.5 seconds, most of it waiting for the next lease. These are observations from one test, not guarantees. The first phase depends on failure detection and leases. The second grows with the size of the tails and the speed of the object store.
+
+Clients should retry reads with backoff. A write that failed may still have been stored in part, for example the rows of regions on other Datanodes. Retrying it is safe for tables that deduplicate rows with the same primary key and timestamp, but can duplicate rows in [append-only tables](/user-guide/deployments-administration/performance-tuning/design-table.md#deduplication-and-append-only).
 
 After a Metasrv starts or becomes the leader, it detects the failure of a region only after the Datanode that leads it has sent a heartbeat, or after `region_failure_detector_initialization_delay` (10 minutes by default), when it registers all regions from the table routes. If a Datanode is already down when Metasrv starts, or fails before its first heartbeat to the new leader, its regions are failed over only after this delay. Regions of tables created later are registered when the table is created.
 
@@ -103,7 +109,7 @@ After a Metasrv starts or becomes the leader, it detects the failure of a region
 
 Alert: `ObjectStoreWalPoisoned`.
 
-- **Meaning**: the WAL of this Datanode hit an error it cannot recover from. Until the Datanode restarts, every write to its regions that use the WAL fails. In `enqueued` mode, acknowledged writes that were not uploaded yet are lost. The usual cause is another process writing to the same WAL directory, for example two processes with the same node ID.
+- **Meaning**: the WAL of this Datanode hit an error it cannot recover from. Until the Datanode restarts, every write to its regions that use the WAL fails. In `enqueued` mode, the WAL also drops its backlog of acknowledged writes that were not uploaded yet; those not flushed to SST files are lost when the Datanode restarts. The usual cause is another process writing to the same WAL directory, for example two processes with the same node ID.
 - **Confirm**: the Datanode log shows the cause of the failed writes, for example `WAL object already exists with different content`. If `greptime_logstore_object_store_wal_create_conflicts_total` increased too, another process probably wrote to this directory.
 - **Act**: make sure that no other process runs with the same node ID. Check every host and Pod that could have started one, and confirm that the old process has exited. Then restart the Datanode. If it fails to start, contact Greptime support.
 - **Do not**: delete or edit objects in the WAL directory, start a second process for the same node ID, or switch the Datanode to Noop WAL.
@@ -113,11 +119,11 @@ Alert: `ObjectStoreWalPoisoned`.
 Alert: `WalTailReplayFailing`.
 
 - **Meaning**: a region cannot replay the WAL tail that the previous Datanode wrote. Reads of the region fail with `still has WAL tails to recover`, the region is not compacted, and the WAL of the previous Datanode cannot be fully reclaimed.
-- **Confirm**: the log of the Datanode that now leads the region shows `Failed to replay the pending WAL tails of region <region>`. Its cause names the source node, for example `Failed to read the WAL of node 1 for region ...`, and the object store error below it, for example `Failed to read WAL object, path: ...`. A query that reads the region fails with error code 4008.
+- **Confirm**: the log of the Datanode that now leads the region shows `Failed to replay the pending WAL tails of region <region>`. Its cause usually names the source node, for example `Failed to read the WAL of node 1 for region ...`, with the object store error below it, for example `Failed to read WAL object, path: ...`. A query that reads the region fails with error code 4008.
 - **Act**: fix the cause. Common ones are missing read or list permission on the directories of other Datanodes, a different bucket or root on this Datanode, and object store errors. GreptimeDB retries by itself, so no restart is needed.
 - **Do not**: set `accept_missing_history = true`, delete the WAL directory of the previous Datanode, or run `ADMIN discard_pending_tails` while the WAL can still be read.
 
-If the cause shows that the WAL of the source node is missing or damaged, for example `Source WAL prefix <prefix> on <storage> does not hold the history of region ...`, and it cannot be restored, see the next section.
+If the cause names no source node, do not discard anything and contact Greptime support. If it names one and shows that its WAL is missing or damaged, for example `Source WAL prefix <prefix> on <storage> does not hold the history of region ...`, and the WAL cannot be restored, see the next section.
 
 ### Discard a tail
 
@@ -125,22 +131,22 @@ There is no alert for this. It is a decision for a person after the replay has f
 
 - **What is lost**: every acknowledged write that exists only in the discarded tails. These are the writes that the source node accepted for the region and that were neither flushed nor replayed before the discard. With a table name, the tails of that node in every region of the table are discarded, including tails that could still be replayed.
 - **Before**: record the region ID, the node ID and the log lines that show why the WAL cannot be read. Take both IDs from the same `Failed to replay the pending WAL tails of region` error, as described in [Discard a tail that cannot be replayed](/enterprise/deployments-administration/object-store-wal.md#discard-a-tail-that-cannot-be-replayed). Follow the steps there.
-- **After**: the statement returns the number of discarded tails, and the log shows `Discarded the pending WAL tails of region <region> from node <node_id>`. Run a query that reads the region. If it still fails with `still has WAL tails to recover`, the region has tails from another node; check the log again.
+- **After**: the statement returns the number of discarded tails; 0 means that nothing matched. The log shows `Discarded the pending WAL tails of region <region> from node <node_id>`. Run a query that reads the region. If it still fails with `still has WAL tails to recover`, check the region ID in the error: a query also fails for other regions it reads. If it is the same region, it has tails from another node. Find that node in the replay error in the log before you consider another discard.
 
 ### Object store errors or throttling
 
-Alerts: `ObjectStoreWalCreateFailures`, `ObjectStoreThrottled`.
+Alerts: `ObjectStoreWalCreateFailures`, `ObjectStoreThrottledOrUnavailable`.
 
 - **Meaning**: the object store refuses, fails or throttles requests. In `durable` mode, writes fail when their WAL object cannot be stored. Replays slow down or fail, so reads are rejected for longer after a failover. Throttling can also make regions reject writes for a short time, see [Availability](/enterprise/deployments-administration/object-store-wal.md#availability).
-- **Confirm**: check `opendal_http_status_errors_total` by `status_code` and `operation`, and `opendal_operation_errors_total` by `error`. The Datanode log shows messages such as `Failed to write WAL object, path: ...` with the error of the object store.
-- **Act**: for denied access, fix the credentials or the bucket policy. For throttling, ask your provider to raise the request limits of the bucket, or reduce the request rate. The timer alone makes each Datanode store up to one WAL object every `flush_interval`, so a `flush_interval` below the default `100ms` raises the request rate.
+- **Confirm**: check `opendal_http_status_errors_total` by `status_code` and `operation`, and `opendal_operation_errors_total` by `error`. The Datanode log shows messages such as `Failed to write WAL object, path: ...` with the error of the object store. Confirm throttling from that error, for example `SlowDown`, before you change request limits.
+- **Act**: for denied access, fix the credentials or the bucket policy. For throttling, ask your provider to raise the request limits of the bucket, or reduce the request rate. The timer stores up to one WAL object per Datanode every `flush_interval`, so under load a `flush_interval` below the default `100ms` can raise the request rate. Check the request rate before you change it.
 - **Do not**: switch to Noop WAL or another WAL provider to get around the errors. See [Known limitations](/enterprise/deployments-administration/object-store-wal.md#known-limitations).
 
 ### The `enqueued` backlog fills up
 
 Alerts: `ObjectStoreWalStalled`, `ObjectStoreWalFailing`.
 
-- **Meaning**: in `enqueued` mode, acknowledged writes wait in memory until they are uploaded. If uploads do not keep up, the backlog reaches `max_unpersisted_bytes` or `max_unpersisted_age` and new writes wait. If the object store refuses uploads with an error such as denied access or a missing bucket, `failing` is 1 and new writes fail with a retryable error, HTTP status 503. A crash or a takeover by another Datanode loses the acknowledged writes in the backlog.
-- **Confirm**: check `greptime_logstore_object_store_wal_seal_to_durable_seconds` for slow uploads, and `opendal_http_status_errors_total` for errors. With `failing`, the log shows `Object store WAL cannot upload its backlog of <n> objects` and later `Object store WAL still cannot upload its backlog`. If `greptime_logstore_object_store_wal_io_permission_unavailable` is 1, the Datanode has lost its lease from Metasrv and does not upload. The log then shows `Object store WAL I/O permission unavailable`. Check the connection between the Datanode and Metasrv.
-- **Act**: fix the object store, the credentials or the connection to Metasrv. Writes resume without a restart, and the log shows `Object store WAL is no longer failing`. If uploads are slow without errors, check the latency and request limits of the object store.
-- **Do not**: restart or stop the Datanode while it cannot upload. On stop it tries to upload the backlog first, and loses it if that fails. Do not raise `max_unpersisted_bytes` or `max_unpersisted_age` to get rid of the stalls. That keeps more acknowledged writes in memory, where a crash loses them.
+- **Meaning**: in `enqueued` mode, acknowledged writes wait in memory until they are uploaded. If uploads do not keep up, the backlog reaches `max_unpersisted_bytes` or `max_unpersisted_age` and new writes wait. If the object store refuses uploads with an error such as denied access or a missing bucket, `failing` is 1 and new writes fail with a retryable error, HTTP status 503. Writes in the backlog that were not flushed to SST files are lost if the Datanode crashes. If another Datanode takes a region over, the backlog writes of that region are lost.
+- **Confirm**: check how long uploads take, for example `histogram_quantile(0.99, rate(greptime_logstore_object_store_wal_seal_to_durable_seconds_bucket[5m]))`. This histogram is recorded only when an upload succeeds, so if `greptime_logstore_object_store_wal_created_objects_total` stops increasing, uploads have stopped. Check `opendal_http_status_errors_total` for errors. With `failing`, the log shows `Object store WAL cannot upload its backlog of <n> objects` and later `Object store WAL still cannot upload its backlog`. If `greptime_logstore_object_store_wal_io_permission_unavailable` is 1, the Datanode has lost its lease from Metasrv and does not upload. The log then shows `Object store WAL I/O permission unavailable`. Check the connection between the Datanode and Metasrv.
+- **Act**: fix the object store, the credentials or the connection to Metasrv. Writes resume without a restart. After `failing`, the log shows `Object store WAL is no longer failing`; otherwise, check that writes complete and `created_objects_total` increases again. If uploads are slow without errors, check the latency and request limits of the object store.
+- **Do not**: restart or stop the Datanode while it cannot upload. On stop it tries to upload the backlog first; if that fails, the writes in it that were not flushed are lost. Do not raise `max_unpersisted_bytes` or `max_unpersisted_age` to get rid of the stalls. That keeps more acknowledged writes in memory, where a crash loses them.

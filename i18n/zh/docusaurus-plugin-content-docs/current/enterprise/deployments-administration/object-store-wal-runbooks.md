@@ -36,11 +36,11 @@ description: GreptimeDB 企业版集群对象存储 WAL 的监控指标、Promet
 
 ### 指标缺失
 
-其中很多指标在第一次发生相应事件之后，才会出现在 `/metrics` 中。在正常运行的 Datanode 上，`greptime_logstore_object_store_wal_poisoned_total`、`greptime_mito_tail_replay_failure_total` 和 `greptime_logstore_object_store_wal_failing` 都不存在；`opendal_*` 指标的每组标签也在第一次出错时才出现。下面的规则考虑了这一点：
+其中很多指标在当前 Datanode 进程中第一次发生相应事件之后，才会出现在 `/metrics` 中。在此之前，`greptime_logstore_object_store_wal_poisoned_total`、`greptime_mito_tail_replay_failure_total` 和 `greptime_logstore_object_store_wal_failing` 都不存在；`opendal_http_status_errors_total` 和 `opendal_operation_errors_total` 的每组标签也在第一次出错时才出现。序列一旦出现，就会保留到 Datanode 重启：问题解决之后，Counter 仍保留原来的值，`failing` 则回到 0。下面的规则考虑了这一点：
 
-- `increase(metric[5m]) > 0` 不会因为产生该序列的那次事件而触发：Prometheus 没有更早的样本，看不到从 0 到 1 的变化。下一次事件发生时它才会触发，因此只适用于问题持续时会反复发生的事件。
-- `metric > 0` 在序列出现时立即触发。Counter 的值会一直保留到 Datanode 重启，因此告警也会一直持续到重启。
-- 不要使用 `absent(metric)`。它会在每个正常运行、没有该序列的 Datanode 上触发，而在事件发生后反而停止触发。
+- `increase(metric[5m])` 需要区间内两个样本之间有增长。新序列第一次被采集到的值没有更早的样本，因此采集之前发生的事件都看不到，只有之后再次增长，表达式才会成立。带 `for` 的告警要在表达式持续成立这么久之后才会触发。这类规则只适用于问题持续时会反复发生的事件。
+- `metric > 0` 在序列出现时立即成立。对 Counter 来说，会一直成立到 Datanode 重启。
+- 不要用 `absent(metric)` 告警。序列不存在才是正常状态，而且只有在所有采集目标都没有该序列时，`absent()` 才返回结果，结果中也没有 `instance` 标签。它无法指出是哪个 Datanode 出了问题，只要有一个 Datanode 发生事件就不再返回结果。
 
 ## 告警规则
 
@@ -72,28 +72,34 @@ groups:
         for: 5m
         labels:
           severity: warning
+      # Detects writes that keep being held back, not one write that waits.
       - alert: ObjectStoreWalStalled
         expr: increase(greptime_logstore_object_store_wal_stalled_appends_total[5m]) > 0
         for: 10m
         labels:
           severity: warning
-      - alert: ObjectStoreThrottled
+      # Throttling or unavailability, for table data and the WAL alike.
+      - alert: ObjectStoreThrottledOrUnavailable
         expr: sum by (instance) (increase(opendal_http_status_errors_total{status_code=~"429|503"}[5m])) > 0
         for: 10m
         labels:
           severity: warning
 ```
 
-不同的对象存储用不同的状态码表示限流，Amazon S3 返回 503（`SlowDown`）。请查阅所用对象存储的文档，调整 `status_code`。
+不同的对象存储用不同的状态码表示限流。Amazon S3 限流时返回 503 和错误码 `SlowDown`，但 503 也可能表示服务不可用。请查阅所用对象存储的文档，调整 `status_code`。如果 WAL 使用单独的存储，可以在选择器中加上它的 `namespace` 或 `root`，只观察 WAL。
+
+`ObjectStoreWalStalled` 在写入开始等待时计数。有写入在等待时，WAL 不再接收后续写入，因此如果上传完全停止，该计数只增加一次，告警可能不会触发。请同时关注 Datanode 的写入速率，例如 `rate(greptime_mito_write_rows_total[5m])`，以及 `rate(greptime_logstore_object_store_wal_created_objects_total[5m])`：没有 WAL 对象保存成功时，它一直为 0。
 
 ## 故障切换期间
 
-Datanode 发生故障时，客户端会经历两个阶段：
+本节适用于在 Metasrv 上设置了 `enable_region_failover = true` 的集群。Datanode 发生故障时，客户端会经历两个阶段：
 
 1. **Metasrv 移走 Region 之前**，Frontend 仍然把这些 Region 的请求发往故障的 Datanode。这些 Region 的读写都会失败，返回错误码 1003（`Internal`，HTTP 状态码 500）。
-2. **Region 移走之后**，写入恢复正常。读取会失败，返回错误码 4008（HTTP 状态码 503）和 `Region <region_id> still has WAL tails to recover`，直到 WAL 尾部回放完成。
+2. **Region 移走之后**，写入恢复正常。如果数据 Region 有待回放的 WAL 尾部，它的读取会失败，返回错误码 4008（HTTP 状态码 503）和 `Region <region_id> still has WAL tails to recover`，直到回放完成。Metric Engine 的元数据 Region 没有这个阶段，参见[工作方式](/enterprise/deployments-administration/object-store-wal.md#工作方式)。
 
-在一次使用默认配置、少量数据、用 `kill -9` 终止 Datanode 的测试中，第一阶段持续了约 14 到 16 秒，第二阶段约 2 到 3.5 秒，其中大部分时间在等待下一次租约。这只是一次测试中的观察结果，不是保证。WAL 尾部越大、Region 越多、对象存储越慢或被限流，持续时间就越长。客户端应当对这两种错误进行带退避的重试。
+在一次使用默认 `heartbeat_interval` 和故障检测配置、少量数据、用 `kill -9` 终止 Datanode 的测试中，第一阶段持续了约 14 到 16 秒，第二阶段约 2 到 3.5 秒，其中大部分时间在等待下一次租约。这只是一次测试中的观察结果，不是保证。第一阶段取决于故障检测和租约；第二阶段随 WAL 尾部的大小和对象存储的速度而变长。
+
+客户端应当对读取进行带退避的重试。失败的写入可能已经部分保存，例如位于其他 Datanode 上的 Region 的那部分行。对于按主键和时间戳去重的表，重试是安全的；对于 [Append-Only 表](/user-guide/deployments-administration/performance-tuning/design-table.md#去重和-append-only)，重试可能写入重复的行。
 
 Metasrv 启动或成为 Leader 之后，只有在 Region 所在的 Datanode 向它发送过心跳之后，或者经过 `region_failure_detector_initialization_delay`（默认 10 分钟）、它根据表路由注册所有 Region 之后，才能检测到该 Region 的故障。如果 Datanode 在 Metasrv 启动时已经宕机，或者在向新 Leader 发送第一次心跳之前发生故障，它的 Region 要等这段时间过去之后才会进行故障切换。之后新建的表，其 Region 在建表时就会注册。
 
@@ -103,7 +109,7 @@ Metasrv 启动或成为 Leader 之后，只有在 Region 所在的 Datanode 向�
 
 告警：`ObjectStoreWalPoisoned`。
 
-- **含义**：该 Datanode 的 WAL 遇到了无法恢复的错误。在 Datanode 重启之前，它上面所有使用该 WAL 的 Region 的写入都会失败。`enqueued` 模式下，已确认但尚未上传的写入会丢失。常见原因是另一个进程也在向同一个 WAL 目录写入，例如两个进程使用了相同的节点 ID。
+- **含义**：该 Datanode 的 WAL 遇到了无法恢复的错误。在 Datanode 重启之前，它上面所有使用该 WAL 的 Region 的写入都会失败。`enqueued` 模式下，WAL 还会丢掉积压中已确认但尚未上传的写入，其中没有 flush 到 SST 文件的部分会在 Datanode 重启时丢失。常见原因是另一个进程也在向同一个 WAL 目录写入，例如两个进程使用了相同的节点 ID。
 - **确认**：Datanode 日志中会记录写入失败的原因，例如 `WAL object already exists with different content`。如果 `greptime_logstore_object_store_wal_create_conflicts_total` 也有增长，很可能有其他进程写过这个目录。
 - **处理**：确认没有其他进程在使用相同的节点 ID：检查所有可能启动过该进程的主机和 Pod，确认旧进程已经退出。然后重启 Datanode。如果无法启动，请联系 Greptime 技术支持。
 - **不要**：删除或修改 WAL 目录中的对象，为同一个节点 ID 再启动一个进程，或者把 Datanode 切换到 Noop WAL。
@@ -113,11 +119,11 @@ Metasrv 启动或成为 Leader 之后，只有在 Region 所在的 Datanode 向�
 告警：`WalTailReplayFailing`。
 
 - **含义**：Region 无法回放原 Datanode 写入的 WAL 尾部。该 Region 的读取会失败并返回 `still has WAL tails to recover`，Region 不执行 Compaction，原 Datanode 的 WAL 也无法完全回收。
-- **确认**：在该 Region 当前 Leader 所在 Datanode 的日志中，可以找到 `Failed to replay the pending WAL tails of region <region>`。错误原因中会写明来源节点，例如 `Failed to read the WAL of node 1 for region ...`，以及更下层的对象存储错误，例如 `Failed to read WAL object, path: ...`。读取该 Region 的查询会失败，并返回错误码 4008。
+- **确认**：在该 Region 当前 Leader 所在 Datanode 的日志中，可以找到 `Failed to replay the pending WAL tails of region <region>`。错误原因中通常会写明来源节点，例如 `Failed to read the WAL of node 1 for region ...`，以及更下层的对象存储错误，例如 `Failed to read WAL object, path: ...`。读取该 Region 的查询会失败，并返回错误码 4008。
 - **处理**：排除故障原因。常见原因有：缺少对其他 Datanode 目录的读取或列举权限、该 Datanode 使用了不同的 bucket 或 root，以及对象存储报错。GreptimeDB 会自动重试，不需要重启。
 - **不要**：设置 `accept_missing_history = true`、删除原 Datanode 的 WAL 目录，或者在 WAL 仍然可读时执行 `ADMIN discard_pending_tails`。
 
-如果错误原因表明来源节点的 WAL 已经丢失或损坏，例如 `Source WAL prefix <prefix> on <storage> does not hold the history of region ...`，并且无法恢复，参见下一节。
+如果错误原因中没有来源节点，请不要丢弃任何内容，并联系 Greptime 技术支持。如果写明了来源节点，并且表明它的 WAL 已经丢失或损坏，例如 `Source WAL prefix <prefix> on <storage> does not hold the history of region ...`，而该 WAL 无法恢复，参见下一节。
 
 ### 丢弃 WAL 尾部
 
@@ -125,22 +131,22 @@ Metasrv 启动或成为 Leader 之后，只有在 Region 所在的 Datanode 向�
 
 - **会丢失什么**：只存在于被丢弃的 WAL 尾部中的所有已确认写入，即来源节点为该 Region 接受、在丢弃之前既没有 flush 也没有回放的写入。如果传入表名，会丢弃该节点在这张表所有 Region 中的 WAL 尾部，包括仍然可以回放的部分。
 - **执行前**：记录 Region ID、节点 ID，以及能说明 WAL 无法读取的日志。两个 ID 必须来自同一条 `Failed to replay the pending WAL tails of region` 错误，具体方法和操作步骤参见[丢弃无法回放的 WAL 尾部](/enterprise/deployments-administration/object-store-wal.md#丢弃无法回放的-wal-尾部)。
-- **执行后**：该语句返回丢弃的 WAL 尾部数量，日志中会出现 `Discarded the pending WAL tails of region <region> from node <node_id>`。执行一个会读取该 Region 的查询；如果仍然返回 `still has WAL tails to recover`，说明该 Region 还有来自其他节点的 WAL 尾部，请再次查看日志。
+- **执行后**：该语句返回丢弃的 WAL 尾部数量，返回 0 表示没有匹配的尾部。日志中会出现 `Discarded the pending WAL tails of region <region> from node <node_id>`。执行一个会读取该 Region 的查询；如果仍然返回 `still has WAL tails to recover`，请查看错误中的 Region ID：查询读取的其他 Region 也会导致失败。如果是同一个 Region，说明它还有来自其他节点的 WAL 尾部。在考虑再次丢弃之前，先从日志中的回放错误里找到那个节点。
 
 ### 对象存储报错或限流
 
-告警：`ObjectStoreWalCreateFailures`、`ObjectStoreThrottled`。
+告警：`ObjectStoreWalCreateFailures`、`ObjectStoreThrottledOrUnavailable`。
 
 - **含义**：对象存储拒绝请求、请求失败或被限流。`durable` 模式下，WAL 对象无法保存时，相应的写入会失败。回放会变慢或失败，故障切换后读取被拒绝的时间也会更长。限流还可能使 Region 短时间拒绝写入，参见[可用性](/enterprise/deployments-administration/object-store-wal.md#可用性)。
-- **确认**：按 `status_code` 和 `operation` 查看 `opendal_http_status_errors_total`，按 `error` 查看 `opendal_operation_errors_total`。Datanode 日志中会出现 `Failed to write WAL object, path: ...` 等消息，以及对象存储返回的错误。
-- **处理**：如果是拒绝访问，请修正凭证或 bucket 策略。如果是限流，请联系对象存储服务商提高 bucket 的请求限额，或者降低请求速率。仅定时器一项，每个 Datanode 每个 `flush_interval` 就最多保存一个 WAL 对象，因此 `flush_interval` 小于默认的 `100ms` 时，请求速率会升高。
+- **确认**：按 `status_code` 和 `operation` 查看 `opendal_http_status_errors_total`，按 `error` 查看 `opendal_operation_errors_total`。Datanode 日志中会出现 `Failed to write WAL object, path: ...` 等消息，以及对象存储返回的错误。调整请求限额之前，请先从这些错误中确认确实是限流，例如 `SlowDown`。
+- **处理**：如果是拒绝访问，请修正凭证或 bucket 策略。如果是限流，请联系对象存储服务商提高 bucket 的请求限额，或者降低请求速率。定时器每个 `flush_interval` 最多为每个 Datanode 保存一个 WAL 对象，因此在负载较高时，`flush_interval` 小于默认的 `100ms` 可能使请求速率升高。修改之前，请先查看实际的请求速率。
 - **不要**：为了绕过错误而切换到 Noop WAL 或其他 WAL 提供者，参见[已知限制](/enterprise/deployments-administration/object-store-wal.md#已知限制)。
 
 ### `enqueued` 模式的积压已满
 
 告警：`ObjectStoreWalStalled`、`ObjectStoreWalFailing`。
 
-- **含义**：`enqueued` 模式下，已确认的写入在上传之前保存在内存中。如果上传跟不上，积压会达到 `max_unpersisted_bytes` 或 `max_unpersisted_age`，新的写入需要等待。如果对象存储以拒绝访问、bucket 不存在等错误拒绝上传，`failing` 为 1，新的写入会失败，返回可重试的错误（HTTP 状态码 503）。此时如果 Datanode 崩溃，或 Region 被另一个 Datanode 接管，积压中已确认的写入会丢失。
-- **确认**：查看 `greptime_logstore_object_store_wal_seal_to_durable_seconds`，确认上传是否变慢；查看 `opendal_http_status_errors_total`，确认是否有错误。`failing` 为 1 时，日志中会出现 `Object store WAL cannot upload its backlog of <n> objects`，之后还会出现 `Object store WAL still cannot upload its backlog`。如果 `greptime_logstore_object_store_wal_io_permission_unavailable` 为 1，说明 Datanode 失去了 Metasrv 的租约，不会上传，日志中会出现 `Object store WAL I/O permission unavailable`。请检查 Datanode 与 Metasrv 之间的连接。
-- **处理**：修复对象存储、凭证或与 Metasrv 的连接。写入无需重启就会恢复，日志中会出现 `Object store WAL is no longer failing`。如果上传变慢但没有报错，请检查对象存储的延迟和请求限额。
-- **不要**：在无法上传时重启或停止 Datanode。停止时它会先尝试上传积压，上传失败就会丢失这些写入。也不要为了消除写入等待而调大 `max_unpersisted_bytes` 或 `max_unpersisted_age`，这会让更多已确认的写入留在内存中，一旦崩溃就会丢失。
+- **含义**：`enqueued` 模式下，已确认的写入在上传之前保存在内存中。如果上传跟不上，积压会达到 `max_unpersisted_bytes` 或 `max_unpersisted_age`，新的写入需要等待。如果对象存储以拒绝访问、bucket 不存在等错误拒绝上传，`failing` 为 1，新的写入会失败，返回可重试的错误（HTTP 状态码 503）。如果 Datanode 崩溃，积压中没有 flush 到 SST 文件的写入会丢失；如果某个 Region 被另一个 Datanode 接管，积压中该 Region 的写入会丢失。
+- **确认**：查看上传耗时，例如 `histogram_quantile(0.99, rate(greptime_logstore_object_store_wal_seal_to_durable_seconds_bucket[5m]))`。该直方图只在上传成功时记录，因此如果 `greptime_logstore_object_store_wal_created_objects_total` 不再增长，说明上传已经停止。查看 `opendal_http_status_errors_total`，确认是否有错误。`failing` 为 1 时，日志中会出现 `Object store WAL cannot upload its backlog of <n> objects`，之后还会出现 `Object store WAL still cannot upload its backlog`。如果 `greptime_logstore_object_store_wal_io_permission_unavailable` 为 1，说明 Datanode 失去了 Metasrv 的租约，不会上传，日志中会出现 `Object store WAL I/O permission unavailable`。请检查 Datanode 与 Metasrv 之间的连接。
+- **处理**：修复对象存储、凭证或与 Metasrv 的连接。写入无需重启就会恢复。从 `failing` 状态恢复时，日志中会出现 `Object store WAL is no longer failing`；其他情况下，请确认写入能够完成，并且 `created_objects_total` 重新开始增长。如果上传变慢但没有报错，请检查对象存储的延迟和请求限额。
+- **不要**：在无法上传时重启或停止 Datanode。停止时它会先尝试上传积压，上传失败时，其中没有 flush 的写入会丢失。也不要为了消除写入等待而调大 `max_unpersisted_bytes` 或 `max_unpersisted_age`，这会让更多已确认的写入留在内存中，一旦崩溃就会丢失。
