@@ -38,13 +38,13 @@ description: GreptimeDB 企业版集群对象存储 WAL 的监控指标、Promet
 
 其中很多指标在当前 Datanode 进程中第一次发生相应事件之后，才会出现在 `/metrics` 中。在此之前，`greptime_logstore_object_store_wal_poisoned_total`、`greptime_mito_tail_replay_failure_total` 和 `greptime_logstore_object_store_wal_failing` 都不存在；`opendal_http_status_errors_total` 和 `opendal_operation_errors_total` 的每组标签也在第一次出错时才出现。序列一旦出现，就会保留到 Datanode 重启：问题解决之后，Counter 仍保留原来的值，`failing` 则回到 0。下面的规则考虑了这一点：
 
-- 在同一个 Datanode 进程内，`increase(metric[5m]) > 0` 需要区间内两个样本之间有增长。重启会让 Counter 归零，`increase()` 会把归零也算作增长。区间内只有一个样本时，`increase()` 不返回结果；有两个相同的样本时，它返回 0，被 `> 0` 过滤掉。新序列第一次被采集到的值没有更早的样本，因此采集之前发生的事件都看不到，只有之后再次增长，表达式才会成立。带 `for` 的告警要在表达式持续成立这么久之后才会触发。这类规则只适用于问题持续时会反复发生的事件。
+- 在同一个 Datanode 进程内，`increase(metric[5m]) > 0` 需要区间内两个样本之间有增长。重启会让 Counter 归零。`increase()` 把数值下降视为归零，只计算归零之后的增长。区间内只有一个样本时，`increase()` 不返回结果；有两个相同的样本时，它返回 0，被 `> 0` 过滤掉。新序列第一次被采集到的值没有更早的样本，因此采集之前发生的事件都看不到，只有之后再次增长，表达式才会成立。带 `for` 的告警要在表达式持续成立这么久之后才会触发。这类规则只适用于问题持续时会反复发生的事件。
 - 对 Counter（例如 `greptime_logstore_object_store_wal_poisoned_total`）来说，`metric > 0` 从第一次采集到该序列起成立，一直到 Datanode 重启。对 Gauge（例如 `greptime_logstore_object_store_wal_failing`）来说，只有 Prometheus 在规则的 `for` 时长内一直看到正值，告警才会触发，持续时间更短的情况会被漏掉。
 - 不要用 `absent(metric)` 告警。序列不存在才是正常状态，而且只有在所有采集目标都没有该序列时，`absent()` 才返回结果，结果中也没有 `instance` 标签。它无法指出是哪个 Datanode 出了问题，只要有一个 Datanode 发生事件就不再返回结果。
 
 ## 告警规则
 
-下面的 Prometheus 规则只是示例，GreptimeDB 没有内置。请根据实际环境调整持续时间和严重级别。
+下面的 Prometheus 规则只是示例，GreptimeDB 没有内置。请根据实际环境调整持续时间和严重级别。单机实例也会导出同样的 `greptime_logstore_object_store_wal_*` 指标。如果同一个 Prometheus 还采集单机实例或其他集群，请像最后一条规则那样，在每条规则中加上 Datanode job 的选择器。
 
 ```yaml
 groups:
@@ -122,7 +122,7 @@ Metasrv 成为 Leader 之后，只有在 Region 的 Leader 所在 Datanode 通�
 - **含义**：Region 无法回放原 Datanode 写入的 WAL 尾部。该 Region 的读取会失败并返回 `still has WAL tails to recover`，Region 不执行 Compaction，原 Datanode 的 WAL 也无法完全回收。
 - **确认**：在该 Region 当前 Leader 所在 Datanode 的日志中，可以找到 `Failed to replay the pending WAL tails of region <region>`。错误原因中通常会写明来源节点，例如 `Failed to read the WAL of node 1 for region ...`，以及更下层的对象存储错误，例如 `Failed to read WAL object, path: ...`。读取该 Region 的查询会失败，并返回错误码 4008。该计数没有 Region 标签，因此在判断某个 Region 的回放持续失败之前，请确认日志中同一个 Region 反复出现该错误，并且读取该 Region 仍然失败。
 - **处理**：排除故障原因。常见原因有：缺少对其他 Datanode 目录的读取或列举权限，以及对象存储报错。GreptimeDB 会自动重试，只要该 Datanode 能够读取 WAL，回放就会继续，不需要重启。如果该 Datanode 使用的 bucket 或 root 与其他 Datanode 不同，请参见[配置](/enterprise/deployments-administration/object-store-wal.md#配置)，并在修改它的 WAL 位置之前联系 Greptime 技术支持，参见[已知限制](/enterprise/deployments-administration/object-store-wal.md#wal-提供者和版本)。
-- **不要**：设置 `accept_missing_history = true`、删除原 Datanode 的 WAL 目录，或者在 WAL 仍然可读时执行 `ADMIN discard_pending_tails`。
+- **不要**：设置 `accept_missing_history = true`、删除原 Datanode 的 WAL 目录，或者在 WAL 尾部仍然可以回放、或 WAL 仍然可以恢复时（例如失败只是暂时的访问问题）执行 `ADMIN discard_pending_tails`。
 
 如果错误原因中没有来源节点，请不要丢弃任何内容，并联系 Greptime 技术支持。如果写明了来源节点，并且表明它的 WAL 已经丢失或损坏，例如 `Source WAL prefix <prefix> on <storage> does not hold the history of region ...`，而该 WAL 无法恢复，参见下一节。
 
