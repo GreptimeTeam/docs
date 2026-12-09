@@ -62,6 +62,18 @@ description: 介绍如何将 GreptimeDB 升级到最新版本，包括一些不�
 
 ## 各版本的破坏性变更
 
+### 尚未发布的 Nightly 变更
+
+#### 指标 exemplar 存储
+
+如果此前使用 v1.4 Nightly 存储 exemplar，升级时请按写入协议调整每个 Frontend 或 Standalone 实例的[协议选项](/user-guide/deployments-administration/configuration.md#协议选项)，以继续存储新的 exemplar。
+
+- 对于 Prometheus Remote Write，设置 `prom_store.store_exemplars = true`。
+- 对于 OTLP 指标，设置 `otlp.store_exemplars = true`。
+
+这两个选项均默认为 `false`，存储新的 exemplar 还要求 `prom_store.with_metric_engine = true`。
+已存储的 exemplar 仍可查询。
+
 ### 升级到 v1.3.2
 
 #### 检查客户端和导入任务

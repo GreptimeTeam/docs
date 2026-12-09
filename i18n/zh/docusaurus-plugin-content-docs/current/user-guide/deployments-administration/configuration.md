@@ -281,16 +281,22 @@ enable = true
 [otlp]
 enable = true
 trace_ingest_chunk_size = 512
+store_exemplars = false
 
 [prom_store]
 enable = true
 with_metric_engine = true
 prom_validation_mode = "strict"
+store_exemplars = false
 ```
 
 启用相应协议后，GreptimeDB 默认支持写入 Prometheus Remote Write 2.0 原生直方图和
 OTLP/HTTP 累积或增量指数直方图。
 原始增量数据的查询语义请参阅[查询增量指数直方图](/user-guide/ingest-data/for-observability/opentelemetry.md#查询增量指数直方图)。
+
+两个协议各有独立的 `store_exemplars` 选项。要存储 exemplar，须设置 `prom_store.with_metric_engine = true`，且源指标须写入 Metric Engine 逻辑表。
+关闭某个协议的 exemplar 存储后，GreptimeDB 会跳过该协议新收到的 exemplar，照常写入指标数据点。
+已存储的 exemplar 仍可通过 `/v1/prometheus/api/v1/query_exemplars` 查询。
 
 下表描述了每个选项的详细信息：
 
@@ -328,10 +334,12 @@ OTLP/HTTP 累积或增量指数直方图。
 |            | enable             | 布尔值 | 是否在 HTTP API 中启用 OpenTelemetry 协议，默认为 true       |
 |            | trace_ingest_chunk_size | 整数 | 每个 trace 写入分块的最大 span 数量。设为 `0` 可禁用分块。 |
 |            | experimental_enable_resource_info | 布尔值 | 是否从 OTLP metrics 的 resource attributes 合成 `greptime_otel_resource_info` 表，让只有指标的 service 进入[语义图](/user-guide/semantic-layer/semantic-graph.md)。默认为 `false`。 |
+|            | store_exemplars | 布尔值 | 是否存储通过 HTTP 或 PostgreSQL `COPY` 接收的 OTLP 指标中的 exemplar。默认为 `false`。 |
 | prom_store |                              |        | Prometheus 远程存储选项。 |
 |            | enable                       | 布尔值 | 是否在 HTTP API 中启用 Prometheus 远程读写，默认为 true                                                                                                                                                         |
-|            | with_metric_engine           | 布尔值 | 是否在 Prometheus 远程写入中使用 metric engine，默认为 true                                                                                                                                                     |
+|            | with_metric_engine           | 布尔值 | 通过 HTTP 或 PostgreSQL `COPY` 写入 Prometheus Remote Write 或 OTLP 指标时，是否使用 Metric Engine 创建指标表。默认为 `true`。 |
 |            | prom_validation_mode     | 字符串 | 控制 Prometheus Remote Write 1.0 标签值的 UTF-8 解码。默认的 `strict` 模式拒绝无效 UTF-8，`lossy` 和 `unchecked` 会将其替换为 U+FFFD。标签名有单独的校验规则。Remote Write 2.0 忽略此选项，符号表中包含无效 UTF-8 时会拒绝请求。 |
+|            | store_exemplars | 布尔值 | 是否存储通过 HTTP 或 PostgreSQL `COPY` 接收的 Prometheus Remote Write 1.0 和 2.0 请求中的 exemplar。默认为 `false`。 |
 | postgres   |                    |        | PostgresSQL 服务器选项                                       |
 |            | enable             | 布尔值 | 是否启用 PostgresSQL 协议，默认为 true                       |
 |            | addr               | 字符串 | 服务器地址，默认为 "127.0.0.1:4003"                          |

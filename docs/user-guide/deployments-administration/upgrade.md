@@ -67,6 +67,20 @@ If you are running a version earlier than v0.16, you must first upgrade to v0.16
 
 ## Breaking Changes by Version
 
+### Unreleased Nightly changes
+
+#### Metric exemplar storage
+
+To keep storing exemplars when upgrading from an earlier v1.4 Nightly,
+enable the [protocol options](/user-guide/deployments-administration/configuration.md#protocol-options)
+you need on each Frontend or Standalone instance.
+
+- For Prometheus Remote Write, set `prom_store.store_exemplars = true`.
+- For OTLP metrics, set `otlp.store_exemplars = true`.
+
+Both options default to `false` and require `prom_store.with_metric_engine = true`
+to store new exemplars. Previously stored exemplars remain queryable.
+
 ### Upgrading to v1.3.2
 
 #### Check clients and import jobs
