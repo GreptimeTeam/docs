@@ -294,7 +294,8 @@ store_exemplars = false
 OTLP/HTTP 累积或增量指数直方图。
 原始增量数据的查询语义请参阅[查询增量指数直方图](/user-guide/ingest-data/for-observability/opentelemetry.md#查询增量指数直方图)。
 
-两个协议各有独立的 `store_exemplars` 选项。要存储 exemplar，须设置 `prom_store.with_metric_engine = true`，且源指标须写入 Metric Engine 逻辑表。
+`prom_store.store_exemplars` 控制 Prometheus Remote Write v1 和 v2 的 exemplar 存储。OTLP 指标的 exemplar 存储由 `otlp.store_exemplars` 单独控制。
+要存储 exemplar，须设置 `prom_store.with_metric_engine = true`，且源指标须写入 Metric Engine 逻辑表。
 关闭某个协议的 exemplar 存储后，GreptimeDB 会跳过该协议新收到的 exemplar，照常写入指标数据点。
 已存储的 exemplar 仍可通过 `/v1/prometheus/api/v1/query_exemplars` 查询。
 

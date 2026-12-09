@@ -302,7 +302,9 @@ exponential histograms are ingested by default when their respective protocols
 are enabled. See [Query Delta Exponential Histograms](/user-guide/ingest-data/for-observability/opentelemetry.md#query-delta-exponential-histograms)
 for raw delta query semantics.
 
-Each protocol has its own `store_exemplars` setting. Storing exemplars requires
+`prom_store.store_exemplars` controls exemplar storage for Prometheus Remote Write
+v1 and v2. `otlp.store_exemplars` independently controls exemplar storage for
+OTLP metrics. Storing exemplars requires
 `prom_store.with_metric_engine = true` and a logical metric table for the source
 metric. When storage is disabled for a protocol, GreptimeDB skips new exemplars
 and ingests metric points as usual. Previously stored exemplars remain queryable
