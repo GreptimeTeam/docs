@@ -89,11 +89,13 @@ groups:
 
 不同的对象存储用不同的状态码表示限流。Amazon S3 限流时返回 503 和错误码 `SlowDown`，但 503 也可能表示服务不可用。请查阅所用对象存储的文档，调整 `status_code`。其他使用 OpenDAL 的应用也会导出同名指标，因此选择器要限定在 Datanode 的 job 上。`by (...)` 中要保留能标识集群的标签：如果多个集群共用一个 job，请加上它们的集群标签，例如 `sum by (cluster, job, instance)`。如果 WAL 使用单独的存储，可以在选择器中加上能把它与表数据存储区分开的标签：`scheme`、`namespace`（即 bucket 或 container）或 `root`。如果这三个标签都与表数据相同，该指标就无法单独反映 WAL。
 
+`WalTailReplayFailing` 假定每次回放尝试在几分钟内就会失败。如果每次尝试都超过 5 分钟的区间，例如 WAL 尾部很大或对象存储很慢，告警可能不会触发。如果读取持续返回错误码 4008，即使没有告警，也请查看日志中的回放错误，并根据实际观察到的尝试时长调整区间和 `for`。
+
 `greptime_logstore_object_store_wal_stalled_appends_total` 在写入开始等待时计数。有写入在等待时，WAL 不再接收后续写入，因此如果上传完全停止，该计数只增加一次，`ObjectStoreWalStalled` 告警可能不会触发。这时 Datanode 上需要 WAL 的写入都无法完成，`greptime_logstore_object_store_wal_created_objects_total` 不再增长，和 Datanode 空闲时一样。该计数只统计上传成功的次数，第一次上传成功之前它不存在。要区分上传停滞和 Datanode 空闲，请检查在没有上传成功的这段时间里，客户端是否有写入在等待或超时。`rate(greptime_mito_write_rows_total[5m])` 只能作为参考：它统计 Datanode 写入的所有行，包括跳过 WAL 的写入，而且它的时间范围可能包含停滞之前的写入。
 
 ## 故障切换期间
 
-本节适用于在 Metasrv 上设置了 `enable_region_failover = true` 的集群。Datanode 发生故障时，客户端会经历两个阶段：
+本节适用于在 Metasrv 上设置了 `enable_region_failover = true`、并且没有处于[维护模式](/user-guide/deployments-administration/maintenance/maintenance-mode.md#检查维护模式状态)的集群，维护模式会暂停故障切换。Datanode 发生故障时，客户端会经历两个阶段：
 
 1. **Metasrv 移走 Region 之前**，Frontend 仍然把这些 Region 的请求发往故障的 Datanode。由于无法连接该 Datanode，这些请求会失败。在下文的测试中，读写返回错误码 1003（`Internal`，HTTP 状态码 500）。超时或被取消的请求可能返回其他错误码。
 2. **Region 移走之后**，写入恢复正常。如果数据 Region 有待回放的 WAL 尾部，它的读取会失败，返回错误码 4008（HTTP 状态码 503）和 `Region <region_id> still has WAL tails to recover`，直到回放完成。Metric Engine 的元数据 Region 没有这个阶段，参见[工作方式](/enterprise/deployments-administration/object-store-wal.md#工作方式)。
@@ -112,7 +114,7 @@ Metasrv 成为 Leader 之后，只有在 Region 的 Leader 所在 Datanode 通�
 
 - **含义**：该 Datanode 的 WAL 遇到了无法恢复的错误。在 Datanode 重启之前，所有需要该 WAL 的写入都会失败。`enqueued` 模式下，WAL 还会丢掉积压中已确认但尚未上传的写入，其中没有 flush 到 SST 文件的部分会在 Datanode 重启时丢失。Datanode 日志中的错误会说明原因。可能的原因之一是另一个进程也在向同一个 WAL 目录写入，例如两个进程使用了相同的节点 ID。
 - **确认**：Datanode 日志中会记录写入失败的原因，例如 `WAL object already exists with different content`。如果 `greptime_logstore_object_store_wal_create_conflicts_total` 也有增长，很可能有其他进程写过这个目录。
-- **处理**：确认没有其他进程在使用相同的节点 ID：检查所有可能启动过该进程的主机和 Pod，确认旧进程已经退出。重启 Datanode 会丢失该 Datanode 上既没有 flush 到 SST 文件、也不在 WAL 中的写入：`enqueued` 模式下被丢掉的积压，以及两种模式下所有跳过 WAL（`skip_wal`）写入的行。如果要保留这些写入，请先停止对该 Datanode 上 Region 的所有写入，包括在会话或单个请求中跳过 WAL 的写入，并保持停止直到重启。在写入停止期间、重启之前，用 [`ADMIN flush_region`](/reference/sql/admin.md) flush 该 Datanode 作为 Leader 的 Region。这些 Region 可以在 [`REGION_PEERS`](/reference/sql/information-schema/region-peers.md) 中查到：`peer_id` 为它的节点 ID，`is_leader` 为 `Yes`。对每个 Region 重复执行该语句，直到成功为止。WAL 进入不可恢复状态后，即使 flush 保存了数据，也可能因为之后清理 WAL 的步骤失败而返回错误。等到该 Region 在内存中已经没有数据时，该语句会立即成功。因此，成功就表示该 Region 当前在这个 Datanode 内存中的数据已经在 SST 文件中。它不能找回此前已经丢失的写入，例如 WAL 进入不可恢复状态之后，Region 被移走或被重新打开时丢失的写入。如果某个 Region 一直失败、在 WAL 进入不可恢复状态之后可能被移走或被重新打开，或者不能接受丢失这些写入，请在重启之前联系 Greptime 技术支持；否则重启 Datanode。如果无法启动，请联系 Greptime 技术支持。
+- **处理**：检查所有可能以相同节点 ID 启动过其他进程的主机和 Pod。如果两个进程都还在运行，请停止对集群的写入，并在停止其中任何一个之前联系 Greptime 技术支持，因为每个进程的内存中都可能有另一个进程没有的写入。确认只有该 Datanode 在使用这个节点 ID 之后，请注意：重启 Datanode 会丢失该 Datanode 上既没有 flush 到 SST 文件、也不在 WAL 中的写入：`enqueued` 模式下被丢掉的积压，以及两种模式下所有跳过 WAL（`skip_wal`）写入的行。如果要保留这些写入，请先停止对该 Datanode 上 Region 的所有写入，包括在会话或单个请求中跳过 WAL 的写入，并保持停止直到重启。在写入停止期间、重启之前，用 [`ADMIN flush_region`](/reference/sql/admin.md) flush 该 Datanode 作为 Leader 的 Region。这些 Region 可以在 [`REGION_PEERS`](/reference/sql/information-schema/region-peers.md) 中查到：`peer_id` 为它的节点 ID，`is_leader` 为 `Yes`。对每个 Region 重复执行该语句，直到成功为止。WAL 进入不可恢复状态后，即使 flush 保存了数据，也可能因为之后清理 WAL 的步骤失败而返回错误。等到该 Region 在内存中已经没有数据时，该语句会立即成功。因此，成功就表示该 Region 当前在这个 Datanode 内存中的数据已经在 SST 文件中。它不能找回此前已经丢失的写入，例如 WAL 进入不可恢复状态之后，Region 被移走或被重新打开时丢失的写入。如果某个 Region 一直失败、在 WAL 进入不可恢复状态之后可能被移走或被重新打开，或者不能接受丢失这些写入，请在重启之前联系 Greptime 技术支持；否则重启 Datanode。如果无法启动，请联系 Greptime 技术支持。
 - **不要**：删除或修改 WAL 目录中的对象，为同一个节点 ID 再启动一个进程，或者把 Datanode 切换到 Noop WAL。
 
 ### WAL 尾部回放持续失败
@@ -132,7 +134,7 @@ Metasrv 成为 Leader 之后，只有在 Region 的 Leader 所在 Datanode 通�
 
 - **会丢失什么**：只存在于被丢弃的 WAL 尾部中的所有已确认写入，即来源节点为该 Region 接受、在丢弃之前既没有 flush 也没有回放的写入。如果传入表名，会丢弃该节点在这张表所有 Region 中的 WAL 尾部，包括仍然可以回放的部分。
 - **执行前**：记录 Region ID、节点 ID，以及能说明 WAL 无法读取的日志。两个 ID 必须来自同一条 `Failed to replay the pending WAL tails of region` 错误，具体方法和操作步骤参见[丢弃无法回放的 WAL 尾部](/enterprise/deployments-administration/object-store-wal.md#丢弃无法回放的-wal-尾部)。
-- **执行后**：该语句返回丢弃的 WAL 尾部数量。大于 0 时，日志中会出现 `Discarded the pending WAL tails of region <region> from node <node_id>`。返回 0 表示没有匹配的尾部，什么也没有丢弃，日志中会出现 `Region <region> has no pending tails from node <node_id>`。执行一个会读取该 Region 的查询；如果仍然返回 `still has WAL tails to recover`，请查看错误中的 Region ID：查询读取的其他 Region 也会导致失败。如果是同一个 Region，在考虑再次丢弃之前，先从日志中该 Region 当前的回放错误里找到 Region 和来源节点。
+- **执行后**：对于单个 Region，该语句返回丢弃的 WAL 尾部数量。大于 0 时，日志中会出现 `Discarded the pending WAL tails of region <region> from node <node_id>`。返回 0 表示没有匹配的尾部，什么也没有丢弃，日志中会出现 `Region <region> has no pending tails from node <node_id>`。执行一个会读取该 Region 的查询；如果仍然返回 `still has WAL tails to recover`，请查看错误中的 Region ID：查询读取的其他 Region 也会导致失败。如果是同一个 Region，在考虑再次丢弃之前，先从日志中该 Region 当前的回放错误里找到 Region 和来源节点。如果传入表名的语句返回错误，部分 Region 可能已经丢弃了它们的 WAL 尾部：在考虑再次执行之前，请按上述方法逐个检查这张表的 Region。
 
 ### 对象存储报错或限流
 
