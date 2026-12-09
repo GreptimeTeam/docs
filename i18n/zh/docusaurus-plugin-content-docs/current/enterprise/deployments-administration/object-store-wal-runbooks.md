@@ -102,7 +102,7 @@ groups:
 
 客户端应当对读取进行带退避的重试。失败的写入可能已经部分保存，例如位于其他 Datanode 上的 Region 的那部分行。如果能确定缺少哪些行，只重发这些行，并保留原来的时间戳和值。如果重发整个写入，必须使用完全相同的行，包括时间戳和值。即便如此，对于去重的表，重发的行也可能覆盖期间写入的更新的值。对于 [Append-Only 表](/user-guide/deployments-administration/performance-tuning/design-table.md#去重和-append-only)，重发会产生重复的行。如果时间戳由服务端填充（例如来自列的默认值），重发的行可能得到不同的时间戳，成为另一行。重发之前，请先确认哪些数据已经保存。
 
-Metasrv 成为 Leader 之后，只有在 Region 的 Leader 所在 Datanode 通过心跳上报了该 Region 之后，或者自成为 Leader 起经过 `region_failure_detector_initialization_delay`（默认 10 分钟）、它根据表路由注册所有 Region 的 Leader 之后，才能检测到该 Region 的故障。如果 Datanode 在 Metasrv 成为 Leader 时已经宕机，或者在向新 Leader 发送第一次心跳之前发生故障，它的 Region 要等这段时间过去之后才会进行故障切换。之后新建的表，其 Region 在建表时就会注册。
+Metasrv 成为 Leader 之后，只有在 Region 的 Leader 所在 Datanode 通过心跳上报了该 Region 之后，或者自成为 Leader 起经过 `region_failure_detector_initialization_delay`（默认 10 分钟）、它根据表路由注册所有 Region 的 Leader 之后，才能检测到该 Region 的故障。如果 Datanode 在 Metasrv 成为 Leader 时已经宕机，或者在向新 Leader 发送第一次心跳之前发生故障，它的 Region 要等这段时间过去之后才会进行故障切换。例外是新 Leader 创建的表，其 Region 在建表时就会注册。
 
 ## 处理手册
 
@@ -112,7 +112,7 @@ Metasrv 成为 Leader 之后，只有在 Region 的 Leader 所在 Datanode 通�
 
 - **含义**：该 Datanode 的 WAL 遇到了无法恢复的错误。在 Datanode 重启之前，所有需要该 WAL 的写入都会失败。`enqueued` 模式下，WAL 还会丢掉积压中已确认但尚未上传的写入，其中没有 flush 到 SST 文件的部分会在 Datanode 重启时丢失。Datanode 日志中的错误会说明原因。可能的原因之一是另一个进程也在向同一个 WAL 目录写入，例如两个进程使用了相同的节点 ID。
 - **确认**：Datanode 日志中会记录写入失败的原因，例如 `WAL object already exists with different content`。如果 `greptime_logstore_object_store_wal_create_conflicts_total` 也有增长，很可能有其他进程写过这个目录。
-- **处理**：确认没有其他进程在使用相同的节点 ID：检查所有可能启动过该进程的主机和 Pod，确认旧进程已经退出。重启 Datanode 会丢失该 Datanode 上既没有 flush 到 SST 文件、也不在 WAL 中的写入：`enqueued` 模式下被丢掉的积压，以及两种模式下跳过 WAL（`skip_wal`）的表中的行。如果要保留这些写入，请在重启之前停止向这些表写入，并用 [`ADMIN flush_region`](/reference/sql/admin.md) flush 该 Datanode 作为 Leader 的 Region。这些 Region 可以在 [`REGION_PEERS`](/reference/sql/information-schema/region-peers.md) 中查到：`peer_id` 为它的节点 ID，`is_leader` 为 `Yes`。对每个 Region 重复执行该语句，直到成功为止。WAL 进入不可恢复状态后，即使 flush 保存了数据，也可能因为之后清理 WAL 的步骤失败而返回错误。等到该 Region 在内存中已经没有数据时，该语句会立即成功。因此，成功就表示该 Region 在这个 Datanode 内存中的数据已经在 SST 文件中。如果某个 Region 一直失败、在查到之后可能已经移到其他 Datanode 或被重新打开，或者不能接受丢失这些写入，请在重启之前联系 Greptime 技术支持；否则重启 Datanode。如果无法启动，请联系 Greptime 技术支持。
+- **处理**：确认没有其他进程在使用相同的节点 ID：检查所有可能启动过该进程的主机和 Pod，确认旧进程已经退出。重启 Datanode 会丢失该 Datanode 上既没有 flush 到 SST 文件、也不在 WAL 中的写入：`enqueued` 模式下被丢掉的积压，以及两种模式下跳过 WAL（`skip_wal`）的表中的行。如果要保留这些写入，请在重启之前停止对该 Datanode 上 Region 的所有写入，包括在会话或单个请求中跳过 WAL 的写入，并保持停止直到重启，然后用 [`ADMIN flush_region`](/reference/sql/admin.md) flush 该 Datanode 作为 Leader 的 Region。这些 Region 可以在 [`REGION_PEERS`](/reference/sql/information-schema/region-peers.md) 中查到：`peer_id` 为它的节点 ID，`is_leader` 为 `Yes`。对每个 Region 重复执行该语句，直到成功为止。WAL 进入不可恢复状态后，即使 flush 保存了数据，也可能因为之后清理 WAL 的步骤失败而返回错误。等到该 Region 在内存中已经没有数据时，该语句会立即成功。因此，成功就表示该 Region 当前在这个 Datanode 内存中的数据已经在 SST 文件中。它不能找回此前已经丢失的写入，例如 WAL 进入不可恢复状态之后，Region 被移走或被重新打开时丢失的写入。如果某个 Region 一直失败、在 WAL 进入不可恢复状态之后可能被移走或被重新打开，或者不能接受丢失这些写入，请在重启之前联系 Greptime 技术支持；否则重启 Datanode。如果无法启动，请联系 Greptime 技术支持。
 - **不要**：删除或修改 WAL 目录中的对象，为同一个节点 ID 再启动一个进程，或者把 Datanode 切换到 Noop WAL。
 
 ### WAL 尾部回放持续失败
@@ -147,7 +147,7 @@ Metasrv 成为 Leader 之后，只有在 Region 的 Leader 所在 Datanode 通�
 
 告警：`enqueued` 模式下的 `ObjectStoreWalStalled`、`ObjectStoreWalFailing`。
 
-- **含义**：`enqueued` 模式下，已确认的写入在上传之前保存在内存中。如果上传跟不上，积压会达到 `max_unpersisted_bytes` 或 `max_unpersisted_age`，需要该 WAL 的新写入要等待。如果对象存储以拒绝访问、bucket 不存在等错误拒绝上传，`failing` 为 1，需要该 WAL 的新写入会失败，返回可重试的错误（HTTP 状态码 503）。积压中没有 flush 到 SST 文件的写入，会在 Datanode 崩溃时丢失；其中某个 Region 的写入，也会在该 Region 被另一个 Datanode 接管时丢失。
+- **含义**：`enqueued` 模式下，已确认的写入在上传之前保存在内存中。如果上传跟不上，积压会达到 `max_unpersisted_bytes` 或 `max_unpersisted_age`，需要该 WAL 的新写入要等待。如果 Datanode 同时失去了 Metasrv 的租约，这些写入会立即失败，暂缓写入的计数也不会增长。如果对象存储以拒绝访问、bucket 不存在等错误拒绝上传，`failing` 为 1，需要该 WAL 的新写入会失败，返回可重试的错误（HTTP 状态码 503）。积压中没有 flush 到 SST 文件的写入，会在 Datanode 崩溃时丢失；其中某个 Region 的写入，也会在该 Region 被另一个 Datanode 接管时丢失。
 - **确认**：查看上传耗时，例如 `histogram_quantile(0.99, rate(greptime_logstore_object_store_wal_seal_to_durable_seconds_bucket[5m]))`。该直方图和 `greptime_logstore_object_store_wal_created_objects_total` 只统计对象存储确认过的上传。在写入等待期间，比较同一个 Datanode 进程的该计数的相邻样本：如果没有增长，说明这两次采集之间没有上传得到确认。跨越重启时，数值不变并不能说明什么，因为该计数会重新开始。`greptime_logstore_object_store_wal_create_failures_total` 和日志可以说明上传是否在尝试并且失败。查看 `opendal_http_status_errors_total`，确认是否有错误。`failing` 为 1 时，日志中会出现 `Object store WAL cannot upload its backlog of <n> objects`，之后还会出现 `Object store WAL still cannot upload its backlog`。如果 `greptime_logstore_object_store_wal_io_permission_unavailable` 为 1，说明 Datanode 失去了 Metasrv 的租约，不会上传，日志中会出现 `Object store WAL I/O permission unavailable`。请检查 Datanode 与 Metasrv 之间的连接。
 - **处理**：修复对象存储、凭证或与 Metasrv 的连接。写入无需重启就会恢复。从 `failing` 状态恢复时，日志中会出现 `Object store WAL is no longer failing`；其他情况下，请确认写入能够完成，并且 `greptime_logstore_object_store_wal_created_objects_total` 重新开始增长。如果上传变慢但没有报错，请检查对象存储的延迟和请求限额。
 - **不要**：在无法上传时重启或停止 Datanode。停止时它会先尝试上传积压，上传失败时，其中没有 flush 的写入会丢失。也不要为了消除写入等待而调大 `max_unpersisted_bytes` 或 `max_unpersisted_age`，这会让更多已确认的写入留在内存中，一旦崩溃就会丢失。
