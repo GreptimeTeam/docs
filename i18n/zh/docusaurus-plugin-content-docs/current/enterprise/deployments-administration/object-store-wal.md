@@ -13,7 +13,7 @@ description: 介绍如何在 GreptimeDB 企业版集群中配置对象存储 WAL
 
 使用对象存储 WAL 时，集群把 WAL 存放在 S3 等对象存储中。Datanode 既不需要为 WAL 准备本地持久卷，也不需要 Kafka 集群；[Region Migration](/user-guide/deployments-administration/manage-data/region-migration.md) 和 [Region Failover](/user-guide/deployments-administration/manage-data/region-failover.md) 可以恢复尚未 flush 的写入。
 
-本文只介绍集群模式特有的内容。受支持的对象存储、持久性模式、攒批、请求成本和数据损坏的处理，参见[对象存储 WAL](/user-guide/deployments-administration/wal/object-store-wal.md)。
+本文只介绍集群模式特有的内容。受支持的对象存储、持久性模式、攒批、请求成本和数据损坏的处理，参见[对象存储 WAL](/user-guide/deployments-administration/wal/object-store-wal.md)。监控指标、告警规则以及告警触发后的处理方法，参见[对象存储 WAL 的告警与处理手册](/enterprise/deployments-administration/object-store-wal-runbooks.md)。
 
 ## 工作方式
 

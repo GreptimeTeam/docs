@@ -13,7 +13,7 @@ The object store WAL in cluster mode is a preview feature of GreptimeDB Enterpri
 
 With the object store WAL, a cluster stores its WAL in an object store such as S3. Datanodes need neither a local persistent volume for the WAL nor a Kafka cluster, and [Region Migration](/user-guide/deployments-administration/manage-data/region-migration.md) and [Region Failover](/user-guide/deployments-administration/manage-data/region-failover.md) can recover writes that were not flushed.
 
-This page covers what is specific to cluster mode. For the supported object stores, durability modes, batching, request cost and corrupted data, see [Object Store WAL](/user-guide/deployments-administration/wal/object-store-wal.md).
+This page covers what is specific to cluster mode. For the supported object stores, durability modes, batching, request cost and corrupted data, see [Object Store WAL](/user-guide/deployments-administration/wal/object-store-wal.md). For metrics, alert rules and what to do when they fire, see [Object Store WAL Alerts and Runbooks](/enterprise/deployments-administration/object-store-wal-runbooks.md).
 
 ## How it works
 

@@ -500,6 +500,7 @@ const sidebars: SidebarsConfig = {
             },
             'enterprise/deployments-administration/standalone-follower',
             'enterprise/deployments-administration/object-store-wal',
+            'enterprise/deployments-administration/object-store-wal-runbooks',
             'enterprise/deployments-administration/env-affinity-region-placement',
             'enterprise/deployments-administration/authentication',
             'enterprise/deployments-administration/sso',
