@@ -1,9 +1,9 @@
 ---
-keywords: [GreptimeDB 企业版, Kubernetes, 远程压缩, Compactor, Metasrv, Helm]
-description: 在 Kubernetes 上部署远程 Compactor，在 Metasrv 上运行 Scheduler，并验证 Region 压缩任务和自监控采集。
+keywords: [GreptimeDB 企业版, Kubernetes, 远程 Compaction, Compactor, Metasrv, Helm]
+description: 在 Kubernetes 上部署Compactor，启用 Metasrv 调度并通过自监控验证远程 Compaction。
 ---
 
-# 在 Kubernetes 上部署远程 Compactor
+# 在 Kubernetes 上部署 Compactor
 
 Datanode 选出一个 Region 本次要合并的 SST，将任务提交给 Scheduler。Scheduler 选取已注册的 Compactor，由后者读写对象存储中的 SST。Metasrv 将执行结果转回发起任务的 Datanode，Datanode 随后更新 Region manifest。
 
@@ -11,7 +11,7 @@ Datanode 选出一个 Region 本次要合并的 SST，将任务提交给 Schedul
 
 ## 配置 Metasrv 和 Datanode
 
-在现有 Meta 配置中追加以下插件（集群 Helm values 中的 `meta.configData`），保留已有插件和其他设置：
+在现有 Metasrv 配置中追加以下插件（集群 Helm values 中的 `meta.configData`），保留已有插件和其他设置：
 
 ```toml
 [[plugins]]
@@ -23,7 +23,7 @@ server_addr = "__SCHEDULER_POD_IP__:10099"
 metasrv_addrs = ["basic-meta:3002"]
 ```
 
-客户端通过现有的 `basic-meta` Service 发现 Metasrv。每个 Scheduler 应公布**自身 Pod 的地址**和 10099 端口，Datanode 要能直接访问该地址。启用了 Scheduler 的 Meta Pod 都可以派发任务，包括 follower。
+客户端通过现有的 `basic-meta` Service 发现 Metasrv。每个 Scheduler 应注册自身 Pod 的 IP 和 10099 端口，Datanode 要能直接访问该地址。Metasrv follower 也可以派发任务。
 
 示例中的占位符需要在 **Metasrv 启动前**替换。挂载的 TOML 是静态文件。启动脚本可以读取 Operator 注入的 `POD_IP`，将配置渲染到可写文件：
 
@@ -31,9 +31,9 @@ metasrv_addrs = ["basic-meta:3002"]
 sed "s/__SCHEDULER_POD_IP__/${POD_IP}/g" /etc/greptimedb/config.toml > /tmp/metasrv.toml
 ```
 
-随后用镜像原有的 Metasrv 命令启动，将 `--config-file` 指向 `/tmp/metasrv.toml` 并保留其余参数。在各 Meta Pod 的日志中检查 `Remote job Scheduler is advertising`，确认其中是当前 Pod 的实际 IP 和端口。
+随后用镜像原有的 Metasrv 命令启动，将 `--config-file` 指向 `/tmp/metasrv.toml` 并保留其余参数。在各 Metasrv Pod 的日志中检查 `Remote job Scheduler is advertising`，确认其中是当前 Pod 的实际 IP 和端口。
 
-在 Datanode 的现有配置中追加以下插件（`datanode.configData`，或相应的 [Datanode 分组](./configure-datanode-groups.md)配置）。Datanode 会复用已有的 Meta 客户端地址：
+在 Datanode 的现有配置中追加以下插件（`datanode.configData`，或相应的 [Datanode 组](./configure-datanode-groups.md)配置）。Datanode 会复用已有的 Meta 客户端地址：
 
 ```toml
 [[plugins]]
@@ -68,7 +68,7 @@ kubectl -n mycluster rollout status deployment/workers-compactor
 
 ## 验证远程执行
 
-创建测试表时启用远程压缩：
+创建测试表时启用远程 Compaction：
 
 ```sql
 CREATE TABLE remote_compaction_probe (

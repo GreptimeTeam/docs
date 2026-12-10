@@ -3,7 +3,7 @@ keywords: [GreptimeDB Enterprise, Kubernetes, remote compaction, Compactor, Meta
 description: Deploy remote Compactors on Kubernetes, host their Scheduler on Metasrv, and verify that a Region compaction ran remotely.
 ---
 
-# Deploy remote Compactors on Kubernetes
+# Deploy Compactors on Kubernetes
 
 A Datanode picks the SST files for a Region and submits the job to a Scheduler. The Scheduler chooses a registered Compactor, which reads and writes SSTs in object storage. Metasrv relays the result to the submitting Datanode, which updates the Region manifest.
 
@@ -23,15 +23,15 @@ server_addr = "__SCHEDULER_POD_IP__:10099"
 metasrv_addrs = ["basic-meta:3002"]
 ```
 
-Metasrv already exposes its discovery endpoint on the `basic-meta` Service. Each Scheduler must advertise its **own Pod address** on port 10099 so Datanodes can contact it. Every enabled Meta Pod can dispatch work, including followers. Allow Datanodes to reach the advertised addresses.
+Metasrv already exposes its discovery endpoint on the `basic-meta` Service. Each Scheduler must advertise its own Pod IP on port 10099 so Datanodes can contact it. Every enabled Meta Pod can dispatch work, including followers. Allow Datanodes to reach the advertised addresses.
 
-The example uses a marker for the Pod IP. Render it **before Metasrv starts**. For example, a startup wrapper with the Operator-provided `POD_IP` can render the mounted configuration to a writable file:
+Render the Pod IP before starting Metasrv. A startup wrapper with the Operator-provided `POD_IP` can render the mounted configuration to a writable file:
 
 ```shell
 sed "s/__SCHEDULER_POD_IP__/${POD_IP}/g" /etc/greptimedb/config.toml > /tmp/metasrv.toml
 ```
 
-Have the wrapper start the image's normal Metasrv command with `--config-file /tmp/metasrv.toml`, preserving its other arguments. A mounted TOML file is literal text. Confirm in each Meta Pod's logs that `Remote job Scheduler is advertising` contains that Pod's current IP and port.
+Have the wrapper start the image's normal Metasrv command with `--config-file /tmp/metasrv.toml`, preserving its other arguments. Confirm in each Meta Pod's logs that `Remote job Scheduler is advertising` contains that Pod's current IP and port.
 
 Append this plugin to the Datanode configuration (`datanode.configData`, or the corresponding [Datanode group](./configure-datanode-groups.md)). Datanodes use their existing Meta client endpoints:
 
