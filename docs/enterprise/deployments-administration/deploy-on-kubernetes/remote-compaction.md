@@ -5,7 +5,7 @@ description: Deploy remote Compactors on Kubernetes, host their Scheduler on Met
 
 # Deploy Compactors on Kubernetes
 
-This example adds two Compactors to an [Enterprise cluster](./installation.md) with shared object storage. Replace `basic` and `mycluster` with your cluster name and namespace.
+This example adds Compactors to an [Enterprise cluster](./installation.md) with shared object storage. Replace `basic` and `mycluster` with your cluster name and namespace.
 
 ## Enable remote scheduling
 
@@ -17,20 +17,17 @@ Append this block to both `meta.configData` and `datanode.configData` in the clu
 enable = true
 ```
 
-Datanodes discover the ready Metasrv leader through their existing Meta client. They must be able to reach the leader on the Scheduler port (default `10099`).
-
 ## Install the Compactors
 
-For a separate Helm release named `workers`, add these values to your Compactor image, license and object storage settings in `workers.yaml`. Use the same storage endpoint, bucket or container, and root as the Datanodes.
-
-```yaml
-compactor:
-  replicas: 2
-  metasrvAddrs: ["basic-meta:3002"]
-```
+Use the remote-compaction chart with Metasrv discovery. Configure the Compactor image, license and the Datanodes’ object storage in `workers.yaml`. Set `cluster` to your existing database release name. The command installs a separate release named `workers` and points it at that database.
 
 ```shell
-helm upgrade --install workers greptime/greptimedb-remote-compaction -n mycluster -f workers.yaml
+helm repo add greptime https://greptimeteam.github.io/helm-charts/
+helm repo update greptime
+
+cluster=basic
+helm upgrade --install workers greptime/greptimedb-remote-compaction -n mycluster \
+  -f workers.yaml --set-string "compactor.metasrvAddrs[0]=${cluster}-meta:3002"
 kubectl -n mycluster rollout status deployment/workers-compactor
 ```
 

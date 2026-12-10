@@ -5,7 +5,7 @@ description: 在 Kubernetes 上部署 Compactor，启用 Metasrv 调度并通过
 
 # 在 Kubernetes 上部署 Compactor
 
-本例为使用共享对象存储的[企业版集群](./installation.md)部署两个 Compactor。请将 `basic` 和 `mycluster` 分别替换为集群名称和命名空间。
+本例为使用共享对象存储的[企业版集群](./installation.md)部署 Compactor。请将 `basic` 和 `mycluster` 分别替换为集群名称和命名空间。
 
 ## 启用远程调度
 
@@ -17,20 +17,17 @@ description: 在 Kubernetes 上部署 Compactor，启用 Metasrv 调度并通过
 enable = true
 ```
 
-Datanode 通过已有的 Metasrv 客户端发现就绪的 leader，并通过 Scheduler 端口（默认 `10099`）向它提交任务。
-
 ## 安装 Compactor
 
-单独安装名为 `workers` 的 Helm release 时，将以下内容加入 `workers.yaml`。在同一文件中配置 Compactor 镜像、许可证和对象存储。存储端点、bucket 或容器名、根路径应与 Datanode 一致。
-
-```yaml
-compactor:
-  replicas: 2
-  metasrvAddrs: ["basic-meta:3002"]
-```
+使用支持 Metasrv 发现的 remote-compaction chart。在 `workers.yaml` 中配置 Compactor 镜像、许可证和 Datanode 使用的对象存储。将 `cluster` 设为已有数据库的 release 名称。以下命令单独安装名为 `workers` 的 release，并将它连到该数据库。
 
 ```shell
-helm upgrade --install workers greptime/greptimedb-remote-compaction -n mycluster -f workers.yaml
+helm repo add greptime https://greptimeteam.github.io/helm-charts/
+helm repo update greptime
+
+cluster=basic
+helm upgrade --install workers greptime/greptimedb-remote-compaction -n mycluster \
+  -f workers.yaml --set-string "compactor.metasrvAddrs[0]=${cluster}-meta:3002"
 kubectl -n mycluster rollout status deployment/workers-compactor
 ```
 
