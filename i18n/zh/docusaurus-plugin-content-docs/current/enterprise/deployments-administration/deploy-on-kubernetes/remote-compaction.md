@@ -1,6 +1,6 @@
 ---
 keywords: [GreptimeDB 企业版, Kubernetes, 远程 Compaction, Compactor, Metasrv, Helm]
-description: 在 Kubernetes 上部署Compactor，启用 Metasrv 调度并通过自监控验证远程 Compaction。
+description: 在 Kubernetes 上部署 Compactor，启用 Metasrv 调度并通过自监控验证远程 Compaction。
 ---
 
 # 在 Kubernetes 上部署 Compactor
@@ -25,13 +25,33 @@ metasrv_addrs = ["basic-meta:3002"]
 
 客户端通过现有的 `basic-meta` Service 发现 Metasrv。每个 Scheduler 应注册自身 Pod 的 IP 和 10099 端口，Datanode 要能直接访问该地址。Metasrv follower 也可以派发任务。
 
-示例中的占位符需要在 **Metasrv 启动前**替换。挂载的 TOML 是静态文件。启动脚本可以读取 Operator 注入的 `POD_IP`，将配置渲染到可写文件：
+在集群的 Helm values 中设置以下启动命令。它在 Pod 启动时将 Operator 注入的 `POD_IP` 写入当前 Pod 的配置。示例要求镜像包含 `/bin/sh`、`sed` 和 `TARGET_BIN` 指定的企业版可执行文件（默认 `greptime`）。保留 Operator 生成的 `args`，这样原有的许可证等启动参数也会传给 Metasrv。
 
-```shell
-sed "s/__SCHEDULER_POD_IP__/${POD_IP}/g" /etc/greptimedb/config.toml > /tmp/metasrv.toml
+```yaml
+meta:
+  podTemplate:
+    main:
+      command:
+        - /bin/sh
+        - -ec
+        - |
+          umask 077
+          host=${POD_IP:?}
+          case "$host" in *:*) host="[$host]";; esac
+          sed "s/__SCHEDULER_POD_IP__/$host/g" /etc/greptimedb/config.toml > /tmp/metasrv.toml
+          for arg do
+            shift
+            case "$arg" in
+              /etc/greptimedb/config.toml) arg=/tmp/metasrv.toml;;
+              --config-file=/etc/greptimedb/config.toml) arg=--config-file=/tmp/metasrv.toml;;
+            esac
+            set -- "$@" "$arg"
+          done
+          exec "${TARGET_BIN:-greptime}" "$@"
+        - --
 ```
 
-随后用镜像原有的 Metasrv 命令启动，将 `--config-file` 指向 `/tmp/metasrv.toml` 并保留其余参数。在各 Metasrv Pod 的日志中检查 `Remote job Scheduler is advertising`，确认其中是当前 Pod 的实际 IP 和端口。
+更新集群后，在各 Metasrv Pod 的日志中查找 `Remote job Scheduler is advertising`，确认其中是当前 Pod 的 IP 和端口。
 
 在 Datanode 的现有配置中追加以下插件（`datanode.configData`，或相应的 [Datanode 组](./configure-datanode-groups.md)配置）。Datanode 会复用已有的 Meta 客户端地址：
 

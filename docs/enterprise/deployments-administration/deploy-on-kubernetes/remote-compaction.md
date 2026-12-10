@@ -25,13 +25,33 @@ metasrv_addrs = ["basic-meta:3002"]
 
 Metasrv already exposes its discovery endpoint on the `basic-meta` Service. Each Scheduler must advertise its own Pod IP on port 10099 so Datanodes can contact it. Every enabled Meta Pod can dispatch work, including followers. Allow Datanodes to reach the advertised addresses.
 
-Render the Pod IP before starting Metasrv. A startup wrapper with the Operator-provided `POD_IP` can render the mounted configuration to a writable file:
+In the cluster Helm values, use the Operator's `POD_IP` to write each Pod's address into its configuration at startup. This example assumes an image with `/bin/sh`, `sed` and the Enterprise binary named by `TARGET_BIN` (or `greptime`). Leave `args` unset so the wrapper receives the Operator's usual arguments, including the license option.
 
-```shell
-sed "s/__SCHEDULER_POD_IP__/${POD_IP}/g" /etc/greptimedb/config.toml > /tmp/metasrv.toml
+```yaml
+meta:
+  podTemplate:
+    main:
+      command:
+        - /bin/sh
+        - -ec
+        - |
+          umask 077
+          host=${POD_IP:?}
+          case "$host" in *:*) host="[$host]";; esac
+          sed "s/__SCHEDULER_POD_IP__/$host/g" /etc/greptimedb/config.toml > /tmp/metasrv.toml
+          for arg do
+            shift
+            case "$arg" in
+              /etc/greptimedb/config.toml) arg=/tmp/metasrv.toml;;
+              --config-file=/etc/greptimedb/config.toml) arg=--config-file=/tmp/metasrv.toml;;
+            esac
+            set -- "$@" "$arg"
+          done
+          exec "${TARGET_BIN:-greptime}" "$@"
+        - --
 ```
 
-Have the wrapper start the image's normal Metasrv command with `--config-file /tmp/metasrv.toml`, preserving its other arguments. Confirm in each Meta Pod's logs that `Remote job Scheduler is advertising` contains that Pod's current IP and port.
+After rolling out the cluster values, check each Meta Pod's logs for `Remote job Scheduler is advertising` followed by that Pod's IP and port.
 
 Append this plugin to the Datanode configuration (`datanode.configData`, or the corresponding [Datanode group](./configure-datanode-groups.md)). Datanodes use their existing Meta client endpoints:
 
