@@ -116,3 +116,13 @@ GROUP BY pod;
 ```
 
 用同一个 job ID 对照 Compactor 成功日志和 Metasrv 的 `Dispatched remote job` 日志，并在业务数据库中核对合并后的行数。如果能查到槽位但没有任务完成记录，先检查表选项、Datanode 是否选出了文件，再核对 Scheduler 和 Compactor 注册的地址是否可达。
+
+## 监控远程 Compaction
+
+在集群指标面板中展开 **Remote Compactor**。使用这些面板时，需确认 Dashboard 包含相应面板、组件版本能够导出对应指标。面板没有数据时，先检查该组件的 `/metrics` 端点和自监控采集配置。
+
+- **Datanode Dispatch Rate** 和 **Datanode Dispatch P95** 按 RPC 结果展示各 Datanode 提交任务的速率和耗时（`greptime_datanode_remote_compaction_create_job_seconds`）。
+- **Scheduler Dispatch Results** 显示 Compactor 是否已接收任务（`greptime_remote_job_scheduler_dispatch_total`）。失败原因包括没有可用的 Compactor（`no_compactor`）、查询注册信息失败（`registry_error`）、连接失败（`connect_error`）和提交任务失败（`execute_error`）。派发变慢时，在 **Scheduler Stage P95** 中对比查找 Compactor（`find_compactor`）和提交任务（`execute_job`）的耗时。使用 Metasrv Scheduler 时，查看各 Metasrv Pod 的指标。
+- **Compactor Job Stage P95** 分别展示打开 Region（`open_region`）、合并 SST（`merge`）和回传结果（`notify_result`）的耗时。查看已发布的吞吐时，展开 **Flush and Compaction**，用 **Published Remote L0 Input Rows**、**Files** 和 **Bytes** 对比各 Datanode 的消费速率。这些指标在 Datanode 发布结果后统计本次消费的 L0 数据。
+
+在日志面板中用搜索框查找 job ID。查看任务提交时选择角色 `datanode`，查看调度派发时选择 `meta`，查看执行过程时选择 `compactor`。

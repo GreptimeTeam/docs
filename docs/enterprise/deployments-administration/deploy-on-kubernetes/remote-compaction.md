@@ -116,3 +116,13 @@ GROUP BY pod;
 ```
 
 Match the job ID in a Compactor success message with a Metasrv `Dispatched remote job` message. Query the workload database to verify the table's row count after compaction. If the Compactors report slots but no completed jobs, check the table options, whether the Datanode picked any files, and whether the Scheduler and Compactors registered their reachable addresses.
+
+## Monitor remote compaction
+
+On the cluster metrics dashboard, open **Remote Compactor**. These panels require a dashboard and component versions that expose the corresponding metrics. If a panel is empty, check the component's `/metrics` endpoint and the self-monitoring scrape configuration.
+
+- **Datanode Dispatch Rate** and **Datanode Dispatch P95** show how often each Datanode submits a job and how long the request takes, grouped by RPC result (`greptime_datanode_remote_compaction_create_job_seconds`).
+- **Scheduler Dispatch Results** shows whether a Compactor accepted the job (`greptime_remote_job_scheduler_dispatch_total`). A failure can indicate that no Compactor is available (`no_compactor`), discovery failed (`registry_error`), or the Scheduler failed to connect (`connect_error`) or submit the job (`execute_error`). If dispatch slows down, compare `find_compactor` and `execute_job` in **Scheduler Stage P95**. With the Metasrv Scheduler, inspect the metrics for each Metasrv pod.
+- **Compactor Job Stage P95** separates opening the region (`open_region`), merging SSTs (`merge`), and returning the result (`notify_result`). To check published throughput, open **Flush and Compaction** and compare **Published Remote L0 Input Rows**, **Files**, and **Bytes** across Datanodes. These panels count L0 inputs once the Datanode publishes the result.
+
+In the logs dashboard, enter the job ID in the search field. Select the `datanode` role for submission, `meta` for scheduler dispatch, or `compactor` for execution.
