@@ -43,11 +43,11 @@ For an eligible Region, Metasrv reads the index for a completed event-time windo
 
 Set `distribution_source = "sketch"` in the Metasrv configuration as shown below. This setting applies to the cluster. The default, `"sampling"`, uses SQL sampling and does not require a sketch index. In sketch mode, tables without a usable KLL index do not fall back to SQL sampling.
 
-By default, the planner uses one proposal window and the two preceding windows. The proposal window must have ended at least five minutes ago. For a new table receiving data from a window boundary, this requires 20 minutes of elapsed time with five-minute windows, or eight minutes with one-minute windows. The index must also be available in SST files and the Region must meet the write-load and stability conditions. Shorter windows capture a shorter period of traffic, so a brief change in the distribution can affect the decision.
+By default, the planner uses one proposal window and the two preceding windows. The proposal window must have ended at least five minutes ago. For a new table receiving data from a window boundary, the earliest split is after 20 minutes with the default five-minute index window, or eight minutes with a one-minute window. The SSTs in all three windows must have KLL coverage, and the Region must meet the write-load and stability conditions. Compaction and supported bulk ingestion paths build the index. A regular flush does not. Enabling KLL and running `ADMIN BUILD_INDEX` does not add it to older SSTs that lack it. Shorter windows capture a shorter period of traffic, so a brief change in the distribution can affect the decision.
 
 ## Auto Repartition for unpartitioned tables
 
-Auto Repartition can also work with unpartitioned tables when a repartition column hint is specified. For an unpartitioned table, GreptimeDB Enterprise does not infer partition columns automatically. The following statement creates a KLL index on `host`, selects it as the repartition column, and sets the target partition count to 2. This example uses one-minute sketch windows:
+Auto Repartition can also work with unpartitioned tables when a repartition column hint is specified. For an unpartitioned table, GreptimeDB Enterprise does not infer partition columns automatically. The following statement creates a KLL index on `host` and selects it as the repartition column. This example uses one-minute sketch windows:
 
 ```sql
 CREATE TABLE sensor_readings (
@@ -58,22 +58,19 @@ CREATE TABLE sensor_readings (
 )
 WITH (
   'repartition.column.hint'='host',
-  'repartition.partition.num.hint'='2',
   'index.sketch.time_window'='1m'
 );
 ```
 
-For an existing unpartitioned table, use separate statements to configure the window, the index, and the hints:
+For an existing unpartitioned table, use separate statements to configure the window, the index, and the column hint:
 
 ```sql
 ALTER TABLE sensor_readings SET 'index.sketch.time_window'='1m';
 ALTER TABLE sensor_readings MODIFY COLUMN host SET KLL INDEX;
-ALTER TABLE sensor_readings SET
-  'repartition.column.hint'='host',
-  'repartition.partition.num.hint'='2';
+ALTER TABLE sensor_readings SET 'repartition.column.hint'='host';
 ```
 
-The target partition count must be a positive integer within the `u32` range. To remove either hint:
+By default, Metasrv divides the table’s write load by the number of active Datanodes to get the target load per Region. Set `repartition.partition.num.hint` to a positive `u32` to use that number as the divisor. The table can grow beyond this number of partitions. To remove either hint:
 
 ```sql
 ALTER TABLE sensor_readings UNSET 'repartition.column.hint';
@@ -92,7 +89,7 @@ The repartition column hint has the following restrictions:
 
 ## Limitations
 
-Auto Repartition works for partitioned tables and unpartitioned tables with `repartition.column.hint`. For unpartitioned tables, GreptimeDB Enterprise does not infer partition columns automatically.
+Tables created with `PARTITION ON COLUMNS` can use SQL sampling. Sketch selection requires a column hint, which can only be set before the table has partition metadata.
 
 For more information about table partitioning and Repartition, see [Table Sharding](/user-guide/deployments-administration/manage-data/table-sharding.md) and [Repartition](/user-guide/deployments-administration/manage-data/repartition.md).
 
@@ -139,7 +136,7 @@ For details about shared configuration, see [Autopilot configuration](./overview
 
 | Option | Default | Description |
 | --- | --- | --- |
-| `distribution_source` | `"sampling"` | Source used to select split points. Set to `"sketch"` to use the recommended KLL index on the repartition column. |
+| `distribution_source` | `"sampling"` | Source used to select split points. Use `"sketch"` when the column named by `repartition.column.hint` has a KLL index. |
 | `split_trigger_ratio` | `1.8` | The load ratio required before a Region is considered for splitting. For example, the default value `1.8` means split planning starts only when a Region reaches at least 1.8 times the target per-Region write load. |
 | `max_split_parts` | `3` | The maximum number of child Regions a single Region can be split into. |
 | `table_repartition_cooldown_period` | `"60s"` | The table-level Repartition cooldown period. After a Repartition request is submitted successfully, the same table will not submit another Repartition request during this period. |

@@ -43,11 +43,11 @@ sketch 和 SQL 采样使用相同的写负载检查。Metasrv 先检查表内各
 
 在 Metasrv 配置中设置 `distribution_source = "sketch"`，完整示例见下文。此配置对整个集群生效。默认值 `"sampling"` 使用 SQL 采样，无需建立 sketch 索引。选择 sketch 后，没有可用 KLL 索引的表不会自动回退到 SQL 采样。
 
-默认使用一个窗口计算候选拆分点，再用它之前连续的两个窗口验证。用于计算拆分点的窗口还须已结束至少 5 分钟。以从窗口边界开始写入的新表为例，使用 5 分钟窗口时需要经过 20 分钟，改为 1 分钟窗口后需要 8 分钟。实际触发拆分还要求 SST 文件中已有相应索引，且 Region 满足写负载和稳定性条件。窗口越短，覆盖的写入时段越短，短时分布变化也更容易影响拆分决策。
+默认使用一个窗口计算候选拆分点，再用它之前连续的两个窗口验证。用于计算拆分点的窗口还须已结束至少 5 分钟。以从窗口边界开始写入的新表为例，使用默认的 5 分钟索引窗口时，最早 20 分钟后可以拆分；改为 1 分钟窗口后，最早为 8 分钟。三个窗口涉及的 SST 都须有 KLL 索引，Region 也须满足写负载和稳定性条件。Compaction 和支持该索引的批量写入路径会构建索引，常规 flush 不会。启用 KLL 后执行 `ADMIN BUILD_INDEX`，也不会给原先没有该索引的 SST 补建索引。窗口越短，覆盖的写入时段越短，短时分布变化也更容易影响拆分决策。
 
 ## 未分区表的 Auto Repartition
 
-当指定了重分区列 hint 时，Auto Repartition 也可以作用于未分区表。对于未分区表，GreptimeDB Enterprise 不会自动推断分区列。例如，以下语句在 `host` 列上建立 KLL 索引，指定按该列拆分，并将目标分区数设为 2。示例使用 1 分钟 sketch 窗口：
+当指定了重分区列 hint 时，Auto Repartition 也可以作用于未分区表。对于未分区表，GreptimeDB Enterprise 不会自动推断分区列。例如，以下语句在 `host` 列上建立 KLL 索引，并指定按该列拆分。示例使用 1 分钟 sketch 窗口：
 
 ```sql
 CREATE TABLE sensor_readings (
@@ -58,7 +58,6 @@ CREATE TABLE sensor_readings (
 )
 WITH (
   'repartition.column.hint'='host',
-  'repartition.partition.num.hint'='2',
   'index.sketch.time_window'='1m'
 );
 ```
@@ -68,12 +67,10 @@ WITH (
 ```sql
 ALTER TABLE sensor_readings SET 'index.sketch.time_window'='1m';
 ALTER TABLE sensor_readings MODIFY COLUMN host SET KLL INDEX;
-ALTER TABLE sensor_readings SET
-  'repartition.column.hint'='host',
-  'repartition.partition.num.hint'='2';
+ALTER TABLE sensor_readings SET 'repartition.column.hint'='host';
 ```
 
-目标分区数必须是 `u32` 范围内的正整数。取消任意 hint：
+默认情况下，Metasrv 将表的写负载除以活跃 Datanode 数，得到每个 Region 的目标负载。设置 `repartition.partition.num.hint` 后，Metasrv 改用该值作为除数。该值必须是 `u32` 范围内的正整数，实际分区数可以超过它。取消任意 hint：
 
 ```sql
 ALTER TABLE sensor_readings UNSET 'repartition.column.hint';
@@ -92,7 +89,7 @@ ALTER TABLE sensor_readings UNSET 'repartition.partition.num.hint';
 
 ## 限制
 
-Auto Repartition 支持已分区表，以及设置了 `repartition.column.hint` 的未分区表。对于未分区表，GreptimeDB Enterprise 不会自动推断分区列。
+通过 `PARTITION ON COLUMNS` 创建的表可以使用 SQL 采样。使用 sketch 需要指定列 hint，而该 hint 只能在表具有分区元数据前设置。
 
 关于表分区和重分区的说明，请参考[表分片](/user-guide/deployments-administration/manage-data/table-sharding.md)和[重分区](/user-guide/deployments-administration/manage-data/repartition.md)。
 
@@ -139,7 +136,7 @@ max_read_bytes = "64MiB"
 
 | 配置项 | 默认值 | 说明 |
 | --- | --- | --- |
-| `distribution_source` | `"sampling"` | 选择拆分点的数据来源。推荐在重分区列上建立 KLL 索引并设置为 `"sketch"`。 |
+| `distribution_source` | `"sampling"` | 选择拆分点的数据来源。当 `repartition.column.hint` 指定的列建有 KLL 索引时，推荐使用 `"sketch"`。 |
 | `split_trigger_ratio` | `1.8` | Region 写负载达到目标单 Region 写负载多少倍后，才会考虑拆分。例如默认值 `1.8` 表示当某个 Region 的写负载达到目标值的 1.8 倍以上时，才会进入拆分规划。 |
 | `max_split_parts` | `3` | 单个 Region 最多拆分成多少个子 Region。 |
 | `table_repartition_cooldown_period` | `"60s"` | 表级重分区冷却时间。一次重分区请求提交成功后，同一张表在冷却时间内不会再次提交重分区请求。 |
