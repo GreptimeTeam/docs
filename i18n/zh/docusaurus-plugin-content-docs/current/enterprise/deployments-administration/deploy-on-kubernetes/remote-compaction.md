@@ -7,7 +7,7 @@ description: 在 Kubernetes 上部署 Compactor，启用 Metasrv 调度并通过
 
 Datanode 选出一个 Region 本次要合并的 SST，将任务提交给 Scheduler。Scheduler 选取已注册的 Compactor，由后者读写对象存储中的 SST。Metasrv 将执行结果转回发起任务的 Datanode，Datanode 随后更新 Region manifest。
 
-以下示例使用 `mycluster` 命名空间中名为 `basic` 的[企业版集群](./installation.md)，各组件共享对象存储。企业版镜像需要支持通过 Metasrv 发现 Scheduler，remote-compaction chart 的 `scheduler.mode` 默认值需为 `metasrv`（[helm-charts #473](https://github.com/GreptimeTeam/helm-charts/pull/473)）。可以用 `helm show values greptime/greptimedb-remote-compaction` 确认 Helm 仓库中可安装版本的默认值。
+以下示例使用 `mycluster` 命名空间中名为 `basic` 的[企业版集群](./installation.md)，各组件共享对象存储。企业版镜像需要支持通过 Metasrv 发现 Scheduler，remote-compaction chart 需要包含通过 Metasrv 发现 Scheduler 的改动（[helm-charts #473](https://github.com/GreptimeTeam/helm-charts/pull/473)）。
 
 ## 配置 Metasrv 和 Datanode
 
@@ -57,9 +57,11 @@ kubectl -n mycluster describe pod basic-datanode-0
     existingVectorConfigMap: <vector-configmap-name>
 ```
 
-安装 chart：
+先渲染 chart，确认 Compactor 的启动参数包含 `--metasrv-addrs=basic-meta:3002`，再安装：
 
 ```shell
+helm template workers greptime/greptimedb-remote-compaction \
+  -n mycluster -f compactor-site.yaml -f remote-compaction.yaml | grep -- --metasrv-addrs
 helm upgrade --install workers greptime/greptimedb-remote-compaction \
   -n mycluster -f compactor-site.yaml -f remote-compaction.yaml
 kubectl -n mycluster rollout status deployment/workers-compactor

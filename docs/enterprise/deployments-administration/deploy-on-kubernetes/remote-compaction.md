@@ -7,7 +7,7 @@ description: Deploy remote Compactors on Kubernetes, host their Scheduler on Met
 
 A Datanode picks the SST files for a Region and submits the job to a Scheduler. The Scheduler chooses a registered Compactor, which reads and writes SSTs in object storage. Metasrv relays the result to the submitting Datanode, which updates the Region manifest.
 
-This guide uses a cluster named `basic` in namespace `mycluster`. It requires an Enterprise build with Metasrv Scheduler discovery and a remote-compaction chart that defaults to `scheduler.mode: metasrv` ([helm-charts #473](https://github.com/GreptimeTeam/helm-charts/pull/473)). Check the default for the chart in your Helm repository with `helm show values greptime/greptimedb-remote-compaction`. Start with an [Enterprise cluster](./installation.md) using shared object storage.
+This guide uses a cluster named `basic` in namespace `mycluster`. It requires an Enterprise build with Metasrv Scheduler discovery and a remote-compaction chart with Metasrv discovery ([helm-charts #473](https://github.com/GreptimeTeam/helm-charts/pull/473)). Start with an [Enterprise cluster](./installation.md) using shared object storage.
 
 ## Configure Metasrv and Datanodes
 
@@ -57,9 +57,11 @@ Add these settings under `compactor` in `remote-compaction.yaml`, replacing the 
     existingVectorConfigMap: <vector-configmap-name>
 ```
 
-Install the chart:
+Render the chart and check that the Compactor receives `--metasrv-addrs=basic-meta:3002`. Then install it:
 
 ```shell
+helm template workers greptime/greptimedb-remote-compaction \
+  -n mycluster -f compactor-site.yaml -f remote-compaction.yaml | grep -- --metasrv-addrs
 helm upgrade --install workers greptime/greptimedb-remote-compaction \
   -n mycluster -f compactor-site.yaml -f remote-compaction.yaml
 kubectl -n mycluster rollout status deployment/workers-compactor
