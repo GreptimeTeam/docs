@@ -218,7 +218,7 @@ When sharing a PostgreSQL instance between multiple GreptimeDB clusters or with 
 
 ### Connection pool options
 
-By default, each pool holds at most 4 connections per physical CPU core and never times out. To bound the pool or add timeouts, uncomment the `[postgres_pool]` section. For example:
+By default, each pool holds at most 4 connections per physical CPU core and sets no pool timeouts. To adjust the pool size or set timeouts, uncomment the `[postgres_pool]` section. For example:
 
 ```toml
 [postgres_pool]
