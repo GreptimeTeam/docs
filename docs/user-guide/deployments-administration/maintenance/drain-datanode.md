@@ -56,9 +56,9 @@ The request accepts these optional fields:
 - `strategy`: `try_all` keeps migrating the remaining Regions after a failure and reports the Regions it could not migrate; `fail_fast` stops the drain after a batch with a failed migration. Defaults to `try_all`.
 - `timeout`: the budget of the whole drain, measured from submission. It accepts human-readable durations such as `"30m"` or `"1h 30m"` and defaults to `20m`.
 
-When you omit `target_node_id`, Metasrv uses its configured selector to choose a destination for each Region. If the source Datanode has affinity requirements, Metasrv first tries to meet them. If no eligible Datanode matches, Metasrv retries without affinity so the drain can continue, even when other placement operations require a match. If Metasrv cannot determine the source Datanode's affinity, it selects a destination without applying affinity. In all cases, Metasrv excludes the source Datanode, unschedulable Datanodes, and Datanodes that already host the Region.
-
 Omit a field to use its default. An explicit `null` is rejected for `parallelism`, `strategy`, and `timeout`.
+
+When you omit `target_node_id`, Metasrv uses its configured selector to choose a destination for each Region. If the source Datanode has affinity requirements, Metasrv first tries to meet them. If no eligible Datanode matches, Metasrv retries without affinity so the drain can continue, even when other placement operations require a match. If Metasrv cannot determine the source Datanode's affinity, it selects a destination without applying affinity. In all cases, Metasrv excludes the source Datanode, unschedulable Datanodes, and Datanodes that already host the Region.
 
 Further drain requests for the same node, including identical ones, are rejected while its drain runs. Track the running procedure instead of retrying the request.
 

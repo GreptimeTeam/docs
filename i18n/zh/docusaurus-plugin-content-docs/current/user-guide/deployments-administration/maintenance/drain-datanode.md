@@ -56,9 +56,9 @@ curl -X POST 'http://localhost:4000/admin/datanode/drain' \
 - `strategy`：`try_all` 在迁移失败后继续迁移剩余 Region，并报告无法迁走的 Region；`fail_fast` 在一批迁移出现失败后停止 Drain。默认为 `try_all`。
 - `timeout`：整个 Drain 的时间预算，从提交时刻开始计算。支持 `"30m"`、`"1h 30m"` 这类可读时长，默认为 `20m`。
 
-省略 `target_node_id` 时，Metasrv 使用已配置的选择器为每个 Region 选择目标节点。如果源 Datanode 有亲和性要求，Metasrv 会优先选择满足要求的节点。如果没有可用的匹配节点，即使其他放置操作必须满足亲和性要求，Metasrv 也会在 Drain 中去掉亲和性限制后重试。如果无法确定源 Datanode 的亲和性，Metasrv 会直接在不限制亲和性的情况下选择目标。无论哪种情况，Metasrv 都会排除源 Datanode、不可调度的 Datanode，以及已承载该 Region 的 Datanode。
-
 省略字段即使用默认值。`parallelism`、`strategy` 和 `timeout` 显式传入 `null` 会被拒绝。
+
+省略 `target_node_id` 时，Metasrv 使用已配置的选择器为每个 Region 选择目标节点。如果源 Datanode 有亲和性要求，Metasrv 会优先选择满足要求的节点。如果没有可用的匹配节点，即使其他放置操作必须满足亲和性要求，Metasrv 也会在 Drain 中去掉亲和性限制后重试。如果无法确定源 Datanode 的亲和性，Metasrv 会直接在不限制亲和性的情况下选择目标。无论哪种情况，Metasrv 都会排除源 Datanode、不可调度的 Datanode，以及已承载该 Region 的 Datanode。
 
 当该节点已有 Drain 在运行时，对同一节点的 Drain 请求（包括内容完全相同的请求）都会被拒绝。请跟踪正在运行的 Procedure，而不是重试请求。
 
