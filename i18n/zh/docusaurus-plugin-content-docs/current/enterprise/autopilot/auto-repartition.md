@@ -35,50 +35,38 @@ Auto Repartition 适合以下场景：
 
 ## 使用 KLL sketch 索引选择拆分点
 
-如果可以在重分区列上建立 KLL sketch 索引，推荐使用该索引选择拆分点。Metasrv 读取一个已结束的事件时间窗口的索引，计算候选拆分点，再用之前的窗口检查同一组拆分点能否均匀划分行数。如果缺少所需窗口的索引，或按该拆分点划分后行数不均，Metasrv 会在本轮调度中跳过该候选 Region。
+如果可以在重分区列上建立 KLL sketch 索引，推荐使用该索引选择拆分点。Region 的写负载满足稳定性和拆分阈值要求后，Metasrv 读取一个已结束的事件时间窗口的索引，计算候选拆分点，再用之前的窗口检查同一组拆分点能否均匀划分行数。如果缺少所需窗口的索引，或按该拆分点划分后行数不均，Metasrv 会在本轮调度中跳过该候选 Region。
 
 在 Metasrv 配置中设置 `distribution_source = "sketch"`，完整示例见下文。此配置对整个集群生效。默认值 `"sampling"` 使用 SQL 采样，无需建立 sketch 索引。选择 sketch 后，没有可用 KLL 索引的表不会自动回退到 SQL 采样。
-
-例如，要按逻辑表 ID 拆分 Metric Engine 的未分区物理表，可以在物理表上执行以下语句。请将 `greptime_physical` 替换为实际物理表名：
-
-```sql
-ALTER TABLE greptime_physical MODIFY COLUMN __table_id SET KLL INDEX;
-ALTER TABLE greptime_physical SET
-  'repartition.column.hint' = '__table_id',
-  'repartition.partition.num.hint' = '2';
-```
-
-每张逻辑表对应一个 `__table_id`。按此列拆分可以将不同逻辑表分到不同的 Region，同一张逻辑表的行仍在同一个 Region 中。
-
-sketch 窗口默认为 5 分钟。如果希望使用 1 分钟窗口，可以在写入用于拆分规划的数据前设置以下表选项：
-
-```sql
-ALTER TABLE greptime_physical SET 'index.sketch.time_window' = '1m';
-```
 
 默认使用一个窗口计算候选拆分点，再用它之前连续的两个窗口验证。用于计算拆分点的窗口还须已结束至少 5 分钟。以从窗口边界开始写入的新表为例，使用 5 分钟窗口时需要经过 20 分钟，改为 1 分钟窗口后需要 8 分钟。实际触发拆分还要求 SST 文件中已有相应索引，且 Region 满足写负载和稳定性条件。窗口越短，覆盖的写入时段越短，短时分布变化也更容易影响拆分决策。
 
 ## 未分区表的 Auto Repartition
 
-当指定了重分区列 hint 时，Auto Repartition 也可以作用于未分区表。对于未分区表，GreptimeDB Enterprise 不会自动推断分区列。你可以在创建表时指定后续 Auto Repartition 规划使用的候选列和目标分区数：
+当指定了重分区列 hint 时，Auto Repartition 也可以作用于未分区表。对于未分区表，GreptimeDB Enterprise 不会自动推断分区列。例如，以下语句在 `host` 列上建立 KLL 索引，指定按该列拆分，并将目标分区数设为 2。示例使用 1 分钟 sketch 窗口：
 
 ```sql
 CREATE TABLE sensor_readings (
-    host STRING,
+    host STRING KLL INDEX,
     cpu DOUBLE,
     ts TIMESTAMP TIME INDEX,
     PRIMARY KEY(host)
 )
 WITH (
   'repartition.column.hint'='host',
-  'repartition.partition.num.hint'=10
+  'repartition.partition.num.hint'='2',
+  'index.sketch.time_window'='1m'
 );
 ```
 
-你也可以后续通过 `ALTER TABLE` 设置或更新该 hint：
+对于已有的未分区表，可以分别设置窗口、索引和重分区 hint：
 
 ```sql
-ALTER TABLE sensor_readings SET 'repartition.column.hint'='host';
+ALTER TABLE sensor_readings SET 'index.sketch.time_window'='1m';
+ALTER TABLE sensor_readings MODIFY COLUMN host SET KLL INDEX;
+ALTER TABLE sensor_readings SET
+  'repartition.column.hint'='host',
+  'repartition.partition.num.hint'='2';
 ```
 
 目标分区数必须是 `u32` 范围内的正整数。取消任意 hint：
@@ -127,6 +115,12 @@ max_split_parts = 3
 table_repartition_cooldown_period = "60s"
 max_actions_per_tick = 4
 max_actions_per_table_per_tick = 2
+
+[plugins.auto_repartition.sketch]
+history_windows = 2
+min_window_age = "5m"
+max_lookback = "24h"
+max_read_bytes = "64MiB"
 ```
 
 其中：
@@ -156,6 +150,8 @@ max_actions_per_table_per_tick = 2
 | --- | --- | --- |
 | `sketch.history_windows` | `2` | 用于验证拆分点的连续历史窗口数。设为 0 可跳过历史验证。 |
 | `sketch.min_window_age` | `"5m"` | 从窗口结束到可以用它计算候选拆分点的最短时间。 |
+| `sketch.max_lookback` | `"24h"` | 验证窗口可覆盖的最长历史时段，即历史窗口数乘以每个窗口的宽度不能超过此值。 |
+| `sketch.max_read_bytes` | `"64MiB"` | 读取一个 Region 的一个窗口时，sketch 元数据和数据的累计读取预算，包括缓存命中。 |
 | `sampling_budget` | `"10MB"` | 使用 SQL 采样为单个 Region 计算拆分点时最多采样的数据量。较大的采样量可能提升拆分点质量，但也会增加规划成本。 |
 | `split_segment_min_ratio` | `0.7` | 校验拆分建议时，允许的最小分段大小比例。 |
 | `split_segment_max_ratio` | `1.3` | 校验拆分建议时，允许的最大分段大小比例。 |

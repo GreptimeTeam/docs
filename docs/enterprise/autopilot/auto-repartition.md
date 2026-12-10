@@ -35,50 +35,38 @@ Auto Repartition is useful in the following scenarios:
 
 ## Use a KLL sketch index to select split points
 
-We recommend using a KLL sketch index when you can index the repartition column. Metasrv reads the index for a completed event-time window to propose split points, then checks how the same split points divide rows in earlier windows. If a required window is unavailable or the split would be unbalanced, Metasrv skips the candidate for that scheduling cycle.
+We recommend using a KLL sketch index when you can index the repartition column. Once a Region meets the write-load stability and split trigger thresholds, Metasrv reads the index for a completed event-time window to propose split points, then checks how the same split points divide rows in earlier windows. If a required window is unavailable or the split would be unbalanced, Metasrv skips the candidate for that scheduling cycle.
 
 Set `distribution_source = "sketch"` in the Metasrv configuration as shown below. This setting applies to the cluster. The default, `"sampling"`, uses SQL sampling and does not require a sketch index. In sketch mode, tables without a usable KLL index do not fall back to SQL sampling.
-
-For example, to split an unpartitioned Metric Engine physical table by logical table ID, run the following statements on the physical table. Replace `greptime_physical` with your physical table name:
-
-```sql
-ALTER TABLE greptime_physical MODIFY COLUMN __table_id SET KLL INDEX;
-ALTER TABLE greptime_physical SET
-  'repartition.column.hint' = '__table_id',
-  'repartition.partition.num.hint' = '2';
-```
-
-Each logical table has one `__table_id`. A split on this column can distribute different logical tables across Regions. All rows of a single logical table stay in the same Region.
-
-The default sketch window is five minutes. To use one-minute windows, set the table option before ingesting the data you want to use for split planning:
-
-```sql
-ALTER TABLE greptime_physical SET 'index.sketch.time_window' = '1m';
-```
 
 By default, the planner uses one proposal window and the two preceding windows. The proposal window must have ended at least five minutes ago. For a new table receiving data from a window boundary, this requires 20 minutes of elapsed time with five-minute windows, or eight minutes with one-minute windows. The index must also be available in SST files and the Region must meet the write-load and stability conditions. Shorter windows capture a shorter period of traffic, so a brief change in the distribution can affect the decision.
 
 ## Auto Repartition for unpartitioned tables
 
-Auto Repartition can also work with unpartitioned tables when a repartition column hint is specified. For an unpartitioned table, GreptimeDB Enterprise does not infer partition columns automatically. You can specify the preferred column and a target partition count for future Auto Repartition planning when creating the table:
+Auto Repartition can also work with unpartitioned tables when a repartition column hint is specified. For an unpartitioned table, GreptimeDB Enterprise does not infer partition columns automatically. The following statement creates a KLL index on `host`, selects it as the repartition column, and sets the target partition count to 2. This example uses one-minute sketch windows:
 
 ```sql
 CREATE TABLE sensor_readings (
-    host STRING,
+    host STRING KLL INDEX,
     cpu DOUBLE,
     ts TIMESTAMP TIME INDEX,
     PRIMARY KEY(host)
 )
 WITH (
   'repartition.column.hint'='host',
-  'repartition.partition.num.hint'=10
+  'repartition.partition.num.hint'='2',
+  'index.sketch.time_window'='1m'
 );
 ```
 
-You can also set or update the hint later by using `ALTER TABLE`:
+For an existing unpartitioned table, use separate statements to configure the window, the index, and the hints:
 
 ```sql
-ALTER TABLE sensor_readings SET 'repartition.column.hint'='host';
+ALTER TABLE sensor_readings SET 'index.sketch.time_window'='1m';
+ALTER TABLE sensor_readings MODIFY COLUMN host SET KLL INDEX;
+ALTER TABLE sensor_readings SET
+  'repartition.column.hint'='host',
+  'repartition.partition.num.hint'='2';
 ```
 
 The target partition count must be a positive integer within the `u32` range. To remove either hint:
@@ -127,6 +115,12 @@ max_split_parts = 3
 table_repartition_cooldown_period = "60s"
 max_actions_per_tick = 4
 max_actions_per_table_per_tick = 2
+
+[plugins.auto_repartition.sketch]
+history_windows = 2
+min_window_age = "5m"
+max_lookback = "24h"
+max_read_bytes = "64MiB"
 ```
 
 In this example:
@@ -156,6 +150,8 @@ The following options usually do not need to be changed. Adjust them only when y
 | --- | --- | --- |
 | `sketch.history_windows` | `2` | Number of consecutive historical windows used to validate split points. Set to 0 to skip historical validation. |
 | `sketch.min_window_age` | `"5m"` | Minimum time since a window ended before it can be used to propose split points. |
+| `sketch.max_lookback` | `"24h"` | Maximum span of the historical validation windows. The number of historical windows multiplied by the window width must fit within this duration. |
+| `sketch.max_read_bytes` | `"64MiB"` | Read budget for sketch metadata and data per Region and window, including cache hits. |
 | `sampling_budget` | `"10MB"` | For SQL sampling, the maximum amount of data sampled when computing split points for one Region. A larger budget may improve split-point quality but increases planning cost. |
 | `split_segment_min_ratio` | `0.7` | The minimum allowed segment-size ratio when validating a split recommendation. |
 | `split_segment_max_ratio` | `1.3` | The maximum allowed segment-size ratio when validating a split recommendation. |
