@@ -57,12 +57,12 @@ PARTITION ON COLUMNS (<COLUMN LIST>) (
 
 The syntax mainly consists of two parts:
 
-1. `PARTITION ON COLUMNS` followed by a comma-separated list of column names. This specifies which columns will be used for partitioning. Currently, any column defined in the table can be used as a partition column. Note that the ranges of all partitions must **not** overlap.
+1. `PARTITION ON COLUMNS` followed by a comma-separated list of column names. This specifies which columns will be used for partitioning. A table that deduplicates rows only accepts primary key columns and the time index as partition columns; any other column is rejected. A table that keeps duplicate rows, such as one created with `append_mode = 'true'`, accepts any column defined in the table. Note that the ranges of all partitions must **not** overlap.
 
 2. `RULE LIST` is a list of multiple partition rules. Each rule is a partition condition, and GreptimeDB generates partition names such as `p0`, `p1`, and so on for these rules. The expressions here can use `=`, `!=`, `>`, `>=`, `<`, `<=`, `AND`, `OR`, column names, and literals. The column side of a comparison can also wrap the column in `iceberg_hash(...)`; see [Hash partitioning](#hash-partitioning) below.
 
 :::tip Choosing partition columns
-We recommend partitioning on Tag columns (the primary key columns). This matters most for tables that are **not** append-only (deduplication is enabled): the partition columns should be a subset of the primary key columns. That way, rows with the same primary key always go to the same partition, so deduplication and merging keep working correctly.
+For a table that deduplicates rows, GreptimeDB requires the partition columns to be primary key columns or the time index, when you create the table and whenever you change its partition rule with `ALTER TABLE ... PARTITION ON COLUMNS` or `ALTER TABLE ... REPARTITION`. A row is identified by its primary key plus its timestamp, and duplicates are only merged inside one region, so a partition rule that reads a field column can place two writes of the same row in different regions, where both survive. Tables created before this restriction keep the rule they already have; to move one back to a supported rule, partition it on primary key columns or the time index.
 :::
 
 :::tip Note
