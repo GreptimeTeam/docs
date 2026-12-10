@@ -96,7 +96,7 @@ meta_table_name = "greptime_metakv"
 
 # 可选：连接池选项。
 # Metasrv 会为元数据和 leader 选举各开一个连接池，两个池都使用这里的选项，
-# 因此一个 metasrv 最多持有 2 倍 `max_connections` 个连接。
+# 因此一个 metasrv 最多保持 2 × `max_connections` 个连接。
 # [mysql_pool]
 # max_connections = 10
 # min_connections = 0
@@ -180,7 +180,7 @@ meta_election_lock_id = 1
 
 # 可选：连接池选项。
 # Metasrv 会为元数据和 leader 选举各开一个连接池，两个池都使用这里的选项，
-# 因此一个 metasrv 最多持有 2 倍 `max_size` 个连接。
+# 因此一个 metasrv 最多保持 2 × `max_size` 个连接。
 # [postgres_pool]
 # max_size = 16
 # wait_timeout = "0s"
