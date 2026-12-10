@@ -35,7 +35,9 @@ Auto Repartition is useful in the following scenarios:
 
 ## Use a KLL sketch index to select split points
 
-We recommend using a KLL sketch index when you can index the repartition column. Once a Region meets the write-load stability and split trigger thresholds, Metasrv reads the index for a completed event-time window to propose split points, then checks how the same split points divide rows in earlier windows. If a required window is unavailable or the split would be unbalanced, Metasrv skips the candidate for that scheduling cycle.
+We recommend using a KLL sketch index when you can index the repartition column. Sketch and SQL sampling use the same write-load checks. With the defaults, the planner needs at least three load samples (`min_samples`), a coefficient of variation no greater than 0.2 (`max_region_history_cv`), and Region write load at least 1.8 times the target per-Region load (`split_trigger_ratio`). Shortening the sketch window does not change these thresholds.
+
+For an eligible Region, Metasrv reads the index for a completed event-time window to propose split points, then checks how the same split points divide rows in earlier windows. If a required window is unavailable or the split would be unbalanced, Metasrv skips the candidate for that scheduling cycle.
 
 Set `distribution_source = "sketch"` in the Metasrv configuration as shown below. This setting applies to the cluster. The default, `"sampling"`, uses SQL sampling and does not require a sketch index. In sketch mode, tables without a usable KLL index do not fall back to SQL sampling.
 
@@ -136,7 +138,7 @@ For details about shared configuration, see [Autopilot configuration](./overview
 | Option | Default | Description |
 | --- | --- | --- |
 | `distribution_source` | `"sampling"` | Source used to select split points. Set to `"sketch"` to use the recommended KLL index on the repartition column. |
-| `split_trigger_ratio` | `1.8` | The load ratio required before a Region is considered for splitting. For example, the default value `1.8` means split planning starts only when a Region reaches more than 1.8 times the target per-Region write load. |
+| `split_trigger_ratio` | `1.8` | The load ratio required before a Region is considered for splitting. For example, the default value `1.8` means split planning starts only when a Region reaches at least 1.8 times the target per-Region write load. |
 | `max_split_parts` | `3` | The maximum number of child Regions a single Region can be split into. |
 | `table_repartition_cooldown_period` | `"60s"` | The table-level Repartition cooldown period. After a Repartition request is submitted successfully, the same table will not submit another Repartition request during this period. |
 | `max_actions_per_tick` | `4` | The maximum number of Repartition actions submitted in one scheduling cycle. |

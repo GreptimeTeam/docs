@@ -35,7 +35,9 @@ Auto Repartition 适合以下场景：
 
 ## 使用 KLL sketch 索引选择拆分点
 
-如果可以在重分区列上建立 KLL sketch 索引，推荐使用该索引选择拆分点。Region 的写负载满足稳定性和拆分阈值要求后，Metasrv 读取一个已结束的事件时间窗口的索引，计算候选拆分点，再用之前的窗口检查同一组拆分点能否均匀划分行数。如果缺少所需窗口的索引，或按该拆分点划分后行数不均，Metasrv 会在本轮调度中跳过该候选 Region。
+如果可以在重分区列上建立 KLL sketch 索引，推荐使用该索引选择拆分点。sketch 与 SQL 采样使用相同的写负载条件。默认至少需要 3 个写负载样本（`min_samples`），历史写负载的变异系数不超过 0.2（`max_region_history_cv`），且 Region 写负载达到目标单 Region 写负载的 1.8 倍（`split_trigger_ratio`）。缩短 sketch 窗口不会改变这些阈值。
+
+对于满足条件的 Region，Metasrv 读取一个已结束的事件时间窗口的索引，计算候选拆分点，再用之前的窗口检查同一组拆分点能否均匀划分行数。如果缺少所需窗口的索引，或按该拆分点划分后行数不均，Metasrv 会在本轮调度中跳过该候选 Region。
 
 在 Metasrv 配置中设置 `distribution_source = "sketch"`，完整示例见下文。此配置对整个集群生效。默认值 `"sampling"` 使用 SQL 采样，无需建立 sketch 索引。选择 sketch 后，没有可用 KLL 索引的表不会自动回退到 SQL 采样。
 
