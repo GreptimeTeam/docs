@@ -53,6 +53,7 @@ Autopilot 的配置分为共享配置和策略配置：
 [[plugins]]
 [plugins.autopilot]
 tick_interval = "45s"
+write_load_basis = "sst"
 
 [[plugins]]
 [plugins.cluster_stat]
@@ -83,6 +84,9 @@ max_actions_per_table_per_tick = 2
 | 配置项 | 默认值 | 说明 |
 | --- | --- | --- |
 | `tick_interval` | `"45s"` | Autopilot 的调度周期。较短的周期可以更快响应负载变化，但可能增加调度开销。 |
+| `write_load_basis` | `"memtable"` | Region Balancer 和 Auto Repartition 估算 Region 写负载时使用的字节口径。`"memtable"` 根据 memtable 大小的变化估算写入量；`"sst"` 根据 Datanode 上报的 flush 输出计算压缩后的 Parquet 字节数。 |
+
+使用 `"sst"` 时，Metasrv 根据 `cluster_stat.sampling_window` 内的字节增量和实际经过的时间估算写入速率。即使 memtable 中有缓冲写入，整个统计窗口内没有 flush 输出时，该窗口的速率也为零。
 
 ## 集群统计配置
 

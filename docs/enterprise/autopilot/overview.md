@@ -53,6 +53,7 @@ The following example enables both Region Balancer and Auto Repartition:
 [[plugins]]
 [plugins.autopilot]
 tick_interval = "45s"
+write_load_basis = "sst"
 
 [[plugins]]
 [plugins.cluster_stat]
@@ -83,6 +84,9 @@ If you only need one strategy, configure only `plugins.region_balancer` or `plug
 | Option | Default | Description |
 | --- | --- | --- |
 | `tick_interval` | `"45s"` | The interval of Autopilot scheduling cycles. A shorter interval reacts faster to load changes but may increase scheduling overhead. |
+| `write_load_basis` | `"memtable"` | Byte basis used by Region Balancer and Auto Repartition to estimate Region write load. `"memtable"` uses changes in memtable size. `"sst"` uses the compressed Parquet bytes that Datanodes report from flushes. |
+
+With `"sst"`, Metasrv estimates the rate from the increase in bytes over at least `cluster_stat.sampling_window` and the actual elapsed time. A complete interval without flush output contributes a zero rate, even when writes are buffered in memory.
 
 ## Cluster statistics configuration
 
