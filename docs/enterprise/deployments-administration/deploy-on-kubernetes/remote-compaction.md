@@ -7,7 +7,7 @@ description: Deploy remote Compactors on Kubernetes, host their Scheduler on Met
 
 A Datanode picks the SST files for a Region and submits the job to a Scheduler. The Scheduler chooses a registered Compactor, which reads and writes SSTs in object storage. Metasrv relays the result to the submitting Datanode, which updates the Region manifest.
 
-This guide uses a cluster named `basic` in namespace `mycluster`. It requires an Enterprise build with Metasrv Scheduler discovery and a remote-compaction chart with Metasrv discovery ([helm-charts #473](https://github.com/GreptimeTeam/helm-charts/pull/473)). Start with an [Enterprise cluster](./installation.md) using shared object storage.
+This guide uses a cluster named `basic` in namespace `mycluster`. Start with an [Enterprise cluster](./installation.md) using shared object storage.
 
 ## Configure Metasrv and Datanodes
 
@@ -21,7 +21,7 @@ start_local_scheduler = true
 bind_addr = "0.0.0.0:10099"
 ```
 
-Use an Enterprise version that derives the Scheduler address from Metasrv's advertised gRPC host. Each Metasrv pod must advertise a host that Datanodes can reach on port 10099.
+The ready Metasrv leader dispatches jobs to registered Compactors. The Scheduler uses the host from Metasrv's advertised gRPC address and its own listening port. Each Metasrv pod must advertise a host that Datanodes can reach on port 10099.
 
 Append this plugin to the Datanode configuration (`datanode.configData`, or the corresponding [Datanode group](./configure-datanode-groups.md)). Datanodes use the Meta client addresses supplied by the Operator:
 
@@ -33,7 +33,7 @@ enable = true
 
 ## Install the Compactors
 
-Save the following as `remote-compaction.yaml`. This example installs a separate Helm release named `workers`; the database's Meta Service is `basic-meta:3002`. When installing via a cluster chart that bundles this version of the child chart, place the values under `greptimedb-remote-compaction`, set `enabled: true` there and omit `metasrvAddrs` to derive `<release>-meta:3002`.
+Save the following as `remote-compaction.yaml`. This example installs a separate Helm release named `workers`; the database's Meta Service is `basic-meta:3002`. When installing the Compactors as a dependency of the cluster release, place the values under `greptimedb-remote-compaction`, set `enabled: true` there and omit `metasrvAddrs` to derive `<release>-meta:3002`.
 
 ```yaml
 compactor:

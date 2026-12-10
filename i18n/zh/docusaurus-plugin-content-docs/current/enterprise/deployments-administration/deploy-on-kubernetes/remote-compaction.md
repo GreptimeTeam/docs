@@ -7,7 +7,7 @@ description: 在 Kubernetes 上部署 Compactor，启用 Metasrv 调度并通过
 
 Datanode 选出一个 Region 本次要合并的 SST，将任务提交给 Scheduler。Scheduler 选取已注册的 Compactor，由后者读写对象存储中的 SST。Metasrv 将执行结果转回发起任务的 Datanode，Datanode 随后更新 Region manifest。
 
-以下示例使用 `mycluster` 命名空间中名为 `basic` 的[企业版集群](./installation.md)，各组件共享对象存储。企业版镜像需要支持通过 Metasrv 发现 Scheduler，remote-compaction chart 需要包含通过 Metasrv 发现 Scheduler 的改动（[helm-charts #473](https://github.com/GreptimeTeam/helm-charts/pull/473)）。
+以下示例使用 `mycluster` 命名空间中名为 `basic` 的[企业版集群](./installation.md)，各组件共享对象存储。
 
 ## 配置 Metasrv 和 Datanode
 
@@ -21,7 +21,7 @@ start_local_scheduler = true
 bind_addr = "0.0.0.0:10099"
 ```
 
-企业版镜像需支持从 Metasrv 通告的 gRPC 地址获取 Scheduler 主机地址。Datanode 必须能够通过该地址的 10099 端口访问对应的 Metasrv Pod。
+就绪的 Metasrv leader 向已注册的 Compactor 派发任务。Scheduler 复用 Metasrv 通告的 gRPC 主机地址，并使用自己的监听端口。Datanode 必须能够通过该地址的 10099 端口访问对应的 Metasrv Pod。
 
 在 Datanode 的现有配置中追加以下插件（`datanode.configData`，或相应的 [Datanode 组](./configure-datanode-groups.md)配置）。Datanode 复用 Operator 注入的 Meta 客户端地址：
 
@@ -33,7 +33,7 @@ enable = true
 
 ## 安装 Compactor
 
-将以下内容保存为 `remote-compaction.yaml`。本例将 Compactor 单独安装为名为 `workers` 的 Helm release，数据库的 Meta Service 是 `basic-meta:3002`。如果集群 chart 已依赖支持该模式的子 chart，可将这些值放在 `greptimedb-remote-compaction` 下并在那里设置 `enabled: true`。同一 release 下省略 `metasrvAddrs` 即可自动推导出 `<release>-meta:3002`。
+将以下内容保存为 `remote-compaction.yaml`。本例将 Compactor 单独安装为名为 `workers` 的 Helm release，数据库的 Meta Service 是 `basic-meta:3002`。将 Compactor 作为集群 release 的子 chart 安装时，可将这些值放在 `greptimedb-remote-compaction` 下并在那里设置 `enabled: true`。同一 release 下省略 `metasrvAddrs` 即可自动推导出 `<release>-meta:3002`。
 
 ```yaml
 compactor:
