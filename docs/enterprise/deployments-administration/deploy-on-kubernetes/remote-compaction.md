@@ -1,0 +1,98 @@
+---
+keywords: [GreptimeDB Enterprise, Kubernetes, remote compaction, Compactor, Metasrv, Helm]
+description: Deploy remote Compactors on Kubernetes, host their Scheduler on Metasrv, and verify that a Region compaction ran remotely.
+---
+
+# Deploy remote Compactors on Kubernetes
+
+A Datanode picks the SST files for a Region and submits the job to a Scheduler. The Scheduler chooses a registered Compactor, which reads and writes SSTs in object storage. Metasrv relays the result to the submitting Datanode, which updates the Region manifest.
+
+This guide uses a cluster named `basic` in namespace `mycluster`. It requires an Enterprise build with Metasrv Scheduler discovery and a remote-compaction chart that supports `scheduler.mode: metasrv` ([helm-charts #473](https://github.com/GreptimeTeam/helm-charts/pull/473)). Check the chart available in your Helm repository with `helm show values greptime/greptimedb-remote-compaction`. Start with an [Enterprise cluster](./installation.md) using shared object storage.
+
+## Configure Metasrv and Datanodes
+
+Append the following plugin to the existing Meta configuration (`meta.configData` in cluster Helm values). Preserve existing plugins and settings:
+
+```toml
+[[plugins]]
+[plugins.remote_job_scheduler]
+enable = true
+start_local_scheduler = true
+bind_addr = "0.0.0.0:10099"
+server_addr = "__SCHEDULER_POD_IP__:10099"
+metasrv_addrs = ["basic-meta:3002"]
+```
+
+Metasrv already exposes its discovery endpoint on the `basic-meta` Service. Each Scheduler must advertise its **own Pod address** on port 10099 so Datanodes can contact it. Every enabled Meta Pod can dispatch work, including followers. Allow Datanodes to reach the advertised addresses.
+
+The example uses a marker for the Pod IP. Render it **before Metasrv starts**. For example, a startup wrapper with the Operator-provided `POD_IP` can render the mounted configuration to a writable file:
+
+```shell
+sed "s/__SCHEDULER_POD_IP__/${POD_IP}/g" /etc/greptimedb/config.toml > /tmp/metasrv.toml
+```
+
+Have the wrapper start the image's normal Metasrv command with `--config-file /tmp/metasrv.toml`, preserving its other arguments. A mounted TOML file is literal text. Confirm in each Meta Pod's logs that `Remote job Scheduler is advertising` contains that Pod's current IP and port.
+
+Append this plugin to the Datanode configuration (`datanode.configData`, or the corresponding [Datanode group](./configure-datanode-groups.md)). Datanodes use their existing Meta client endpoints:
+
+```toml
+[[plugins]]
+[plugins.remote_job_scheduler]
+enable = true
+```
+
+## Install the Compactors
+
+Save the following as `remote-compaction.yaml`. This example installs a separate Helm release named `workers`; the database's Meta Service is `basic-meta:3002`. When installing via a cluster chart that bundles this version of the child chart, place the values under `greptimedb-remote-compaction`, set `enabled: true` there and omit `metasrvAddrs` to derive `<release>-meta:3002`.
+
+```yaml
+scheduler:
+  mode: metasrv
+compactor:
+  replicas: 2
+  metasrvAddrs: ["basic-meta:3002"]
+  monitoring:
+    enabled: true
+    existingVectorConfigMap: vector-config
+```
+
+Supply the Enterprise Compactor image, license mount, and object storage configuration in `compactor-site.yaml`. Match the Datanodes' bucket or container, root prefix and endpoint, and grant the Compactors access to the same files. The Scheduler must be able to reach each Compactor's advertised gRPC address (default port 19071).
+
+With cluster self-monitoring enabled, set `existingVectorConfigMap` to the ConfigMap mounted by the Datanodes' Vector sidecars in the same namespace. Use the cluster's Vector image if it is customized. The sidecar reads Compactor logs and scrapes its internal HTTP listener on port 4000.
+
+```shell
+helm upgrade --install workers greptime/greptimedb-remote-compaction \
+  -n mycluster -f compactor-site.yaml -f remote-compaction.yaml
+kubectl -n mycluster rollout status deployment/workers-compactor
+```
+
+## Verify remote execution
+
+For a test table, enable remote compaction at creation:
+
+```sql
+CREATE TABLE remote_compaction_probe (
+  ts TIMESTAMP(3) TIME INDEX,
+  v BIGINT
+) WITH (
+  'compaction.type' = 'twcs',
+  'compaction.twcs.remote_compaction' = 'true'
+);
+```
+
+Insert several batches with overlapping time ranges and run `ADMIN FLUSH_TABLE('remote_compaction_probe')` after each batch. Run `ADMIN COMPACT_TABLE('remote_compaction_probe')` when multiple SSTs exist. Query the **monitoring database** for completed work and executor capacity:
+
+```sql
+SELECT pod, timestamp, message FROM _gt_logs
+WHERE namespace = 'mycluster'
+  AND role = 'compactor'
+  AND message LIKE 'Execute the compaction job%successfully'
+ORDER BY timestamp DESC LIMIT 5;
+
+SELECT pod, max(greptime_value) AS slots
+FROM greptime_compactor_max_background_jobs
+WHERE namespace = 'mycluster' AND greptime_timestamp > now() - INTERVAL '5 minutes'
+GROUP BY pod;
+```
+
+Match the job ID in a Compactor success message with a Metasrv `Dispatched remote job` message. Query the workload database to verify the table's row count after compaction. If the Compactors report slots but no completed jobs, check the table options, whether the Datanode picked any files, and whether the Scheduler and Compactors registered their reachable addresses.
