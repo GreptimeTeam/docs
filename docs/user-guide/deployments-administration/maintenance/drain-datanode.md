@@ -58,6 +58,8 @@ The request accepts these optional fields:
 
 Omit a field to use its default. An explicit `null` is rejected for `parallelism`, `strategy`, and `timeout`.
 
+When you omit `target_node_id`, Metasrv uses its configured selector to choose a destination for each Region. If the source Datanode has affinity requirements, Metasrv first tries to meet them. If no eligible Datanode matches, Metasrv retries without affinity so the drain can continue, even when other placement operations require a match. If Metasrv cannot determine the source Datanode's affinity, it selects a destination without applying affinity. In all cases, Metasrv excludes the source Datanode, unschedulable Datanodes, and Datanodes that already host the Region.
+
 Further drain requests for the same node, including identical ones, are rejected while its drain runs. Track the running procedure instead of retrying the request.
 
 ## Wait for the procedure
