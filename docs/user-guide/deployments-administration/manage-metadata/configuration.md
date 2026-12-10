@@ -183,6 +183,7 @@ meta_election_lock_id = 1
 # Metasrv opens one pool for metadata and one for leader election, and both use these options,
 # so Metasrv holds up to twice `max_size`.
 # [postgres_pool]
+# Default: physical CPU cores × 4
 # max_size = 16
 # wait_timeout = "0s"
 # create_timeout = "0s"

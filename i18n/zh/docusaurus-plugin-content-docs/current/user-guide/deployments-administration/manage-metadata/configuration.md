@@ -182,6 +182,7 @@ meta_election_lock_id = 1
 # Metasrv 会为元数据和 leader 选举各开一个连接池，两个池都使用这里的选项，
 # 因此一个 metasrv 最多保持 2 × `max_size` 个连接。
 # [postgres_pool]
+# 默认值：物理 CPU 核数 × 4
 # max_size = 16
 # wait_timeout = "0s"
 # create_timeout = "0s"
