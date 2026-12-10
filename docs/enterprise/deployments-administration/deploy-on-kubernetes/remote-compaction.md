@@ -19,41 +19,11 @@ Append the following plugin to the existing Meta configuration (`meta.configData
 enable = true
 start_local_scheduler = true
 bind_addr = "0.0.0.0:10099"
-server_addr = "__SCHEDULER_POD_IP__:10099"
-metasrv_addrs = ["basic-meta:3002"]
 ```
 
-Metasrv already exposes its discovery endpoint on the `basic-meta` Service. Each Scheduler must advertise its own Pod IP on port 10099 so Datanodes can contact it. Every enabled Meta Pod can dispatch work, including followers. Allow Datanodes to reach the advertised addresses.
+Use an Enterprise version that derives the Scheduler address from Metasrv's advertised gRPC host. Each Metasrv pod must advertise a host that Datanodes can reach on port 10099.
 
-In the cluster Helm values, use the Operator's `POD_IP` to write each Pod's address into its configuration at startup. This example assumes an image with `/bin/sh`, `sed` and the Enterprise binary named by `TARGET_BIN` (or `greptime`). Leave `args` unset so the wrapper receives the Operator's usual arguments, including the license option.
-
-```yaml
-meta:
-  podTemplate:
-    main:
-      command:
-        - /bin/sh
-        - -ec
-        - |
-          umask 077
-          host=${POD_IP:?}
-          case "$host" in *:*) host="[$host]";; esac
-          sed "s/__SCHEDULER_POD_IP__/$host/g" /etc/greptimedb/config.toml > /tmp/metasrv.toml
-          for arg do
-            shift
-            case "$arg" in
-              /etc/greptimedb/config.toml) arg=/tmp/metasrv.toml;;
-              --config-file=/etc/greptimedb/config.toml) arg=--config-file=/tmp/metasrv.toml;;
-            esac
-            set -- "$@" "$arg"
-          done
-          exec "${TARGET_BIN:-greptime}" "$@"
-        - --
-```
-
-After rolling out the cluster values, check each Meta Pod's logs for `Remote job Scheduler is advertising` followed by that Pod's IP and port.
-
-Append this plugin to the Datanode configuration (`datanode.configData`, or the corresponding [Datanode group](./configure-datanode-groups.md)). Datanodes use their existing Meta client endpoints:
+Append this plugin to the Datanode configuration (`datanode.configData`, or the corresponding [Datanode group](./configure-datanode-groups.md)). Datanodes use the Meta client addresses supplied by the Operator:
 
 ```toml
 [[plugins]]
@@ -71,14 +41,25 @@ scheduler:
 compactor:
   replicas: 2
   metasrvAddrs: ["basic-meta:3002"]
-  monitoring:
-    enabled: true
-    existingVectorConfigMap: vector-config
 ```
 
 Supply the Enterprise Compactor image, license mount, and object storage configuration in `compactor-site.yaml`. Match the Datanodes' bucket or container, root prefix and endpoint, and grant the Compactors access to the same files. The Scheduler must be able to reach each Compactor's advertised gRPC address (default port 19071).
 
-With cluster self-monitoring enabled, set `existingVectorConfigMap` to the ConfigMap mounted by the Datanodes' Vector sidecars in the same namespace. Use the cluster's Vector image if it is customized. The sidecar reads Compactor logs and scrapes its internal HTTP listener on port 4000.
+If you use cluster self-monitoring, look up the ConfigMap mounted by the Datanode's Vector sidecar. In the following output, find the Vector configuration mount and its corresponding ConfigMap under `Volumes`:
+
+```shell
+kubectl -n mycluster describe pod basic-datanode-0
+```
+
+Add these settings under `compactor` in `remote-compaction.yaml`, replacing the placeholder with that name:
+
+```yaml
+  monitoring:
+    enabled: true
+    existingVectorConfigMap: <vector-configmap-name>
+```
+
+Install the chart:
 
 ```shell
 helm upgrade --install workers greptime/greptimedb-remote-compaction \
@@ -100,31 +81,6 @@ CREATE TABLE remote_compaction_probe (
 );
 ```
 
-Insert several batches with overlapping time ranges and run `ADMIN FLUSH_TABLE('remote_compaction_probe')` after each batch. Run `ADMIN COMPACT_TABLE('remote_compaction_probe')` when multiple SSTs exist. Query the **monitoring database** for completed work and executor capacity:
+Insert several batches with overlapping time ranges and run `ADMIN FLUSH_TABLE('remote_compaction_probe')` after each batch. Run `ADMIN COMPACT_TABLE('remote_compaction_probe')` when multiple SSTs exist. Query the table before and after compaction to verify the row count. Match the job ID in a Metasrv `Dispatched remote job` log with the Compactor's success message.
 
-```sql
-SELECT pod, timestamp, message FROM _gt_logs
-WHERE namespace = 'mycluster'
-  AND role = 'compactor'
-  AND message LIKE 'Execute the compaction job%successfully'
-ORDER BY timestamp DESC LIMIT 5;
-
-SELECT pod, max(greptime_value) AS slots
-FROM greptime_compactor_max_background_jobs
-WHERE namespace = 'mycluster' AND greptime_timestamp > now() - INTERVAL '5 minutes'
-GROUP BY pod;
-```
-
-Match the job ID in a Compactor success message with a Metasrv `Dispatched remote job` message. Query the workload database to verify the table's row count after compaction. If the Compactors report slots but no completed jobs, check the table options, whether the Datanode picked any files, and whether the Scheduler and Compactors registered their reachable addresses.
-
-## Monitor remote compaction
-
-On the cluster metrics dashboard, open **Remote Compactor**. These panels require a dashboard and component versions that expose the corresponding metrics. If a panel is empty, check the component's `/metrics` endpoint and the self-monitoring scrape configuration.
-
-- **Datanode Dispatch Rate** and **Datanode Dispatch P95** show how often each Datanode submits a job and how long the request takes, grouped by RPC result (`greptime_datanode_remote_compaction_create_job_seconds`).
-- **Scheduler Dispatch Results** shows whether a Compactor accepted the job (`greptime_remote_job_scheduler_dispatch_total`). A failure can indicate that no Compactor is available (`no_compactor`), discovery failed (`registry_error`), or the Scheduler failed to connect (`connect_error`) or submit the job (`execute_error`). If dispatch slows down, compare `find_compactor` and `execute_job` in **Scheduler Stage P95**. The process hosting the Scheduler exports both metrics. In this deployment, scrape the Metasrv pods.
-- **Compactor Queue Wait P95** measures time in the Compactor’s local queue. After opening the region, the Compactor enqueues the job and records the wait until execution starts. **Compactor Job Stage P95** separates opening the region (`open_region`), merging SSTs (`merge`), and returning the result (`notify_result`).
-
-Under **Flush and Compaction**, **Datanode Published Remote L0 Input Rows**, **Datanode Published Remote L0 Input Files**, and **Datanode Published Remote L0 Input Bytes** show the L0 input consumed per second. Each Datanode records these counters after it publishes the compaction result.
-
-In the logs dashboard, enter the job ID in the search field. Select the `datanode` role for submission, `meta` for scheduler dispatch, or `compactor` for execution.
+With cluster self-monitoring, use the **Remote Compactor** row in the Grafana cluster dashboard to check dispatch and execution.

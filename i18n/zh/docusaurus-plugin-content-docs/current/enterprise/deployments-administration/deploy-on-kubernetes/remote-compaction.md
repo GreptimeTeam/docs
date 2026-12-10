@@ -19,41 +19,11 @@ Datanode 选出一个 Region 本次要合并的 SST，将任务提交给 Schedul
 enable = true
 start_local_scheduler = true
 bind_addr = "0.0.0.0:10099"
-server_addr = "__SCHEDULER_POD_IP__:10099"
-metasrv_addrs = ["basic-meta:3002"]
 ```
 
-客户端通过现有的 `basic-meta` Service 发现 Metasrv。每个 Scheduler 应注册自身 Pod 的 IP 和 10099 端口，Datanode 要能直接访问该地址。Metasrv follower 也可以派发任务。
+企业版镜像需支持从 Metasrv 通告的 gRPC 地址获取 Scheduler 主机地址。Datanode 必须能够通过该地址的 10099 端口访问对应的 Metasrv Pod。
 
-在集群的 Helm values 中设置以下启动命令。它在 Pod 启动时将 Operator 注入的 `POD_IP` 写入当前 Pod 的配置。示例要求镜像包含 `/bin/sh`、`sed` 和 `TARGET_BIN` 指定的企业版可执行文件（默认 `greptime`）。保留 Operator 生成的 `args`，这样原有的许可证等启动参数也会传给 Metasrv。
-
-```yaml
-meta:
-  podTemplate:
-    main:
-      command:
-        - /bin/sh
-        - -ec
-        - |
-          umask 077
-          host=${POD_IP:?}
-          case "$host" in *:*) host="[$host]";; esac
-          sed "s/__SCHEDULER_POD_IP__/$host/g" /etc/greptimedb/config.toml > /tmp/metasrv.toml
-          for arg do
-            shift
-            case "$arg" in
-              /etc/greptimedb/config.toml) arg=/tmp/metasrv.toml;;
-              --config-file=/etc/greptimedb/config.toml) arg=--config-file=/tmp/metasrv.toml;;
-            esac
-            set -- "$@" "$arg"
-          done
-          exec "${TARGET_BIN:-greptime}" "$@"
-        - --
-```
-
-更新集群后，在各 Metasrv Pod 的日志中查找 `Remote job Scheduler is advertising`，确认其中是当前 Pod 的 IP 和端口。
-
-在 Datanode 的现有配置中追加以下插件（`datanode.configData`，或相应的 [Datanode 组](./configure-datanode-groups.md)配置）。Datanode 会复用已有的 Meta 客户端地址：
+在 Datanode 的现有配置中追加以下插件（`datanode.configData`，或相应的 [Datanode 组](./configure-datanode-groups.md)配置）。Datanode 复用 Operator 注入的 Meta 客户端地址：
 
 ```toml
 [[plugins]]
@@ -71,14 +41,25 @@ scheduler:
 compactor:
   replicas: 2
   metasrvAddrs: ["basic-meta:3002"]
-  monitoring:
-    enabled: true
-    existingVectorConfigMap: vector-config
 ```
 
 在 `compactor-site.yaml` 中配置企业版 Compactor 镜像、许可证挂载和对象存储。bucket 或容器名、根路径和 endpoint 应与 Datanode 一致，Compactor 需要有权访问相同的文件。Scheduler 必须能够访问各 Compactor 公布的 gRPC 地址（默认端口 19071）。
 
-启用集群自监控时，将 `existingVectorConfigMap` 设为同一命名空间中 Datanode 的 Vector sidecar 已挂载的 ConfigMap 名称。如果集群使用定制的 Vector 镜像，Compactor 也使用该镜像。sidecar 读取 Compactor 日志，并从内部 HTTP 端口 4000 采集指标。
+如果已启用集群自监控，先查看 Datanode 的 Vector sidecar 挂载的配置卷，再从输出的 `Volumes` 中找到该卷对应的 ConfigMap 名称：
+
+```shell
+kubectl -n mycluster describe pod basic-datanode-0
+```
+
+在 `remote-compaction.yaml` 中的 `compactor` 下添加以下配置，将占位符替换为查到的名称：
+
+```yaml
+  monitoring:
+    enabled: true
+    existingVectorConfigMap: <vector-configmap-name>
+```
+
+安装 chart：
 
 ```shell
 helm upgrade --install workers greptime/greptimedb-remote-compaction \
@@ -100,31 +81,6 @@ CREATE TABLE remote_compaction_probe (
 );
 ```
 
-分多批写入时间范围重叠的数据，每批执行一次 `ADMIN FLUSH_TABLE('remote_compaction_probe')`。生成多个 SST 后，执行 `ADMIN COMPACT_TABLE('remote_compaction_probe')`。在**自监控数据库**中查询已完成的任务和执行槽位：
+分多批写入时间范围重叠的数据，每批执行一次 `ADMIN FLUSH_TABLE('remote_compaction_probe')`。生成多个 SST 后，执行 `ADMIN COMPACT_TABLE('remote_compaction_probe')`。对比合并前后的表行数，再用同一个 job ID 核对 Metasrv 的 `Dispatched remote job` 日志和 Compactor 的执行成功日志。
 
-```sql
-SELECT pod, timestamp, message FROM _gt_logs
-WHERE namespace = 'mycluster'
-  AND role = 'compactor'
-  AND message LIKE 'Execute the compaction job%successfully'
-ORDER BY timestamp DESC LIMIT 5;
-
-SELECT pod, max(greptime_value) AS slots
-FROM greptime_compactor_max_background_jobs
-WHERE namespace = 'mycluster' AND greptime_timestamp > now() - INTERVAL '5 minutes'
-GROUP BY pod;
-```
-
-用同一个 job ID 对照 Compactor 成功日志和 Metasrv 的 `Dispatched remote job` 日志，并在业务数据库中核对合并后的行数。如果能查到槽位但没有任务完成记录，先检查表选项、Datanode 是否选出了文件，再核对 Scheduler 和 Compactor 注册的地址是否可达。
-
-## 监控远程 Compaction
-
-在集群指标面板中展开 **Remote Compactor**。使用这些面板时，需确认 Dashboard 包含相应面板、组件版本能够导出对应指标。面板没有数据时，先检查该组件的 `/metrics` 端点和自监控采集配置。
-
-- **Datanode Dispatch Rate** 和 **Datanode Dispatch P95** 按 RPC 结果展示各 Datanode 提交任务的速率和耗时（`greptime_datanode_remote_compaction_create_job_seconds`）。
-- **Scheduler Dispatch Results** 显示 Compactor 是否已接收任务（`greptime_remote_job_scheduler_dispatch_total`）。失败原因包括没有可用的 Compactor（`no_compactor`）、查询注册信息失败（`registry_error`）、连接失败（`connect_error`）和提交任务失败（`execute_error`）。派发变慢时，在 **Scheduler Stage P95** 中对比查找 Compactor（`find_compactor`）和提交任务（`execute_job`）的耗时。这两组指标由运行 Scheduler 的进程导出。按本文部署时，从 Metasrv Pod 采集。
-- **Compactor Queue Wait P95** 统计 Compactor 本地排队耗时。Compactor 打开 Region 后将任务加入队列，从入队计时，到任务开始执行为止。**Compactor Job Stage P95** 分别展示打开 Region（`open_region`）、合并 SST（`merge`）和回传结果（`notify_result`）的耗时。
-
-展开 **Flush and Compaction**，查看 **Datanode Published Remote L0 Input Rows**、**Datanode Published Remote L0 Input Files** 和 **Datanode Published Remote L0 Input Bytes**，分别对应每秒消费的 L0 行数、文件数和字节数。各 Datanode 发布合并结果后更新这些计数。
-
-在日志面板中用搜索框查找 job ID。查看任务提交时选择角色 `datanode`，查看调度派发时选择 `meta`，查看执行过程时选择 `compactor`。
+启用集群自监控后，可在 Grafana 集群面板的 **Remote Compactor** 行查看派发和执行情况。
