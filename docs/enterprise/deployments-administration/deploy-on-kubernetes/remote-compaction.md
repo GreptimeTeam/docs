@@ -7,23 +7,21 @@ description: Deploy remote Compactors on Kubernetes, host their Scheduler on Met
 
 A Datanode picks the SST files for a Region and submits the job to a Scheduler. The Scheduler chooses a registered Compactor, which reads and writes SSTs in object storage. Metasrv relays the result to the submitting Datanode, which updates the Region manifest.
 
-This guide uses a cluster named `basic` in namespace `mycluster`. Start with an [Enterprise cluster](./installation.md) using shared object storage.
+This guide uses a cluster named `basic` in namespace `mycluster`. Replace these names in the commands and service addresses with your cluster name and namespace. Start with an [Enterprise cluster](./installation.md) using shared object storage.
 
 ## Configure Metasrv and Datanodes
 
-Append the following plugin to the existing Meta configuration (`meta.configData` in cluster Helm values). Preserve existing plugins and settings:
+Append the following plugin to the existing Metasrv configuration (`meta.configData` in cluster Helm values). Preserve existing plugins and settings:
 
 ```toml
 [[plugins]]
 [plugins.remote_job_scheduler]
 enable = true
-start_local_scheduler = true
-bind_addr = "0.0.0.0:10099"
 ```
 
-The ready Metasrv leader dispatches jobs to registered Compactors. The Scheduler uses the host from Metasrv's advertised gRPC address and its own listening port. Each Metasrv pod must advertise a host that Datanodes can reach on port 10099.
+The Metasrv leader dispatches jobs once it is ready. By default, the Scheduler listens on port 10099 and advertises the host from Metasrv’s gRPC address. Datanodes must be able to reach that address. Set `bind_addr` to change the listener address or `start_local_scheduler = false` to disable the Metasrv listener.
 
-Append this plugin to the Datanode configuration (`datanode.configData`, or the corresponding [Datanode group](./configure-datanode-groups.md)). Datanodes use the Meta client addresses supplied by the Operator:
+Append this plugin to the Datanode configuration (`datanode.configData`, or the corresponding [Datanode group](./configure-datanode-groups.md)). Datanodes use the Metasrv client addresses supplied by the Operator:
 
 ```toml
 [[plugins]]
@@ -33,7 +31,7 @@ enable = true
 
 ## Install the Compactors
 
-Save the following as `remote-compaction.yaml`. This example installs a separate Helm release named `workers`; the database's Meta Service is `basic-meta:3002`. When installing the Compactors as a dependency of the cluster release, place the values under `greptimedb-remote-compaction`, set `enabled: true` there and omit `metasrvAddrs` to derive `<release>-meta:3002`.
+Save the following as `remote-compaction.yaml`. This example installs a separate Helm release named `workers`; the database's Metasrv Service is `basic-meta:3002`. When installing the Compactors as a dependency of the cluster release, place the values under `greptimedb-remote-compaction`, set `enabled: true` there and omit `metasrvAddrs` to derive `<release>-meta:3002`.
 
 ```yaml
 compactor:
