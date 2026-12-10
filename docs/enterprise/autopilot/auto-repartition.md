@@ -5,7 +5,7 @@ description: Introduces GreptimeDB Enterprise Auto Repartition and how to config
 
 # Auto Repartition
 
-Auto Repartition is an Autopilot strategy that automatically splits large Regions into smaller Regions. When a table has a large Region that may become a performance bottleneck, Auto Repartition uses the distribution of values in the partition column to select new boundaries, and submits a Repartition action.
+Auto Repartition is an Autopilot strategy that automatically splits large Regions into smaller Regions. When a table has a large Region that may become a performance bottleneck, Auto Repartition uses the distribution of values in the partition column to select new boundaries and submits a Repartition action.
 
 The split Regions can then be scheduled across multiple Datanodes to distribute potential bottlenecks. Auto Repartition reduces the operational cost of manually identifying large Regions and running Repartition. For manual Repartition, see [Repartition](/user-guide/deployments-administration/manage-data/repartition.md).
 
@@ -161,20 +161,3 @@ The following options usually do not need to be changed. Adjust them only when y
 | `split_segment_max_ratio` | `1.3` | The maximum allowed segment-size ratio when validating a split recommendation. |
 | `min_samples` | `3` | The minimum number of historical samples required to evaluate Region write stability. |
 | `max_region_history_cv` | `0.2` | The maximum coefficient of variation allowed for Region write history. Regions above this value are considered unstable. |
-
-## Verify a split
-
-In the Grafana cluster dashboard, use **Auto Repartition Actions** to see submitted actions and **Auto Repartition Gate Stops** to see why a split was skipped. To check sketch reads, run the following PromQL query against the self-monitoring data source.
-
-```promql
-sum by (query, result) (greptime_auto_repartition_sketch_reads_total)
-```
-
-`quantiles` counts reads used to propose split points, and `ranks` counts reads used to validate them. If the gate reports `history_unavailable`, check whether the preceding windows have usable indexes. To confirm the actual boundaries for a table, query the application cluster:
-
-```sql
-SELECT greptime_partition_id, partition_description
-FROM information_schema.partitions
-WHERE table_schema = 'public' AND table_name = 'greptime_physical'
-ORDER BY partition_ordinal_position;
-```

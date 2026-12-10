@@ -161,20 +161,3 @@ max_actions_per_table_per_tick = 2
 | `split_segment_max_ratio` | `1.3` | 校验拆分建议时，允许的最大分段大小比例。 |
 | `min_samples` | `3` | 判断 Region 写入稳定性所需的最少历史样本数。 |
 | `max_region_history_cv` | `0.2` | Region 写入历史的最大变异系数。超过该值的 Region 会被视为写入不稳定。 |
-
-## 验证拆分结果
-
-在 Grafana 集群仪表盘中，使用 **Auto Repartition Actions** 查看已提交的动作，使用 **Auto Repartition Gate Stops** 查看跳过拆分的原因。要检查 sketch 读取，可在自监控数据源中运行以下 PromQL。
-
-```promql
-sum by (query, result) (greptime_auto_repartition_sketch_reads_total)
-```
-
-`quantiles` 表示读取用于计算拆分点的窗口，`ranks` 表示读取历史窗口以验证拆分点。如果出现 `history_unavailable`，请检查之前的窗口是否有可用索引。要确认某张表实际使用的分区边界，可在业务集群查询：
-
-```sql
-SELECT greptime_partition_id, partition_description
-FROM information_schema.partitions
-WHERE table_schema = 'public' AND table_name = 'greptime_physical'
-ORDER BY partition_ordinal_position;
-```
