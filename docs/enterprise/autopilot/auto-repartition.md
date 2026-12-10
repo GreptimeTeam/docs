@@ -35,7 +35,9 @@ Auto Repartition is useful in the following scenarios:
 
 ## Use a KLL sketch index to select split points
 
-We recommend using a KLL sketch index when you can index the repartition column. Sketch and SQL sampling use the same write-load checks. With the defaults, the planner needs at least three load samples (`min_samples`), a coefficient of variation no greater than 0.2 (`max_region_history_cv`), and Region write load at least 1.8 times the target per-Region load (`split_trigger_ratio`). Shortening the sketch window does not change these thresholds.
+We recommend a KLL sketch index when `repartition.column.hint` names the indexed column. Before switching the cluster to sketch mode, check which tables rely on automatic splits. For example, a table created with `PARTITION ON COLUMNS (host)` lacks the column hint required by sketch selection, even if `host` has a KLL index. You cannot add the hint once the table has partition metadata. Keep the default SQL sampling mode if these tables need automatic splits.
+
+Sketch and SQL sampling use the same write-load checks. Metasrv first checks the load history of each Region in the table. By default, each Region needs at least three samples (`min_samples`) with a coefficient of variation no greater than 0.2 (`max_region_history_cv`). If any Region fails this check, Metasrv skips the entire table for that cycle. Once the table passes, Metasrv considers splitting Regions whose write load is at least 1.8 times the target per-Region load (`split_trigger_ratio`). Shortening the sketch window does not change these thresholds.
 
 For an eligible Region, Metasrv reads the index for a completed event-time window to propose split points, then checks how the same split points divide rows in earlier windows. If a required window is unavailable or the split would be unbalanced, Metasrv skips the candidate for that scheduling cycle.
 
