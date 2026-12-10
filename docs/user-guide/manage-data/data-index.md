@@ -147,6 +147,35 @@ When creating or modifying a full-text index, you can specify the following opti
   - Supported values: float between `0` and `1`
   - Default: `0.01`
 
+#### Choosing a granularity
+
+The `bloom` backend samples the text into one Bloom segment every `granularity`
+rows, `10240` by default, and prunes a row group only when every segment that
+overlaps it reports the term absent. A 102400-row row group therefore holds about
+10 segments, so the chance that at least one of them keeps the group is roughly
+`1 - (1 - r)^10`, where `r` is the configured `false_positive_rate`. The
+following synthetic measurement indexes one SST with 3 row groups of 102400 rows
+and places the queried term in exactly one row group:
+
+| | `granularity = 10240` (default) | `granularity = 102400` |
+| --- | --- | --- |
+| Rows read, term present in the surviving row group | 10240 | 102400 |
+| Queries that could not prune all 3 row groups, term absent | 21.2% | 0.6% |
+| Row-group checks kept by a false positive, term absent | 9.58% | 0.21% |
+| Index size, same 1.35 MB of data | 784 KB | 517 KB |
+| Cold query, index bytes read / pages | 784 KB / 12 | 517 KB / 8 |
+
+Queries that look for terms they expect to find benefit from the default, which
+reads a tenth of the rows in a row group that survives pruning. Workloads
+dominated by "does this term appear at all" over large row groups may prefer a
+larger granularity, which prunes almost every row group and reads more rows
+whenever a group is kept.
+
+Treat the numbers as a synthetic benchmark rather than a guarantee. The result
+depends on `false_positive_rate` and on how many segments fit in a row group.
+Finer granularity also means a larger index and more index bytes read per query,
+as the last two rows show.
+
 #### Backend Selection
 
 GreptimeDB provides two full-text index backends for efficient log searching:
