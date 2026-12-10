@@ -19,13 +19,22 @@ enable = true
 
 ## Install the Compactors
 
-In `workers.yaml`, configure the Compactor image and license mount. Use the same object storage endpoint, bucket or container, and root path as the Datanodes. Set the replica count and the existing cluster’s Metasrv Service address under `compactor` in the same file:
+In `workers.yaml`, configure the Compactor image and use the same object storage endpoint, bucket or container, and root path as the Datanodes. The example below mounts `greptimedb-license`, the Secret referenced in the [Enterprise Dashboard configuration example](./installation.md#deploy-enterprise-dashboard). Use the Secret name in the Compactors’ namespace and replace `<license-key>` with the key containing the license.
 
 ```yaml
 compactor:
   replicas: 2
-  metasrvAddrs:
-    - basic-meta:3002
+  volumes:
+    - name: license
+      secret:
+        secretName: greptimedb-license
+        items:
+          - key: <license-key>
+            path: current
+  volumeMounts:
+    - name: license
+      mountPath: /greptime/license
+      readOnly: true
 ```
 
 Install a separate release named `workers` from the Greptime Helm repository:
@@ -34,8 +43,9 @@ Install a separate release named `workers` from the Greptime Helm repository:
 helm repo add greptime https://greptimeteam.github.io/helm-charts/
 helm repo update greptime
 
+cluster=basic
 helm upgrade --install workers greptime/greptimedb-remote-compaction --version 0.3.0 -n mycluster \
-  -f workers.yaml
+  -f workers.yaml --set-string "compactor.metasrvAddrs[0]=${cluster}-meta:3002"
 kubectl -n mycluster rollout status deployment/workers-compactor
 ```
 

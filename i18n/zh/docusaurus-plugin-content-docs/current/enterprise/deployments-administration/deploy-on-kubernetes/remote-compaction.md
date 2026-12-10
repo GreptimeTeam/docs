@@ -19,13 +19,22 @@ enable = true
 
 ## 安装 Compactor
 
-在 `workers.yaml` 中配置 Compactor 镜像和许可证挂载，并填写与 Datanode 相同的对象存储 endpoint、bucket（或 container）和根路径。在同一文件的 `compactor` 下设置副本数和现有集群的 Metasrv Service 地址：
+在 `workers.yaml` 中配置 Compactor 镜像，并使用与 Datanode 相同的对象存储 endpoint、bucket（或 container）和根路径。以下示例挂载[企业版 Dashboard 配置示例](./installation.md#部署-enterprise-dashboard)中引用的许可证 Secret `greptimedb-license`。请使用 Compactor 所在命名空间中的 Secret 名称，并将 `<license-key>` 替换为其中保存许可证的键名。
 
 ```yaml
 compactor:
   replicas: 2
-  metasrvAddrs:
-    - basic-meta:3002
+  volumes:
+    - name: license
+      secret:
+        secretName: greptimedb-license
+        items:
+          - key: <license-key>
+            path: current
+  volumeMounts:
+    - name: license
+      mountPath: /greptime/license
+      readOnly: true
 ```
 
 从 Greptime Helm 仓库安装名为 `workers` 的独立 release：
@@ -34,8 +43,9 @@ compactor:
 helm repo add greptime https://greptimeteam.github.io/helm-charts/
 helm repo update greptime
 
+cluster=basic
 helm upgrade --install workers greptime/greptimedb-remote-compaction --version 0.3.0 -n mycluster \
-  -f workers.yaml
+  -f workers.yaml --set-string "compactor.metasrvAddrs[0]=${cluster}-meta:3002"
 kubectl -n mycluster rollout status deployment/workers-compactor
 ```
 
