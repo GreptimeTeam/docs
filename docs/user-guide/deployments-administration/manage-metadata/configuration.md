@@ -96,7 +96,7 @@ meta_table_name = "greptime_metakv"
 
 # Optional: Connection pool options.
 # Metasrv opens one pool for metadata and one for leader election, and both use these options,
-# so a metasrv holds up to twice `max_connections`.
+# so Metasrv holds up to twice `max_connections`.
 # [mysql_pool]
 # max_connections = 10
 # min_connections = 0
@@ -181,7 +181,7 @@ meta_election_lock_id = 1
 
 # Optional: Connection pool options.
 # Metasrv opens one pool for metadata and one for leader election, and both use these options,
-# so a metasrv holds up to twice `max_size`.
+# so Metasrv holds up to twice `max_size`.
 # [postgres_pool]
 # max_size = 16
 # wait_timeout = "0s"
