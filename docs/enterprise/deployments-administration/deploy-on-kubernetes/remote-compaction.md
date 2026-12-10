@@ -7,7 +7,7 @@ description: Deploy remote Compactors on Kubernetes, host their Scheduler on Met
 
 A Datanode picks the SST files for a Region and submits the job to a Scheduler. The Scheduler chooses a registered Compactor, which reads and writes SSTs in object storage. Metasrv relays the result to the submitting Datanode, which updates the Region manifest.
 
-This guide uses a cluster named `basic` in namespace `mycluster`. It requires an Enterprise build with Metasrv Scheduler discovery and a remote-compaction chart that supports `scheduler.mode: metasrv` ([helm-charts #473](https://github.com/GreptimeTeam/helm-charts/pull/473)). Check the chart available in your Helm repository with `helm show values greptime/greptimedb-remote-compaction`. Start with an [Enterprise cluster](./installation.md) using shared object storage.
+This guide uses a cluster named `basic` in namespace `mycluster`. It requires an Enterprise build with Metasrv Scheduler discovery and a remote-compaction chart that defaults to `scheduler.mode: metasrv` ([helm-charts #473](https://github.com/GreptimeTeam/helm-charts/pull/473)). Check the default for the chart in your Helm repository with `helm show values greptime/greptimedb-remote-compaction`. Start with an [Enterprise cluster](./installation.md) using shared object storage.
 
 ## Configure Metasrv and Datanodes
 
@@ -36,8 +36,6 @@ enable = true
 Save the following as `remote-compaction.yaml`. This example installs a separate Helm release named `workers`; the database's Meta Service is `basic-meta:3002`. When installing via a cluster chart that bundles this version of the child chart, place the values under `greptimedb-remote-compaction`, set `enabled: true` there and omit `metasrvAddrs` to derive `<release>-meta:3002`.
 
 ```yaml
-scheduler:
-  mode: metasrv
 compactor:
   replicas: 2
   metasrvAddrs: ["basic-meta:3002"]
