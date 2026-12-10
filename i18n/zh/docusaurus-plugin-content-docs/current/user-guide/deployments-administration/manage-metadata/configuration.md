@@ -141,7 +141,7 @@ min_connections = 2
 acquire_timeout = "10s"
 ```
 
-每个选举客户端在其生命周期内会一直占用选举连接池中的一个连接，因此 `max_connections` 应大于选举客户端数量，并为元数据请求留出余量。完整选项列表请参考 [仅限于 Metasrv 的配置](/user-guide/deployments-administration/configuration.md#仅限于-metasrv-的配置)。
+每个 metasrv 的选举客户端在运行期间会一直占用选举连接池中的 1 个连接。两个池使用同一组选项，因此一个 metasrv 最多保持 2 × `max_connections` 个连接。完整选项列表请参考 [仅限于 Metasrv 的配置](/user-guide/deployments-administration/configuration.md#仅限于-metasrv-的配置)。
 
 ## 使用 PostgreSQL 作为元数据存储
 
@@ -226,4 +226,4 @@ create_timeout = "10s"
 recycle_timeout = "5s"
 ```
 
-`wait_timeout` 只约束等待空闲槽位的时间；随后的连接检查和创建分别受 `recycle_timeout` 和 `create_timeout` 约束。每个选举客户端在其生命周期内会一直占用选举连接池中的一个连接，因此 `max_size` 应大于选举客户端数量，并为元数据请求留出余量。完整选项列表请参考 [仅限于 Metasrv 的配置](/user-guide/deployments-administration/configuration.md#仅限于-metasrv-的配置)。
+`wait_timeout` 只约束等待空闲槽位的时间；随后的连接检查和创建分别受 `recycle_timeout` 和 `create_timeout` 约束。每个 metasrv 的选举客户端在运行期间会一直占用选举连接池中的 1 个连接。两个池使用同一组选项，因此一个 metasrv 最多保持 2 × `max_size` 个连接。完整选项列表请参考 [仅限于 Metasrv 的配置](/user-guide/deployments-administration/configuration.md#仅限于-metasrv-的配置)。

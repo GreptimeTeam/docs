@@ -141,7 +141,7 @@ min_connections = 2
 acquire_timeout = "10s"
 ```
 
-Each election client holds one connection from the election pool for its lifetime, so keep `max_connections` above the number of election clients and leave headroom for metadata requests. For the full list of options, see [Metasrv-only configuration](/user-guide/deployments-administration/configuration.md#metasrv-only-configuration).
+Each metasrv's election client holds one connection from the election pool for as long as it runs. Both pools use the same options, so a metasrv can hold up to 2 × `max_connections` connections. For the full list of options, see [Metasrv-only configuration](/user-guide/deployments-administration/configuration.md#metasrv-only-configuration).
 
 ## Use PostgreSQL as metadata storage
 
@@ -227,4 +227,4 @@ create_timeout = "10s"
 recycle_timeout = "5s"
 ```
 
-`wait_timeout` only bounds the wait for a free slot; the connection check and creation that follow are bounded by `recycle_timeout` and `create_timeout`. Each election client holds one connection from the election pool for its lifetime, so keep `max_size` above the number of election clients and leave headroom for metadata requests. For the full list of options, see [Metasrv-only configuration](/user-guide/deployments-administration/configuration.md#metasrv-only-configuration).
+`wait_timeout` only bounds the wait for a free slot; the connection check and creation that follow are bounded by `recycle_timeout` and `create_timeout`. Each metasrv's election client holds one connection from the election pool for as long as it runs. Both pools use the same options, so a metasrv can hold up to 2 × `max_size` connections. For the full list of options, see [Metasrv-only configuration](/user-guide/deployments-administration/configuration.md#metasrv-only-configuration).
