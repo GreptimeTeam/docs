@@ -166,7 +166,7 @@ sample_every_polls = 16
 
 ### 写入内存限制选项
 
-内存限制选项控制所有协议（HTTP、gRPC 和 Arrow Flight）并发写入请求使用的总内存。
+内存限制选项控制所有协议（HTTP、gRPC、Arrow Flight 和 PostgreSQL `COPY FROM STDIN`）并发写入请求使用的总内存。
 这些选项适用于 `frontend` 和 `standalone` 子命令。
 
 ```toml
@@ -181,7 +181,7 @@ write_bytes_exhausted_policy = "wait"
 
 | 配置项                          | 类型   | 默认值    | 描述                                                                                                                                                                                                              |
 | ------------------------------- | ------ | --------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `max_in_flight_write_bytes`     | 字符串 | `0`     | 所有并发写入请求体和消息（HTTP、gRPC、Flight）的最大总内存。设置为 `0` 表示禁用限制（无限制）。支持的单位：`B`、`KB`、`MB`、`GB` 等。示例：`1GB` 将并发写入总量限制为 1GB。                              |
+| `max_in_flight_write_bytes`     | 字符串 | `0`     | 所有并发写入请求体和消息（HTTP、gRPC、Flight、PostgreSQL `COPY FROM STDIN`）的最大总内存。设置为 `0` 表示禁用限制（无限制）。支持的单位：`B`、`KB`、`MB`、`GB` 等。示例：`1GB` 将并发写入总量限制为 1GB。                              |
 | `write_bytes_exhausted_policy`  | 字符串 | `wait`  | 写入字节配额耗尽时的策略。可选值：`wait`（默认，等待最多 10 秒）、`wait(<duration>)`（自定义超时时间，例如 `wait(30s)`）、`fail`（立即拒绝请求）。                                                      |
 
 <AnchorAlias id="datanode-查询并发限制" />
@@ -259,6 +259,8 @@ enable = true
 addr = "127.0.0.1:4003"
 runtime_size = 2
 keep_alive = "0s"
+# 无表 COPY ... FROM STDIN（influxdb、otlp、promwrite 格式）的最大载荷
+max_copy_in_payload = "64MB"
 
 [postgres.tls]
 mode = "disable"
@@ -337,6 +339,7 @@ OTLP/HTTP 累积或增量指数直方图。
 |            | addr               | 字符串 | 服务器地址，默认为 "127.0.0.1:4003"                          |
 |            | runtime_size       | 整数   | 服务器工作线程数量，默认为 2                                 |
 |            | keep_alive         | 字符串 | 服务端保持连接时间。设为 `0s` 可禁用。 |
+|            | max_copy_in_payload | 字符串 | 无表 `COPY ... FROM STDIN` 载荷的最大大小，仅用于 `influxdb`、`otlp` 和 `promwrite` 这类会把整个载荷缓冲到 COPY 结束的格式，类似一个 HTTP 请求体。默认 `64MB`；`csv`、`jsonl` 和 `arrow` 格式流式写入，不受该选项限制。支持与 `http.body_limit` 相同的单位。设为 `0` 表示不限制；其他值必须至少为 1 字节。参见[载荷大小与内存限制](/user-guide/protocols/postgresql-copy-in.md#载荷大小与内存限制)。 |
 
 对 MySQL，Postgres 和 gRPC 接口，我们支持 TLS 配置
 

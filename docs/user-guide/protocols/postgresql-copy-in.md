@@ -1,6 +1,6 @@
 ---
-keywords: [PostgreSQL, COPY FROM STDIN, CSV, JSONL, InfluxDB, Arrow IPC, OTLP, Prometheus Remote Write]
-description: Stream data into GreptimeDB over a PostgreSQL connection using COPY FROM STDIN. Choose a payload format, destination, and ingestion options.
+keywords: [PostgreSQL, COPY FROM STDIN, CSV, JSONL, InfluxDB, Arrow IPC, OTLP, Prometheus Remote Write, max_copy_in_payload]
+description: Stream data into GreptimeDB over a PostgreSQL connection using COPY FROM STDIN. Choose a payload format, destination, and ingestion options, and understand the payload and memory limits.
 ---
 
 # PostgreSQL COPY FROM STDIN
@@ -23,7 +23,7 @@ Send the `COPY` statement on its own, then write the payload through the client'
 | `otlp` (logs or traces) | One uncompressed logs or traces export request | Optional; no column list | No, by default (including named targets) |
 | `promwrite` | One compressed Remote Write protobuf request | Not supported; each series identifies its metric table | No, by default |
 
-InfluxDB, OTLP, and Remote Write buffer **one request per COPY**, up to 64 MiB of payload. The shared request-memory limit can reject a smaller request. For larger imports, send multiple complete requests in separate COPY operations; splitting the same payload across network writes does not bypass the limit. CSV, JSONL, and Arrow instead write batches as they arrive. If a later batch fails, earlier batches can remain in the table.
+InfluxDB, OTLP, and Remote Write buffer **one request per COPY**, so each COPY is limited to 64 MiB of payload by default; CSV, JSONL, and Arrow instead write batches as they arrive. Every format also draws on the shared write memory quota. See [Payload size and memory limits](#payload-size-and-memory-limits) before importing large amounts of data.
 
 ## Python client example (Psycopg 3)
 
@@ -166,3 +166,28 @@ COPY FROM STDIN WITH (FORMAT promwrite, version 2, zstd, physical_table 'metrics
 | `pipeline_version` | Optional string | Selects the pipeline version for v1. |
 
 As on the HTTP endpoint, v2 does not apply pipelines. A v2 request with exemplars is rejected if `pipeline_name` is set. Setting only `pipeline_version` does not trigger this check.
+
+## Payload size and memory limits
+
+### Payload limit
+
+The `influxdb`, `otlp`, and `promwrite` formats buffer the whole payload until the copy completes, like one HTTP request body. `postgres.max_copy_in_payload` bounds the size of that payload. It defaults to `64MB`; change it on the Frontend or standalone server to accept larger requests, or set it to `0` to remove the limit. It accepts the same units as `http.body_limit`, such as `512KiB`, `64MB`, or `1GiB`:
+
+```toml
+[postgres]
+max_copy_in_payload = "128MiB"
+```
+
+The limit applies to the whole payload however the client splits it into network writes, so a larger import must be sent as multiple complete requests in separate COPY operations. The limit is checked before the write memory quota, so an oversized payload fails immediately rather than waiting for memory, with SQLSTATE `22P04` and a message such as `COPY FROM STDIN payload exceeds the 64.0MiB limit; split the import into multiple COPY statements`. Nothing from that COPY is written, and the connection stays usable. The `csv`, `jsonl`, and `arrow` formats stream and flush as they go, so they are not bound by this option.
+
+### Write memory quota
+
+Every COPY format is charged against the shared write memory quota, `max_in_flight_write_bytes`, which is unlimited by default and is shared with HTTP, gRPC, and Arrow Flight writes. When the quota is exhausted, the COPY waits for memory or fails according to `write_bytes_exhausted_policy`, so a payload under the limit can still be rejected. See [Write memory limiter options](/user-guide/deployments-administration/configuration.md#write-memory-limiter-options).
+
+| Format | Memory charged against the quota |
+| --- | --- |
+| `influxdb`, `otlp`, `promwrite` | The buffered payload, charged as chunks arrive and held until the request completes. |
+| `csv`, `jsonl` | An estimate of the decoder's working memory and the largest batch written so far, charged before parsing. It does not grow with the total size of the import, but a wide schema or a small quota can reject a COPY that would otherwise fit. |
+| `arrow` | Incomplete frames and decompression memory, charged before decoding. Unlike the other formats, admission fails fast instead of waiting, as Arrow Flight does. |
+
+Memory is released when the COPY completes, fails, or the connection drops. Because `csv`, `jsonl`, and `arrow` write batches as they arrive, a batch that fails after earlier ones can leave those earlier batches in the table.

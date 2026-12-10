@@ -174,7 +174,7 @@ sample_every_polls = 16
 
 ### Write memory limiter options
 
-Memory limiter options control the total memory used by concurrent write requests across all protocols (HTTP, gRPC, and Arrow Flight).
+Memory limiter options control the total memory used by concurrent write requests across all protocols (HTTP, gRPC, Arrow Flight, and PostgreSQL `COPY FROM STDIN`).
 These options are valid in `frontend` and `standalone` subcommands.
 
 ```toml
@@ -189,7 +189,7 @@ write_bytes_exhausted_policy = "wait"
 
 | Option                          | Type   | Default | Description                                                                                                                                                                                                                                           |
 | ------------------------------- | ------ | ------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `max_in_flight_write_bytes`     | String | `0`    | Maximum total memory for all concurrent write request bodies and messages (HTTP, gRPC, Flight). Set to `0` to disable the limit (unlimited). Supports units: `B`, `KB`, `MB`, `GB`, etc. Example: `1GB` limits total concurrent writes to 1GB. |
+| `max_in_flight_write_bytes`     | String | `0`    | Maximum total memory for all concurrent write request bodies and messages (HTTP, gRPC, Flight, PostgreSQL `COPY FROM STDIN`). Set to `0` to disable the limit (unlimited). Supports units: `B`, `KB`, `MB`, `GB`, etc. Example: `1GB` limits total concurrent writes to 1GB. |
 | `write_bytes_exhausted_policy`  | String | `wait` | Policy when write bytes quota is exhausted. Options: `wait` (default, waits up to 10 seconds), `wait(<duration>)` (custom timeout, e.g., `wait(30s)`), `fail` (immediately reject the request).                                             |
 
 <AnchorAlias id="datanode-query-concurrency-limit" />
@@ -266,6 +266,8 @@ enable = true
 addr = "127.0.0.1:4003"
 runtime_size = 2
 keep_alive = "0s"
+# Maximum payload of a table-less COPY ... FROM STDIN (influxdb, otlp, promwrite formats)
+max_copy_in_payload = "64MB"
 
 [postgres.tls]
 mode = "disable"
@@ -345,6 +347,7 @@ The following table describes the options in detail:
 |            | addr                 | String  | Server address, "127.0.0.1:4003" by default                                                                                                                                                                                                                                                                                                                                                |
 |            | runtime_size         | Integer | The number of server worker threads, 2 by default                                                                                                                                                                                                                                                                                                                                          |
 |            | keep_alive           | String  | Server-side keep-alive time. Set to `0s` to disable. |
+|            | max_copy_in_payload  | String  | Maximum size of one table-less `COPY ... FROM STDIN` payload, for the `influxdb`, `otlp`, and `promwrite` formats that buffer the whole payload until the copy completes, like an HTTP request body. `64MB` by default; the `csv`, `jsonl`, and `arrow` formats stream and are not bound by it. Accepts the same units as `http.body_limit`. Set to `0` to disable the limit; any other value must be at least one byte. See [Payload size and memory limits](/user-guide/protocols/postgresql-copy-in.md#payload-size-and-memory-limits). |
 
 For MySQL, Postgres and gRPC interface, TLS can be configured to enable transport
 layer security.
