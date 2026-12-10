@@ -5,13 +5,11 @@ description: Deploy remote Compactors on Kubernetes, host their Scheduler on Met
 
 # Deploy Compactors on Kubernetes
 
-A Datanode picks the SST files for a Region and submits the job to a Scheduler. The Scheduler chooses a registered Compactor, which reads and writes SSTs in object storage. Metasrv relays the result to the submitting Datanode, which updates the Region manifest.
+This example adds two Compactors to an [Enterprise cluster](./installation.md) with shared object storage. Replace `basic` and `mycluster` with your cluster name and namespace.
 
-This guide uses a cluster named `basic` in namespace `mycluster`. Replace these names in the commands and service addresses with your cluster name and namespace. Start with an [Enterprise cluster](./installation.md) using shared object storage.
+## Enable remote scheduling
 
-## Configure Metasrv and Datanodes
-
-Append the following plugin to the existing Metasrv configuration (`meta.configData` in cluster Helm values). Preserve existing plugins and settings:
+Append this block to both `meta.configData` and `datanode.configData` in the cluster Helm values, then upgrade the cluster release. If you configure Datanodes by [group](./configure-datanode-groups.md), apply it to each submitting group.
 
 ```toml
 [[plugins]]
@@ -19,19 +17,11 @@ Append the following plugin to the existing Metasrv configuration (`meta.configD
 enable = true
 ```
 
-The Metasrv leader dispatches jobs once it is ready. By default, the Scheduler listens on port 10099 and advertises the host from Metasrv’s gRPC address. Datanodes must be able to reach that address. Set `bind_addr` to change the listener address or `start_local_scheduler = false` to disable the Metasrv listener.
-
-Append this plugin to the Datanode configuration (`datanode.configData`, or the corresponding [Datanode group](./configure-datanode-groups.md)). Datanodes use the Metasrv client addresses supplied by the Operator:
-
-```toml
-[[plugins]]
-[plugins.remote_job_scheduler]
-enable = true
-```
+Datanodes discover the ready Metasrv leader through their existing Meta client. They must be able to reach the leader on the Scheduler port (default `10099`).
 
 ## Install the Compactors
 
-Save the following as `remote-compaction.yaml`. This example installs a separate Helm release named `workers`; the database's Metasrv Service is `basic-meta:3002`. When installing the Compactors as a dependency of the cluster release, place the values under `greptimedb-remote-compaction`, set `enabled: true` there and omit `metasrvAddrs` to derive `<release>-meta:3002`.
+For a separate Helm release named `workers`, add these values to your Compactor image, license and object storage settings in `workers.yaml`. Use the same storage endpoint, bucket or container, and root as the Datanodes.
 
 ```yaml
 compactor:
@@ -39,46 +29,15 @@ compactor:
   metasrvAddrs: ["basic-meta:3002"]
 ```
 
-Supply the Enterprise Compactor image, license mount, and object storage configuration in `compactor-site.yaml`. Match the Datanodes' bucket or container, root prefix and endpoint, and grant the Compactors access to the same files. The Scheduler must be able to reach each Compactor's advertised gRPC address (default port 19071).
-
-If you use cluster self-monitoring, look up the ConfigMap mounted by the Datanode's Vector sidecar. In the following output, find the Vector configuration mount and its corresponding ConfigMap under `Volumes`:
-
 ```shell
-kubectl -n mycluster describe pod basic-datanode-0
-```
-
-Add these settings under `compactor` in `remote-compaction.yaml`, replacing the placeholder with that name:
-
-```yaml
-  monitoring:
-    enabled: true
-    existingVectorConfigMap: <vector-configmap-name>
-```
-
-Render the chart and check that the Compactor receives `--metasrv-addrs=basic-meta:3002`. Then install it:
-
-```shell
-helm template workers greptime/greptimedb-remote-compaction \
-  -n mycluster -f compactor-site.yaml -f remote-compaction.yaml | grep -- --metasrv-addrs
-helm upgrade --install workers greptime/greptimedb-remote-compaction \
-  -n mycluster -f compactor-site.yaml -f remote-compaction.yaml
+helm upgrade --install workers greptime/greptimedb-remote-compaction -n mycluster -f workers.yaml
 kubectl -n mycluster rollout status deployment/workers-compactor
 ```
 
-## Verify remote execution
+## Verify a remote job
 
-For a test table, enable remote compaction at creation:
+Use a TWCS table created with `WITH ('compaction.twcs.remote_compaction' = 'true')`. The default is `false`, which keeps compaction on the Datanode.
 
-```sql
-CREATE TABLE remote_compaction_probe (
-  ts TIMESTAMP(3) TIME INDEX,
-  v BIGINT
-) WITH (
-  'compaction.type' = 'twcs',
-  'compaction.twcs.remote_compaction' = 'true'
-);
-```
+When the table has SSTs eligible for compaction, match the job ID in the Metasrv `Dispatched remote job` log with the success log on a Compactor.
 
-Insert several batches with overlapping time ranges and run `ADMIN FLUSH_TABLE('remote_compaction_probe')` after each batch. Run `ADMIN COMPACT_TABLE('remote_compaction_probe')` when multiple SSTs exist. Query the table before and after compaction to verify the row count. Match the job ID in a Metasrv `Dispatched remote job` log with the Compactor's success message.
-
-With cluster self-monitoring, use the **Remote Compactor** row in the Grafana cluster dashboard to check dispatch and execution.
+**Optional monitoring.** To collect Compactor logs and metrics, set `compactor.monitoring.enabled: true` and set `compactor.monitoring.existingVectorConfigMap` to the ConfigMap mounted by the Datanode Vector sidecar.
