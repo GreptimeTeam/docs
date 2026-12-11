@@ -190,7 +190,7 @@ sum by (job, instance, stage) (rate(greptime_mito_write_stage_elapsed_sum{job="<
 
 一批写入只有在完成时才会计时，而上面的查询不区分 worker。等待 WAL 的 worker 在这一批完成之前不会产生样本，其他 worker 仍可能报告较快的批次。如果有写入在等待，请按 `worker` 查看 `greptime_mito_request_wait_time`，并检查上传是否在完成，参见第 3 步和[告警规则](#告警规则)。
 
-如果 `write_wal` 没有占去大部分时间，没有 worker 的请求等待很久，客户端也没有一直挂起的写入，原因就在别处，例如 memtable、flush 或写入暂停（`greptime_mito_write_stall_total`）。本文不涉及这些情况。
+如果在已完成的批次中 `write_wal` 没有占去大部分时间，写入变慢的原因很可能在别处，例如 memtable、flush 或写入暂停（`greptime_mito_write_stall_total`）。本文不涉及这些情况。这些平均值不能排除仍在等待、或者已在客户端超时的写入是慢在 WAL。对于这些写入，请在第 3 步中检查上传是否在完成。
 
 ### 2. `durable` 模式下写入受延迟限制
 
@@ -209,9 +209,9 @@ sum by (job, instance, stage) (rate(greptime_mito_write_stage_elapsed_sum{job="<
 一个 Datanode 同时最多上传 4 个对象，这个数不能配置。已封口的批次堆积时，`greptime_logstore_object_store_wal_sealed_batches` 升高。接近它的固定上限时，两种模式下新写入都会被暂缓；`stalled_appends_total` 统计被暂缓的写入。以下两个指标可以区分原因：
 
 - **对象存储慢**：`greptime_logstore_object_store_wal_create_seconds` 很高，每次上传占用名额的时间变长。请检查对象存储的延迟，并参见第 4 步。
-- **上传名额全部占满**：`create_seconds` 正常，但 `greptime_logstore_object_store_wal_creates_in_flight` 一直是 4，并且包含等待名额时间的 `seal_to_durable_seconds` 明显高于 `create_seconds`。对象封口的速度超过了同时 4 个上传能够保存的速度。
+- **上传名额全部占满**：`create_seconds` 正常，但 `greptime_logstore_object_store_wal_creates_in_flight` 一直是 4，并且包含等待名额时间的 `seal_to_durable_seconds` 明显高于 `create_seconds`。这只说明名额被占用，不说明原因。如果没有慢的上传，也没有等待再次尝试的上传，说明对象封口的速度超过了同时 4 个上传能够保存的速度。
 
-失败后等待再次尝试的上传也占用名额，但这段等待不计入 `create_seconds`。在断定名额都在用于上传之前，请确认同一时段内 `greptime_logstore_object_store_wal_create_failures_total` 没有增长。日志中，只有针对该 Datanode 目录 `<prefix>/datanodes/<node_id>/` 下写入的 `Retry after` 警告才与它的上传有关，警告中的错误会写明路径。其他警告，例如读取其他 Datanode 的 WAL，不能说明上传名额的情况。
+有两种情况会占用名额，却不体现在 `create_seconds` 中。`create_seconds` 只在上传返回时记录，因此仍在进行的慢上传还没有计入；对象存储的请求日志可以显示这类请求。失败后等待再次尝试的上传也占用名额，`greptime_logstore_object_store_wal_create_failures_total` 会为它增长。日志中，针对该 Datanode 目录 `<prefix>/datanodes/<node_id>/` 下写入的 `Retry after` 警告，以及针对该目录下为比较已存在对象而进行的读取的警告，才与它的上传有关，警告中的错误会写明路径。读取其他 Datanode 的 WAL 和删除不占用上传名额。无法确定归属的警告不能作为依据。
 
 `greptime_logstore_object_store_wal_object_bytes` 可以提示批次因何封口。如果大多数对象接近 `max_batch_bytes`，批次很可能是按大小封口的：Datanode 在一个 `flush_interval` 内写入的数据超过了一个批次的容量，而且每个大对象的上传耗时更长，因此还要检查 Datanode 与对象存储之间的网络带宽。如果大多数对象小得多，批次是由定时器封口的。
 
