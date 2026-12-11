@@ -27,10 +27,10 @@ This page lists the metrics to watch, example alert rules, what clients see duri
 | `greptime_logstore_object_store_wal_stalled_append_seconds` | Histogram | How long held-back writes wait. |
 | `greptime_logstore_object_store_wal_seal_to_durable_seconds` | Histogram | Time from batching writes until the object store stores them, including retries. |
 | `greptime_logstore_object_store_wal_append_ack_seconds` | Histogram | `durable` mode only. How long a WAL append waits for its acknowledgement. |
-| `greptime_logstore_object_store_wal_create_seconds` | Histogram | Time of one request that creates a WAL object, including the retries of the object store client. It excludes the wait for an upload slot and the delay before a repeated attempt. Counted for every attempt that reached the object store, successful or not, including the object the WAL writes when it opens. |
+| `greptime_logstore_object_store_wal_create_seconds` | Histogram | Time of one request that creates a WAL object, including the retries of the object store client. It excludes the wait for an upload slot and the delay before a repeated attempt. If the object already exists, it also includes the read that compares it. Counted for every attempt that reached the object store, successful or not, including the object the WAL writes when it opens. |
 | `greptime_logstore_object_store_wal_creates_in_flight` | Gauge | Uploads that hold an upload slot, including uploads that wait to be repeated. A Datanode has 4 upload slots. This is fixed. |
-| `greptime_logstore_object_store_wal_sealed_batches` | Gauge | Sealed batches that wait for their upload, or for earlier batches to be stored. New writes are held back when it nears a fixed limit. |
-| `greptime_logstore_object_store_wal_unpersisted_bytes` | Gauge | `enqueued` mode only, 0 in `durable` mode. Bytes of acknowledged writes that are not in the object store yet. This is the value compared with `max_unpersisted_bytes`. |
+| `greptime_logstore_object_store_wal_sealed_batches` | Gauge | Sealed batches that wait for their upload, or for earlier batches to be stored. New writes are held back when it comes close to a fixed limit. |
+| `greptime_logstore_object_store_wal_unpersisted_bytes` | Gauge | `enqueued` mode only, 0 in `durable` mode. Bytes of acknowledged writes that are not in the object store yet: the open batch and the sealed batches not stored yet. This is the value compared with `max_unpersisted_bytes`. |
 | `greptime_logstore_object_store_wal_object_bytes` | Histogram | Size of each WAL object. |
 | `greptime_logstore_object_store_wal_indexed_objects` | Gauge | WAL objects of this Datanode that are not deleted yet. A restart reads all of them. |
 | `greptime_logstore_object_store_wal_recovery_seconds` | Histogram | Time the WAL took to read its objects at startup. |
@@ -38,6 +38,8 @@ This page lists the metrics to watch, example alert rules, what clients see duri
 | `greptime_logstore_object_store_wal_io_permission_unavailable` | Gauge | 1 while the Datanode has no valid lease from Metasrv, including before the first grant. The WAL starts no new uploads or deletes; requests in flight may finish. |
 | `opendal_http_status_errors_total` | Counter | Object store requests that returned an HTTP error status, including requests that were retried. Labels include `operation`, `status_code`, `namespace` (the bucket or container) and `root`. |
 | `opendal_operation_errors_total` | Counter | Object store operations that still failed after retries. The `error` label holds the error kind, such as `RateLimited` or `PermissionDenied`. |
+
+`greptime_logstore_object_store_wal_create_seconds`, `greptime_logstore_object_store_wal_creates_in_flight`, `greptime_logstore_object_store_wal_sealed_batches` and `greptime_logstore_object_store_wal_unpersisted_bytes` are missing in earlier versions that support this WAL. Without them, use `greptime_logstore_object_store_wal_seal_to_durable_seconds` and `greptime_logstore_object_store_wal_stalled_appends_total`.
 
 The `opendal_*` metrics cover all object store requests of the Datanode, including table data. They show the WAL alone only if the WAL uses a storage provider that holds no table data and differs from the table data storage in `scheme`, `namespace` or `root`.
 
@@ -173,13 +175,17 @@ Follow these steps in order to find out why writes are slow. Check each Datanode
 `greptime_mito_write_stage_elapsed` times how a region worker handles a batch of write requests, by `stage`: `prepare_ctx`, `write_wal` and `write_memtable`. Its buckets are powers of 10 from 10ms, too coarse for quantiles, so compare the average time of each stage:
 
 ```promql
-sum by (instance, stage) (rate(greptime_mito_write_stage_elapsed_sum[5m]))
-  / sum by (instance, stage) (rate(greptime_mito_write_stage_elapsed_count[5m]))
+sum by (job, instance, stage) (rate(greptime_mito_write_stage_elapsed_sum{job="<datanode job>"}[5m]))
+  / sum by (job, instance, stage) (rate(greptime_mito_write_stage_elapsed_count{job="<datanode job>"}[5m]))
 ```
+
+As in the alert rules, keep the labels that identify the cluster in `by (...)`.
 
 Also check `greptime_mito_request_wait_time`, the time a request waits before its region worker takes it, by `worker`. If it is high, requests queue up while the worker is busy, for example waiting for the WAL.
 
 If `write_wal` does not take most of the time, the cause is elsewhere, for example in memtables, flushes or write stalls (`greptime_mito_write_stall_total`). This page does not cover those.
+
+A batch is timed only when it completes. If writes wait and few or no batches complete, the averages can be missing or show only the fast batches. Then check whether uploads complete, as described in step 3 and in [Alert rules](#alert-rules).
 
 ### 2. Writes limited by latency in `durable` mode
 
@@ -195,12 +201,14 @@ In `durable` mode, a region worker waits for the WAL to acknowledge a batch befo
 
 Signs: `greptime_logstore_object_store_wal_stalled_appends_total` increases, and `greptime_logstore_object_store_wal_seal_to_durable_seconds` is high.
 
-A Datanode uploads at most 4 objects at a time, and this cannot be configured. When sealed batches pile up, `greptime_logstore_object_store_wal_sealed_batches` rises, and new writes are held back in both modes. Two metrics tell the causes apart:
+A Datanode uploads at most 4 objects at a time, and this cannot be configured. When sealed batches pile up, `greptime_logstore_object_store_wal_sealed_batches` rises. Once it comes close to its fixed limit, new writes are held back in both modes. Two metrics tell the causes apart:
 
 - **The object store is slow**: `greptime_logstore_object_store_wal_create_seconds` is high, so each upload holds its slot for longer. Check the latency of the object store, and step 4.
 - **All upload slots are busy**: `create_seconds` is normal, but `greptime_logstore_object_store_wal_creates_in_flight` stays at 4, and `seal_to_durable_seconds`, which includes the wait for a slot, is well above `create_seconds`. Objects are sealed faster than 4 uploads at a time can store them.
 
-`greptime_logstore_object_store_wal_object_bytes` shows why batches are sealed. Objects close to `max_batch_bytes` were sealed on size: the Datanode writes more data than one batch holds in a `flush_interval`, and each large upload takes longer, so also check the network bandwidth between the Datanode and the object store. Smaller objects were sealed on the timer.
+An upload that waits to be repeated after a failure also holds its slot, but its wait is not in `create_seconds`. Before you conclude that all slots are busy, check that `greptime_logstore_object_store_wal_create_failures_total` does not increase and that the log shows no `Retry after` warnings in the same period.
+
+`greptime_logstore_object_store_wal_object_bytes` hints at why batches are sealed. If most objects are close to `max_batch_bytes`, batches are likely sealed on size: the Datanode writes more data than one batch holds in a `flush_interval`, and each large upload takes longer, so also check the network bandwidth between the Datanode and the object store. If most objects are much smaller, batches are sealed on the timer.
 
 In `enqueued` mode, `greptime_logstore_object_store_wal_unpersisted_bytes` shows the backlog that is compared with `max_unpersisted_bytes`. See [`enqueued` writes stall or fail](#enqueued-writes-stall-or-fail).
 
@@ -213,7 +221,7 @@ Only when the client gives up does `greptime_logstore_object_store_wal_create_fa
 ### 5. Slow restarts, migrations or failovers
 
 - **Restarts**: at startup, the WAL reads every object in its directory, which `greptime_logstore_object_store_wal_recovery_seconds` times. Each region then reads its own writes from the WAL when it opens, which `greptime_logstore_object_store_wal_read_seconds` times.
-- **Migrations and failovers**: the new Datanode replays the WAL tail in the background. `greptime_mito_tail_replay_elapsed`, `greptime_mito_tail_replay_bytes_total` and `greptime_mito_tail_replay_file_total` show the SST files that replays write. Reading the tail from the WAL of the previous Datanode is not in `read_seconds`.
-- **A growing WAL**: if `greptime_logstore_object_store_wal_indexed_objects` keeps growing, some region does not flush, so its WAL is not reclaimed, and each restart has more to read. See [Garbage collection](/user-guide/deployments-administration/wal/object-store-wal.md#garbage-collection).
+- **Migrations and failovers**: the new Datanode replays the WAL tail of a data region in the background and writes it to SST files. `greptime_mito_tail_replay_elapsed` times these SST writes, by `stage`. `greptime_mito_tail_replay_bytes_total` and `greptime_mito_tail_replay_file_total` count the bytes and files they write. Reading the tail from the WAL of the previous Datanode is not in `read_seconds`. Metadata regions of the metric engine have no background replay, see [How it works](/enterprise/deployments-administration/object-store-wal.md#how-it-works).
+- **A growing WAL**: if `greptime_logstore_object_store_wal_indexed_objects` keeps growing while `greptime_logstore_object_store_wal_deleted_objects_total` stays the same, the WAL is not reclaimed, and each restart has more to read. One cause is a region that does not flush, see [Garbage collection](/user-guide/deployments-administration/wal/object-store-wal.md#garbage-collection). Another is a replay of a tail from this WAL that keeps failing on another Datanode, see [A tail replay keeps failing](#a-tail-replay-keeps-failing).
 
 The `opendal_*` metrics have no path label. If the WAL shares its storage with table data, its requests cannot be told apart from those of the table data there, see [Metrics](#metrics).
