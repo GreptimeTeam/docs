@@ -94,6 +94,17 @@ store_addrs = ["mysql://user:password@ip:port/dbname"]
 # 默认值: greptime_metakv
 meta_table_name = "greptime_metakv"
 
+# 可选：连接池选项。
+# Metasrv 会为元数据和 leader 选举各开一个连接池，两个池都使用这里的选项，
+# 因此一个 metasrv 最多保持 2 × `max_connections` 个连接。
+# [mysql_pool]
+# max_connections = 10
+# min_connections = 0
+# acquire_timeout = "30s"
+# idle_timeout = "10m"
+# max_lifetime = "30m"
+# test_before_acquire = true
+
 [backend_tls]
 # - "disable" - 不使用 TLS
 # - "prefer" (默认) - 尝试 TLS，失败时回退到明文连接
@@ -118,6 +129,19 @@ ca_cert_path = ""
 ```
 
 当多个 GreptimeDB 集群共享同一个 MySQL 实例时，必须为每个 GreptimeDB 集群设置一个唯一的 `meta_table_name` 以避免元数据冲突。
+
+### 连接池选项
+
+默认情况下，每个连接池最多保持 10 个连接，获取连接时最多等待 30s。如需调整这些限制，取消 `[mysql_pool]` 段的注释即可，例如：
+
+```toml
+[mysql_pool]
+max_connections = 20
+min_connections = 2
+acquire_timeout = "10s"
+```
+
+每个 metasrv 只有一个选举客户端，该客户端在运行期间会一直占用选举连接池中的 1 个连接。元数据连接池和选举连接池使用同一组选项，因此一个 metasrv 最多保持 2 × `max_connections` 个连接。完整选项列表请参考 [仅限于 Metasrv 的配置](/user-guide/deployments-administration/configuration.md#仅限于-metasrv-的配置)。
 
 ## 使用 PostgreSQL 作为元数据存储
 
@@ -154,6 +178,16 @@ auto_create_schema = true
 # 默认值: 1
 meta_election_lock_id = 1
 
+# 可选：连接池选项。
+# Metasrv 会为元数据和 leader 选举各开一个连接池，两个池都使用这里的选项，
+# 因此一个 metasrv 最多保持 2 × `max_size` 个连接。
+# [postgres_pool]
+# 默认值：物理 CPU 核数 × 4
+# max_size = 16
+# wait_timeout = "0s"
+# create_timeout = "0s"
+# recycle_timeout = "0s"
+
 [backend_tls]
 # - "disable" - 不使用 TLS
 # - "prefer" (默认) - 尝试 TLS，失败时回退到明文连接
@@ -180,3 +214,17 @@ ca_cert_path = ""
 
 1. 为每个 GreptimeDB 集群设置唯一的 `meta_table_name` 以避免元数据冲突
 2. 为每个 GreptimeDB 集群分配唯一的 `meta_election_lock_id` 以防止与使用同一 PostgreSQL 实例的其他应用程序发生 advisory lock 冲突
+
+### 连接池选项
+
+默认情况下，每个连接池的最大连接数为物理 CPU 核数 × 4，且默认不设置任何池超时。如需调整连接池大小或设置超时，取消 `[postgres_pool]` 段的注释即可，例如：
+
+```toml
+[postgres_pool]
+max_size = 20
+wait_timeout = "30s"
+create_timeout = "10s"
+recycle_timeout = "5s"
+```
+
+`wait_timeout` 约束等待可用连接的时间。`recycle_timeout` 约束取出连接前的检查，`create_timeout` 约束新建连接。每个 metasrv 只有一个选举客户端，该客户端在运行期间会一直占用选举连接池中的 1 个连接。元数据连接池和选举连接池使用同一组选项，因此一个 metasrv 最多保持 2 × `max_size` 个连接。完整选项列表请参考 [仅限于 Metasrv 的配置](/user-guide/deployments-administration/configuration.md#仅限于-metasrv-的配置)。

@@ -94,6 +94,17 @@ store_addrs = ["mysql://user:password@ip:port/dbname"]
 # Default: greptime_metakv
 meta_table_name = "greptime_metakv"
 
+# Optional: Connection pool options.
+# Metasrv opens one pool for metadata and one for leader election, and both use these options,
+# so Metasrv holds up to twice `max_connections`.
+# [mysql_pool]
+# max_connections = 10
+# min_connections = 0
+# acquire_timeout = "30s"
+# idle_timeout = "10m"
+# max_lifetime = "30m"
+# test_before_acquire = true
+
 [backend_tls]
 # - "disable" - No TLS
 # - "prefer" (default) - Try TLS, fallback to plain
@@ -118,6 +129,19 @@ ca_cert_path = ""
 ```
 
 When sharing a MySQL instance between multiple GreptimeDB clusters, you must set a unique `meta_table_name` for each GreptimeDB cluster to avoid metadata conflicts.
+
+### Connection pool options
+
+By default, each pool holds at most 10 connections and waits up to 30s for a connection. To adjust these limits, uncomment the `[mysql_pool]` section. For example:
+
+```toml
+[mysql_pool]
+max_connections = 20
+min_connections = 2
+acquire_timeout = "10s"
+```
+
+Each Metasrv has one election client, which holds one connection from the election pool for as long as it runs. The metadata pool and the election pool use the same options, so one Metasrv can hold up to 2 × `max_connections` connections. For the full list of options, see [Metasrv-only configuration](/user-guide/deployments-administration/configuration.md#metasrv-only-configuration).
 
 ## Use PostgreSQL as metadata storage
 
@@ -155,6 +179,16 @@ auto_create_schema = true
 # Default: 1
 meta_election_lock_id = 1
 
+# Optional: Connection pool options.
+# Metasrv opens one pool for metadata and one for leader election, and both use these options,
+# so Metasrv holds up to twice `max_size`.
+# [postgres_pool]
+# Default: physical CPU cores × 4
+# max_size = 16
+# wait_timeout = "0s"
+# create_timeout = "0s"
+# recycle_timeout = "0s"
+
 [backend_tls]
 # - "disable" - No TLS
 # - "prefer" (default) - Try TLS, fallback to plain
@@ -181,3 +215,17 @@ When sharing a PostgreSQL instance between multiple GreptimeDB clusters or with 
 
 1. Set a unique `meta_table_name` for each GreptimeDB cluster to avoid metadata conflicts
 2. Assign a unique `meta_election_lock_id` to each GreptimeDB cluster to prevent advisory lock conflicts with other applications using the same PostgreSQL instance
+
+### Connection pool options
+
+By default, each pool holds at most 4 connections per physical CPU core and sets no pool timeouts. To adjust the pool size or set timeouts, uncomment the `[postgres_pool]` section. For example:
+
+```toml
+[postgres_pool]
+max_size = 20
+wait_timeout = "30s"
+create_timeout = "10s"
+recycle_timeout = "5s"
+```
+
+`wait_timeout` bounds the wait for a connection to become available. `recycle_timeout` bounds checking a connection before the pool hands it out, and `create_timeout` bounds creating a new one. Each Metasrv has one election client, which holds one connection from the election pool for as long as it runs. The metadata pool and the election pool use the same options, so one Metasrv can hold up to 2 × `max_size` connections. For the full list of options, see [Metasrv-only configuration](/user-guide/deployments-administration/configuration.md#metasrv-only-configuration).

@@ -965,6 +965,47 @@ keep_alive_interval = "10s"
 ## 后端客户端的连接超时时间。
 connect_timeout = "3s"
 
+## MySQL 元数据后端的连接池选项。
+## Metasrv 会为元数据和 leader 选举各开一个连接池，两个池都使用这里的选项，
+## 因此一个 metasrv 最多保持 2 × `max_connections` 个连接。
+## 如果 `backend` 不是 `mysql_store`，metasrv 启动会失败。
+# [mysql_pool]
+## 每个连接池的最大连接数，取值范围为 1 到 65535。
+# max_connections = 10
+## 每个连接池保持打开的最小连接数。
+## 不能超过 `max_connections`。
+# min_connections = 0
+## 从连接池获取连接的最长等待时间。
+## 必须大于 `0s`，设为 `0s` 时 metasrv 启动会失败。
+# acquire_timeout = "30s"
+## 空闲连接在池中最长保留的时间，超过后关闭。
+## 设为 `0s` 则空闲连接一直保留，直到达到 `max_lifetime` 被淘汰。
+# idle_timeout = "10m"
+## 连接的最长生命周期。连接归还到池中时，若已过期则关闭。
+## 设为 `0s` 则连接一直保留，直到 `idle_timeout` 将其关闭。
+# max_lifetime = "30m"
+## 从连接池取出连接前是否先 ping 该连接。
+# test_before_acquire = true
+
+## PostgreSQL 元数据后端的连接池选项。
+## Metasrv 会为元数据和 leader 选举各开一个连接池，两个池都使用这里的选项，
+## 因此一个 metasrv 最多保持 2 × `max_size` 个连接。
+## 如果 `backend` 不是 `postgres_store`，metasrv 启动会失败。
+# [postgres_pool]
+## 每个连接池的最大连接数，取值范围为 1 到 65535。
+## 默认值为物理 CPU 核数 × 4。
+# max_size = 16
+## 等待连接池分配可用连接的最长时间。
+## `recycle_timeout` 约束取出连接前的检查，`create_timeout` 约束新建连接。
+## 设为 `0s` 表示不超时。
+# wait_timeout = "0s"
+## 创建新连接的最长时间。
+## 设为 `0s` 表示不超时。
+# create_timeout = "0s"
+## 从连接池取出连接前检查连接的最长时间。
+## 设为 `0s` 表示不超时。
+# recycle_timeout = "0s"
+
 ## gRPC 服务器选项。
 [grpc]
 bind_addr = "127.0.0.1:3002"
@@ -1106,6 +1147,18 @@ timeout = "5s"
 | `backend_client.keep_alive_timeout`           | String  | `3s`                 | 后端客户端的保持连接超时时间。                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                             |
 | `backend_client.keep_alive_interval`          | String  | `10s`                | 后端客户端的保持连接间隔。                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                 |
 | `backend_client.connect_timeout`              | String  | `3s`                 | 后端客户端的连接超时时间。                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                 |
+| `mysql_pool`                                 | --      | --                 | MySQL 元数据后端的连接池选项。<br/>Metasrv 会为元数据和 leader 选举各开一个连接池，两个池都使用这里的选项，因此一个 metasrv 最多保持 2 × `max_connections` 个连接。<br/>如果 `backend` 不是 `mysql_store`，metasrv 启动会失败。 |
+| `mysql_pool.max_connections`                 | Integer | `10`               | 每个连接池的最大连接数，取值范围为 1 到 65535。 |
+| `mysql_pool.min_connections`                 | Integer | `0`                | 每个连接池保持打开的最小连接数。<br/>不能超过 `max_connections`。 |
+| `mysql_pool.acquire_timeout`                 | String  | `30s`              | 从连接池获取连接的最长等待时间。<br/>必须大于 `0s`，设为 `0s` 时 metasrv 启动会失败。 |
+| `mysql_pool.idle_timeout`                    | String  | `10m`              | 空闲连接在池中最长保留的时间，超过后关闭。<br/>设为 `0s` 则空闲连接一直保留，直到达到 `max_lifetime` 被淘汰。 |
+| `mysql_pool.max_lifetime`                    | String  | `30m`              | 连接的最长生命周期。连接归还到池中时，若已过期则关闭。<br/>设为 `0s` 则连接一直保留，直到 `idle_timeout` 将其关闭。 |
+| `mysql_pool.test_before_acquire`             | Bool    | `true`             | 从连接池取出连接前是否先 ping 该连接。 |
+| `postgres_pool`                              | --      | --                 | PostgreSQL 元数据后端的连接池选项。<br/>Metasrv 会为元数据和 leader 选举各开一个连接池，两个池都使用这里的选项，因此一个 metasrv 最多保持 2 × `max_size` 个连接。<br/>如果 `backend` 不是 `postgres_store`，metasrv 启动会失败。 |
+| `postgres_pool.max_size`                     | Integer | 自动                 | 每个连接池的最大连接数，取值范围为 1 到 65535。<br/>默认值为物理 CPU 核数 × 4。 |
+| `postgres_pool.wait_timeout`                 | String  | `0s`               | 等待连接池分配可用连接的最长时间。<br/>`recycle_timeout` 约束取出连接前的检查，`create_timeout` 约束新建连接。<br/>设为 `0s` 表示不超时。 |
+| `postgres_pool.create_timeout`               | String  | `0s`               | 创建新连接的最长时间。<br/>设为 `0s` 表示不超时。 |
+| `postgres_pool.recycle_timeout`              | String  | `0s`               | 从连接池取出连接前检查连接的最长时间。<br/>设为 `0s` 表示不超时。 |
 | `grpc`                                        | --      | --                   | gRPC 服务器选项。                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                          |
 | `grpc.bind_addr`                              | String  | `127.0.0.1:3002`     | gRPC 服务器的绑定地址。                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                    |
 | `grpc.server_addr`                            | String  | 未设置 | frontend 和 datanode 连接到 metasrv 的通信服务器地址。命令行参数 `--grpc-server-addr` 优先级最高，其次是已废弃的 `server_addr`。都未设置时，使用主机第一个网络接口的 IP 地址，端口与 `grpc.bind_addr` 相同。 |
