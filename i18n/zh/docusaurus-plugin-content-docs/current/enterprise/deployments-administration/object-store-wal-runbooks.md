@@ -11,7 +11,7 @@ description: GreptimeDB 企业版集群对象存储 WAL 的监控指标、Promet
 
 :::
 
-本文列出需要关注的指标、告警规则示例、故障切换期间客户端会看到的情况，以及告警触发后的处理方法。下列指标都由 Datanode 的 `/metrics` 接口导出。
+本文列出需要关注的指标、告警规则示例、故障切换期间客户端会看到的情况、告警触发后的处理方法，以及如何查明写入变慢的原因。下列指标都由 Datanode 的 `/metrics` 接口导出。
 
 ## 指标
 
@@ -26,6 +26,15 @@ description: GreptimeDB 企业版集群对象存储 WAL 的监控指标、Promet
 | `greptime_logstore_object_store_wal_stalled_appends_total` | Counter | 因上传跟不上而被暂缓的写入数。`enqueued` 模式下，还包括因积压达到 `max_unpersisted_bytes` 或 `max_unpersisted_age` 而被暂缓的写入。 |
 | `greptime_logstore_object_store_wal_stalled_append_seconds` | Histogram | 被暂缓的写入等待的时间。 |
 | `greptime_logstore_object_store_wal_seal_to_durable_seconds` | Histogram | 从写入攒成一批到对象存储保存成功的时间，包括重试。 |
+| `greptime_logstore_object_store_wal_append_ack_seconds` | Histogram | 仅用于 `durable` 模式。一次 WAL 追加等待确认的时间。 |
+| `greptime_logstore_object_store_wal_create_seconds` | Histogram | 创建一个 WAL 对象的单次请求耗时，包括对象存储客户端的重试，不包括等待上传名额的时间和再次尝试之前的延迟。每次到达对象存储的尝试都会计入，无论成功与否，也包括 WAL 打开时写入的对象。 |
+| `greptime_logstore_object_store_wal_creates_in_flight` | Gauge | 占用上传名额的上传数，包括等待再次尝试的上传。每个 Datanode 有 4 个上传名额，这个数是固定的。 |
+| `greptime_logstore_object_store_wal_sealed_batches` | Gauge | 等待上传、或者等待更早的批次保存完成的已封口批次数。接近一个固定上限时，新写入会被暂缓。 |
+| `greptime_logstore_object_store_wal_unpersisted_bytes` | Gauge | 仅用于 `enqueued` 模式，`durable` 模式下为 0。已确认但还没有保存到对象存储的写入字节数，即与 `max_unpersisted_bytes` 比较的值。 |
+| `greptime_logstore_object_store_wal_object_bytes` | Histogram | 每个 WAL 对象的大小。 |
+| `greptime_logstore_object_store_wal_indexed_objects` | Gauge | 该 Datanode 还没有删除的 WAL 对象数。重启时会读取所有这些对象。 |
+| `greptime_logstore_object_store_wal_recovery_seconds` | Histogram | 启动时 WAL 读取其对象所用的时间。 |
+| `greptime_logstore_object_store_wal_read_seconds` | Histogram | 从该 Datanode 自己的 WAL 中读取一个 Region 的写入所用的时间，例如重启后打开 Region 时。不包括回放其他 Datanode 的 WAL 尾部。 |
 | `greptime_logstore_object_store_wal_io_permission_unavailable` | Gauge | Datanode 没有来自 Metasrv 的有效租约时为 1，包括第一次获得租约之前。此时 WAL 不再发起新的上传或删除，已经在进行的请求可能会完成。 |
 | `opendal_http_status_errors_total` | Counter | 返回 HTTP 错误状态码的对象存储请求数，包括被重试的请求。标签包括 `operation`、`status_code`、`namespace`（即 bucket 或 container）和 `root`。 |
 | `opendal_operation_errors_total` | Counter | 重试之后仍然失败的对象存储操作数。`error` 标签是错误类型，例如 `RateLimited` 或 `PermissionDenied`。 |
@@ -154,3 +163,57 @@ Metasrv 成为 Leader 之后，只有在 Region 的 Leader 所在 Datanode 通�
 - **确认**：查看上传耗时，例如 `histogram_quantile(0.99, rate(greptime_logstore_object_store_wal_seal_to_durable_seconds_bucket[5m]))`。该直方图统计对象存储确认过的上传，`greptime_logstore_object_store_wal_created_objects_total` 则统计所有确认过的创建，包括 WAL 打开时写入的对象。在写入等待期间，比较同一个 Datanode 进程的该计数的相邻样本：如果没有增长，说明这两次采集之间没有上传得到确认。跨越重启时，数值不变并不能说明什么，因为该计数会重新开始。`greptime_logstore_object_store_wal_create_failures_total` 和日志可以说明上传是否在尝试并且失败。查看 `opendal_http_status_errors_total`，确认是否有错误。`failing` 为 1 时，日志中会出现 `Object store WAL cannot upload its backlog of <n> objects`，之后还会出现 `Object store WAL still cannot upload its backlog`。如果 `greptime_logstore_object_store_wal_io_permission_unavailable` 为 1，说明 Datanode 没有来自 Metasrv 的有效租约（例如还没有第一次获得租约），不再发起新的上传，已经在进行的上传可能会完成，日志中会出现 `Object store WAL I/O permission unavailable`。请检查 Datanode 与 Metasrv 之间的连接。
 - **处理**：修复对象存储、凭证或与 Metasrv 的连接。写入无需重启就会恢复。从 `failing` 状态恢复时，日志中会出现 `Object store WAL is no longer failing`；其他情况下，请确认写入能够完成，并且 `greptime_logstore_object_store_wal_created_objects_total` 重新开始增长。如果上传变慢但没有报错，请检查对象存储的延迟和请求限额。
 - **不要**：在无法上传时重启或停止 Datanode。停止时它会先尝试上传积压，上传失败时，其中没有 flush 的写入会丢失。也不要为了消除写入等待而调大 `max_unpersisted_bytes` 或 `max_unpersisted_age`，这会让更多已确认的写入留在内存中，一旦崩溃就会丢失。
+
+## 写入变慢
+
+按以下顺序查明写入变慢的原因。请逐个 Datanode 查看，并把变慢的时段与正常时段对比。
+
+### 1. 慢在 WAL 吗？
+
+`greptime_mito_write_stage_elapsed` 按 `stage` 统计 Region worker 处理一批写入请求的耗时，阶段包括 `prepare_ctx`、`write_wal` 和 `write_memtable`。它的桶是从 10ms 开始的 10 的幂，计算分位数太粗，因此请比较各阶段的平均耗时：
+
+```promql
+sum by (instance, stage) (rate(greptime_mito_write_stage_elapsed_sum[5m]))
+  / sum by (instance, stage) (rate(greptime_mito_write_stage_elapsed_count[5m]))
+```
+
+同时查看 `greptime_mito_request_wait_time`，即请求在被 Region worker 取走之前等待的时间，按 `worker` 区分。如果它很高，说明请求在 worker 忙碌时排队，例如 worker 在等待 WAL。
+
+如果 `write_wal` 没有占去大部分时间，原因就在别处，例如 memtable、flush 或写入暂停（`greptime_mito_write_stall_total`）。本文不涉及这些情况。
+
+### 2. `durable` 模式下写入受延迟限制
+
+`durable` 模式下，Region worker 要等 WAL 确认一批写入之后，才处理下一批。一批最多合并 `worker_request_batch_size` 个正在等待该 worker 的请求（默认 64）。一次确认要等待三件事：
+
+- **下一次封口**：WAL 每隔 `flush_interval`（默认 `100ms`）把当前打开的批次封口成一个对象；批次达到 `max_batch_bytes` 时会提前封口。
+- **所有更早的对象**：对象按顺序确认，因此一次较慢的上传也会推迟它之后的对象。
+- **该对象的一次上传**。
+
+`greptime_logstore_object_store_wal_append_ack_seconds` 显示这段等待。客户端并发请求较少时，每个 worker 依次处理很小的批次，吞吐量受这段等待限制，而不是受对象存储的带宽限制。增加并发请求，或者每个请求写入更多行，可以让每次等待覆盖更多行。两种模式的区别参见[持久性模式](/user-guide/deployments-administration/wal/object-store-wal.md#持久性模式)。
+
+### 3. 上传跟不上
+
+迹象：`greptime_logstore_object_store_wal_stalled_appends_total` 增长，并且 `greptime_logstore_object_store_wal_seal_to_durable_seconds` 很高。
+
+一个 Datanode 同时最多上传 4 个对象，这个数不能配置。已封口的批次堆积时，`greptime_logstore_object_store_wal_sealed_batches` 升高，两种模式下新写入都会被暂缓。以下两个指标可以区分原因：
+
+- **对象存储慢**：`greptime_logstore_object_store_wal_create_seconds` 很高，每次上传占用名额的时间变长。请检查对象存储的延迟，并参见第 4 步。
+- **上传名额全部占满**：`create_seconds` 正常，但 `greptime_logstore_object_store_wal_creates_in_flight` 一直是 4，并且包含等待名额时间的 `seal_to_durable_seconds` 明显高于 `create_seconds`。对象封口的速度超过了同时 4 个上传能够保存的速度。
+
+`greptime_logstore_object_store_wal_object_bytes` 显示批次因何封口。接近 `max_batch_bytes` 的对象是按大小封口的：Datanode 在一个 `flush_interval` 内写入的数据超过了一个批次的容量，而且每个大对象的上传耗时更长，因此还要检查 Datanode 与对象存储之间的网络带宽。较小的对象是由定时器封口的。
+
+`enqueued` 模式下，`greptime_logstore_object_store_wal_unpersisted_bytes` 显示与 `max_unpersisted_bytes` 比较的积压大小。参见 [`enqueued` 模式的写入等待或失败](#enqueued-模式的写入等待或失败)。
+
+### 4. 报错和限流
+
+Datanode 的对象存储客户端会先重试限流之类的临时错误，WAL 看不到这些错误。每次重试都会记录一条以 `Retry after` 开头的警告，后面是错误内容。这些警告涵盖所有对象存储请求，不只是 WAL。因此，限流首先表现为上传变慢，`create_seconds` 包含这些重试。
+
+只有客户端放弃重试之后，`greptime_logstore_object_store_wal_create_failures_total` 才会增长。`durable` 模式下，等待该对象的写入随即失败，等待之后还没有确认的对象的写入也会失败。需要检查什么、如何处理，参见[对象存储报错或限流](#对象存储报错或限流)。
+
+### 5. 重启、迁移或故障切换变慢
+
+- **重启**：启动时，WAL 会读取其目录中的所有对象，`greptime_logstore_object_store_wal_recovery_seconds` 统计这段时间。之后每个 Region 在打开时从 WAL 读取自己的写入，`greptime_logstore_object_store_wal_read_seconds` 统计这段时间。
+- **迁移和故障切换**：新的 Datanode 在后台回放 WAL 尾部。`greptime_mito_tail_replay_elapsed`、`greptime_mito_tail_replay_bytes_total` 和 `greptime_mito_tail_replay_file_total` 显示回放写入的 SST 文件。从原 Datanode 的 WAL 读取尾部的时间不计入 `read_seconds`。
+- **WAL 持续增长**：如果 `greptime_logstore_object_store_wal_indexed_objects` 一直增长，说明有 Region 没有 flush，它的 WAL 无法回收，每次重启要读取的内容也越来越多。参见[垃圾回收](/user-guide/deployments-administration/wal/object-store-wal.md#垃圾回收)。
+
+`opendal_*` 指标没有路径标签。如果 WAL 与表数据共用存储，在这些指标中无法把 WAL 的请求与表数据的请求区分开，参见[指标](#指标)。
