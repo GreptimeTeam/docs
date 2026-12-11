@@ -227,4 +227,4 @@ create_timeout = "10s"
 recycle_timeout = "5s"
 ```
 
-`wait_timeout` 只约束等待空闲槽位的时间；随后的连接检查和创建分别受 `recycle_timeout` 和 `create_timeout` 约束。每个 metasrv 的选举客户端在运行期间会一直占用选举连接池中的 1 个连接。两个池使用同一组选项，因此一个 metasrv 最多保持 2 × `max_size` 个连接。完整选项列表请参考 [仅限于 Metasrv 的配置](/user-guide/deployments-administration/configuration.md#仅限于-metasrv-的配置)。
+`wait_timeout` 只约束等待可用连接的时间；随后的连接检查和创建分别受 `recycle_timeout` 和 `create_timeout` 约束。每个 metasrv 的选举客户端在运行期间会一直占用选举连接池中的 1 个连接。两个池使用同一组选项，因此一个 metasrv 最多保持 2 × `max_size` 个连接。完整选项列表请参考 [仅限于 Metasrv 的配置](/user-guide/deployments-administration/configuration.md#仅限于-metasrv-的配置)。
