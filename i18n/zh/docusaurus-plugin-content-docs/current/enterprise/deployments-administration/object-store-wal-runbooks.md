@@ -29,12 +29,16 @@ description: GreptimeDB 企业版集群对象存储 WAL 的监控指标、Promet
 | `greptime_logstore_object_store_wal_append_ack_seconds` | Histogram | 仅用于 `durable` 模式。一次 WAL 追加等待确认的时间。 |
 | `greptime_logstore_object_store_wal_create_seconds` | Histogram | 创建一个 WAL 对象的单次请求耗时，包括对象存储客户端的重试，不包括等待上传名额的时间和再次尝试之前的延迟。如果对象已经存在，还包括读取并比较该对象的时间。每次到达对象存储的尝试都会计入，无论成功与否，也包括 WAL 打开时写入的对象。 |
 | `greptime_logstore_object_store_wal_creates_in_flight` | Gauge | 占用上传名额的上传数，包括等待再次尝试的上传。每个 Datanode 有 4 个上传名额，这个数是固定的。 |
-| `greptime_logstore_object_store_wal_sealed_batches` | Gauge | 等待上传、或者等待更早的批次保存完成的已封口批次数。接近一个固定上限时，新写入会被暂缓。 |
+| `greptime_logstore_object_store_wal_sealed_batches` | Gauge | 还没有按顺序保存并建立索引的已封口批次数，包括正在上传的批次。WAL 用这个数与一个固定上限比较，决定是否暂缓新写入。 |
 | `greptime_logstore_object_store_wal_unpersisted_bytes` | Gauge | 仅用于 `enqueued` 模式，`durable` 模式下为 0。已确认但还没有保存到对象存储的写入字节数，包括当前打开的批次和还没有保存的已封口批次，即与 `max_unpersisted_bytes` 比较的值。 |
 | `greptime_logstore_object_store_wal_object_bytes` | Histogram | 每个 WAL 对象的大小。 |
 | `greptime_logstore_object_store_wal_indexed_objects` | Gauge | 该 Datanode 还没有删除的 WAL 对象数。重启时会读取所有这些对象。 |
+| `greptime_logstore_object_store_wal_created_objects_total` | Counter | 对象存储确认过的 WAL 对象创建数，包括 WAL 打开时写入的对象和内容相同的重试。 |
 | `greptime_logstore_object_store_wal_deleted_objects_total` | Counter | Datanode 因不再需要而删除的 WAL 对象数。 |
 | `greptime_logstore_object_store_wal_recovery_seconds` | Histogram | 启动时 WAL 读取其对象所用的时间。 |
+| `greptime_mito_tail_replay_elapsed` | Histogram | WAL 尾部回放写入 SST 文件的耗时，按 `stage` 区分。 |
+| `greptime_mito_tail_replay_bytes_total` | Counter | WAL 尾部回放写入的 SST 文件字节数。 |
+| `greptime_mito_tail_replay_file_total` | Counter | WAL 尾部回放写入的 SST 文件数。 |
 | `greptime_logstore_object_store_wal_read_seconds` | Histogram | 从该 Datanode 自己的 WAL 中读取一个 Region 的写入所用的时间，例如重启后打开 Region 时。不包括回放其他 Datanode 的 WAL 尾部。 |
 | `greptime_logstore_object_store_wal_io_permission_unavailable` | Gauge | Datanode 没有来自 Metasrv 的有效租约时为 1，包括第一次获得租约之前。此时 WAL 不再发起新的上传或删除，已经在进行的请求可能会完成。 |
 | `opendal_http_status_errors_total` | Counter | 返回 HTTP 错误状态码的对象存储请求数，包括被重试的请求。标签包括 `operation`、`status_code`、`namespace`（即 bucket 或 container）和 `root`。 |
@@ -186,7 +190,7 @@ sum by (job, instance, stage) (rate(greptime_mito_write_stage_elapsed_sum{job="<
 
 一批写入只有在完成时才会计时，而上面的查询不区分 worker。等待 WAL 的 worker 在这一批完成之前不会产生样本，其他 worker 仍可能报告较快的批次。如果有写入在等待，请按 `worker` 查看 `greptime_mito_request_wait_time`，并检查上传是否在完成，参见第 3 步和[告警规则](#告警规则)。
 
-如果 `write_wal` 没有占去大部分时间，并且没有 worker 的请求等待很久，原因就在别处，例如 memtable、flush 或写入暂停（`greptime_mito_write_stall_total`）。本文不涉及这些情况。
+如果 `write_wal` 没有占去大部分时间，没有 worker 的请求等待很久，客户端也没有一直挂起的写入，原因就在别处，例如 memtable、flush 或写入暂停（`greptime_mito_write_stall_total`）。本文不涉及这些情况。
 
 ### 2. `durable` 模式下写入受延迟限制
 
@@ -200,14 +204,14 @@ sum by (job, instance, stage) (rate(greptime_mito_write_stage_elapsed_sum{job="<
 
 ### 3. 上传跟不上
 
-迹象：`greptime_logstore_object_store_wal_stalled_appends_total` 增长，并且 `greptime_logstore_object_store_wal_seal_to_durable_seconds` 很高。
+迹象：`greptime_logstore_object_store_wal_stalled_appends_total` 增长，并且 `greptime_logstore_object_store_wal_seal_to_durable_seconds` 很高。如果上传完全停止，这两个指标可能都没有变化。此时请检查是否有客户端的写入在等待，以及 `greptime_logstore_object_store_wal_created_objects_total` 是否不再增长，参见[告警规则](#告警规则)。
 
-一个 Datanode 同时最多上传 4 个对象，这个数不能配置。已封口的批次堆积时，`greptime_logstore_object_store_wal_sealed_batches` 升高。接近它的固定上限时，两种模式下新写入都会被暂缓。以下两个指标可以区分原因：
+一个 Datanode 同时最多上传 4 个对象，这个数不能配置。已封口的批次堆积时，`greptime_logstore_object_store_wal_sealed_batches` 升高。接近它的固定上限时，两种模式下新写入都会被暂缓；`stalled_appends_total` 统计被暂缓的写入。以下两个指标可以区分原因：
 
 - **对象存储慢**：`greptime_logstore_object_store_wal_create_seconds` 很高，每次上传占用名额的时间变长。请检查对象存储的延迟，并参见第 4 步。
 - **上传名额全部占满**：`create_seconds` 正常，但 `greptime_logstore_object_store_wal_creates_in_flight` 一直是 4，并且包含等待名额时间的 `seal_to_durable_seconds` 明显高于 `create_seconds`。对象封口的速度超过了同时 4 个上传能够保存的速度。
 
-失败后等待再次尝试的上传也占用名额，但这段等待不计入 `create_seconds`。在断定名额全部被占满之前，请确认同一时段内 `greptime_logstore_object_store_wal_create_failures_total` 没有增长，日志中也没有针对 WAL 对象的 `Retry after` 警告。这类警告中的错误会写明路径，WAL 对象的路径以 WAL 的 `prefix` 开头。
+失败后等待再次尝试的上传也占用名额，但这段等待不计入 `create_seconds`。在断定名额都在用于上传之前，请确认同一时段内 `greptime_logstore_object_store_wal_create_failures_total` 没有增长。日志中，只有针对该 Datanode 目录 `<prefix>/datanodes/<node_id>/` 下写入的 `Retry after` 警告才与它的上传有关，警告中的错误会写明路径。其他警告，例如读取其他 Datanode 的 WAL，不能说明上传名额的情况。
 
 `greptime_logstore_object_store_wal_object_bytes` 可以提示批次因何封口。如果大多数对象接近 `max_batch_bytes`，批次很可能是按大小封口的：Datanode 在一个 `flush_interval` 内写入的数据超过了一个批次的容量，而且每个大对象的上传耗时更长，因此还要检查 Datanode 与对象存储之间的网络带宽。如果大多数对象小得多，批次是由定时器封口的。
 
