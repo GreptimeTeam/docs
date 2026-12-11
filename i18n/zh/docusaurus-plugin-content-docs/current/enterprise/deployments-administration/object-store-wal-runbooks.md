@@ -41,6 +41,9 @@ description: GreptimeDB 企业版集群对象存储 WAL 的监控指标、Promet
 | `greptime_mito_tail_replay_file_total` | Counter | WAL 尾部回放写入的 SST 文件数。 |
 | `greptime_logstore_object_store_wal_read_seconds` | Histogram | 从该 Datanode 自己的 WAL 中读取一个 Region 的写入所用的时间，例如重启后打开 Region 时。不包括回放其他 Datanode 的 WAL 尾部。 |
 | `greptime_logstore_object_store_wal_io_permission_unavailable` | Gauge | Datanode 没有来自 Metasrv 的有效租约时为 1，包括第一次获得租约之前。此时 WAL 不再发起新的上传或删除，已经在进行的请求可能会完成。 |
+| `greptime_mito_write_stage_elapsed` | Histogram | Region worker 处理一批写入请求时各阶段的耗时，按 `stage` 区分：`prepare_ctx`、`write_wal` 和 `write_memtable`。 |
+| `greptime_mito_request_wait_time` | Histogram | 请求在被 Region worker 取走之前等待的时间，按 `worker` 区分。 |
+| `greptime_mito_write_stall_total` | Counter | 被 Region worker 暂缓的写入请求数，例如因为写缓冲区压力。 |
 | `opendal_http_status_errors_total` | Counter | 返回 HTTP 错误状态码的对象存储请求数，包括被重试的请求。标签包括 `operation`、`status_code`、`namespace`（即 bucket 或 container）和 `root`。 |
 | `opendal_operation_errors_total` | Counter | 重试之后仍然失败的对象存储操作数。`error` 标签是错误类型，例如 `RateLimited` 或 `PermissionDenied`。 |
 
@@ -188,9 +191,9 @@ sum by (job, instance, stage) (rate(greptime_mito_write_stage_elapsed_sum{job="<
 
 同时查看 `greptime_mito_request_wait_time`，即请求在被 Region worker 取走之前等待的时间，按 `worker` 区分。如果它很高，说明请求在 worker 忙碌时排队，例如 worker 在等待 WAL。
 
-一批写入只有在完成时才会计时，而上面的查询不区分 worker。等待 WAL 的 worker 在这一批完成之前不会产生样本，其他 worker 仍可能报告较快的批次。如果有写入在等待，请检查上传是否在完成，参见第 3 步和[告警规则](#告警规则)。`greptime_mito_request_wait_time` 只在 worker 取走请求时记录它的等待时间，因此按 `worker` 查看时，要等 worker 恢复之后才能看到停顿。
+每个阶段在结束时计时，而上面的查询不区分 worker。尚未结束的 `write_wal` 阶段还没有计入平均值，其他 worker 仍可能报告较快的样本。如果有写入在等待，请检查上传是否在完成，参见第 3 步和[告警规则](#告警规则)。`greptime_mito_request_wait_time` 只在 worker 取走请求时记录它的等待时间，因此按 `worker` 查看时，要等 worker 恢复之后才能看到停顿。
 
-如果在已完成的批次中，`write_wal` 平均没有占去大部分时间，写入变慢的原因很可能在别处，例如 memtable、flush 或写入暂停（`greptime_mito_write_stall_total`）。本文不涉及这些情况。平均值可能掩盖个别较慢的写入。仍在等待的批次还没有样本：它在完成时才会记录，这可能晚于客户端超时。对于这类写入，请在 `durable` 模式下查看 `greptime_logstore_object_store_wal_append_ack_seconds`，在 `enqueued` 模式下查看 `greptime_logstore_object_store_wal_stalled_append_seconds`，时间范围要包含写入完成的时刻，并在第 3 步中检查上传是否在完成。
+如果在已完成的批次中，`write_wal` 平均没有占去大部分时间，写入变慢的原因很可能在别处，例如 memtable、flush 或写入暂停（`greptime_mito_write_stall_total`）。本文不涉及这些情况。平均值可能掩盖个别较慢的写入，而且 `write_wal` 的样本可能在客户端超时之后才记录。对于这类写入，请在 `durable` 模式下查看 `greptime_logstore_object_store_wal_append_ack_seconds`，在 `enqueued` 模式下查看 `greptime_logstore_object_store_wal_stalled_append_seconds`，时间范围要包含写入完成的时刻，并在第 3 步中检查上传是否在完成。
 
 ### 2. `durable` 模式下写入受延迟限制
 
@@ -209,11 +212,11 @@ sum by (job, instance, stage) (rate(greptime_mito_write_stage_elapsed_sum{job="<
 一个 Datanode 同时最多上传 4 个对象，这个数不能配置。已封口的批次堆积时，`greptime_logstore_object_store_wal_sealed_batches` 升高。接近它的固定上限时，两种模式下新写入都会被暂缓；`stalled_appends_total` 统计被暂缓的写入。以下两个指标可以区分原因：
 
 - **上传耗时长**：`greptime_logstore_object_store_wal_create_seconds` 很高，每次上传占用名额的时间变长。原因可能是对象存储、网络或对象较大。`create_seconds` 包含对象存储客户端的重试，这些重试会记录写明操作和路径的 `Retry after` 警告。针对 `<prefix>/datanodes/<node_id>/epochs/<generation>/objects/` 下写入的警告属于该 Datanode 的上传。该目录下的读取可能属于上传，也可能属于恢复，不能作为依据。请检查对象存储的延迟、下文的对象大小，并参见第 4 步。
-- **上传名额可能全部占满**：`create_seconds` 正常，但 `seal_to_durable_seconds` 明显高于它。这两个直方图采样的对象不同，仅凭这个差距不能说明问题。除了等待名额，差距还可能来自失败后的再次尝试（`create_failures_total`），或者 Datanode 没有租约期间的等待（`greptime_logstore_object_store_wal_io_permission_unavailable`）。请查看 `greptime_logstore_object_store_wal_creates_in_flight`、`sealed_batches`、`create_failures_total` 和 `io_permission_unavailable`。如果 `creates_in_flight` 一直是 4，`sealed_batches` 持续升高，没有失败，并且 Datanode 持有租约，说明对象封口的速度超过了同时 4 个上传能够保存的速度。如果 `sealed_batches` 持续下降，说明积压正在消化。如果它持平，请检查 `created_objects_total` 是否在增长，以及 `stalled_appends_total` 是否升高。
+- **上传名额可能全部占满**：`create_seconds` 正常，但 `seal_to_durable_seconds` 明显高于它。这两个直方图采样的对象不同，仅凭这个差距不能说明问题。除了等待名额，差距还可能来自失败后的再次尝试（`create_failures_total`），或者 Datanode 没有租约期间的等待（`greptime_logstore_object_store_wal_io_permission_unavailable`）。请查看 `greptime_logstore_object_store_wal_creates_in_flight`、`sealed_batches`、`create_failures_total` 和 `io_permission_unavailable`。如果 `creates_in_flight` 一直是 4，`sealed_batches` 持续升高，没有失败，并且 Datanode 持有租约，名额很可能就是原因：对象封口的速度可能超过了同时 4 个上传能够保存的速度。请确认同一时段内 `created_objects_total` 在持续增长。另外，批次按顺序建立索引，一个尚未完成的较早上传也会让后面已保存的批次留在 `sealed_batches` 中。如果 `sealed_batches` 持续下降，说明积压正在消化。如果它持平，请检查 `created_objects_total` 是否在增长，以及 `stalled_appends_total` 是否升高。
 
 有两种情况会占用名额，却不体现在 `create_seconds` 中。它只在上传返回时记录，因此仍在进行的慢上传在返回之前不会计入。失败后等待再次尝试的上传也占用名额，每次这样的失败都会使 `greptime_logstore_object_store_wal_create_failures_total` 增长。
 
-`greptime_logstore_object_store_wal_object_bytes` 可以提示批次因何封口。如果大多数对象达到或超过 `max_batch_bytes`，批次很可能是按大小封口的。每个大对象的上传耗时更长，因此还要检查 Datanode 与对象存储之间的网络带宽。如果大多数对象小得多，批次很可能是由定时器封口的。
+`greptime_logstore_object_store_wal_object_bytes` 可以提示批次因何封口。如果大多数对象达到或超过 `max_batch_bytes`，批次很可能是按大小封口的。较大的对象上传可能更慢，因此对象变大时，还要检查 `create_seconds` 以及 Datanode 与对象存储之间的网络带宽。如果大多数对象小得多，批次很可能是由定时器封口的。
 
 `enqueued` 模式下，`greptime_logstore_object_store_wal_unpersisted_bytes` 显示与 `max_unpersisted_bytes` 比较的积压大小。参见 [`enqueued` 模式的写入等待或失败](#enqueued-模式的写入等待或失败)。
 
