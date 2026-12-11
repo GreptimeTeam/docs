@@ -83,6 +83,23 @@ If you only need one strategy, configure only `plugins.region_balancer` or `plug
 | Option | Default | Description |
 | --- | --- | --- |
 | `tick_interval` | `"45s"` | The interval of Autopilot scheduling cycles. A shorter interval reacts faster to load changes but may increase scheduling overhead. |
+| `write_load_basis` | `"memtable"` | Byte basis used by Region Balancer and Auto Repartition to estimate Region write load. `"memtable"` uses changes in memtable size. `"sst"` uses the compressed Parquet bytes that Datanodes report from flushes. |
+
+To use SST write load, first check that all Datanodes report flush bytes. Regions on a Datanode that omits this counter can appear idle. In the example above, set the following options in the existing plugin sections. Five minutes is a starting point. Choose a window that usually includes a completed flush.
+
+```toml
+[[plugins]]
+[plugins.autopilot]
+write_load_basis = "sst"
+
+[[plugins]]
+[plugins.cluster_stat]
+sampling_window = "5m"
+```
+
+Once at least `sampling_window` has elapsed, Metasrv uses the next heartbeat to calculate the increase in flush bytes divided by the actual elapsed time. If no flush completes during that interval, the sample is zero even if writes are buffered in memory. Metasrv warns when the SST window is shorter than one minute. A longer window also makes read balancing slower to react to changes in query CPU load.
+
+When switching to SST, tune the Region Balancer options `min_load_threshold` and `region_min_load_threshold` against the observed compressed Parquet bytes per second.
 
 ## Cluster statistics configuration
 
