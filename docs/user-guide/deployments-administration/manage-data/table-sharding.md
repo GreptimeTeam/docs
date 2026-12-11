@@ -61,8 +61,8 @@ The syntax mainly consists of two parts:
 
 2. `RULE LIST` is a list of multiple partition rules. Each rule is a partition condition, and GreptimeDB generates partition names such as `p0`, `p1`, and so on for these rules. The expressions here can use `=`, `!=`, `>`, `>=`, `<`, `<=`, `AND`, `OR`, column names, and literals. The column side of a comparison can also wrap the column in `iceberg_hash(...)`; see [Hash partitioning](#hash-partitioning) below.
 
-:::tip Choosing partition columns
-For a table that deduplicates rows, GreptimeDB requires the partition columns to be primary key columns or the time index, when you create the table and whenever you change its partition rule with `ALTER TABLE ... PARTITION ON COLUMNS` or `ALTER TABLE ... REPARTITION`. A row is identified by its primary key plus its timestamp, and duplicates are only merged inside one region, so a partition rule that reads a field column can place two writes of the same row in different regions, where both survive. Tables created before this restriction keep the rule they already have; to move one back to a supported rule, partition it on primary key columns or the time index.
+:::warning Partition columns and deduplication
+GreptimeDB enforces this rule when you create a table and when an `ALTER TABLE` statement sets or changes the partition columns. A row is identified by its primary key and timestamp, and duplicates are merged only within one region. Partitioning on a field column can therefore place two writes of the same row in different regions and keep both copies. Tables created before this restriction keep their current partition rule; to change one to a supported rule, repartition it on primary key columns or the time index column in a distributed cluster. See [Repartition](/user-guide/deployments-administration/manage-data/repartition.md).
 :::
 
 :::tip Note

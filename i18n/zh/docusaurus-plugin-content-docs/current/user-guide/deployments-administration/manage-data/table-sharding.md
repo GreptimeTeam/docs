@@ -63,8 +63,8 @@ PARTITION ON COLUMNS (<COLUMN LIST>) (
 
 2. `RULE LIST` 是多个分区规则的列表。每个规则是一个分区条件，GreptimeDB 会为这些规则生成 `p0`、`p1` 等分区名称。这里的表达式可以使用 `=`, `!=`, `>`, `>=`, `<`, `<=`, `AND`, `OR`, 列名和字面量。比较的列一侧也可以用 `iceberg_hash(...)` 包裹列名，详见下文的[哈希分区](#哈希分区)。
 
-:::tip 选择分区列
-对于会去重的表，无论是创建表，还是通过 `ALTER TABLE ... PARTITION ON COLUMNS` 或 `ALTER TABLE ... REPARTITION` 修改分区规则，GreptimeDB 都要求分区列是主键列或时间索引。一行数据由主键和时间戳共同标识，而去重只在单个 region 内进行，因此读取字段列的分区规则可能把同一行的两次写入放进不同的 region，让两份数据都保留下来。此限制之前创建的表会保留已有的分区规则；如需改回受支持的规则，请按主键列或时间索引重新分区。
+:::warning 分区列和去重
+GreptimeDB 在创建表时，以及执行设置或修改分区列的 `ALTER TABLE` 语句时，都会检查这一规则。一行数据由主键和时间戳共同标识，而去重只在单个 region 内进行，因此按字段列分区可能把同一行的两次写入放进不同的 region，导致两份数据都被保留。在该限制生效前创建的表会保留现有分区规则；如需改为支持的规则，可在分布式集群中按主键列或时间索引列重新分区，参见[重分区](/user-guide/deployments-administration/manage-data/repartition.md)。
 :::
 
 :::tip 提示
