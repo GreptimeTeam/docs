@@ -53,7 +53,6 @@ Autopilot 的配置分为共享配置和策略配置：
 [[plugins]]
 [plugins.autopilot]
 tick_interval = "45s"
-write_load_basis = "sst"
 
 [[plugins]]
 [plugins.cluster_stat]
@@ -86,7 +85,21 @@ max_actions_per_table_per_tick = 2
 | `tick_interval` | `"45s"` | Autopilot 的调度周期。较短的周期可以更快响应负载变化，但可能增加调度开销。 |
 | `write_load_basis` | `"memtable"` | Region Balancer 和 Auto Repartition 估算 Region 写负载时使用的字节口径。`"memtable"` 根据 memtable 大小的变化估算写入量；`"sst"` 根据 Datanode 上报的 flush 输出计算压缩后的 Parquet 字节数。 |
 
-使用 `"sst"` 时，Metasrv 根据 `cluster_stat.sampling_window` 内的字节增量和实际经过的时间估算写入速率。即使 memtable 中有缓冲写入，整个统计窗口内没有 flush 输出时，该窗口的速率也为零。
+切换到 SST 前，先确认所有 Datanode 都会上报 flush 字节数。缺少这个计数时，该 Datanode 上的 Region 可能被判为空闲。在上例已有的插件配置段中设置以下两项。采样窗口可以先设为 5 分钟，再根据实际 flush 频率调整，让大多数窗口内至少有一次 flush 完成。
+
+```toml
+[[plugins]]
+[plugins.autopilot]
+write_load_basis = "sst"
+
+[[plugins]]
+[plugins.cluster_stat]
+sampling_window = "5m"
+```
+
+距上次采样满 `sampling_window` 后，Metasrv 在收到下一次心跳时，用这段时间新增的 flush 字节数除以实际经过的时间，得到写入速率。如果期间没有 flush 完成，即使内存中有新写入，本次采样值也是零。SST 采样窗口短于 1 分钟时，Metasrv 会发出警告。调长窗口也会让读负载均衡对查询 CPU 负载变化的响应变慢。
+
+切换到 SST 后，请根据实际观测到的压缩后 Parquet 写入速率（字节/秒），重新调整 Region Balancer 的 `min_load_threshold` 和 `region_min_load_threshold`。
 
 ## 集群统计配置
 
