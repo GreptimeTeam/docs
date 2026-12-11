@@ -69,6 +69,12 @@ If you are running a version earlier than v0.16, you must first upgrade to v0.16
 
 ### Unreleased Nightly changes
 
+#### Update Metasrv admin clients
+
+- Before upgrading, switch [Metasrv admin API](/contributor-guide/metasrv/admin-api.md) requests from the gRPC port (default `3002`) to the HTTP port (default `4000`). If a script calls `/admin/maintenance?enable=true` or `?enable=false`, change it to `POST /admin/maintenance/enable` or `POST /admin/maintenance/disable`. Changing only the port on a `GET` request reads the current mode without changing it.
+- `/admin/health`, `/admin/leader`, and `/admin/heartbeat/help` now return JSON objects by default. If a script expects `OK`, a bare leader address, or multiline help, send `Accept: text/plain`. For other endpoints whose responses you parse as JSON, request `application/json` instead of `text/plain`.
+- During a rolling upgrade, an old Metasrv follower returns HTTP `500` for a leader-only request (`1006` on endpoints that already returned JSON errors). An upgraded follower returns HTTP `503` with error code `1012`. Retry against the leader; a drain that is already running still returns `500` with code `1006`.
+
 #### Metric exemplar storage
 
 To keep storing exemplars when upgrading from an earlier v1.4 Nightly,

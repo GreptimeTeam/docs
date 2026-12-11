@@ -22,8 +22,8 @@ Draining requires a distributed cluster whose Datanodes use shared storage, the 
 ## Prerequisites
 
 - A distributed cluster using shared storage.
-- Access to the HTTP port of the **leader** Metasrv, which defaults to `4000`. These endpoints return HTTP `500` with error code `1006` on a follower. Find the leader with `GET /admin/leader`.
-- Protect the admin HTTP port at the network level. The Admin API has no authentication, as described in [Admin API](/contributor-guide/metasrv/admin-api.md).
+- Access to the **leader** Metasrv's HTTP listener (default port `4000`). `GET /admin/leader` identifies the leader by its advertised gRPC address; use that node's HTTP address for the requests below. A follower returns HTTP `503` with error code `1012`.
+- Restrict network access to the HTTP listener. If a user provider is configured, authenticate with an account authorized to administer Metasrv. See [Admin API](/contributor-guide/metasrv/admin-api.md).
 
 ## Check the scheduling state
 
@@ -117,12 +117,15 @@ The call is idempotent, so repeating it succeeds. It fails while a drain of the 
 
 ## Responses and errors
 
-Successful requests return HTTP `200` with a JSON body. Rejected requests return the shared error body:
+Successful requests return HTTP `200`. JSON is the default for both success and failure. For example, submitting a drain while another drain of the same node is running returns HTTP `500`:
 
 ```json
 {"code":1006,"error":"Another drain procedure is running for datanode: 1","execution_time_ms":0}
 ```
 
-- `1006` (`IllegalState`, HTTP `500`): the request reached a follower Metasrv, another drain of the node is running, a drain is in progress when you restore scheduling, or the Metasrv has not completed procedure recovery.
+To read a response as plain text, add `-H 'Accept: text/plain'` to the same curl command. On failure the body contains only the error message; the HTTP status and the `x-greptime-err-code` header do not change.
+
+- `1012` (`NotLeader`, HTTP `503`): the request reached a follower. Send it to the leader's HTTP listener.
+- `1006` (`IllegalState`, HTTP `500`): another drain of the node is running, a drain is in progress when you restore scheduling, or Metasrv has not completed procedure recovery.
 - `1004` (`InvalidArguments`, HTTP `400`): the drain target equals the source node, `parallelism` is outside 1–32, `timeout` is zero or too large to schedule, or the `procedure_id` is malformed or unknown.
-- HTTP `422`: the JSON body cannot be parsed, for example a missing required field, an unknown `strategy` value, or a malformed `timeout` duration. A request that parses but fails validation, such as `parallelism` outside 1–32, returns HTTP `400`.
+- HTTP `422` (code `1004`): the body is valid JSON but does not match the request, for example because `node_id` is missing, `strategy` is unknown, or `timeout` is not a duration. Malformed JSON returns HTTP `400`; a non-JSON content type returns HTTP `415`.

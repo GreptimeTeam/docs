@@ -64,6 +64,12 @@ description: 介绍如何将 GreptimeDB 升级到最新版本，包括一些不�
 
 ### 尚未发布的 Nightly 变更
 
+#### 更新 Metasrv Admin API 客户端
+
+- 升级前，将 [Metasrv Admin API](/contributor-guide/metasrv/admin-api.md) 的请求从 gRPC 端口（默认 `3002`）切换到 HTTP 端口（默认 `4000`）。如果脚本通过 `/admin/maintenance?enable=true` 或 `?enable=false` 切换维护模式，请改用 `POST /admin/maintenance/enable` 或 `POST /admin/maintenance/disable`。如果保留 `GET` 请求而只改端口，请求只会查询当前状态，不会切换维护模式。
+- `/admin/health`、`/admin/leader` 和 `/admin/heartbeat/help` 现在默认返回 JSON 对象。如果脚本需要原来的 `OK`、不带引号的 leader 地址或多行帮助文本，请发送 `Accept: text/plain`。如果脚本以 JSON 解析其他接口的响应，请使用 `application/json`，不要指定 `text/plain`。
+- 滚动升级期间，对于只能由 leader 处理的请求，旧版 Metasrv follower 返回 HTTP `500`（原本返回 JSON 错误的接口还会返回错误码 `1006`），升级后的 follower 返回 HTTP `503` 和错误码 `1012`。请向 leader 重试；如果同一 Datanode 已有 Drain 在运行，仍会返回 HTTP `500` 和错误码 `1006`。
+
 #### 指标 exemplar 存储
 
 如果此前使用 v1.4 Nightly 存储 exemplar，升级时请按写入协议调整每个 Frontend 或 Standalone 实例的[协议选项](/user-guide/deployments-administration/configuration.md#协议选项)，以继续存储新的 exemplar。
