@@ -288,17 +288,27 @@ enable = true
 [otlp]
 enable = true
 trace_ingest_chunk_size = 512
+store_exemplars = false
 
 [prom_store]
 enable = true
 with_metric_engine = true
 prom_validation_mode = "strict"
+store_exemplars = false
 ```
 
 Prometheus Remote Write 2.0 native histograms and cumulative or delta OTLP/HTTP
 exponential histograms are ingested by default when their respective protocols
 are enabled. See [Query Delta Exponential Histograms](/user-guide/ingest-data/for-observability/opentelemetry.md#query-delta-exponential-histograms)
 for raw delta query semantics.
+
+`prom_store.store_exemplars` controls exemplar storage for Prometheus Remote Write
+v1 and v2. `otlp.store_exemplars` independently controls exemplar storage for
+OTLP metrics. Storing exemplars requires
+`prom_store.with_metric_engine = true` and a logical metric table for the source
+metric. When storage is disabled for a protocol, GreptimeDB skips new exemplars
+and ingests metric points as usual. Previously stored exemplars remain queryable
+at `/v1/prometheus/api/v1/query_exemplars`.
 
 The following table describes the options in detail:
 
@@ -336,10 +346,12 @@ The following table describes the options in detail:
 |            | enable               | Boolean | Whether to enable OpenTelemetry protocol in HTTP API, true by default. |
 |            | trace_ingest_chunk_size | Integer | Maximum spans per trace ingest chunk. Set to `0` to disable splitting. |
 |            | experimental_enable_resource_info | Boolean | Whether to synthesize the `greptime_otel_resource_info` table from the resource attributes of OTLP metrics, so metrics-only services reach the [semantic graph](/user-guide/semantic-layer/semantic-graph.md). `false` by default. |
+|            | store_exemplars | Boolean | Store exemplars from OTLP metrics received over HTTP or PostgreSQL `COPY`. Defaults to `false`. |
 | prom_store |                              |         | Prometheus remote storage options. |
 |            | enable                       | Boolean | Whether to enable Prometheus Remote Write and read in HTTP API, true by default                                                                                                                                                                                                                                                                                                            |
-|            | with_metric_engine           | Boolean | Whether to use the metric engine on Prometheus Remote Write, true by default                                                                                                                                                                                                                                                                                                               |
+|            | with_metric_engine           | Boolean | Use the metric engine for new metric tables created by Prometheus Remote Write or OTLP metrics over HTTP or PostgreSQL `COPY`. Defaults to `true`. |
 |            | prom_validation_mode         | String  | Controls UTF-8 decoding of Prometheus Remote Write 1.0 label values. `strict` (default) rejects invalid UTF-8. `lossy` and `unchecked` replace it with U+FFFD. Label names are validated separately. Remote Write 2.0 ignores this option and rejects invalid UTF-8 in its symbol table. |
+|            | store_exemplars | Boolean | Store exemplars from Prometheus Remote Write 1.0 and 2.0 received over HTTP or PostgreSQL `COPY`. Defaults to `false`. |
 | postgres   |                      |         | PostgresSQL server options                                                                                                                                                                                                                                                                                                                                                                 |
 |            | enable               | Boolean | Whether to enable PostgresSQL protocol, true by default                                                                                                                                                                                                                                                                                                                                    |
 |            | addr                 | String  | Server address, "127.0.0.1:4003" by default                                                                                                                                                                                                                                                                                                                                                |
