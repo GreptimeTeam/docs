@@ -30,6 +30,8 @@ The `matches_term` function finds an exact character sequence and applies bounda
   - Terms containing Han characters match as contiguous substrings without requiring word boundaries.
   - Supports whole-word matching and phrase matching
 
+When the column has a full-text index, `matches_term` uses it to skip row groups that cannot contain the term. The Bloom index samples the text in segments of `granularity` rows; see [Choosing a granularity](/user-guide/manage-data/data-index.md#choosing-a-granularity) for how that trades rows read against row groups pruned.
+
 ## Query Statements
 
 ### Simple Term Matching

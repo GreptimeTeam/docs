@@ -30,6 +30,8 @@ SELECT * FROM logs WHERE message @@ 'error' OR message @@ 'fail';
   - 包含汉字的搜索词按连续子串匹配，不要求词边界。
   - 支持完整词语匹配和短语匹配
 
+当列上建有全文索引时，`matches_term` 会利用它跳过不可能包含该词项的行组。Bloom 索引按 `granularity` 行切分文本进行采样，参见[如何选择 granularity](/user-guide/manage-data/data-index.md#如何选择-granularity)了解它在读取行数与可跳过的行组之间的取舍。
+
 ## 查询语句示例
 
 ### 简单词语匹配
