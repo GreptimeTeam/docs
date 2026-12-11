@@ -987,7 +987,7 @@ connect_timeout = "3s"
 ## 默认值为物理 CPU 核数 × 4。
 # max_size = 16
 ## 等待连接池分配可用连接的最长时间。
-## 之后检查或创建连接的耗时分别受 `recycle_timeout` 和 `create_timeout` 约束。
+## `recycle_timeout` 约束取出连接前的检查，`create_timeout` 约束新建连接。
 ## 设为 `0s` 表示不超时。
 # wait_timeout = "0s"
 ## 创建新连接的最长时间。
@@ -1147,7 +1147,7 @@ timeout = "5s"
 | `mysql_pool.test_before_acquire`             | Bool    | `true`             | 从连接池取出连接前是否先 ping 该连接。 |
 | `postgres_pool`                              | --      | --                 | PostgreSQL 元数据后端的连接池选项。<br/>Metasrv 会为元数据和 leader 选举各开一个连接池，两个池都使用这里的选项，因此一个 metasrv 最多保持 2 × `max_size` 个连接。<br/>如果 `backend` 不是 `postgres_store`，metasrv 启动会失败。 |
 | `postgres_pool.max_size`                     | Integer | 自动                 | 每个连接池的最大连接数，取值范围为 1 到 65535。<br/>默认值为物理 CPU 核数 × 4。 |
-| `postgres_pool.wait_timeout`                 | String  | `0s`               | 等待连接池分配可用连接的最长时间。<br/>之后检查或创建连接的耗时分别受 `recycle_timeout` 和 `create_timeout` 约束。<br/>设为 `0s` 表示不超时。 |
+| `postgres_pool.wait_timeout`                 | String  | `0s`               | 等待连接池分配可用连接的最长时间。<br/>`recycle_timeout` 约束取出连接前的检查，`create_timeout` 约束新建连接。<br/>设为 `0s` 表示不超时。 |
 | `postgres_pool.create_timeout`               | String  | `0s`               | 创建新连接的最长时间。<br/>设为 `0s` 表示不超时。 |
 | `postgres_pool.recycle_timeout`              | String  | `0s`               | 从连接池取出连接前检查连接的最长时间。<br/>设为 `0s` 表示不超时。 |
 | `grpc`                                        | --      | --                   | gRPC 服务器选项。                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                          |
