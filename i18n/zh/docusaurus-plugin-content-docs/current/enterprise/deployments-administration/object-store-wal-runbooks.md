@@ -33,6 +33,7 @@ description: GreptimeDB 企业版集群对象存储 WAL 的监控指标、Promet
 | `greptime_logstore_object_store_wal_unpersisted_bytes` | Gauge | 仅用于 `enqueued` 模式，`durable` 模式下为 0。已确认但还没有保存到对象存储的写入字节数，包括当前打开的批次和还没有保存的已封口批次，即与 `max_unpersisted_bytes` 比较的值。 |
 | `greptime_logstore_object_store_wal_object_bytes` | Histogram | 每个 WAL 对象的大小。 |
 | `greptime_logstore_object_store_wal_indexed_objects` | Gauge | 该 Datanode 还没有删除的 WAL 对象数。重启时会读取所有这些对象。 |
+| `greptime_logstore_object_store_wal_deleted_objects_total` | Counter | Datanode 因不再需要而删除的 WAL 对象数。 |
 | `greptime_logstore_object_store_wal_recovery_seconds` | Histogram | 启动时 WAL 读取其对象所用的时间。 |
 | `greptime_logstore_object_store_wal_read_seconds` | Histogram | 从该 Datanode 自己的 WAL 中读取一个 Region 的写入所用的时间，例如重启后打开 Region 时。不包括回放其他 Datanode 的 WAL 尾部。 |
 | `greptime_logstore_object_store_wal_io_permission_unavailable` | Gauge | Datanode 没有来自 Metasrv 的有效租约时为 1，包括第一次获得租约之前。此时 WAL 不再发起新的上传或删除，已经在进行的请求可能会完成。 |
@@ -183,9 +184,9 @@ sum by (job, instance, stage) (rate(greptime_mito_write_stage_elapsed_sum{job="<
 
 同时查看 `greptime_mito_request_wait_time`，即请求在被 Region worker 取走之前等待的时间，按 `worker` 区分。如果它很高，说明请求在 worker 忙碌时排队，例如 worker 在等待 WAL。
 
-如果 `write_wal` 没有占去大部分时间，原因就在别处，例如 memtable、flush 或写入暂停（`greptime_mito_write_stall_total`）。本文不涉及这些情况。
+一批写入只有在完成时才会计时，而上面的查询不区分 worker。等待 WAL 的 worker 在这一批完成之前不会产生样本，其他 worker 仍可能报告较快的批次。如果有写入在等待，请按 `worker` 查看 `greptime_mito_request_wait_time`，并检查上传是否在完成，参见第 3 步和[告警规则](#告警规则)。
 
-一批写入只有在完成时才会计时。如果有写入在等待，而完成的批次很少或者没有，平均值可能缺失，或者只反映较快的批次。此时请检查上传是否在完成，参见第 3 步和[告警规则](#告警规则)。
+如果 `write_wal` 没有占去大部分时间，并且没有 worker 的请求等待很久，原因就在别处，例如 memtable、flush 或写入暂停（`greptime_mito_write_stall_total`）。本文不涉及这些情况。
 
 ### 2. `durable` 模式下写入受延迟限制
 
@@ -195,7 +196,7 @@ sum by (job, instance, stage) (rate(greptime_mito_write_stage_elapsed_sum{job="<
 - **所有更早的对象**：对象按顺序确认，因此一次较慢的上传也会推迟它之后的对象。
 - **该对象的一次上传**。
 
-`greptime_logstore_object_store_wal_append_ack_seconds` 显示这段等待。客户端并发请求较少时，每个 worker 依次处理很小的批次，吞吐量受这段等待限制，而不是受对象存储的带宽限制。增加并发请求，或者每个请求写入更多行，可以让每次等待覆盖更多行。两种模式的区别参见[持久性模式](/user-guide/deployments-administration/wal/object-store-wal.md#持久性模式)。
+`greptime_logstore_object_store_wal_append_ack_seconds` 显示这段等待。客户端并发请求较少且每个请求较小时，每个 worker 依次处理很小的批次，吞吐量受这段等待限制，而不是受对象存储的带宽限制。增加并发请求，或者每个请求写入更多行，可以让每次等待覆盖更多行。单个请求就达到 `max_batch_bytes` 时，不需要等待定时器。对于这类写入，请在第 3 步中查看对象大小和上传耗时。两种模式的区别参见[持久性模式](/user-guide/deployments-administration/wal/object-store-wal.md#持久性模式)。
 
 ### 3. 上传跟不上
 
@@ -206,7 +207,7 @@ sum by (job, instance, stage) (rate(greptime_mito_write_stage_elapsed_sum{job="<
 - **对象存储慢**：`greptime_logstore_object_store_wal_create_seconds` 很高，每次上传占用名额的时间变长。请检查对象存储的延迟，并参见第 4 步。
 - **上传名额全部占满**：`create_seconds` 正常，但 `greptime_logstore_object_store_wal_creates_in_flight` 一直是 4，并且包含等待名额时间的 `seal_to_durable_seconds` 明显高于 `create_seconds`。对象封口的速度超过了同时 4 个上传能够保存的速度。
 
-失败后等待再次尝试的上传也占用名额，但这段等待不计入 `create_seconds`。在断定名额全部被占满之前，请确认同一时段内 `greptime_logstore_object_store_wal_create_failures_total` 没有增长，日志中也没有 `Retry after` 警告。
+失败后等待再次尝试的上传也占用名额，但这段等待不计入 `create_seconds`。在断定名额全部被占满之前，请确认同一时段内 `greptime_logstore_object_store_wal_create_failures_total` 没有增长，日志中也没有针对 WAL 对象的 `Retry after` 警告。这类警告中的错误会写明路径，WAL 对象的路径以 WAL 的 `prefix` 开头。
 
 `greptime_logstore_object_store_wal_object_bytes` 可以提示批次因何封口。如果大多数对象接近 `max_batch_bytes`，批次很可能是按大小封口的：Datanode 在一个 `flush_interval` 内写入的数据超过了一个批次的容量，而且每个大对象的上传耗时更长，因此还要检查 Datanode 与对象存储之间的网络带宽。如果大多数对象小得多，批次是由定时器封口的。
 
