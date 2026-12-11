@@ -108,6 +108,12 @@ v1.4.0-beta.1 之后暂未记录影响升级的变更。
 - 符合条件的标量 `COUNT` 查询默认使用 SST 元数据计数。如需关闭，请设置 `region_engine.mito.experimental_metadata_aggr = false`。
 - 如果配置了 `max_in_flight_write_bytes`，请重新测试写入峰值。解码缓冲区和数据转换的预估内存现在也计入配额。如果写入被拒绝，请减小批次或降低并发。
 
+#### 更新 Metasrv Admin API 客户端
+
+- 升级前，将 [Metasrv Admin API](/contributor-guide/metasrv/admin-api.md) 的请求从 gRPC 端口（默认 `3002`）切换到 HTTP 端口（默认 `4000`）。如果脚本通过 `/admin/maintenance?enable=true` 或 `?enable=false` 切换维护模式，请改用 `POST /admin/maintenance/enable` 或 `POST /admin/maintenance/disable`。如果保留 `GET` 请求而只改端口，请求只会查询当前状态，不会切换维护模式。
+- `/admin/health`、`/admin/leader` 和 `/admin/heartbeat/help` 现在默认返回 JSON 对象。如果脚本需要原来的 `OK`、不带引号的 leader 地址或多行帮助文本，请发送 `Accept: text/plain`。如果脚本以 JSON 解析其他接口的响应，请使用 `application/json`，不要指定 `text/plain`。
+- 滚动升级期间，对于只能由 leader 处理的请求，旧版 Metasrv follower 返回 HTTP `500`（原本返回 JSON 错误的接口还会返回错误码 `1006`），升级后的 follower 返回 HTTP `503` 和错误码 `1012`。请向 leader 重试；如果同一 Datanode 已有 Drain 在运行，仍会返回 HTTP `500` 和错误码 `1006`。
+
 #### 指标 exemplar 存储
 
 如果此前使用的是尚未引入分协议开关的早期 v1.4 Nightly，并且已在存储 exemplar，升级时请按写入协议调整每个 Frontend 或 Standalone 实例的[协议选项](/user-guide/deployments-administration/configuration.md#协议选项)，以继续存储新的 exemplar。

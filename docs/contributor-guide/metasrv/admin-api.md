@@ -6,10 +6,10 @@ description: Details the Metasrv Admin API for status inspection, cluster contro
 # Admin API
 
 :::tip
-Note that all Admin API endpoints in this document listen on Metasrv's `HTTP_PORT`, which defaults to `4000`.
+Send `/admin` requests to the Metasrv HTTP listener (`http.addr`, default `127.0.0.1:4000`), not the gRPC listener (default port `3002`).
 :::
 
-The Admin API exposes Metasrv status, cluster controls, and metadata recovery operations over HTTP. It does not provide authentication, and some endpoints change cluster behavior or metadata allocation. Deployments must protect the HTTP port with network-level controls.
+The Admin API exposes Metasrv status, cluster controls, and metadata recovery operations. Restrict network access to the HTTP listener. With no user provider configured, requests do not require credentials. With a user provider, callers must authenticate and have permission to administer Metasrv.
 This page covers the following APIs:
 
 - /health
@@ -25,11 +25,11 @@ This page covers the following APIs:
 
 All these APIs are under the parent resource `/admin`.
 
-In the following sections, we assume that your metasrv instance is running on localhost port 4000.
+The examples use the default HTTP address. All built-in endpoints return JSON by default, including for errors. To request plain text, send `Accept: text/plain`. If both `application/json` and `text/plain` are explicitly accepted, JSON wins; a media type with `q=0` does not count. `Content-Type: application/json` describes the request body, not the response.
 
 ## /health HTTP endpoint  
 
-The `/health` endpoint accepts GET requests and returns `OK` when the HTTP service is running. It does not check whether this Metasrv is the leader or whether external dependencies are available.
+Use `GET /admin/health` to check whether the HTTP service is running. It does not check whether this Metasrv is the leader or whether external dependencies are available.
 
 ### Definition
 
@@ -48,12 +48,18 @@ curl -X GET http://localhost:4000/admin/health
 #### Response
 
 ```json
-OK
+{"status":"OK"}
+```
+
+To keep a health check that expects the literal body `OK`, request plain text:
+
+```bash
+curl -H 'Accept: text/plain' http://localhost:4000/admin/health
 ```
 
 ## /leader HTTP endpoint
 
-The `/leader` endpoint accepts GET HTTP requests and you can use this endpoint to query the leader's addr of your metasrv instance.
+Use `GET /admin/leader` to find the leader Metasrv's advertised gRPC address. To send it an admin request, use that node's HTTP address instead.
 
 ### Definition
 
@@ -72,14 +78,14 @@ curl -X GET http://localhost:4000/admin/leader
 #### Response
 
 ```json
-127.0.0.1:4000
+{"leader":"127.0.0.1:3002"}
 ```
+
+Without leader election, the response is `{"leader":null}`. With `Accept: text/plain`, the response is the bare address or the literal text `election info is None`.
 
 ## /heartbeat HTTP endpoint
 
-The `/heartbeat` endpoint accepts GET HTTP requests and you can use this endpoint to query the heartbeat of all datanodes.
-
-You can also query the heartbeat data of the datanode for a specified `addr`, however, specifying `addr` in the path is optional.
+Use `GET /admin/heartbeat` to query heartbeat data for all Datanodes, or filter by Datanode address using the `addr` query parameter.
 
 ### Definition
 
@@ -122,6 +128,18 @@ curl -X GET 'http://localhost:4000/admin/heartbeat?addr=127.0.0.1:4100'
   ]
 ]
 ```
+
+To list example requests:
+
+```bash
+curl http://localhost:4000/admin/heartbeat/help
+```
+
+```json
+{"examples":["GET /admin/heartbeat","GET /admin/heartbeat?addr=127.0.0.1:3001"]}
+```
+
+With `Accept: text/plain`, help retains its original spacing and `/heartbeat` paths. Use the `/admin/heartbeat` paths above when making requests.
 
 ## /node-lease HTTP endpoint
 
@@ -171,7 +189,7 @@ Both scheduling requests return:
 
 These endpoints behave as follows:
 
-- All three endpoints must reach the leader Metasrv. A follower returns HTTP `500` with error code `1006`.
+- All three endpoints must reach the leader Metasrv. A follower returns HTTP `503` with error code `1012`.
 - Draining marks the node unschedulable before migrating. The node stays unschedulable after the procedure ends, whether it succeeded or failed, until `mark-schedulable` succeeds.
 - Only Leader Regions migrate; Follower Regions stay on the node, and draining does not stop the Datanode process.
 - A second drain request for the same Datanode, including an identical one, is rejected while the tracked drain runs. Use `/procedure/status` to follow it instead.
@@ -269,12 +287,19 @@ Changing this value affects IDs allocated to future tables.
 
 ## Error responses
 
-The `/datanode` and `/procedure/status` endpoints return the shared JSON error body:
+All built-in `/admin` endpoints return the same error format. By default, the JSON body includes a GreptimeDB error code and message. For example, submitting a second drain for the same Datanode returns HTTP `500`:
 
 ```json
 {"code":1006,"error":"Another drain procedure is running for datanode: 1","execution_time_ms":0}
 ```
 
-- `1006` (`IllegalState`, HTTP `500`): the request reached a follower Metasrv, a drain of the node is already running, a drain is in progress when scheduling is restored, or the Metasrv has not completed procedure recovery.
+With `Accept: text/plain`, the body contains just the error message. The HTTP status and the `x-greptime-err-code` response header are the same in either format. For example, this read-only request shows the headers and the message `Admin endpoint not found` (HTTP `404`, code `1004`):
+
+```bash
+curl -i -H 'Accept: text/plain' http://localhost:4000/admin/no-such-endpoint
+```
+
+- `1012` (`NotLeader`, HTTP `503`): a leader-only request reached a follower. Send it to the leader's HTTP listener. This applies to all `/datanode` endpoints, `/procedure/status`, and the POST operations under `/maintenance`, `/procedure-manager`, `/recovery`, and `/sequence/table`.
+- `1006` (`IllegalState`, HTTP `500`): a drain of the node is already running, a drain is in progress when scheduling is restored, or Metasrv has not completed procedure recovery.
 - `1004` (`InvalidArguments`, HTTP `400`): the drain target equals the source node, `parallelism` is outside 1–32, `timeout` is zero or too large to schedule, or the `procedure_id` is malformed or unknown.
-- HTTP `422`: the JSON body cannot be parsed, for example a missing required field, an unknown `strategy` value, or a malformed `timeout` duration. A request that parses but fails validation, such as `parallelism` outside 1–32, returns HTTP `400`.
+- Invalid requests use code `1004` and retain their HTTP status: `400` for malformed JSON or an invalid query string, `415` for a JSON request without a JSON content type, and `422` for valid JSON that does not match the required fields or types. An unknown admin path returns `404`; a known path with an unsupported method returns `405`.

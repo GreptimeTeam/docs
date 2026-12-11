@@ -22,8 +22,8 @@ Drain 仅在 Datanode 使用共享存储的集群模式下可用，前提条件�
 ## 前提条件
 
 - 使用共享存储的集群模式。
-- 能访问 **leader** Metasrv 的 HTTP 端口，默认为 `4000`。在 follower 上调用这些端点会返回 HTTP `500` 和错误码 `1006`。可通过 `GET /admin/leader` 获取 leader 地址。
-- 在网络层保护 Admin HTTP 端口。Admin API 没有鉴权，详见 [Admin API](/contributor-guide/metasrv/admin-api.md)。
+- 能访问 **leader** Metasrv 的 HTTP 端口，默认为 `4000`。`GET /admin/leader` 返回的 `leader` 字段是 RPC 地址；请向该节点的 HTTP 地址发送 Drain 请求。
+- 在网络层保护 Admin HTTP 端口。若启用了用户认证，还需要有权调用 [Admin API](/contributor-guide/metasrv/admin-api.md) 的账号。
 
 ## 查询当前调度状态
 
@@ -117,12 +117,15 @@ curl -X POST 'http://localhost:4000/admin/datanode/mark-schedulable' \
 
 ## 响应与错误
 
-成功的请求返回 HTTP `200` 和 JSON 响应体。被拒绝的请求返回统一的错误响应体：
+成功的请求返回 HTTP `200`。成功和错误响应都默认使用 JSON。例如，对已有 Drain 在运行的节点再次提交 Drain 时，响应如下：
 
 ```json
 {"code":1006,"error":"Another drain procedure is running for datanode: 1","execution_time_ms":0}
 ```
 
-- `1006`（`IllegalState`，HTTP `500`）：请求打到了 follower Metasrv；该节点已有 Drain 在运行；恢复调度时该节点正在 Drain；或 Metasrv 尚未完成 Procedure 恢复。
+- `1012`（`NotLeader`，HTTP `503`）：请求发给了 follower。请改用 leader 的 HTTP 地址。
+- `1006`（`IllegalState`，HTTP `500`）：该节点已有 Drain 在运行；恢复调度时该节点正在 Drain；或 Metasrv 尚未完成 Procedure 恢复。
 - `1004`（`InvalidArguments`，HTTP `400`）：Drain 的目标节点与源节点相同；`parallelism` 超出 1–32；`timeout` 为零或大到无法调度；或 `procedure_id` 格式不合法、不存在。
-- HTTP `422`：JSON 请求体无法解析，例如缺少必填字段、`strategy` 取值未知或 `timeout` 时长格式错误。能正常解析但未通过校验的取值（例如 `parallelism` 超出 1–32）返回 HTTP `400`。
+- HTTP `422`：JSON 语法正确，但缺少必填字段、`strategy` 取值未知或 `timeout` 格式错误。JSON 语法错误返回 HTTP `400`；提交 JSON 请求体时未指定正确的 `Content-Type` 返回 HTTP `415`。
+
+需要文本响应时，可在上述命令中添加 `-H 'Accept: text/plain'`。请求失败时，响应体为错误消息，HTTP 状态码不变；使用 `curl -i` 可查看响应头 `x-greptime-err-code` 中的数字错误码。
