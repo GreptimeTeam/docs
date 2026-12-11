@@ -6,10 +6,10 @@ description: 介绍 Metasrv 用于状态检查、集群控制、Drain Datanode �
 # Admin API
 
 :::tip
-本页所有 Admin API 都监听 Metasrv 的 `HTTP_PORT`，默认值为 `4000`。
+请向 Metasrv 的 HTTP 地址（`http.addr`，默认 `127.0.0.1:4000`）发送 Admin API 请求。RPC 端口（默认 `3002`）不提供这些 HTTP 端点。
 :::
 
-Admin API 通过 HTTP 提供 Metasrv 状态、集群控制和元数据恢复操作。该 API 不提供认证，且部分端点会改变集群行为或元数据分配，部署时必须通过网络策略保护 HTTP 端口。
+Admin API 用于查询 Metasrv 状态、控制集群和修复元数据。请通过网络策略限制对 HTTP 端口的访问。如果 Metasrv 配置了用户认证，调用这些端点（包括健康检查）也需要相应权限。
 本页介绍以下 API：
 
 - /health
@@ -25,11 +25,11 @@ Admin API 通过 HTTP 提供 Metasrv 状态、集群控制和元数据恢复操�
 
 所有这些 API 都在父资源 `/admin` 下。
 
-在以下部分中，我们假设你的 metasrv 实例运行在本地主机的 4000 端口。
+以下示例假设 Metasrv 的 HTTP 端口为 `4000`。所有内置端点的成功和错误响应都默认使用 JSON。需要文本时，请设置 `Accept: text/plain`。如果 `Accept` 同时明确接受 `application/json` 和 `text/plain`，则返回 JSON。`Accept` 不改变 HTTP 状态码，也不替代用于声明请求体格式的 `Content-Type`。
 
 ## /health HTTP 端点
 
-`/health` 端点接受 GET 请求。HTTP 服务运行时返回 `OK`，但不会检查当前 Metasrv 是否为 leader，也不会检查外部依赖是否可用。
+`GET /admin/health` 返回 HTTP 服务的状态。它不检查当前 Metasrv 是否为 leader，也不检查外部依赖是否可用。
 
 ### 定义
 
@@ -48,12 +48,18 @@ curl -X GET http://localhost:4000/admin/health
 #### 响应
 
 ```json
-OK
+{"status":"OK"}
+```
+
+已有脚本如果读取纯文本 `OK`，可使用以下命令保留原有响应（包括末尾的换行符）：
+
+```bash
+curl -H 'Accept: text/plain' http://localhost:4000/admin/health
 ```
 
 ## /leader HTTP 端点
 
-`/leader` 端点接受 GET HTTP 请求，你可以使用此端点查询你的 metasrv 实例的 leader 地址。
+`GET /admin/leader` 返回 leader 的 RPC 地址，而不是 HTTP 地址。未配置选举时，JSON 响应为 `{"leader":null}`。文本响应只包含地址；未配置选举时为 `election info is None`。
 
 ### 定义
 
@@ -72,7 +78,7 @@ curl -X GET http://localhost:4000/admin/leader
 #### 响应
 
 ```json
-127.0.0.1:4000
+{"leader":"127.0.0.1:3002"}
 ```
 
 ## /heartbeat HTTP 端点
@@ -123,6 +129,18 @@ curl -X GET 'http://localhost:4000/admin/heartbeat?addr=127.0.0.1:4100'
 ]
 ```
 
+要查看心跳查询示例，请运行：
+
+```bash
+curl http://localhost:4000/admin/heartbeat/help
+```
+
+```json
+{"examples":["GET /admin/heartbeat","GET /admin/heartbeat?addr=127.0.0.1:3001"]}
+```
+
+文本格式保留旧版帮助中的缩进和 `/heartbeat` 路径。实际请求必须使用 `/admin/heartbeat`。
+
 ## /node-lease HTTP 端点
 
 `/node-lease` 返回 Metasrv 当前记录的 Datanode lease，可用于判断 Metasrv 是否仍将某个 Datanode 视为存活。
@@ -171,7 +189,7 @@ curl -X GET 'http://localhost:4000/admin/datanode/scheduling/status?node_id=1'
 
 使用时的注意事项：
 
-- 三个端点都必须发送到 leader Metasrv。在 follower 上调用会返回 HTTP `500` 和错误码 `1006`。
+- 三个端点都必须向 leader Metasrv 发送请求。follower 返回 HTTP `503` 和错误码 `1012`。
 - Drain 会先标记节点不可调度，再开始迁移。无论 Procedure 成功还是失败，结束后节点都保持不可调度，直到 `mark-schedulable` 成功。
 - 只迁移 Leader Region；Follower Region 留在该节点上，Drain 也不会停止 Datanode 进程。
 - 同一 Datanode 已有 Drain 在跟踪时，再次提交 Drain（包括完全相同的请求）会被拒绝。应通过 `/procedure/status` 跟踪正在运行的 Procedure。
@@ -269,12 +287,19 @@ curl -X POST \
 
 ## 错误响应
 
-`/datanode` 和 `/procedure/status` 端点返回统一的 JSON 错误响应体：
+所有内置端点默认返回 JSON 错误响应。例如，对已有 Drain 在运行的节点再次提交 Drain 时，响应如下：
 
 ```json
 {"code":1006,"error":"Another drain procedure is running for datanode: 1","execution_time_ms":0}
 ```
 
-- `1006`（`IllegalState`，HTTP `500`）：请求打到了 follower Metasrv；该节点已有 Drain 在运行；恢复调度时该节点正在 Drain；或 Metasrv 尚未完成 Procedure 恢复。
+- `1012`（`NotLeader`，HTTP `503`）：向 follower 发送了需要 leader 处理的请求。请改用 leader 的 HTTP 地址。
+- `1006`（`IllegalState`，HTTP `500`）：该节点已有 Drain 在运行；恢复调度时该节点正在 Drain；或 Metasrv 尚未完成 Procedure 恢复。
 - `1004`（`InvalidArguments`，HTTP `400`）：Drain 的目标节点与源节点相同；`parallelism` 超出 1–32；`timeout` 为零或大到无法调度；或 `procedure_id` 格式不合法、不存在。
-- HTTP `422`：JSON 请求体无法解析，例如缺少必填字段、`strategy` 取值未知或 `timeout` 时长格式错误。能正常解析但未通过校验的取值（例如 `parallelism` 超出 1–32）返回 HTTP `400`。
+- 请求参数或请求体解析失败时，错误码为 `1004`。JSON 语法错误或查询参数无效返回 HTTP `400`，请求体缺少 JSON 类型声明或类型不符返回 HTTP `415`，JSON 语法正确但字段缺失或类型错误返回 HTTP `422`。访问不存在的端点返回 HTTP `404`，使用端点不支持的方法返回 HTTP `405`。
+
+设置 `Accept: text/plain` 时，响应体只包含错误消息。两种格式的 HTTP 状态码和 `x-greptime-err-code` 响应头相同。例如，以下请求返回 HTTP `404`，错误码为 `1004`，正文为 `Admin endpoint not found`：
+
+```bash
+curl -i -H 'Accept: text/plain' http://localhost:4000/admin/no-such-endpoint
+```
