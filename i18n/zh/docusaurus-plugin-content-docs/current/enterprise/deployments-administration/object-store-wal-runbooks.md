@@ -27,7 +27,7 @@ description: GreptimeDB 企业版集群对象存储 WAL 的监控指标、Promet
 | `greptime_logstore_object_store_wal_stalled_append_seconds` | Histogram | 被暂缓的写入等待的时间。 |
 | `greptime_logstore_object_store_wal_seal_to_durable_seconds` | Histogram | 从写入攒成一批到对象存储保存成功的时间，包括重试。 |
 | `greptime_logstore_object_store_wal_append_ack_seconds` | Histogram | 仅用于 `durable` 模式。一次 WAL 追加等待确认的时间。 |
-| `greptime_logstore_object_store_wal_create_seconds` | Histogram | 创建一个 WAL 对象的单次请求耗时，包括对象存储客户端的重试，不包括等待上传名额的时间和再次尝试之前的延迟。如果对象已经存在，还包括读取并比较该对象的时间。每次到达对象存储的尝试都会计入，无论成功与否，也包括 WAL 打开时写入的对象。 |
+| `greptime_logstore_object_store_wal_create_seconds` | Histogram | 一次 WAL 对象条件创建从发出到得到结果的耗时，每次返回的创建都会计入，无论成功与否。包括对象存储客户端的重试及其退避时间，以及对象已存在、创建被拒绝时为确认结果而进行的读取。不包括等待上传名额的时间和再次尝试之前的延迟。WAL 打开时写入的对象会计入，启动时的条件创建检查不计入。WAL 关闭时放弃的创建不记录。 |
 | `greptime_logstore_object_store_wal_creates_in_flight` | Gauge | 占用上传名额的上传数，包括等待再次尝试的上传。每个 Datanode 有 4 个上传名额，这个数是固定的。 |
 | `greptime_logstore_object_store_wal_sealed_batches` | Gauge | 还没有按顺序保存并建立索引的已封口批次数，包括正在上传的批次。WAL 用这个数与一个固定上限比较，决定是否暂缓新写入。 |
 | `greptime_logstore_object_store_wal_unpersisted_bytes` | Gauge | 仅用于 `enqueued` 模式，`durable` 模式下为 0。已确认但还没有保存到对象存储的写入字节数，包括当前打开的批次和还没有保存的已封口批次，即与 `max_unpersisted_bytes` 比较的值。 |
@@ -44,7 +44,7 @@ description: GreptimeDB 企业版集群对象存储 WAL 的监控指标、Promet
 | `opendal_http_status_errors_total` | Counter | 返回 HTTP 错误状态码的对象存储请求数，包括被重试的请求。标签包括 `operation`、`status_code`、`namespace`（即 bucket 或 container）和 `root`。 |
 | `opendal_operation_errors_total` | Counter | 重试之后仍然失败的对象存储操作数。`error` 标签是错误类型，例如 `RateLimited` 或 `PermissionDenied`。 |
 
-支持该 WAL 的较早版本没有 `greptime_logstore_object_store_wal_create_seconds`、`greptime_logstore_object_store_wal_creates_in_flight`、`greptime_logstore_object_store_wal_sealed_batches` 和 `greptime_logstore_object_store_wal_unpersisted_bytes`。没有这些指标时，请使用 `greptime_logstore_object_store_wal_seal_to_durable_seconds` 和 `greptime_logstore_object_store_wal_stalled_appends_total`。
+支持该 WAL 的较早版本没有 `greptime_logstore_object_store_wal_create_seconds`、`greptime_logstore_object_store_wal_creates_in_flight`、`greptime_logstore_object_store_wal_sealed_batches` 和 `greptime_logstore_object_store_wal_unpersisted_bytes`。没有这些指标时，请使用 `greptime_logstore_object_store_wal_seal_to_durable_seconds` 和 `greptime_logstore_object_store_wal_stalled_appends_total`。WAL 关闭时，会从这三个 Gauge 中去掉自己的部分。WAL 进入不可恢复状态后，`sealed_batches` 和 `unpersisted_bytes` 立即降为 0，`creates_in_flight` 则随剩余上传完成而下降。提供这些指标的版本还在集群指标仪表板中增加了 **Object Store WAL** 一行，参见 [Grafana 仪表板](/user-guide/deployments-administration/monitoring/monitor-cluster-with-prometheus.md#grafana-仪表板)。
 
 `opendal_*` 指标涵盖 Datanode 的所有对象存储请求，包括表数据的请求。只有当 WAL 使用的存储不存放表数据，并且在 `scheme`、`namespace` 或 `root` 上与表数据的存储不同时，才能单独看出 WAL 的请求。
 
@@ -209,7 +209,7 @@ sum by (job, instance, stage) (rate(greptime_mito_write_stage_elapsed_sum{job="<
 一个 Datanode 同时最多上传 4 个对象，这个数不能配置。已封口的批次堆积时，`greptime_logstore_object_store_wal_sealed_batches` 升高。接近它的固定上限时，两种模式下新写入都会被暂缓；`stalled_appends_total` 统计被暂缓的写入。以下两个指标可以区分原因：
 
 - **上传耗时长**：`greptime_logstore_object_store_wal_create_seconds` 很高，每次上传占用名额的时间变长。原因可能是对象存储、网络或对象较大。`create_seconds` 包含对象存储客户端的重试，这些重试会记录写明操作和路径的 `Retry after` 警告。针对 `<prefix>/datanodes/<node_id>/epochs/<generation>/objects/` 下写入的警告属于该 Datanode 的上传。该目录下的读取可能属于上传，也可能属于恢复，不能作为依据。请检查对象存储的延迟、下文的对象大小，并参见第 4 步。
-- **上传名额全部占满**：`create_seconds` 正常，但 `greptime_logstore_object_store_wal_creates_in_flight` 一直是 4，并且包含等待名额时间的 `seal_to_durable_seconds` 明显高于 `create_seconds`。这只说明名额被占用，不说明原因。如果同一时段内 `sealed_batches` 持续升高，并且没有慢的上传、也没有等待再次尝试的上传，说明对象封口的速度超过了同时 4 个上传能够保存的速度。如果它持续下降，说明积压正在消化。如果它持平，请检查 `created_objects_total` 是否在增长，以及 `stalled_appends_total` 是否升高。
+- **上传名额可能全部占满**：`create_seconds` 正常，但 `seal_to_durable_seconds` 明显高于它。这两个直方图采样的对象不同，仅凭这个差距不能说明问题。除了等待名额，差距还可能来自失败后的再次尝试（`create_failures_total`），或者 Datanode 没有租约期间的等待（`greptime_logstore_object_store_wal_io_permission_unavailable`）。请查看 `greptime_logstore_object_store_wal_creates_in_flight`、`sealed_batches`、`create_failures_total` 和 `io_permission_unavailable`。如果 `creates_in_flight` 一直是 4，`sealed_batches` 持续升高，没有失败，并且 Datanode 持有租约，说明对象封口的速度超过了同时 4 个上传能够保存的速度。如果 `sealed_batches` 持续下降，说明积压正在消化。如果它持平，请检查 `created_objects_total` 是否在增长，以及 `stalled_appends_total` 是否升高。
 
 有两种情况会占用名额，却不体现在 `create_seconds` 中。它只在上传返回时记录，因此仍在进行的慢上传在返回之前不会计入。失败后等待再次尝试的上传也占用名额，每次这样的失败都会使 `greptime_logstore_object_store_wal_create_failures_total` 增长。
 
