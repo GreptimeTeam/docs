@@ -57,7 +57,7 @@ PARTITION ON COLUMNS (<COLUMN LIST>) (
 
 The syntax mainly consists of two parts:
 
-1. `PARTITION ON COLUMNS` followed by a comma-separated list of column names. This specifies which columns will be used for partitioning. A table that deduplicates rows only accepts primary key columns and the time index as partition columns; any other column is rejected. A table that keeps duplicate rows, such as one created with `append_mode = 'true'`, accepts any column defined in the table. Note that the ranges of all partitions must **not** overlap.
+1. `PARTITION ON COLUMNS` followed by a comma-separated list of column names. This specifies which columns will be used for partitioning. A deduplicating table (the default) accepts only primary key columns and the time index column as partition columns; using any other column is rejected. A table that keeps duplicate rows, such as an append-only table (`append_mode = 'true'`), accepts any column defined in the table. Note that the ranges of all partitions must **not** overlap.
 
 2. `RULE LIST` is a list of multiple partition rules. Each rule is a partition condition, and GreptimeDB generates partition names such as `p0`, `p1`, and so on for these rules. The expressions here can use `=`, `!=`, `>`, `>=`, `<`, `<=`, `AND`, `OR`, column names, and literals. The column side of a comparison can also wrap the column in `iceberg_hash(...)`; see [Hash partitioning](#hash-partitioning) below.
 
