@@ -7,7 +7,7 @@ date: 2026-12-11
 
 Release date: December 11, 2026
 
-GreptimeDB v1.4.0-beta.1 is the first preview of v1.4: it adds an experimental native PromQL engine with its own storage format, answers eligible `COUNT` queries from file metadata by default, and accepts six ingestion formats through PostgreSQL `COPY FROM STDIN`. Try it on non-production data.
+GreptimeDB v1.4.0-beta.1 is the first preview of v1.4: it adds an experimental native PromQL engine with its own storage format, result caches for repeated dashboard queries, faster scans, and PostgreSQL `COPY FROM STDIN` ingestion in six formats. Try it on non-production data.
 
 ### 👍 Highlights
 
@@ -22,24 +22,24 @@ remote_write:
 
 A write with this parameter creates a `narthex` physical table and is rejected if its metrics already belong to a Parquet physical table, so start with a new database. The engine runs in standalone and distributed deployments.
 
-This release also adds two result caches for dashboards that repeat the same query. Both are off by default: `[promql_rollup_cache]` for PromQL range queries ([#10798](https://github.com/GreptimeTeam/greptimedb/pull/10798)) and `query.experimental_slice_agg_cache` for SQL aggregations over sliding time windows ([#10623](https://github.com/GreptimeTeam/greptimedb/pull/10623)).
+#### Result caches for dashboard queries (experimental)
 
-#### COUNT from file metadata, on by default
-
-An eligible `COUNT(*)` on a Mito table now reads row counts from SST metadata instead of scanning rows, and scans only recent or overlapping data. This also applies to metric-engine tables ([#9891](https://github.com/GreptimeTeam/greptimedb/pull/9891), [#10140](https://github.com/GreptimeTeam/greptimedb/pull/10140), [#10141](https://github.com/GreptimeTeam/greptimedb/pull/10141)). A file is counted from metadata only when its rows are proven unique and the filters cover the whole file. To return to scan-only counting, disable the option ([#10889](https://github.com/GreptimeTeam/greptimedb/pull/10889)):
+Two caches serve the parts of a repeated query that have not changed, both off by default. `[promql_rollup_cache]` on the frontend caches PromQL range-query results ([#10798](https://github.com/GreptimeTeam/greptimedb/pull/10798)). It checks freshness only by age: points newer than `tail` (default `5m`) are always computed, and a late write to an older point can stay invisible for up to `ttl` (default `30m`).
 
 ```toml
-[region_engine.mito]
-experimental_metadata_aggr = false
+[promql_rollup_cache]
+enable = true
 ```
 
-#### Faster cold reads from object storage
+`query.experimental_slice_agg_cache` on datanodes or standalone caches partial aggregation states per time slice, so an aggregation over a sliding window, such as a dashboard panel, scans only the slices that changed ([#10623](https://github.com/GreptimeTeam/greptimedb/pull/10623)). It can also be enabled per request with the `query.experimental_slice_agg_cache` query option.
 
-Scans now fetch the next Parquet row groups while decoding the current ones, and unordered scans skip the time index and internal columns that the query does not read. On a 100M-row log dataset read cold from object storage, nine search queries took 12.66 s instead of 19.14 s ([#11122](https://github.com/GreptimeTeam/greptimedb/pull/11122)), and a term-count query sent 719 GET requests instead of 1,320 ([#11126](https://github.com/GreptimeTeam/greptimedb/pull/11126)).
+#### Faster queries
 
-#### Index pruning for log search
-
-Fulltext indexes now prune row groups for `OR` chains such as `matches_term(message, 'error') OR matches_term(message, 'fail')` ([#11084](https://github.com/GreptimeTeam/greptimedb/pull/11084), [#11102](https://github.com/GreptimeTeam/greptimedb/pull/11102)) and for regex filters with literal parts or an anchored prefix ([#11106](https://github.com/GreptimeTeam/greptimedb/pull/11106), [#11109](https://github.com/GreptimeTeam/greptimedb/pull/11109)). JSON2 columns support inverted, fulltext, and skipping indexes and can be used in non-append-only tables ([#9324](https://github.com/GreptimeTeam/greptimedb/pull/9324), [#10064](https://github.com/GreptimeTeam/greptimedb/pull/10064), [#9967](https://github.com/GreptimeTeam/greptimedb/pull/9967), [#9985](https://github.com/GreptimeTeam/greptimedb/pull/9985)). See [Fulltext search](https://docs.greptime.com/nightly/user-guide/logs/fulltext-search) and [JSON2](https://docs.greptime.com/nightly/user-guide/logs/json2).
+* **COUNT from file metadata, on by default.** An eligible `COUNT(*)` on Mito and metric-engine tables reads row counts from SST metadata and scans only recent or overlapping data ([#9891](https://github.com/GreptimeTeam/greptimedb/pull/9891), [#10140](https://github.com/GreptimeTeam/greptimedb/pull/10140), [#10141](https://github.com/GreptimeTeam/greptimedb/pull/10141)). A file is counted from metadata only when its rows are proven unique and the filters cover the whole file; to scan instead, set `region_engine.mito.experimental_metadata_aggr = false` ([#10889](https://github.com/GreptimeTeam/greptimedb/pull/10889)).
+* **Cold reads from object storage.** Scans fetch the next Parquet row groups while decoding the current ones, and unordered scans skip the time index and internal columns they don't read. Nine log search queries on a 100M-row dataset took 12.66 s instead of 19.14 s cold ([#11122](https://github.com/GreptimeTeam/greptimedb/pull/11122), [#11126](https://github.com/GreptimeTeam/greptimedb/pull/11126)).
+* **File and partition pruning.** Files are pruned by primary key range before their footers are read, which cut GET requests by 35–50% in a Kubernetes metrics benchmark ([#10564](https://github.com/GreptimeTeam/greptimedb/pull/10564)). Filters on `date_trunc` or `date_bin` of the time index prune by time range ([#10358](https://github.com/GreptimeTeam/greptimedb/pull/10358), [#10345](https://github.com/GreptimeTeam/greptimedb/pull/10345)), and `iceberg_hash` partitions are pruned on equality and across time ranges ([#10735](https://github.com/GreptimeTeam/greptimedb/pull/10735), [#10766](https://github.com/GreptimeTeam/greptimedb/pull/10766)).
+* **Log search filters.** Fulltext indexes prune row groups for `OR` chains such as `matches_term(message, 'error') OR matches_term(message, 'fail')` and for regex filters with literal parts or an anchored prefix ([#11084](https://github.com/GreptimeTeam/greptimedb/pull/11084), [#11102](https://github.com/GreptimeTeam/greptimedb/pull/11102), [#11106](https://github.com/GreptimeTeam/greptimedb/pull/11106), [#11109](https://github.com/GreptimeTeam/greptimedb/pull/11109)). A regex predicate is compiled once per scan instead of once per batch ([#10517](https://github.com/GreptimeTeam/greptimedb/pull/10517)).
+* **Parallel scans and TopK.** Files with disjoint primary keys split into parallel scan ranges; a full-table `count(md5(payload))` went from 10.4 s to 1.3 s, with higher peak memory ([#10561](https://github.com/GreptimeTeam/greptimedb/pull/10561)). `ORDER BY ... LIMIT` over a selective filter fills its TopK heap early and stops scanning sooner ([#10515](https://github.com/GreptimeTeam/greptimedb/pull/10515)).
 
 #### Ingestion over PostgreSQL `COPY FROM STDIN`
 
@@ -55,7 +55,7 @@ See [PostgreSQL COPY FROM STDIN](https://docs.greptime.com/nightly/user-guide/pr
 
 GreptimeDB can store exemplars from Prometheus Remote Write v1/v2 and OTLP metrics and serve them at `/v1/prometheus/api/v1/query_exemplars` ([#9922](https://github.com/GreptimeTeam/greptimedb/pull/9922), [#9923](https://github.com/GreptimeTeam/greptimedb/pull/9923), [#9924](https://github.com/GreptimeTeam/greptimedb/pull/9924)). Exemplar storage is off by default. To enable it, set `prom_store.store_exemplars = true` or `otlp.store_exemplars = true`; both require `prom_store.with_metric_engine = true` ([#10962](https://github.com/GreptimeTeam/greptimedb/pull/10962)). Native histograms are now returned by Prometheus remote read ([#9971](https://github.com/GreptimeTeam/greptimedb/pull/9971)) and included in auto-created metric-engine physical tables ([#11029](https://github.com/GreptimeTeam/greptimedb/pull/11029)).
 
-#### HTTPS and admin authentication
+#### Security hardening
 
 The HTTP server of every component accepts a `[http.tls]` section with the same modes as gRPC. TLS is disabled by default ([#10775](https://github.com/GreptimeTeam/greptimedb/pull/10775)):
 
@@ -66,11 +66,25 @@ cert_path = "/path/to/server.crt"
 key_path = "/path/to/server.key"
 ```
 
-If you configure a `user_provider` for metasrv, its `/admin/*` endpoints require credentials with the admin permission. Without a provider, admin access remains anonymous ([#10774](https://github.com/GreptimeTeam/greptimedb/pull/10774)).
+* **Metasrv admin API.** If you configure a `user_provider` for metasrv, its `/admin/*` endpoints require credentials with the admin permission; without a provider, admin access remains anonymous ([#10774](https://github.com/GreptimeTeam/greptimedb/pull/10774)). Followers reject admin changes ([#11116](https://github.com/GreptimeTeam/greptimedb/pull/11116)), and the admin routes leave the gRPC port; see [Upgrade and compatibility notes](#upgrade-and-compatibility-notes).
+* **Input limits.** PostgreSQL `COPY FROM STDIN` checks the payload size against `postgres.max_copy_in_payload` before buffering it ([#10632](https://github.com/GreptimeTeam/greptimedb/pull/10632)). Long `UNION ALL` chains no longer overflow the stack and abort the process ([#10386](https://github.com/GreptimeTeam/greptimedb/pull/10386)), and an invalid `DECIMAL` precision or a `/0` CIDR mask returns an error instead of panicking ([#10736](https://github.com/GreptimeTeam/greptimedb/pull/10736), [#10733](https://github.com/GreptimeTeam/greptimedb/pull/10733)).
 
 #### Dashboard v0.14.9
 
 The bundled dashboard moves from v0.14.7 to v0.14.9. It adds a plan-first Explain view, column reordering in result grids, links between trace and log queries, an all-spans view for traces, and smoother refresh of Perses dashboards ([#10778](https://github.com/GreptimeTeam/greptimedb/pull/10778), [#10990](https://github.com/GreptimeTeam/greptimedb/pull/10990)).
+
+#### Other new features
+
+* Datanode drain through the metasrv HTTP API, with batched migrations and configurable parallelism ([#9961](https://github.com/GreptimeTeam/greptimedb/pull/9961), [#10083](https://github.com/GreptimeTeam/greptimedb/pull/10083), [#10218](https://github.com/GreptimeTeam/greptimedb/pull/10218)).
+* Query endpoints for Jaeger UI v2 ([#9409](https://github.com/GreptimeTeam/greptimedb/pull/9409)).
+* `iceberg_hash` in partition rules, and the `iceberg_hash` and `iceberg_hash_bounds` SQL functions ([#9693](https://github.com/GreptimeTeam/greptimedb/pull/9693), [#10361](https://github.com/GreptimeTeam/greptimedb/pull/10361)).
+* Per-column `COMPRESSION` and encoding options for SST columns ([#9426](https://github.com/GreptimeTeam/greptimedb/pull/9426), [#9629](https://github.com/GreptimeTeam/greptimedb/pull/9629)).
+* `information_schema.compaction_tasks`, and cancelling a compaction by task ID ([#10173](https://github.com/GreptimeTeam/greptimedb/pull/10173), [#10229](https://github.com/GreptimeTeam/greptimedb/pull/10229)).
+* JSON2 columns support inverted, fulltext, and skipping indexes and can be used in non-append-only tables; JSON columns support dot access ([#9324](https://github.com/GreptimeTeam/greptimedb/pull/9324), [#10064](https://github.com/GreptimeTeam/greptimedb/pull/10064), [#9967](https://github.com/GreptimeTeam/greptimedb/pull/9967), [#9985](https://github.com/GreptimeTeam/greptimedb/pull/9985), [#9775](https://github.com/GreptimeTeam/greptimedb/pull/9775)).
+* A `logfmt` processor for pipelines ([#9586](https://github.com/GreptimeTeam/greptimedb/pull/9586)).
+* Wait and timeout options for `TRUNCATE TABLE` ([#9753](https://github.com/GreptimeTeam/greptimedb/pull/9753)).
+* CORS for gRPC-Web clients on the frontend gRPC server, off by default ([#9374](https://github.com/GreptimeTeam/greptimedb/pull/9374)).
+* Connection pool options for the MySQL and PostgreSQL metadata backends of metasrv ([#11077](https://github.com/GreptimeTeam/greptimedb/pull/11077)).
 
 ### Upgrade and compatibility notes
 
