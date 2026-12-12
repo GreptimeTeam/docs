@@ -264,7 +264,7 @@ The `last_row` merge mode doesn't have to check each individual field value so i
 Deduplication and merging happen **within a single partition**.
 Rows with the same primary key and timestamp must reach the same partition. A field value can change between writes, so using it to route those writes can leave two copies of a row in different partitions.
 
-From v1.4.0-beta.1, GreptimeDB checks partition columns when creating or repartitioning a deduplicating table. Existing rules are not rewritten.
+GreptimeDB checks partition columns when creating or repartitioning a deduplicating table. Existing rules are not rewritten.
 See [Distributed Tables](#distributed-tables).
 :::
 

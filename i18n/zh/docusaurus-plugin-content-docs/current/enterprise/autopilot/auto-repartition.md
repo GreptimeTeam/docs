@@ -79,12 +79,12 @@ ALTER TABLE sensor_readings UNSET 'repartition.partition.num.hint';
 
 这些 hint 只会记录供后续 Auto Repartition 规划使用的元信息，不会立即触发重分区。当表满足 Auto Repartition 的触发条件后，GreptimeDB Enterprise 可以使用该 hint 指定的列生成分区边界，并提交 Repartition 操作。
 
-重分区列 hint 有以下限制：
+使用 Auto Repartition 时，请只指定一列。SQL 允许用逗号分隔多个不重复的列名，但无论选择 SQL 采样还是 sketch，企业版调度器都会跳过指定了多列 hint 的未分区表。
 
-- 无论使用 SQL 采样还是 sketch 选择拆分点，都只能指定一列。
-- 指定的列必须存在于表中。
-- 指定的列不能是 time index 列。
-- 只能在没有 partition metadata 的表上设置。
+设置重分区列 hint 时有以下限制：
+
+- 每个列名都必须存在于表中，且不能是时间索引列。
+- 只能在尚无分区元数据的表上设置 hint。
 - 使用 `ALTER TABLE` 时，可以同时设置或取消多个重分区 hint，但不能和其他 table options 一起修改。
 
 ## 限制

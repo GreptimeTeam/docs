@@ -152,7 +152,7 @@ ENGINE = engine WITH([TTL | storage | ...] = expr, ...)
 `PRIMARY KEY` 列和 `TIME INDEX` 共同组成用于排序与合并数据行的存储键。与关系数据库的主键不同，该存储键不强制唯一性。[`merge_mode`](#创建带有-merge-模式的表)和 [`append_mode`](#创建-append-only-表)决定 GreptimeDB 如何处理存储键相同的数据行。
 :::
 
-从 v1.4.0-beta.1 开始，对于去重表（包括默认配置的 Mito 表和 Metric Engine 表），`PARTITION ON COLUMNS` 中的每一列都必须是 `PRIMARY KEY` 列或 `TIME INDEX` 列。未显式指定主键时，只有时间索引列符合要求。追加写入表（`append_mode = 'true'`）和 File Engine 表不受此限制。
+对于去重表（包括默认配置的 Mito 表和 Metric Engine 表），`PARTITION ON COLUMNS` 中的每一列都必须是 `PRIMARY KEY` 列或 `TIME INDEX` 列。未显式指定主键时，只有时间索引列符合要求。追加写入表（`append_mode = 'true'`）和 File Engine 表不受此限制。
 
 如果表已经存在且创建表时指定了 `IF NOT EXISTS`，`CREATE` 语句不会返回错误；否则返回错误。
 
@@ -513,7 +513,9 @@ SHOW CREATE TABLE spans;
 
 ## CREATE EXTERNAL TABLE
 
-创建或扫描远程外部表时会应用 [SQL 远程存储访问配置](/user-guide/deployments-administration/configuration.md#sql-访问远程存储)，凭据要求与 [COPY](/reference/sql/copy.md) 相同。如果已保存的凭据无效，请使用正确的连接选项重新创建外部表。文件引擎将这些选项保存在 Region manifest 中，不支持原地修改。如果是远程存储策略拒绝访问，请检查 Frontend 和 Datanode 上的主机和服务端凭据配置。单机部署时检查 Standalone 配置。
+查询本地或对象存储中的文件时，使用默认的文件引擎。查询 MySQL 表时，使用[关系型引擎](#mysql-外部表)。
+
+创建或扫描远程文件外部表时会应用 [SQL 远程存储访问配置](/user-guide/deployments-administration/configuration.md#sql-访问远程存储)，凭据要求与 [COPY](/reference/sql/copy.md) 相同。如果已保存的凭据无效，请使用正确的连接选项重新创建外部表。文件引擎将这些选项保存在 Region manifest 中，不支持原地修改。如果是远程存储策略拒绝访问，请检查 Frontend 和 Datanode 上的主机和服务端凭据配置。单机部署时检查 Standalone 配置。
 
 ### Syntax
 
@@ -564,7 +566,7 @@ CREATE EXTERNAL TABLE [IF NOT EXISTS] [db.]table_name
 
 ### 时间索引列
 
-在利用 `CREATE EXTERNAL TABLE` 语句创建外部表时，要求使用 `TIME INDEX` 约束来指定一个时间索引列。
+显式声明文件外部表的列时，请指定 `TIME INDEX` 列。如果省略列定义，GreptimeDB 将按下文的规则推断时间索引。
 
 ### 示例
 
@@ -596,6 +598,26 @@ CREATE EXTERNAL TABLE city (
 ```
 
 在这个例子中，我们明确定义了 `ts` 列作为时间索引列。如果在文件中没有适合的时间索引列，你也可以创建一个占位符列，并添加 `DEFAULT expr` 约束。
+
+### MySQL 外部表
+
+使用 `ENGINE=relational` 可以创建映射到 MySQL 表的只读外部表。GreptimeDB 在建表时读取远端表结构，查询时从 MySQL 读取数据。
+
+```sql
+CREATE EXTERNAL TABLE products_ext
+ENGINE=relational
+WITH (
+  connection='mysql://<user>:<password>@<host>:3306/inventory',
+  remote_table='products'
+);
+```
+
+- `connection` 是 MySQL 连接 URL。建议使用对源表只有读取权限的专用账号。
+- `remote_table` 可以填写 URL 中指定数据库下的表名，也可以使用 `数据库名.表名`。
+- 省略列定义时，GreptimeDB 会推断所有列。只需部分列时，请指定与远端一致的列名以及对应的 GreptimeDB 类型。选中的列包含不支持的类型时，建表会失败。
+- GreptimeDB 自动添加 `greptime_timestamp` 作为时间索引，其值为 Unix 纪元起点。请勿声明这个保留列名，也不能将远端列指定为 `TIME INDEX`。
+
+只查询部分列的示例见[查询 MySQL 表](/user-guide/query-data/query-external-data.md#查询-mysql-表)。
 
 ## 创建 Flow
 

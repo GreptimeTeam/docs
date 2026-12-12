@@ -45,7 +45,7 @@ curl -X POST \
 ```
 
 如果你使用启用了身份验证的 GreptimeDB，则需要 Authorization header，请参阅[鉴权](/user-guide/protocols/http.md#鉴权)。
-范围查询的通用参数见 [Prometheus API](https://prometheus.io/docs/prometheus/latest/querying/api/#range-queries)。从 v1.4.0-beta.1 开始，`/query` 和 `/query_range` 的 `lookback` 参数可传入秒数或时长。省略该参数、传入零或负数秒时使用默认值 `5m`。格式错误或溢出会导致请求失败。
+范围查询的通用参数见 [Prometheus API](https://prometheus.io/docs/prometheus/latest/querying/api/#range-queries)。`/query` 和 `/query_range` 的 `lookback` 参数可传入秒数或时长。省略该参数、传入零或负数秒时使用默认值 `5m`。格式错误或溢出会导致请求失败。
 你需要在 HTTP 的 query param 设置 `db` 参数，或者通过 `--header 'x-greptime-db-name: <database name>'` 设置在 HTTP 请求头中。
 
 输出格式与 Prometheus API 完全兼容：
@@ -101,7 +101,7 @@ curl -G 'http://localhost:4000/v1/prometheus/api/v1/query_exemplars' \
 
 ## 原生 PromQL
 
-从 v1.4.0-beta.1 开始，单机和分布式部署都可以使用实验性的原生引擎执行兼容的 PromQL 表达式。该功能默认关闭。[写入 Narthex](/user-guide/ingest-data/for-observability/prometheus.md#写入-narthex) 后，可将以下命令中的 `demo_metric` 替换为已写入的指标名。
+单机和分布式部署都可以使用实验性的原生引擎执行兼容的 PromQL 表达式。该功能默认关闭。[写入 Narthex](/user-guide/ingest-data/for-observability/prometheus.md#写入-narthex) 后，可将以下命令中的 `demo_metric` 替换为已写入的指标名。
 
 ```bash
 curl -G 'http://localhost:4000/v1/prometheus/api/v1/query' \

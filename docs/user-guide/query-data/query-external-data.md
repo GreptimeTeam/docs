@@ -1,9 +1,26 @@
 ---
-keywords: [query external data, external tables, CSV, Parquet, ORC, NDJson, data files, SQL queries]
-description: Instructions on querying external data files in GreptimeDB, including creating external tables and running queries on various file formats like CSV and Parquet.
+keywords: [query external data, external tables, MySQL, CSV, Parquet, ORC, NDJson, data files, SQL queries]
+description: Query MySQL tables and files such as CSV and Parquet through GreptimeDB external tables.
 ---
 
 # Query External Data
+
+## Query a MySQL table
+
+Suppose the MySQL table `inventory.products` has a signed `BIGINT` column named `id` and a `VARCHAR` column named `name`. To read just these columns, replace the connection placeholders and run the following statements in GreptimeDB. Make sure both the Frontend and Datanode can reach MySQL. In standalone mode, the Standalone instance needs access to MySQL.
+
+```sql
+CREATE EXTERNAL TABLE product_lookup (`id` BIGINT, `name` STRING)
+ENGINE=relational
+WITH (
+  connection='mysql://<user>:<password>@<host>:3306/inventory',
+  remote_table='products'
+);
+
+SELECT id, name FROM product_lookup LIMIT 5;
+```
+
+The data stays in MySQL. Write changes to the source table. To infer all columns, see [CREATE EXTERNAL TABLE](/reference/sql/create.md#mysql-external-tables).
 
 ## Query on a file
 

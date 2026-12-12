@@ -10,7 +10,7 @@ description: 介绍如何在 GreptimeDB 中创建和删除 flow，包括创建 s
 本文档描述了如何创建和删除一个 flow。
 
 :::note
-从 v1.4.0-beta.1 开始，所有 Flow 都使用批处理调度器。如果有旧版流式 Flow，请在升级前按[迁移步骤](/user-guide/deployments-administration/upgrade.md#迁移流式-flow)处理。
+所有 Flow 都使用批处理调度器。如果有旧版流式 Flow，请在升级前按[迁移步骤](/user-guide/deployments-administration/upgrade.md#迁移流式-flow)处理。
 :::
 
 <AnchorAlias id="创建输入表" />
@@ -108,6 +108,8 @@ CREATE FLOW sensor_projection SINK TO sensor_locations
 EVAL INTERVAL '1m' AS
 SELECT sensor_id, loc, ts FROM temp_sensor_data;
 ```
+
+每次执行都会扫描 `temp_sensor_data` 的所有行，并再次将结果写入 `sensor_locations`。随着源表增大，请评估每分钟全表扫描的开销，并确认结果表如何处理重复写入。
 
 带时间窗口的 SQL Flow 可以省略该子句，由调度器轮询发生变化的窗口。
 

@@ -446,7 +446,7 @@ In the above example, the configuration of the `csv` processor includes the foll
 
 ### `logfmt`
 
-From v1.4.0-beta.1, use `logfmt` to parse a string such as `level=info msg="hello world" code=200 debug`.
+Use `logfmt` to parse a string such as `level=info msg="hello world" code=200 debug`.
 
 ```yaml
 processors:
@@ -459,7 +459,7 @@ transform:
 
 The `attrs` field contains `{"level":"info","msg":"hello world","code":"200","debug":true}`. Values are strings, including numbers. A bare key is Boolean `true`. If a key repeats, the last value wins.
 
-Use `fields` for multiple inputs. Omit the target name to replace the input field. Set `ignore_missing: true` to skip missing or null inputs. Malformed quotes and non-string inputs still cause errors.
+Use `fields` for multiple inputs. Omit the target name to replace the input field. Set `ignore_missing: true` to skip missing or null inputs. Malformed input and non-string values cause errors.
 
 ### `json_parse`
 

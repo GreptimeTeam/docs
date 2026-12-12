@@ -523,5 +523,5 @@ sort operators when a query needs ordered output.
 
 `SeriesScan` returns rows grouped by series. It uses the same per-partition
 metric structure as the other scanners and can also report distributor metrics
-from the series distributor partition. In v1.4.0-beta.1 the mode is `prepared`
+from the series distributor partition. The mode is `prepared`
 when the scan requires Narthex preparation and `legacy` otherwise.

@@ -130,7 +130,10 @@ is_strict_mode = false
 
 ### 认证配置
 
-浏览器客户端可在登录前调用 `GET /v1/auth/config`，通过 `auth_required` 和 `methods` 了解是否需要认证及可用的登录方式。例如，未配置用户提供方时返回 `{"auth_required":false,"methods":[]}`。
+- **路径**: `/v1/auth/config`
+- **方法**: `GET`
+- **描述**: 返回是否需要认证（`auth_required`）及可用的登录方式（`methods`）。浏览器客户端可在登录前调用该接口。
+- **用法**: 未配置用户提供方时，返回 `{"auth_required":false,"methods":[]}`。
 
 ### 仪表盘
 
@@ -218,7 +221,10 @@ curl -X POST 'http://127.0.0.1:4000/debug/prof/mem/gdump' -d 'activate=true'
 
 ### 批量创建逻辑表
 
-向 `POST /v1/ddl/logical-tables` 发送表单编码的 `sql` 和可选的 `db`。解码后的 SQL 最多为 1 MiB，可包含 1 至 128 条用分号分隔的显式 `CREATE TABLE ... ENGINE=metric` 语句。各表必须位于同一个 catalog 和数据库，表名不能重复，且所有语句的 `on_physical_table` 取值必须相同。
+- **路径**: `/v1/ddl/logical-tables`
+- **方法**: `POST`
+- **描述**: 在同一个 catalog 和数据库中批量创建 1 至 128 张逻辑表。表名不能重复，且所有表的 `on_physical_table` 取值必须相同。
+- **用法**: 发送表单编码的 `sql` 和可选的 `db`。解码后的 SQL 最多为 1 MiB，各条语句必须显式指定 `CREATE TABLE ... ENGINE=metric`，并以分号分隔。
 
 ### SQL API
 

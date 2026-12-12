@@ -44,7 +44,7 @@ curl -X POST \
 If authentication is enabled in GreptimeDB, the authentication header is required. Refer to the [authentication documentation](/user-guide/protocols/http.md#authentication) for more details.
 You need to either set it in the HTTP URL query param `db` like the example above, or set it using `--header 'x-greptime-db-name: <database name>'` as HTTP header.
 
-For standard range parameters, see the [Prometheus API](https://prometheus.io/docs/prometheus/latest/querying/api/#range-queries). From v1.4.0-beta.1, `/query` and `/query_range` accept `lookback` as seconds or a duration. An omitted value, zero or a negative number of seconds selects the default `5m`. Invalid or overflowing values fail the request.
+For standard range parameters, see the [Prometheus API](https://prometheus.io/docs/prometheus/latest/querying/api/#range-queries). `/query` and `/query_range` accept `lookback` as seconds or a duration. An omitted value, zero or a negative number of seconds selects the default `5m`. Invalid or overflowing values fail the request.
 
 The output format is compatible with the Prometheus API:
 
@@ -99,7 +99,7 @@ To store new exemplars, enable the [protocol options](/user-guide/deployments-ad
 
 ## Native PromQL
 
-From v1.4.0-beta.1, Standalone and distributed deployments can run compatible PromQL expressions on an experimental native engine. It is off by default. To try it after [writing to Narthex](/user-guide/ingest-data/for-observability/prometheus.md#write-to-narthex), replace `demo_metric` with a metric you wrote.
+Standalone and distributed deployments can run compatible PromQL expressions on an experimental native engine. It is off by default. To try it after [writing to Narthex](/user-guide/ingest-data/for-observability/prometheus.md#write-to-narthex), replace `demo_metric` with a metric you wrote.
 
 ```bash
 curl -G 'http://localhost:4000/v1/prometheus/api/v1/query' \

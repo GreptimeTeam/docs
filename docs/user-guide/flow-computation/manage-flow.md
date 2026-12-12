@@ -10,7 +10,7 @@ It continuously updates the aggregated data based on the incoming data.
 This document describes how to create, and delete a flow.
 
 :::note
-From v1.4.0-beta.1, all flows use the batching scheduler. Before upgrading older streaming flows, follow the [migration steps](/user-guide/deployments-administration/upgrade.md#migrate-streaming-flows).
+All flows use the batching scheduler. Before upgrading older streaming flows, follow the [migration steps](/user-guide/deployments-administration/upgrade.md#migrate-streaming-flows).
 :::
 
 ## Create a Source Table
@@ -110,6 +110,8 @@ CREATE FLOW sensor_projection SINK TO sensor_locations
 EVAL INTERVAL '1m' AS
 SELECT sensor_id, loc, ts FROM temp_sensor_data;
 ```
+
+Each run scans all rows in `temp_sensor_data` and writes them again to `sensor_locations`. As the source grows, check the cost of a full scan every minute and how the sink handles repeated rows.
 
 Time-window SQL flows can omit the interval and let the scheduler poll for changed windows.
 

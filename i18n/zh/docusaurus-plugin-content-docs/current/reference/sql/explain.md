@@ -505,4 +505,4 @@ verbose 分区级输出在记录了相关工作时会包含嵌套指标对象。
 但当查询需要有序输出时，下游计划节点可能会增加 sort 算子。
 
 `SeriesScan` 返回按 series 分组的行。它使用与其他扫描器相同的分区级指标结构，
-也可以上报来自 series distributor 分区的 distributor 指标。在 v1.4.0-beta.1 中，需要为 Narthex 预处理的扫描显示 `prepared`，其余显示 `legacy`。
+也可以上报来自 series distributor 分区的 distributor 指标。需要为 Narthex 预处理的扫描显示 `prepared`，其余显示 `legacy`。

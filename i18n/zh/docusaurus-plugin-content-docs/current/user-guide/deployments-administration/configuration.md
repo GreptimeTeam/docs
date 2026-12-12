@@ -54,7 +54,7 @@ greptime [standalone | frontend | datanode | flownode | metasrv] start -c config
 greptime standalone start -c standalone.example.toml
 ```
 
-从 v1.4.0-beta.1 开始，服务启动时遇到未知的 TOML 配置项，默认会记录 `ERROR` 级别的日志并忽略该配置项。给启动命令加上 `--strict` 可以拒绝包含未知配置项的文件。例如，启用严格模式前请先删除已移除的 `mysql.runtime_size` 和 `postgres.runtime_size`。
+服务启动时遇到未知的 TOML 配置项，默认会记录 `ERROR` 级别的日志并忽略该配置项。给启动命令加上 `--strict` 可以拒绝包含未知配置项的文件。例如，启用严格模式前请先删除已移除的 `mysql.runtime_size` 和 `postgres.runtime_size`。
 
 #### 示例文件
 
@@ -111,7 +111,7 @@ export GREPTIMEDB_DATANODE__STORAGE__DATA_HOME=/data/greptimedb
 GREPTIMEDB_METASRV__META_CLIENT__METASRV_ADDRS=127.0.0.1:3001,127.0.0.1:3002,127.0.0.1:3003
 ```
 
-对于取值为具名条目列表的配置项（例如 `region_engine`），环境变量使用条目名而不是条目在列表中的位置来定位。从 v1.4.0-beta.1 开始，可以用环境变量设置某个引擎的选项，例如在 datanode 上：
+对于取值为具名条目列表的配置项（例如 `region_engine`），环境变量使用条目名而不是条目在列表中的位置来定位。可以用环境变量设置某个引擎的选项，例如在 datanode 上：
 
 ```sh
 export GREPTIMEDB_DATANODE__REGION_ENGINE__MITO__GLOBAL_WRITE_BUFFER_REJECT_SIZE=4GB
@@ -186,7 +186,7 @@ write_bytes_exhausted_policy = "wait"
 | `max_in_flight_write_bytes`     | 字符串 | `0`     | 所有并发写入请求体和消息（HTTP、gRPC、Flight）的最大总内存。设置为 `0` 表示禁用限制（无限制）。支持的单位：`B`、`KB`、`MB`、`GB` 等。示例：`1GB` 将并发写入总量限制为 1GB。                              |
 | `write_bytes_exhausted_policy`  | 字符串 | `wait`  | 写入字节配额耗尽时的策略。可选值：`wait`（默认，等待最多 10 秒）、`wait(<duration>)`（自定义超时时间，例如 `wait(30s)`）、`fail`（立即拒绝请求）。                                                      |
 
-从 v1.4.0-beta.1 开始，配额还包括解码器保留的缓冲区，以及普通表批次从 Protobuf 转换为 Arrow 所需的预估内存。批次和请求已有的内存预留合计不能超出配额。转换时不会等待额外内存。配置等待策略后，临时争用会返回可重试的错误。如果单个请求就超过配额，请减小批次。
+配额还包括解码器保留的缓冲区，以及普通表批次从 Protobuf 转换为 Arrow 所需的预估内存。批次和请求已有的内存预留合计不能超出配额。转换时不会等待额外内存。配置等待策略后，临时争用会返回可重试的错误。如果单个请求就超过配额，请减小批次。
 
 <AnchorAlias id="datanode-查询并发限制" />
 
@@ -362,7 +362,7 @@ OTLP/HTTP 累积或增量指数直方图。
 
 #### HTTP TLS
 
-从 v1.4.0-beta.1 开始，所有组件都可以提供 HTTPS 服务。请分别配置各组件，命令行参数 `--tls-*` 不控制 HTTP 的 TLS 设置。
+所有组件都可以提供 HTTPS 服务。请分别配置各组件，命令行参数 `--tls-*` 不控制 HTTP 的 TLS 设置。
 
 ```toml
 [http.tls]
@@ -402,9 +402,11 @@ pending_rows_flush_interval = "500ms"
 parallelism = 0
 ```
 
+在 MySQL 或 PostgreSQL 连接中，可用 [`SET` 和 `SHOW VARIABLES`](/reference/sql/show.md#show-variables) 设置和查看当前会话支持的查询选项。会话中的 `query.parallelism` 取值范围为 `1` 到 `1024`，只有服务端配置可以用 `0` 表示自动设置。
+
 #### 原生 PromQL 和查询缓存
 
-以下实验性选项从 v1.4.0-beta.1 开始提供，默认关闭。
+以下实验性选项默认关闭。
 
 在 Frontend 或 Standalone 上设置 `query.experimental_native_promql = true`，可对兼容的 PromQL 查询启用原生引擎。会话或请求可以覆盖该默认值。详见[原生 PromQL](/user-guide/query-data/promql.md#原生-promql)。
 
@@ -473,7 +475,7 @@ allow_server_credentials = false
 
 `存储`选项在 `datanode` 和 `standalone` 模式下有效，它指定了数据库数据目录和其他存储相关的选项。
 
-从 v1.4.0-beta.1 开始，`storage.probe_on_startup` 默认为 `true`。Datanode 和 Standalone 启动时会逐一检查所有非 File 存储，包括 `[[storage.providers]]` 中的存储提供方。检查会在各存储根目录的 `.greptime_probe/` 下写入、读取、覆盖、列举并删除临时对象。探测失败会阻止启动。如果凭据只允许访问更窄的前缀，请先在该前缀下确认所需的操作都能成功，再在 `[storage]` 中设置 `probe_on_startup = false`。此设置会关闭所有存储提供方的启动探测。
+Datanode 和 Standalone 启动时会逐一探测所有非 File 存储，包括 `[[storage.providers]]` 中的存储提供方。启动探测默认开启（`storage.probe_on_startup = true`）。检查会在各存储根目录的 `.greptime_probe/` 下写入、读取、覆盖、列举并删除临时对象。探测失败会阻止启动。如果凭据只允许访问更窄的前缀，请先在该前缀下确认所需的操作都能成功，再在 `[storage]` 中设置 `probe_on_startup = false`。此设置会关闭所有存储提供方的启动探测。
 
 GreptimeDB 支持将数据保存在本地文件系统，AWS S3 以及其兼容服务（比如 MinIO、RustFS、digitalocean space、腾讯 COS、百度对象存储（BOS）等），Azure Blob Storage、阿里云 OSS 和 HDFS（Hadoop Distributed File System）。
 
@@ -734,7 +736,7 @@ reconcile_catalog, reconcile_database, reconcile_table, reconcile_logical_tables
 
 datanode 和 standalone 在 `[region_engine]` 部分可以配置不同存储引擎的对应参数。默认配置列出 `mito` 和 `file` 两个引擎；`metric` 引擎始终会被注册，写上它只是提供其选项，而不是启用该引擎。同一种引擎只能配置一次，否则服务无法启动。
 
-从 v1.4.0-beta.1 开始，也可以通过环境变量设置某个引擎的选项，参见上文的“环境变量规则”。
+也可以通过环境变量设置某个引擎的选项，参见上文的“环境变量规则”。
 
 部分常用的选项如下
 
@@ -793,7 +795,7 @@ Mito 根据表选项和 SST format 为每个 Region 选择 memtable 实现。`de
 | `manifest_checkpoint_distance`           | 整数   | `10`          | 每写入 `manifest_checkpoint_distance` 个 manifest 文件创建一次 checkpoint                                              |
 | `compress_manifest`                      | 布尔值 | `false`       | 是否使用 gzip 压缩 manifest 和 checkpoint 文件。                                                                          |
 | `max_background_flushes`                 | 整数   | `自动` | 后台 flush 任务数（默认：1/2 CPU 核心数）。                                                                              |
-| `max_background_compactions` | 整数 | 自动 | 限制引擎内本地 Compaction 单元的并发数，以及每次为单个 Region 自动选择的合并输出数量。默认为 CPU 核心数的 1/4。手动 Compaction 使用请求指定的并行度。 |
+| `max_background_compactions` | 整数 | 自动 | 每个 Datanode 或 Standalone 实例上可同时运行的本地 SST Compaction 任务数上限，由所有 Region 共享。后台批量 Memtable Compaction 有独立的并发上限，数值相同。默认为 CPU 核心数的 1/4。手动 Compaction 使用请求指定的并行度。 |
 | `max_background_purges`                | 整数   | `自动` | 后台 purge 任务数（默认：CPU 核心数）。                                                                                  |
 | `auto_flush_interval`                    | 字符串 | `10m`          | 自动 flush 超过 `auto_flush_interval` 没 flush 的 region。可以通过[表选项 `auto_flush_interval`](/reference/sql/create.md#table-options) 按表覆盖 |
 | `global_write_buffer_size`               | 字符串 | 自动            | 写入缓冲区大小，默认值为内存总量的 1/8，但不会超过 1GB                                                                 |
@@ -821,7 +823,7 @@ Mito 根据表选项和 SST format 为每个 Region 选择 memtable 实现。`de
 | `schedule_compaction_after_edit`    | 布尔值 | `true`        | 是否允许在成功的 region edit 之后调度 compaction。<br/>设为 `true` 是在 region edit 后调度 compaction 的必要但不充分条件，`min_compaction_interval` 等其他约束仍可能阻止 compaction 被调度。<br/>设为 `false` 则保证 region edit 后不会调度 compaction。 |
 | `default_flat_format`                | 布尔值 | `true`        | 没有显式设置 `sst_format` 的 Region 是否使用 flat SST。Flat SST 使用 bulk memtable。                                  |
 | `experimental_compaction_output_parallelism` | 整数 | `1` | 每个 Compaction 输出文件的并行度，分别用于输入解码和 SST 列编码。小于 `2` 时关闭并行处理。 |
-| `experimental_metadata_aggr` | 布尔值 | `true` | 从 v1.4.0-beta.1 开始，Mito 和 Metric Engine 表上的标量 `COUNT` 查询在过滤条件覆盖整个文件且引擎能确定准确行数时，可使用 SST 元数据计数。其余数据仍需扫描。设为 `false` 可关闭该优化。 |
+| `experimental_metadata_aggr` | 布尔值 | `true` | Mito 和 Metric Engine 表上的标量 `COUNT` 查询在过滤条件覆盖整个文件且引擎能确定准确行数时，可使用 SST 元数据计数。其余数据仍需扫描。设为 `false` 可关闭该优化。 |
 | `scan_parallelism`                       | 整数   | `0`           | （已弃用，请使用 `max_concurrent_scan_files`）旧版扫描并发度选项。                                                |
 | `index` | -- | -- | Mito 引擎中索引的选项。 |
 | `index.build_mode` | 字符串 | `sync` | 何时为新的 SST 文件构建索引。<br/>- `sync`: 在 flush 和 compaction 写入 SST 文件的同时构建索引。<br/>- `async`: SST 文件写入后在后台构建索引。构建完成前，查询读取这些文件时不使用索引。 |
@@ -845,12 +847,12 @@ Mito 根据表选项和 SST format 为每个 Region 选择 memtable 实现。`de
 :::note
 从 v1.2 起，metric 引擎始终启用稀疏主键编码，无法禁用。该编码仅对非空主键列进行编码，可提升写入和查询性能。配置文件中已有的 `sparse_primary_key_encoding` 设置会被接受但不产生任何效果。
 
-从 v1.4.0-beta.1 开始，稀疏主键编码后的大小上限为 16 MiB。新主键会省略第一个会使其超限的标签及后续所有标签。写入较大的标签集合前，请查看[升级指南](./upgrade.md#检查分区规则和稀疏主键)。
+稀疏主键编码后的大小上限为 16 MiB。新主键会省略第一个会使其超限的标签及后续所有标签。写入较大的标签集合前，请查看[升级指南](./upgrade.md#检查分区规则和稀疏主键)。
 :::
 
 #### 扫描内存计量
 
-从 v1.4.0-beta.1 开始，扫描内存上限默认为可用内存的 30%，并遵循容器内存限制。只要启用了上限，无论是百分比还是固定大小，都会预留其中的 15% 用于预读 Parquet 行组，其余 85% 供必要的扫描操作使用。
+扫描内存上限默认为可用内存的 30%，并遵循容器内存限制。只要启用了上限，无论是百分比还是固定大小，都会预留其中的 15% 用于预读 Parquet 行组，其余 85% 供必要的扫描操作使用。
 
 使用 `scan_memory_limit` 控制并发表扫描的内存用量。它与 `query.memory_pool_size`
 是独立的限制，二者都不是进程总内存的上限。如果查询因内存限制而失败，请检查这两项
@@ -931,7 +933,7 @@ default_timezone = "UTC"
 
 ### 仅限于 Metasrv 的配置
 
-从 v1.4.0-beta.1 开始，Metasrv 的顶层配置项 `user_provider` 也控制管理接口的访问。默认情况下 `/admin/*` 允许匿名访问，请限制对 HTTP 端口的网络访问。配置用户提供方后，所有管理请求（包括 `GET /admin/health`）都需要认证和管理权限。静态和文件监听两种用户提供方允许默认权限、`rw` 和 `wo` 用户访问，拒绝 `ro` 用户。请使用 [HTTP TLS](#http-tls) 保护凭据。
+Metasrv 的顶层配置项 `user_provider` 也控制管理接口的访问。默认情况下 `/admin/*` 允许匿名访问，请限制对 HTTP 端口的网络访问。配置用户提供方后，所有管理请求（包括 `GET /admin/health`）都需要认证和管理权限。静态和文件监听两种用户提供方允许默认权限、`rw` 和 `wo` 用户访问，拒绝 `ro` 用户。请使用 [HTTP TLS](#http-tls) 保护凭据。
 
 `datanode.client` 选项用于配置从 Metasrv 到 Datanode 的出站 gRPC 连接。
 客户端的消息大小限制独立于 `[grpc]` 服务器的消息大小限制。

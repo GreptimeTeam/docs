@@ -836,7 +836,6 @@ const sidebars: SidebarsConfig = {
             },
             'contributor-guide/flownode/batching_mode',
             'contributor-guide/flownode/dataflow',
-            'contributor-guide/flownode/arrangement'
           ],
         },
         {

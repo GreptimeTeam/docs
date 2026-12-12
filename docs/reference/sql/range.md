@@ -263,7 +263,7 @@ The `TO` keyword specifies the origin time point to which the range query is ali
 `TO` option along with `RANGE` option and `ALIGN INTERVAL` determine the time range windows.
 Please refer to [Time Range Window](/user-guide/query-data/sql.md#time-range-window) for details.
 
-From v1.4.0-beta.1, omitting `TO` aligns windows to `1970-01-01 00:00:00` in the session time zone. To set the timezone,
+Omitting `TO` aligns windows to `1970-01-01 00:00:00` in the session time zone. To set the timezone,
 please refer to [MySQL client](/user-guide/protocols/mysql.md#time-zone) or [PostgreSQL client](/user-guide/protocols/postgresql.md#time-zone).
 Other valid `TO` options are:
 

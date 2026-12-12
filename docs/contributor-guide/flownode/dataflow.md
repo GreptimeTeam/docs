@@ -1,11 +1,11 @@
 ---
-keywords: [Flownode, batching mode, streaming mode, dataflow, dirty time windows]
+keywords: [Flownode, batching mode, dataflow, dirty time windows]
 description: How Flownode schedules queries over persisted source data and tracks dirty windows.
 ---
 
 # Dataflow
 
-Flownode evaluates queries over persisted source data and writes results to a sink table. From v1.4.0-beta.1, it rejects sources with `ttl = 'instant'`. TQL and SQL without a usable time window require an explicit `EVAL INTERVAL`. See [Manage Flows](/user-guide/flow-computation/manage-flow.md).
+Flownode evaluates queries over persisted source data and writes results to a sink table. It rejects sources with `ttl = 'instant'`. TQL and SQL without a usable time window require an explicit `EVAL INTERVAL`. See [Manage Flows](/user-guide/flow-computation/manage-flow.md).
 
 ## Batching mode
 
@@ -18,7 +18,3 @@ Batching mode reuses GreptimeDB's query engine instead of maintaining an operato
 5. Successfully processed windows are removed from the dirty set. Failed work remains available for a later evaluation.
 
 TQL flows and scheduled SQL flows whose plans cannot be pruned safely by dirty windows run the complete query. The dirty set only signals that work is pending. See [Batching Mode](./batching_mode.md) for details.
-
-## Streaming mode
-
-The streaming executor was removed in v1.4.0-beta.1. For older deployments, see [Migrate streaming flows](/user-guide/deployments-administration/upgrade.md#migrate-streaming-flows).

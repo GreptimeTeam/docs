@@ -1,9 +1,26 @@
 ---
-keywords: [外部数据查询, 创建外部表, 查询目录数据, Parquet 文件, CSV 文件, ORC 文件, NDJson 文件]
-description: 介绍如何查询外部数据文件，包括创建外部表和查询目录中的数据。
+keywords: [外部数据查询, MySQL, 创建外部表, 查询目录数据, Parquet 文件, CSV 文件, ORC 文件, NDJson 文件]
+description: 介绍如何通过 GreptimeDB 外部表查询 MySQL 表以及 CSV、Parquet 等格式的文件。
 ---
 
 # 查询外部数据
+
+## 查询 MySQL 表
+
+假设 MySQL 的 `inventory.products` 表中有一列 `id`，类型为有符号的 `BIGINT`，还有一列 `name`，类型为 `VARCHAR`。如需只读取这两列，请替换连接信息中的占位符，然后在 GreptimeDB 中执行以下语句。分布式部署时，Frontend 和 Datanode 都需要能访问 MySQL。单机部署时，请确保 Standalone 实例能访问 MySQL。
+
+```sql
+CREATE EXTERNAL TABLE product_lookup (`id` BIGINT, `name` STRING)
+ENGINE=relational
+WITH (
+  connection='mysql://<user>:<password>@<host>:3306/inventory',
+  remote_table='products'
+);
+
+SELECT id, name FROM product_lookup LIMIT 5;
+```
+
+数据仍存储在 MySQL 中。如需修改数据，请直接更新源表。自动推断所有列的示例见 [CREATE EXTERNAL TABLE](/reference/sql/create.md#mysql-外部表)。
 
 ## 对文件进行查询
 

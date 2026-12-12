@@ -53,7 +53,7 @@ For example, to start in standalone mode:
 greptime standalone start -c standalone.example.toml
 ```
 
-Starting with v1.4.0-beta.1, the server logs unknown TOML keys at the `ERROR` level and ignores them by default. Add `--strict` to the start command to reject such files. For example, remove the obsolete `mysql.runtime_size` and `postgres.runtime_size` before starting in strict mode.
+The server logs unknown TOML keys at the `ERROR` level and ignores them by default. Add `--strict` to the start command to reject such files. For example, remove the obsolete `mysql.runtime_size` and `postgres.runtime_size` before starting in strict mode.
 
 #### Example files
 
@@ -113,7 +113,7 @@ GREPTIMEDB_METASRV__META_CLIENT__METASRV_ADDRS=127.0.0.1:3001,127.0.0.1:3002,127
 ```
 
 Options whose value is a list of named entries, such as `region_engine`, are addressed by the
-entry name instead of its position in the list. Since v1.4.0-beta.1 you can set the options of a named
+entry name instead of its position in the list. You can set the options of a named
 engine with environment variables, for example on a datanode:
 
 ```sh
@@ -194,7 +194,7 @@ write_bytes_exhausted_policy = "wait"
 | `max_in_flight_write_bytes`     | String | `0`    | Maximum total memory for all concurrent write request bodies and messages (HTTP, gRPC, Flight). Set to `0` to disable the limit (unlimited). Supports units: `B`, `KB`, `MB`, `GB`, etc. Example: `1GB` limits total concurrent writes to 1GB. |
 | `write_bytes_exhausted_policy`  | String | `wait` | Policy when write bytes quota is exhausted. Options: `wait` (default, waits up to 10 seconds), `wait(<duration>)` (custom timeout, e.g., `wait(30s)`), `fail` (immediately reject the request).                                             |
 
-From v1.4.0-beta.1, the quota also covers retained decoder buffers and estimated memory for converting ordinary table batches from Protobuf to Arrow. The batch must fit alongside the request's existing reservations. Conversion never waits for extra memory. With a wait policy, temporary contention returns a retryable error. Reduce the batch size if a single request exceeds the limit.
+The quota also covers retained decoder buffers and estimated memory for converting ordinary table batches from Protobuf to Arrow. The batch must fit alongside the request's existing reservations. Conversion never waits for extra memory. With a wait policy, temporary contention returns a retryable error. Reduce the batch size if a single request exceeds the limit.
 
 <AnchorAlias id="datanode-query-concurrency-limit" />
 
@@ -374,7 +374,7 @@ layer security.
 
 #### HTTP TLS
 
-From v1.4.0-beta.1, all components can serve HTTPS. Configure each component separately. The `--tls-*` command-line flags do not configure HTTP.
+All components can serve HTTPS. Configure each component separately. The `--tls-*` command-line flags do not configure HTTP.
 
 ```toml
 [http.tls]
@@ -414,9 +414,11 @@ A sample configuration:
 parallelism = 0
 ```
 
+For a single MySQL or PostgreSQL connection, use [`SET` and `SHOW VARIABLES`](/reference/sql/show.md#show-variables) to override and inspect supported query options. The session value of `query.parallelism` must be between `1` and `1024`. The automatic value `0` is valid only in the server configuration.
+
 #### Native PromQL and query caches
 
-These experimental options are available from v1.4.0-beta.1 and disabled by default.
+These experimental options are disabled by default.
 
 On Frontend or Standalone, set `query.experimental_native_promql = true` to use the native engine for compatible PromQL queries. A session or request can override this default. See [Native PromQL](/user-guide/query-data/promql.md#native-promql).
 
@@ -483,7 +485,7 @@ allow_server_credentials = false
 
 The `storage` options are valid in datanode and standalone mode, which specify the database data directory and other storage-related options.
 
-From v1.4.0-beta.1, `storage.probe_on_startup` defaults to `true`. Datanode and Standalone test each non-File store, including entries in `[[storage.providers]]`. They write, read, overwrite, list and delete a temporary object under `.greptime_probe/` at the store root. A failed probe stops startup. If credentials are intentionally restricted to a narrower prefix, verify the required operations there before setting `probe_on_startup = false` in `[storage]`. This disables checks for all providers.
+Datanode and Standalone probe each non-File store at startup, including entries in `[[storage.providers]]`. The probe is enabled by default (`storage.probe_on_startup = true`). It writes, reads, overwrites, lists and deletes a temporary object under `.greptime_probe/` at the store root. A failed probe stops startup. If credentials are intentionally restricted to a narrower prefix, verify the required operations there before setting `probe_on_startup = false` in `[storage]`. This disables checks for all providers.
 
 GreptimeDB supports storing data in local file system, AWS S3 and compatible services (including MinIO, RustFS, digitalocean space, Tencent Cloud Object Storage(COS), Baidu Object Storage(BOS) and so on), Azure Blob Storage, Aliyun OSS, and Hadoop Distributed File System (HDFS).
 
@@ -741,7 +743,7 @@ reconcile_catalog, reconcile_database, reconcile_table, reconcile_logical_tables
 
 The parameters corresponding to different storage engines can be configured for `datanode` and `standalone` in the `[region_engine]` section. The default configuration lists the `mito` and `file` engines; the `metric` engine is always registered, so naming it only supplies its options rather than enabling the engine. Declare each engine type only once. Duplicate entries prevent startup.
 
-Since v1.4.0-beta.1, the options of a named engine can also be set with environment variables; see [Environment variable rules](#environment-variable-rules).
+You can also set options for a named engine using [environment variables](#environment-variable-rules).
 
 Frequently used options:
 
@@ -800,7 +802,7 @@ Available options:
 | `manifest_checkpoint_distance`           | Integer | `10`          | Number of meta action updated to trigger a new checkpoint for the manifest.                                                                                                                                                                                                                                                                                                                                                                                                                        |
 | `compress_manifest`                      | Bool    | `false`      | Whether to compress manifest and checkpoint file by gzip.                                                                                                                                                                                                                                                                                                                                                                                                                                        |
 | `max_background_flushes`                 | Integer | `Auto` | Max number of running background flush jobs (default: 1/2 of cpu cores).                                                                                                                                                                                                                                                                                                                                                                                                                        |
-| `max_background_compactions` | Integer | Auto | Limits concurrent local compaction units across the engine and merge outputs per automatic region compaction selection. Defaults to 1/4 of CPU cores. Manual compaction uses the requested parallelism. |
+| `max_background_compactions` | Integer | Auto | Maximum number of local SST compaction jobs that can run concurrently across all Regions on a Datanode or Standalone instance. Background bulk memtable compaction has a separate limit of the same size. Defaults to 1/4 of the CPU cores. Manual compaction uses the parallelism specified in the request. |
 | `max_background_purges`                | Integer | `Auto` | Max number of running background purge jobs (default: cpu cores).                                                                                                                                                                                                                                                                                                                                                                                                                        |
 | `auto_flush_interval`                    | String  | `10m`          | Interval to auto flush a region if it has not flushed yet. Can be overridden per table with the [`auto_flush_interval` table option](/reference/sql/create.md#table-options).                                                                                                                                                                                                                                                                                                                       |
 | `global_write_buffer_size`               | String  | Auto          | Global write buffer size for all regions. If not set, it's default to 1/8 of OS memory with a max limitation of 1GB.                                                                                                                                                                                                                                                                                                                                                                               |
@@ -828,7 +830,7 @@ Available options:
 | `schedule_compaction_after_edit`    | Bool    | `true`       | Whether to allow scheduling a compaction after a successful region edit.<br/>Setting this to `true` is a necessary but not sufficient condition for scheduling compaction after a region edit. Other constraints, such as `min_compaction_interval`, may still prevent compaction from being scheduled.<br/>Setting this to `false` guarantees that compaction will not be scheduled after a region edit. |
 | `default_flat_format`                | Bool    | `true`       | Whether Regions without an explicit `sst_format` use flat SSTs. Flat SSTs use the bulk memtable.                                                                                                                                                                                                                                                                      |
 | `experimental_compaction_output_parallelism` | Integer | `1` | Parallelism per compaction output, applied separately to input decoding and SST column encoding. Values below `2` disable parallel processing. |
-| `experimental_metadata_aggr` | Bool | `true` | From v1.4.0-beta.1, eligible scalar `COUNT` queries on Mito and Metric Engine tables can use SST metadata when filters cover a whole file and the engine can prove the row count. Other data is scanned. Set to `false` to disable this optimization. |
+| `experimental_metadata_aggr` | Bool | `true` | Eligible scalar `COUNT` queries on Mito and Metric Engine tables can use SST metadata when filters cover a whole file and the engine can prove the row count. Other data is scanned. Set to `false` to disable this optimization. |
 | `scan_parallelism`                       | Integer | `0`           | (Deprecated, use `max_concurrent_scan_files` instead) Legacy option for scan parallelism.                                                                                                                                                                                                                                                                                                              |
 | `index`                                  | --      | --            | The options for index in Mito engine.                                                                                                                                                                                                                                                                                                                                                                                                                                                              |
 | `index.build_mode` | String | `sync` | When to build indexes for new SST files.<br/>- `sync`: Build indexes while writing SST files during flush and compaction.<br/>- `async`: Build indexes in the background after the SST files are written. Queries read these files without indexes until the build finishes. |
@@ -853,12 +855,12 @@ The `metric` engine is optimized for handling metrics data with a large number o
 :::note
 Starting from v1.2, sparse primary key encoding is always enabled for the metric engine and cannot be disabled. It encodes only non-null primary key columns, improving write and query performance. Any `sparse_primary_key_encoding` setting in your configuration file is accepted but has no effect.
 
-From v1.4.0-beta.1, an encoded sparse key is limited to 16 MiB. New keys omit the first label that would exceed the limit and all remaining labels. See [the upgrade guidance](./upgrade.md#check-partition-rules-and-sparse-keys) before writing large label sets.
+An encoded sparse key is limited to 16 MiB. New keys omit the first label that would exceed the limit and all remaining labels. See [the upgrade guidance](./upgrade.md#check-partition-rules-and-sparse-keys) before writing large label sets.
 :::
 
 #### Scan memory accounting
 
-From v1.4.0-beta.1, the default limit is 30% of available memory, respecting the container limit. With any nonzero limit, 15% of the budget is reserved for reading ahead Parquet row groups and 85% is available for required scan work.
+The default limit is 30% of available memory, respecting the container limit. With any nonzero limit, 15% of the budget is reserved for reading ahead Parquet row groups and 85% is available for required scan work.
 
 Use `scan_memory_limit` to control memory consumed by concurrent table scans.
 It is separate from `query.memory_pool_size`; neither setting limits total
@@ -945,7 +947,7 @@ refer to the [Time Zone](/user-guide/timezone.md#impact-of-time-zone-on-sql-stat
 
 ### Metasrv-only configuration
 
-The top-level `user_provider` also controls Metasrv administration from v1.4.0-beta.1. By default `/admin/*` allows anonymous access. Restrict access to the HTTP listener. If a provider is configured, all admin requests, including `GET /admin/health`, require authentication and admin permission. The static and watched-file providers allow users with default, `rw` or `wo` permissions and deny `ro`. Use [HTTP TLS](#http-tls) to protect credentials.
+The top-level `user_provider` controls access to the Metasrv admin API. By default `/admin/*` allows anonymous access. Restrict access to the HTTP listener. If a provider is configured, all admin requests, including `GET /admin/health`, require authentication and admin permission. The static and watched-file providers allow users with default, `rw` or `wo` permissions and deny `ro`. Use [HTTP TLS](#http-tls) to protect credentials.
 
 The `datanode.client` options configure outbound gRPC connections from Metasrv to Datanodes.
 The client message size limits are independent of the `[grpc]` server message size limits.

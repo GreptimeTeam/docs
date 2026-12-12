@@ -74,7 +74,7 @@ remote_write:
 Prometheus 只有在 global 或 scrape 配置中设置 `scrape_native_histograms: true` 时才会采集原生直方图。
 详见 [Prometheus 原生直方图文档](https://prometheus.io/docs/specs/native_histograms/#remote-write--remote-read)。
 
-从 v1.4.0-beta.1 开始，如果选中的值列是原生直方图，Prometheus Remote Read 会通过 `SAMPLES` 响应返回直方图。请将 `accepted_response_types` 留空或在其中包含 `SAMPLES`。只接受 `STREAMED_XOR_CHUNKS` 的请求会失败。也可以使用 PromQL 查询这些直方图。
+如果选中的值列是原生直方图，Prometheus Remote Read 会通过 `SAMPLES` 响应返回直方图。请将 `accepted_response_types` 留空或在其中包含 `SAMPLES`。只接受 `STREAMED_XOR_CHUNKS` 的请求会失败。也可以使用 PromQL 查询这些直方图。
 
 Remote Read 选取表中唯一的字段列作为值列。如果有多个字段列，则选取 `greptime_value`。值列必须是 `Float64` 或原生直方图，除值列和时间索引外的其他列都必须是字符串。读取直方图样本时，请查询相应的逻辑表。
 
@@ -82,7 +82,7 @@ Metric Engine 自动创建的 Parquet 物理表现在同时包含浮点值列和
 
 ### 写入 Narthex
 
-要在 v1.4.0-beta.1 中试用实验性的 Narthex 格式，请保持 `prom_store.with_metric_engine = true`，执行 `CREATE DATABASE narthex_demo` 创建独立的数据库，先写入浮点样本。
+要试用实验性的 Narthex 格式，请保持 `prom_store.with_metric_engine = true`，执行 `CREATE DATABASE narthex_demo` 创建独立的数据库，先写入浮点样本。
 
 ```yaml
 remote_write:

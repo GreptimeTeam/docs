@@ -348,7 +348,7 @@ For an unpartitioned table, you can set the preferred column used by Auto Repart
 ALTER TABLE table_name SET 'repartition.column.hint'='column_name';
 ```
 
-Use a single column for Auto Repartition. GreptimeDB v1.4.0-beta.1 accepts a comma-separated list of distinct column names in SQL, but the Enterprise planner skips unpartitioned tables with multi-column hints.
+Use a single column for Auto Repartition. GreptimeDB accepts a comma-separated list of distinct column names in SQL, but the Enterprise planner skips unpartitioned tables with multi-column hints.
 
 You can set a target partition count for future Auto Repartition planning. The value must be a positive integer within the `u32` range:
 
@@ -371,7 +371,7 @@ When using `ALTER TABLE`, repartition hints can be set or unset together, but se
 
 ### Repartition, split, or merge partitions
 
-From v1.4.0-beta.1, GreptimeDB checks the **target** partition columns against the [CREATE TABLE constraints](/reference/sql/create.md#table-constraints). A deduplicating table can move from a rule that uses a field column to a rule based on primary key columns or the time index. A split that retains an invalid column fails.
+GreptimeDB checks the **target** partition columns against the [CREATE TABLE constraints](/reference/sql/create.md#table-constraints). A deduplicating table can move from a rule that uses a field column to a rule based on primary key columns or the time index. A split that retains an invalid column fails.
 
 Use `PARTITION ON COLUMNS` to repartition an unpartitioned table into multiple partitions:
 

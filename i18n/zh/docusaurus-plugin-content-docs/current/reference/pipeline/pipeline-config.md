@@ -465,7 +465,7 @@ processors:
 
 ### `logfmt`
 
-从 v1.4.0-beta.1 开始，可以用 `logfmt` 解析 `level=info msg="hello world" code=200 debug` 这样的字符串。
+可以用 `logfmt` 解析 `level=info msg="hello world" code=200 debug` 这样的字符串。
 
 ```yaml
 processors:
@@ -478,7 +478,7 @@ transform:
 
 `attrs` 字段的值为 `{"level":"info","msg":"hello world","code":"200","debug":true}`。等号后的值都解析为字符串，包括数字。单独出现的键对应布尔值 `true`。同一个键重复出现时取最后一个值。
 
-可用 `fields` 指定多个输入字段。省略目标字段名时会覆盖原字段。设置 `ignore_missing: true` 可以跳过缺失或值为 null 的输入。引号不匹配或输入类型不是字符串时仍会报错。
+可用 `fields` 指定多个输入字段。省略目标字段名时会覆盖原字段。设置 `ignore_missing: true` 可以跳过缺失或值为 null 的输入。输入格式错误或值不是字符串时会报错。
 
 ### `json_parse`
 

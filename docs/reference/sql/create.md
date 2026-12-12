@@ -153,7 +153,7 @@ The table constraints contain the following:
 The `PRIMARY KEY` columns and `TIME INDEX` together form the storage key used to order and merge rows. Unlike a primary key in a relational database, this storage key does not enforce uniqueness. The [`merge_mode`](#create-a-table-with-merge-mode) and [`append_mode`](#create-an-append-only-table) options determine how GreptimeDB handles rows with the same storage key.
 :::
 
-From v1.4.0-beta.1, every column in `PARTITION ON COLUMNS` must be a `PRIMARY KEY` column or the `TIME INDEX` on deduplicating tables, including default Mito and Metric Engine tables. If there is no explicit primary key, only the time index qualifies. This restriction does not apply to append-only (`append_mode = 'true'`) or File Engine tables.
+Every column in `PARTITION ON COLUMNS` must be a `PRIMARY KEY` column or the `TIME INDEX` on deduplicating tables, including default Mito and Metric Engine tables. If there is no explicit primary key, only the time index qualifies. This restriction does not apply to append-only (`append_mode = 'true'`) or File Engine tables.
 
 The statement won't do anything if the table already exists and `IF NOT EXISTS` is presented; otherwise returns an error.
 
@@ -501,7 +501,9 @@ Please refer to [Partition](/user-guide/deployments-administration/manage-data/t
 
 ## CREATE EXTERNAL TABLE
 
-Creating or scanning a remote external table uses the [SQL remote storage policy](/user-guide/deployments-administration/configuration.md#sql-access-to-remote-storage) and the same credential requirements as [COPY](/reference/sql/copy.md). If the stored credentials are invalid, recreate the external table with corrected connection options. The file engine stores those options in the region manifest and cannot update them in place. If the remote storage policy denies access, check the host and server credential settings on both Frontends and Datanodes, or on the standalone server.
+Use the default file engine for files in local or object storage. To query a MySQL table, use the [relational engine](#mysql-external-tables).
+
+Creating or scanning a remote file table uses the [SQL remote storage policy](/user-guide/deployments-administration/configuration.md#sql-access-to-remote-storage) and the same credential requirements as [COPY](/reference/sql/copy.md). If the stored credentials are invalid, recreate the external table with corrected connection options. The file engine stores those options in the region manifest and cannot update them in place. If the remote storage policy denies access, check the host and server credential settings on both Frontends and Datanodes, or on the standalone server.
 
 ### Syntax
 
@@ -552,7 +554,7 @@ CREATE EXTERNAL TABLE [IF NOT EXISTS] [db.]table_name
 
 ### Time Index Column
 
-When creating an external table using the `CREATE EXTERNAL TABLE` statement, you are required to use the `TIME INDEX` constraint to specify a Time Index column.
+When you declare columns for a file table, specify a `TIME INDEX` column. If you omit the column list, GreptimeDB infers the time index as described below.
 
 ### Examples
 
@@ -585,6 +587,26 @@ CREATE EXTERNAL TABLE city (
 
 In this example, we explicitly defined the `ts` column as the Time Index column. If there is no suitable Time Index column in the file, you can also create a placeholder column and add a `DEFAULT expr` constraint.
 
+
+### MySQL external tables
+
+Use `ENGINE=relational` to create a read-only table backed by MySQL. GreptimeDB reads the remote schema at creation and fetches rows from MySQL when you query the table.
+
+```sql
+CREATE EXTERNAL TABLE products_ext
+ENGINE=relational
+WITH (
+  connection='mysql://<user>:<password>@<host>:3306/inventory',
+  remote_table='products'
+);
+```
+
+- `connection` is a MySQL connection URL. Use a dedicated account with read access to the source table.
+- `remote_table` names a table in the database specified by the URL, or a qualified `database.table`.
+- Omit the column list to infer all columns. To expose a subset, declare the exact remote column names and their corresponding GreptimeDB types. An unsupported type in a selected column fails creation.
+- GreptimeDB adds `greptime_timestamp` as a synthetic time index with the Unix epoch as its value. Do not declare this reserved name or use a remote column as the `TIME INDEX`.
+
+See [Query a MySQL table](/user-guide/query-data/query-external-data.md#query-a-mysql-table) for a projection example.
 
 ## CREATE FLOW
 
