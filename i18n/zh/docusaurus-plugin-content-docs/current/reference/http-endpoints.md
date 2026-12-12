@@ -128,6 +128,10 @@ is_strict_mode = false
 # ...
 ```
 
+### 认证配置
+
+浏览器客户端可在登录前调用 `GET /v1/auth/config`，通过 `auth_required` 和 `methods` 了解是否需要认证及可用的登录方式。例如，未配置用户提供方时返回 `{"auth_required":false,"methods":[]}`。
+
 ### 仪表盘
 
 - **路径**: `/dashboard`
@@ -211,6 +215,10 @@ curl -X POST 'http://127.0.0.1:4000/debug/prof/mem/gdump' -d 'activate=true'
 ## 查询端点
 
 这些端点用于执行 SQL、PromQL 或结构化日志查询。
+
+### 批量创建逻辑表
+
+向 `POST /v1/ddl/logical-tables` 发送表单编码的 `sql` 和可选的 `db`。解码后的 SQL 最多为 1 MiB，可包含 1 至 128 条用分号分隔的显式 `CREATE TABLE ... ENGINE=metric` 语句。各表必须位于同一个 catalog 和数据库，表名不能重复，且所有语句的 `on_physical_table` 取值必须相同。
 
 ### SQL API
 
@@ -324,7 +332,7 @@ curl -N -X POST 'http://127.0.0.1:4000/v1/sql/analyze/stream' \
 - **描述**: 支持 Prometheus 远程写入和读取 API。
 - **用法**:
   - 使用 Prometheus 远程写入协议发送指标数据。
-  - 使用 Prometheus 远程读取协议读取指标数据。
+  - 通过 `SAMPLES` 响应读取浮点样本或原生直方图，详见 [Remote Read 与原生直方图](/user-guide/ingest-data/for-observability/prometheus.md#原生直方图)。
 
 ### Prometheus HTTP API
 
@@ -334,6 +342,7 @@ curl -N -X POST 'http://127.0.0.1:4000/v1/sql/analyze/stream' \
   - `/status/buildinfo`
   - `/query`
   - `/query_range`
+  - `/query_exemplars`
   - `/labels`
   - `/metadata`
   - `/series`

@@ -31,9 +31,10 @@ This interface accepts the following parameters:
 
 ### `Content-Type` and body format
 
-GreptimeDB uses `Content-Type` header to decide how to decode the payload body. Currently the following two format is supported:
+GreptimeDB uses the `Content-Type` header to decode the request body.
 - `application/json`: this includes normal JSON format and NDJSON format.
 - `application/x-ndjson`: specifically uses NDJSON format, which will try to split lines and parse for more accurate error checking.
+- `application/x-json-stream` accepts consecutive JSON values with or without line breaks, for example `{"id":1}{"id":2}`. Use it with Fluent Bit's `json_stream` output from v1.4.0-beta.1.
 - `text/plain`: multiple log lines separated by line breaks.
 
 #### `application/json` and `application/x-ndjson` format

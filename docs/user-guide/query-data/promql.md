@@ -16,6 +16,7 @@ context `/v1/prometheus/`:
 
 - Instant queries `/api/v1/query`
 - Range queries `/api/v1/query_range`
+- Stored exemplars `/api/v1/query_exemplars`
 - Series `/api/v1/series`
 - Label names `/api/v1/labels`
 - Label values `/api/v1/label/<label_name>/values`
@@ -43,7 +44,7 @@ curl -X POST \
 If authentication is enabled in GreptimeDB, the authentication header is required. Refer to the [authentication documentation](/user-guide/protocols/http.md#authentication) for more details.
 You need to either set it in the HTTP URL query param `db` like the example above, or set it using `--header 'x-greptime-db-name: <database name>'` as HTTP header.
 
-The query string parameters for the API are identical to those of the original [Prometheus API](https://prometheus.io/docs/prometheus/latest/querying/api/#range-queries), with the exception of the additional `db` parameter, which specifies the GreptimeDB database name.
+For standard range parameters, see the [Prometheus API](https://prometheus.io/docs/prometheus/latest/querying/api/#range-queries). From v1.4.0-beta.1, `/query` and `/query_range` accept `lookback` as seconds or a duration. An omitted value, zero or a negative number of seconds selects the default `5m`. Invalid or overflowing values fail the request.
 
 The output format is compatible with the Prometheus API:
 
@@ -82,6 +83,34 @@ The output format is compatible with the Prometheus API:
   }
 }
 ```
+
+### Query exemplars
+
+To retrieve exemplars matching a metric selector, supply `query`, `start` and `end`. For example, replace the metric name and time range with values from your deployment.
+
+```bash
+curl -G 'http://localhost:4000/v1/prometheus/api/v1/query_exemplars' \
+  --data-urlencode 'query=http_requests_total{job="api"}' \
+  --data-urlencode 'start=2026-12-10T00:00:00Z' \
+  --data-urlencode 'end=2026-12-10T01:00:00Z'
+```
+
+To store new exemplars, enable the [protocol options](/user-guide/deployments-administration/configuration.md#protocol-options) for Prometheus Remote Write or OTLP metrics. Disabling storage does not hide previously stored exemplars.
+
+## Native PromQL
+
+From v1.4.0-beta.1, Standalone and distributed deployments can run compatible PromQL expressions on an experimental native engine. It is off by default. To try it after [writing to Narthex](/user-guide/ingest-data/for-observability/prometheus.md#write-to-narthex), replace `demo_metric` with a metric you wrote.
+
+```bash
+curl -G 'http://localhost:4000/v1/prometheus/api/v1/query' \
+  --data-urlencode 'db=narthex_demo' \
+  --data-urlencode 'query=demo_metric' \
+  --data-urlencode 'experimental_narthex=true'
+```
+
+On `/query` and `/query_range`, `experimental_narthex` selects the query engine for that request. In Grafana, set `experimental_narthex=true` in the Prometheus data source's custom query parameters. This option does not convert existing tables. In a SQL session, use `SET query.experimental_native_promql = true` for PromQL in TQL statements.
+
+For dashboards, review the [query cache settings](/user-guide/deployments-administration/configuration.md#native-promql-and-query-caches) before enabling caching. When the PromQL range cache is enabled, add `nocache=true` to `/query_range` to check late or backfilled data.
 
 ## SQL
 

@@ -76,8 +76,22 @@ does not enable native histogram sending. Prometheus scrapes native histograms o
 when `scrape_native_histograms: true` is set in the global or scrape config. See the
 [Prometheus native histogram documentation](https://prometheus.io/docs/specs/native_histograms/#remote-write--remote-read).
 
-Query native histograms with GreptimeDB's PromQL API. Prometheus Remote Read
-currently returns scalar samples only and does not return native histograms.
+From v1.4.0-beta.1, Prometheus Remote Read returns native histograms in a `SAMPLES` response when the selected value field is a native histogram. Leave `accepted_response_types` empty or include `SAMPLES`. Requests that accept only `STREAMED_XOR_CHUNKS` fail. PromQL can also query these histograms.
+
+Remote Read selects the only field in a table, or `greptime_value` if there are multiple fields. The value must be a `Float64` or a native histogram. All columns except this field and the time index must be strings. Query the logical metric table for histogram samples.
+
+New Parquet physical tables created automatically by the Metric Engine include a native histogram field alongside the float field. Use separate metric names for floats and histograms. Each logical metric has one sample type.
+
+### Write to Narthex
+
+To try the experimental Narthex format in v1.4.0-beta.1, leave `prom_store.with_metric_engine = true` and create a separate database with `CREATE DATABASE narthex_demo`. Start with float samples.
+
+```yaml
+remote_write:
+  - url: "http://localhost:4000/v1/prometheus/write?db=narthex_demo&experimental_narthex=true"
+```
+
+The first write creates a physical table with `sst_format = 'narthex'`. The request fails if it targets an existing Parquet physical table. The automatically created Narthex table has a single float value field and cannot add a second field for native histograms. See [Native PromQL](/user-guide/query-data/promql.md#native-promql) to query the new database.
 
 ### Grafana Alloy configuration file
 

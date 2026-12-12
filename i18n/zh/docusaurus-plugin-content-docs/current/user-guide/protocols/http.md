@@ -109,6 +109,10 @@ x-greptime-hint-key2: value2
 | `merge_mode` | String | 无 | 设置表的 [merge 模式](/reference/sql/create.md#创建带有-merge-模式的表)，例如 `last_non_null`、`last_row`。对于通过 InfluxDB 行协议自动创建的表，该 hint 优先于 [`influxdb.default_merge_mode`](/user-guide/deployments-administration/configuration.md) 配置；该配置默认值为 `last_non_null`。启用 `append_mode` 时，仅允许使用 `last_row`。 |
 | `physical_table` | String | 无 | 指定 [metric 引擎](/contributor-guide/datanode/metric-engine.md)的物理表名。 |
 | `query.enable_remote_dynamic_filter_pushdown` | Boolean | `true` | 为 SQL 查询启用远程动态过滤下推。设置为 `false` 可为当前请求关闭 Frontend 到 Datanode 的动态过滤传播。请参阅[远程动态过滤下推](/user-guide/query-data/sql.md#远程动态过滤下推)。 |
+| `compaction.twcs.time_window` | 时长 | 表默认值 | 自动建表时设置 Compaction 窗口，例如 `x-greptime-hints: compaction.twcs.time_window=1h`。 |
+| `query.experimental_enable_factorized_join_agg` | Boolean | `false` | 允许对符合条件的连接聚合查询进行实验性改写。浮点运算顺序的变化可能使结果产生较大偏差，甚至改变正负号。对精度有要求时请保持关闭。 |
+| `query.experimental_native_promql` | Boolean | 服务端配置 | 请求使用原生引擎执行兼容的 PromQL 查询。 |
+| `query.experimental_slice_agg_cache` | Boolean | 服务端配置 | 为本次请求启用或关闭[分片聚合缓存](/user-guide/deployments-administration/configuration.md#原生-promql-和查询缓存)。 |
 | `skip_wal` | Boolean | `false` | 为自动创建的表禁用预写日志（WAL），不修改已有表的设置。 |
 | `sst_format` | String | 无 | 设置表的 SST（Sorted String Table）文件格式。可选值：`flat`、`primary_key`。 |
 | `trace_table_partitions` | Int | None | 自定义 Trace 表的默认分区数（16）。设置为 `0` 或 `1` 时禁用分区。 |

@@ -20,7 +20,7 @@ The `start`, `end` and `step` are the query parameters just like [Prometheus Que
 - `start`: `<rfc3339 | unix_timestamp | expression>`: The start timestamp of the query; the range is inclusive of this value.
 - `end`: `<rfc3339 | unix_timestamp | expression>`: The end timestamp of the query; the range is inclusive of this value.
 - `step`: `<duration | float>`: The query resolution step, specified as a `duration` or a floating-point number of seconds.
-- `lookback`: `<duration | float>`: The maximum lookback duration for evaluation, default is 5 minutes and optional.
+- `lookback` sets the maximum age of samples considered for evaluation. It defaults to `5m`. In v1.4.0-beta.1, use numeric `0` for an exact timestamp match. TQL rejects negative values and the zero duration string `'0s'`.
 
 `expr` is the TQL (PromQL) query string.
 

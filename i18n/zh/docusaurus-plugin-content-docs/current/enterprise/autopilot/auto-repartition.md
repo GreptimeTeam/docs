@@ -81,7 +81,7 @@ ALTER TABLE sensor_readings UNSET 'repartition.partition.num.hint';
 
 重分区列 hint 有以下限制：
 
-- 只能指定一个列。
+- 无论使用 SQL 采样还是 sketch 选择拆分点，都只能指定一列。
 - 指定的列必须存在于表中。
 - 指定的列不能是 time index 列。
 - 只能在没有 partition metadata 的表上设置。

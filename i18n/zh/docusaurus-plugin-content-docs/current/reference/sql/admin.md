@@ -25,7 +25,9 @@ GreptimeDB 提供了一些管理函数来管理数据库和数据：
 * `cancel_region_compaction(region_id, task_id)` 请求取消指定 Region 的某个压缩任务。任务 ID 和取消行为请参阅 [COMPACTION_TASKS](./information-schema/compaction-tasks.md)。
 * `build_index(table_name)` 在新增或修改索引定义后，为表已有的 SST 文件补建缺失的物理索引。
 * `migrate_region(region_id, from_peer, to_peer, [timeout])` 在 Datanode 之间迁移 Region，请阅读 [Region Migration](/user-guide/deployments-administration/manage-data/region-migration.md)。
-* `procedure_state(procedure_id)` 根据 ID 查询 Procedure 状态。
+* `procedure_state(procedure_id)` 根据 ID 查询 Procedure 状态。从 v1.4.0-beta.1 开始，执行 `TRUNCATE TABLE t WITH (wait=false)` 等语句后，可以在同一条 MySQL 或 PostgreSQL 连接上用 `SELECT procedure_state()` 查询最近返回的 Procedure ID 对应的状态。同步语句和提交失败的语句不会覆盖该 ID。连接尚未收到过 ID 时，无参调用会报错。跨连接或跨 HTTP 请求时请显式传入 ID。
+
+  使用 Psycopg 3 连接 v1.4.0-beta.1 时，请为异步 `TRUNCATE` 设置 `prepare=False`。使用预处理语句时，即使服务端已经提交了操作，客户端也可能报告缺少行描述。重试前请先在同一连接上用 `procedure_state()` 核实状态。
 * `flush_flow(flow_name)` 将 Flow 的输出刷新到目标接收表。
 * `reconcile_table(table_name)` 修复指定表的元数据不一致问题，详细信息请阅读 [table reconciliation](/user-guide/deployments-administration/maintenance/table-reconciliation.md)。
 * `reconcile_database(database_name)` 修复指定数据库中所有表的元数据不一致问题，详细信息请阅读 [table reconciliation](/user-guide/deployments-administration/maintenance/table-reconciliation.md)。

@@ -26,7 +26,9 @@ GreptimeDB provides some administration functions to manage the database and dat
 * `cancel_region_compaction(region_id, task_id)` to request cancellation of a specific compaction task in a region. See [COMPACTION_TASKS](./information-schema/compaction-tasks.md) for task IDs and cancellation behavior.
 * `build_index(table_name)` to build missing physical indexes for a table's existing SST files after adding or changing index definitions.
 * `migrate_region(region_id, from_peer, to_peer, [timeout])` to migrate regions between datanodes, please read the [Region Migration](/user-guide/deployments-administration/manage-data/region-migration.md).
-* `procedure_state(procedure_id)` to query a procedure state by its id.
+* `procedure_state(procedure_id)` queries a procedure by ID. From v1.4.0-beta.1, `SELECT procedure_state()` uses the last procedure ID returned on the same MySQL or PostgreSQL connection, for example after `TRUNCATE TABLE t WITH (wait=false)`. Synchronous statements and failed submissions do not replace that ID. The call fails if the connection has no ID. Pass an explicit ID across connections or HTTP requests.
+
+  With Psycopg 3 and v1.4.0-beta.1, use `prepare=False` for the asynchronous `TRUNCATE`. A prepared execution can report a missing row description even when the server has submitted the procedure. Check `procedure_state()` on the same connection before retrying.
 * `flush_flow(flow_name)` to flush a flow's output into the sink table.
 * `reconcile_table(table_name)` to reconcile the metadata inconsistency of a table, read [table reconciliation](/user-guide/deployments-administration/maintenance/table-reconciliation.md) for more details.
 * `reconcile_database(database_name)` to reconcile the metadata inconsistency of all tables in a database, read [table reconciliation](/user-guide/deployments-administration/maintenance/table-reconciliation.md) for more details.

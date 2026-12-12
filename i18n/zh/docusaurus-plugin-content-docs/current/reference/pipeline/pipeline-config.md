@@ -5,7 +5,7 @@ description: 介绍 GreptimeDB 中 Pipeline 的配置，包括 Processor 和 Tra
 
 # Pipeline 配置
 
-Pipeline 是 GreptimeDB 中对 log 数据进行解析和转换的一种机制，由一个唯一的名称和一组配置规则组成，这些规则定义了如何对日志数据进行格式化、拆分和转换。目前我们支持 JSON（`application/json` 或者 `application/x-ndjson`，推荐后者）和纯文本（`text/plain`）格式的日志数据作为输入。
+Pipeline 是 GreptimeDB 中对 log 数据进行解析和转换的一种机制，由一个唯一的名称和一组配置规则组成，这些规则定义了如何对日志数据进行格式化、拆分和转换。目前我们支持 JSON（`application/json`、`application/x-json-stream` 或 `application/x-ndjson`，推荐后者）和纯文本（`text/plain`）格式的日志数据作为输入。
 
 这些配置以 YAML 格式提供，使得 Pipeline 能够在日志写入过程中，根据设定的规则对数据进行处理，并将处理后的数据存储到数据库中，便于后续的结构化查询。
 
@@ -120,6 +120,7 @@ Processor 由一个 name 和多个配置组成，不同类型的 Processor 配�
 - `regex`: 对 log 数据字段进行正则匹配。
 - `urlencoding`: 对 log 数据字段进行 URL 编解码。
 - `csv`: 对 log 数据字段进行 CSV 解析。
+- `logfmt` 将空格分隔的键值对解析为对象。
 - `json_parse`: 将一个字段解析成 JSON 对象。
 - `simple_extract`: 使用简单的 key 从 JSON 数据中提取字段。
 - `digest`: 提取日志消息模板。
@@ -461,6 +462,23 @@ processors:
 - `quote`: 引号。
 - `trim`: 是否去除空格。默认为 `false`。
 - `ignore_missing`: 忽略字段不存在的情况。默认为 `false`。如果字段不存在，并且此配置为 false，则会抛出异常。
+
+### `logfmt`
+
+从 v1.4.0-beta.1 开始，可以用 `logfmt` 解析 `level=info msg="hello world" code=200 debug` 这样的字符串。
+
+```yaml
+processors:
+  - logfmt:
+      field: message, attrs
+transform:
+  - field: attrs
+    type: json
+```
+
+`attrs` 字段的值为 `{"level":"info","msg":"hello world","code":"200","debug":true}`。等号后的值都解析为字符串，包括数字。单独出现的键对应布尔值 `true`。同一个键重复出现时取最后一个值。
+
+可用 `fields` 指定多个输入字段。省略目标字段名时会覆盖原字段。设置 `ignore_missing: true` 可以跳过缺失或值为 null 的输入。引号不匹配或输入类型不是字符串时仍会报错。
 
 ### `json_parse`
 

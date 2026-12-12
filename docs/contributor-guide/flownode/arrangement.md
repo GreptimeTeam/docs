@@ -5,7 +5,7 @@ description: Details on the arrangement component in Flownode, which stores stat
 
 # Arrangement
 
-This page describes state used by Flownode's legacy streaming mode. Batching mode does not use an Arrangement.
+This page describes the streaming executor used before v1.4.0-beta.1. The batching scheduler does not use an Arrangement.
 
 Arrangement stores the state in the dataflow's process. It stores the streams of update flows for further querying and updating.
 

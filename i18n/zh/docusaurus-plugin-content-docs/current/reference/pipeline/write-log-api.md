@@ -32,9 +32,10 @@ curl -X "POST" "http://localhost:4000/v1/ingest?db=<db-name>&table=<table-name>&
 
 ### `Content-Type` 和 Body 数据格式
 
-GreptimeDB 使用 `Content-Type` header 来决定如何解码请求体内容。目前我们支持以下两种格式：
+GreptimeDB 根据 `Content-Type` 请求头解码请求体。
 - `application/json`: 包括普通的 JSON 格式和 NDJSON 格式。
 - `application/x-ndjson`: 指定 NDJSON 格式，会尝试先分割行再进行解析，可以达到精确的错误检查。
+- 从 v1.4.0-beta.1 开始，`application/x-json-stream` 支持连续的 JSON 值，例如 `{"id":1}{"id":2}`，值之间可以有换行符。可用于 Fluent Bit 的 `json_stream` 输出。
 - `text/plain`: 通过换行符分割的多行日志文本行。
 
 #### `application/json` 和 `application/x-ndjson` 格式

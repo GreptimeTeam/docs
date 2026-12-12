@@ -74,7 +74,22 @@ remote_write:
 Prometheus 只有在 global 或 scrape 配置中设置 `scrape_native_histograms: true` 时才会采集原生直方图。
 详见 [Prometheus 原生直方图文档](https://prometheus.io/docs/specs/native_histograms/#remote-write--remote-read)。
 
-请使用 GreptimeDB 的 PromQL API 查询原生直方图。Prometheus Remote Read 目前仅返回标量样本，不返回原生直方图。
+从 v1.4.0-beta.1 开始，如果选中的值列是原生直方图，Prometheus Remote Read 会通过 `SAMPLES` 响应返回直方图。请将 `accepted_response_types` 留空或在其中包含 `SAMPLES`。只接受 `STREAMED_XOR_CHUNKS` 的请求会失败。也可以使用 PromQL 查询这些直方图。
+
+Remote Read 选取表中唯一的字段列作为值列。如果有多个字段列，则选取 `greptime_value`。值列必须是 `Float64` 或原生直方图，除值列和时间索引外的其他列都必须是字符串。读取直方图样本时，请查询相应的逻辑表。
+
+Metric Engine 自动创建的 Parquet 物理表现在同时包含浮点值列和原生直方图列。浮点样本和直方图样本请使用不同的指标名，每个逻辑指标只能有一种样本类型。
+
+### 写入 Narthex
+
+要在 v1.4.0-beta.1 中试用实验性的 Narthex 格式，请保持 `prom_store.with_metric_engine = true`，执行 `CREATE DATABASE narthex_demo` 创建独立的数据库，先写入浮点样本。
+
+```yaml
+remote_write:
+  - url: "http://localhost:4000/v1/prometheus/write?db=narthex_demo&experimental_narthex=true"
+```
+
+首次写入时会创建 `sst_format = 'narthex'` 的物理表。如果目标是已有的 Parquet 物理表，请求会失败。自动创建的 Narthex 表只有一个浮点值列，不能再添加第二个值列来存储原生直方图。查询新库的示例见[原生 PromQL](/user-guide/query-data/promql.md#原生-promql)。
 
 ### Grafana Alloy 配置文件
 
