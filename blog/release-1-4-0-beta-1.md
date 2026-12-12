@@ -67,6 +67,7 @@ key_path = "/path/to/server.key"
 ```
 
 * **Metasrv admin API.** If you configure a `user_provider` for metasrv, its `/admin/*` endpoints require credentials with the admin permission; without a provider, admin access remains anonymous ([#10774](https://github.com/GreptimeTeam/greptimedb/pull/10774)). Followers reject admin changes ([#11116](https://github.com/GreptimeTeam/greptimedb/pull/11116)), and the admin routes leave the gRPC port; see [Upgrade and compatibility notes](#upgrade-and-compatibility-notes).
+* **Browser access over gRPC-Web.** CORS on the frontend gRPC server is off by default. When `grpc.enable_cors = true`, `grpc.cors_allowed_origins` lists the allowed origins, and an empty list allows any origin ([#9374](https://github.com/GreptimeTeam/greptimedb/pull/9374)).
 * **Input limits.** PostgreSQL `COPY FROM STDIN` checks the payload size against `postgres.max_copy_in_payload` before buffering it ([#10632](https://github.com/GreptimeTeam/greptimedb/pull/10632)). Long `UNION ALL` chains no longer overflow the stack and abort the process ([#10386](https://github.com/GreptimeTeam/greptimedb/pull/10386)), and an invalid `DECIMAL` precision or a `/0` CIDR mask returns an error instead of panicking ([#10736](https://github.com/GreptimeTeam/greptimedb/pull/10736), [#10733](https://github.com/GreptimeTeam/greptimedb/pull/10733)).
 
 #### Dashboard v0.14.9
@@ -83,7 +84,6 @@ The bundled dashboard moves from v0.14.7 to v0.14.9. It adds a plan-first Explai
 * JSON2 columns support inverted, fulltext, and skipping indexes and can be used in non-append-only tables; JSON columns support dot access ([#9324](https://github.com/GreptimeTeam/greptimedb/pull/9324), [#10064](https://github.com/GreptimeTeam/greptimedb/pull/10064), [#9967](https://github.com/GreptimeTeam/greptimedb/pull/9967), [#9985](https://github.com/GreptimeTeam/greptimedb/pull/9985), [#9775](https://github.com/GreptimeTeam/greptimedb/pull/9775)).
 * A `logfmt` processor for pipelines ([#9586](https://github.com/GreptimeTeam/greptimedb/pull/9586)).
 * Wait and timeout options for `TRUNCATE TABLE` ([#9753](https://github.com/GreptimeTeam/greptimedb/pull/9753)).
-* CORS for gRPC-Web clients on the frontend gRPC server, off by default ([#9374](https://github.com/GreptimeTeam/greptimedb/pull/9374)).
 * Connection pool options for the MySQL and PostgreSQL metadata backends of metasrv ([#11077](https://github.com/GreptimeTeam/greptimedb/pull/11077)).
 
 ### Upgrade and compatibility notes
