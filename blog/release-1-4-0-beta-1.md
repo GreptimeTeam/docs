@@ -7,7 +7,7 @@ date: 2026-12-11
 
 Release date: December 11, 2026
 
-GreptimeDB v1.4.0-beta.1 is the first preview of v1.4: it adds an experimental native PromQL engine with its own storage format, answers eligible `COUNT` queries from file metadata by default, and accepts six ingestion formats through PostgreSQL `COPY FROM STDIN`. Try it on non-production data and report problems in [GitHub issues](https://github.com/GreptimeTeam/greptimedb/issues) or on [Slack](https://greptime.com/slack).
+GreptimeDB v1.4.0-beta.1 is the first preview of v1.4: it adds an experimental native PromQL engine with its own storage format, answers eligible `COUNT` queries from file metadata by default, and accepts six ingestion formats through PostgreSQL `COPY FROM STDIN`. Try it on non-production data.
 
 ### 👍 Highlights
 
