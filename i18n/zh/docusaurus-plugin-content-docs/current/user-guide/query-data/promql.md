@@ -19,6 +19,7 @@ GreptimeDB 实现了兼容 Prometheus 的一系列 API，通过 `/v1/prometheus`
 
 - Instant queries `/api/v1/query`
 - Range queries `/api/v1/query_range`
+- 已存储的 exemplar `/api/v1/query_exemplars`
 - Series `/api/v1/series`
 - Label names `/api/v1/labels`
 - Label values `/api/v1/label/<label_name>/values`
@@ -44,7 +45,7 @@ curl -X POST \
 ```
 
 如果你使用启用了身份验证的 GreptimeDB，则需要 Authorization header，请参阅[鉴权](/user-guide/protocols/http.md#鉴权)。
-该 API 的查询字符串参数与原始 [Prometheus API](https://prometheus.io/docs/prometheus/latest/querying/api/#range-queries) 的查询字符串参数相同。
+范围查询的通用参数见 [Prometheus API](https://prometheus.io/docs/prometheus/latest/querying/api/#range-queries)。从 v1.4.0-beta.1 开始，`/query` 和 `/query_range` 的 `lookback` 参数可传入秒数或时长。省略该参数、传入零或负数秒时使用默认值 `5m`。格式错误或溢出会导致请求失败。
 你需要在 HTTP 的 query param 设置 `db` 参数，或者通过 `--header 'x-greptime-db-name: <database name>'` 设置在 HTTP 请求头中。
 
 输出格式与 Prometheus API 完全兼容：
@@ -84,6 +85,34 @@ curl -X POST \
   }
 }
 ```
+
+### 查询 exemplar
+
+通过 `query`、`start` 和 `end` 指定指标选择器和时间范围，查询已存储的 exemplar。请根据实际数据替换示例中的指标名称和时间范围。
+
+```bash
+curl -G 'http://localhost:4000/v1/prometheus/api/v1/query_exemplars' \
+  --data-urlencode 'query=http_requests_total{job="api"}' \
+  --data-urlencode 'start=2026-12-10T00:00:00Z' \
+  --data-urlencode 'end=2026-12-10T01:00:00Z'
+```
+
+要存储新的 exemplar，请开启 Prometheus Remote Write 或 OTLP 指标对应的[协议选项](/user-guide/deployments-administration/configuration.md#协议选项)。关闭存储后仍可查询已存储的 exemplar。
+
+## 原生 PromQL
+
+从 v1.4.0-beta.1 开始，单机和分布式部署都可以使用实验性的原生引擎执行兼容的 PromQL 表达式。该功能默认关闭。[写入 Narthex](/user-guide/ingest-data/for-observability/prometheus.md#写入-narthex) 后，可将以下命令中的 `demo_metric` 替换为已写入的指标名。
+
+```bash
+curl -G 'http://localhost:4000/v1/prometheus/api/v1/query' \
+  --data-urlencode 'db=narthex_demo' \
+  --data-urlencode 'query=demo_metric' \
+  --data-urlencode 'experimental_narthex=true'
+```
+
+在 `/query` 和 `/query_range` 接口中，`experimental_narthex` 为本次请求选择查询引擎。使用 Grafana 时，可在 Prometheus 数据源的自定义查询参数中设置 `experimental_narthex=true`。该选项不会转换已有表。在 SQL 会话中可用 `SET query.experimental_native_promql = true` 为 TQL 语句中的 PromQL 启用原生引擎。
+
+为仪表盘开启缓存前，请先了解[查询缓存设置](/user-guide/deployments-administration/configuration.md#原生-promql-和查询缓存)。如果启用了 PromQL 范围查询缓存，可在 `/query_range` 请求中加入 `nocache=true` 来核对迟到或补写的数据。
 
 ## SQL
 

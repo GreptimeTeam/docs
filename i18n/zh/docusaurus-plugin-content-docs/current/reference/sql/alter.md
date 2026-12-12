@@ -348,6 +348,8 @@ ALTER DATABASE logs UNSET 'ingest_rows_rate_limit';
 ALTER TABLE table_name SET 'repartition.column.hint'='column_name';
 ```
 
+从 v1.4.0-beta.1 开始，可以用逗号分隔多个候选列，例如 `'host,zone'`。列名不能为空或重复。
+
 你还可以设置后续 Auto Repartition 规划使用的目标分区数。该值必须是 `u32` 范围内的正整数：
 
 ```sql
@@ -369,6 +371,8 @@ ALTER TABLE table_name UNSET 'repartition.partition.num.hint';
 <AnchorAlias id="split-or-merge-partitions" />
 
 ### 重分区、拆分与合并
+
+从 v1.4.0-beta.1 开始，GreptimeDB 按 [CREATE TABLE 的约束](/reference/sql/create.md#表约束)检查**目标**分区列。原来按字段列分区的去重表可改用主键列或时间索引列分区。如果拆分后仍保留不符合要求的分区列，操作会失败。
 
 使用 `PARTITION ON COLUMNS` 可以将未分区的表重分区为多个分区：
 

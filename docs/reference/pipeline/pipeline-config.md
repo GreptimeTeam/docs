@@ -5,7 +5,7 @@ description: Explains the configuration of pipelines in GreptimeDB for parsing a
 
 # Pipeline Configuration
 
-Pipeline is a mechanism in GreptimeDB for parsing and transforming log data. It consists of a unique name and a set of configuration rules that define how log data is formatted, split, and transformed. Currently, we support JSON (`application/json` or `application/x-ndjson`, the latter is preferred) and plain text (`text/plain`) formats as input for log data.
+Pipeline is a mechanism in GreptimeDB for parsing and transforming log data. It consists of a unique name and a set of configuration rules that define how log data is formatted, split, and transformed. Currently, we support JSON (`application/json`, `application/x-json-stream` or `application/x-ndjson`, the latter is preferred) and plain text (`text/plain`) formats as input for log data.
 
 These configurations are provided in YAML format, allowing the Pipeline to process data during the log writing process according to the defined rules and store the processed data in the database for subsequent structured queries.
 
@@ -117,6 +117,7 @@ We currently provide the following built-in Processors:
 - `regex`: performs regular expression matching on log data fields.
 - `urlencoding`: performs URL encoding/decoding on log data fields.
 - `csv`: parses CSV data fields in logs.
+- `logfmt` parses space-separated key-value pairs into an object.
 - `json_parse`: parse a field into JSON object.
 - `simple_extract`: extracts fields from JSON data using simple key.
 - `digest`: extracts the template from a log message by removing variable content.
@@ -442,6 +443,23 @@ In the above example, the configuration of the `csv` processor includes the foll
 - `quote`: The quotation mark.
 - `trim`: Whether to trim whitespace. Defaults to `false`.
 - `ignore_missing`: Ignores the case when the field is missing. Defaults to `false`. If the field is missing and this configuration is set to `false`, an exception will be thrown.
+
+### `logfmt`
+
+From v1.4.0-beta.1, use `logfmt` to parse a string such as `level=info msg="hello world" code=200 debug`.
+
+```yaml
+processors:
+  - logfmt:
+      field: message, attrs
+transform:
+  - field: attrs
+    type: json
+```
+
+The `attrs` field contains `{"level":"info","msg":"hello world","code":"200","debug":true}`. Values are strings, including numbers. A bare key is Boolean `true`. If a key repeats, the last value wins.
+
+Use `fields` for multiple inputs. Omit the target name to replace the input field. Set `ignore_missing: true` to skip missing or null inputs. Malformed quotes and non-string inputs still cause errors.
 
 ### `json_parse`
 

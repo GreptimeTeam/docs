@@ -53,6 +53,8 @@ For example, to start in standalone mode:
 greptime standalone start -c standalone.example.toml
 ```
 
+Starting with v1.4.0-beta.1, the server warns about unknown TOML keys and ignores them. Add `--strict` to the start command to reject such files. For example, remove the obsolete `mysql.runtime_size` and `postgres.runtime_size` before starting in strict mode.
+
 #### Example files
 
 Below are example configuration files for each GreptimeDB component,
@@ -111,7 +113,7 @@ GREPTIMEDB_METASRV__META_CLIENT__METASRV_ADDRS=127.0.0.1:3001,127.0.0.1:3002,127
 ```
 
 Options whose value is a list of named entries, such as `region_engine`, are addressed by the
-entry name instead of its position in the list. Since v1.4.0 you can set the options of a named
+entry name instead of its position in the list. Since v1.4.0-beta.1 you can set the options of a named
 engine with environment variables, for example on a datanode:
 
 ```sh
@@ -192,6 +194,8 @@ write_bytes_exhausted_policy = "wait"
 | `max_in_flight_write_bytes`     | String | `0`    | Maximum total memory for all concurrent write request bodies and messages (HTTP, gRPC, Flight). Set to `0` to disable the limit (unlimited). Supports units: `B`, `KB`, `MB`, `GB`, etc. Example: `1GB` limits total concurrent writes to 1GB. |
 | `write_bytes_exhausted_policy`  | String | `wait` | Policy when write bytes quota is exhausted. Options: `wait` (default, waits up to 10 seconds), `wait(<duration>)` (custom timeout, e.g., `wait(30s)`), `fail` (immediately reject the request).                                             |
 
+From v1.4.0-beta.1, the quota also covers retained decoder buffers and estimated memory for converting ordinary table batches from Protobuf to Arrow. The batch must fit alongside the request's existing reservations. Conversion never waits for extra memory. With a wait policy, temporary contention returns a retryable error. Reduce the batch size if a single request exceeds the limit.
+
 <AnchorAlias id="datanode-query-concurrency-limit" />
 
 ### Query concurrency limit
@@ -251,7 +255,6 @@ watch = false
 [mysql]
 enable = true
 addr = "127.0.0.1:4002"
-runtime_size = 2
 keep_alive = "0s"
 prepared_stmt_cache_size = 10000
 
@@ -264,7 +267,6 @@ watch = false
 [postgres]
 enable = true
 addr = "127.0.0.1:4003"
-runtime_size = 2
 keep_alive = "0s"
 
 [postgres.tls]
@@ -332,7 +334,6 @@ The following table describes the options in detail:
 | mysql      |                      |         | MySQL server options                                                                                                                                                                                                                                                                                                                                                                       |
 |            | enable               | Boolean | Whether to enable MySQL protocol, true by default                                                                                                                                                                                                                                                                                                                                          |
 |            | addr                 | String  | Server address, "127.0.0.1:4002" by default                                                                                                                                                                                                                                                                                                                                                |
-|            | runtime_size         | Integer | The number of server worker threads, 2 by default                                                                                                                                                                                                                                                                                                                                          |
 |            | keep_alive           | String  | Server-side keep-alive time. Set to `0s` to disable. |
 |            | prepared_stmt_cache_size | Integer | Maximum entries in the MySQL prepared statement cache, 10000 by default. |
 | influxdb   |                      |         | InfluxDB Protocol options                                                                                                                                                                                                                                                                                                                                                                  |
@@ -345,6 +346,7 @@ The following table describes the options in detail:
 | otlp       |                      |         | OpenTelemetry protocol options |
 |            | enable               | Boolean | Whether to enable OpenTelemetry protocol in HTTP API, true by default. |
 |            | trace_ingest_chunk_size | Integer | Maximum spans per trace ingest chunk. Set to `0` to disable splitting. |
+|            | trace_aux_cache_size | String | Per-Frontend budget for cached trace service and operation keys across databases. Defaults to 1/128 of host or pod memory, at least 32 MiB. Set to `0` to disable. |
 |            | experimental_enable_resource_info | Boolean | Whether to synthesize the `greptime_otel_resource_info` table from the resource attributes of OTLP metrics, so metrics-only services reach the [semantic graph](/user-guide/semantic-layer/semantic-graph.md). `false` by default. |
 |            | store_exemplars | Boolean | Store exemplars from OTLP metrics received over HTTP or PostgreSQL `COPY`. Defaults to `false`. |
 | prom_store |                              |         | Prometheus remote storage options. |
@@ -355,8 +357,9 @@ The following table describes the options in detail:
 | postgres   |                      |         | PostgresSQL server options                                                                                                                                                                                                                                                                                                                                                                 |
 |            | enable               | Boolean | Whether to enable PostgresSQL protocol, true by default                                                                                                                                                                                                                                                                                                                                    |
 |            | addr                 | String  | Server address, "127.0.0.1:4003" by default                                                                                                                                                                                                                                                                                                                                                |
-|            | runtime_size         | Integer | The number of server worker threads, 2 by default                                                                                                                                                                                                                                                                                                                                          |
 |            | keep_alive           | String  | Server-side keep-alive time. Set to `0s` to disable. |
+
+Set the top-level `auto_create_physical_table_timestamp_unit` on Frontend or Standalone to choose the time index unit for new, automatically created Metric Engine physical tables. Options are `Second`, `Millisecond` (default), `Microsecond` and `Nanosecond`. New logical tables inherit the physical table's unit. Changing this setting does not alter existing tables or increase the precision sent by a client.
 
 For MySQL, Postgres and gRPC interface, TLS can be configured to enable transport
 layer security.
@@ -368,6 +371,19 @@ layer security.
 |                                           | `cert_path` | String  | File path for TLS certificate                                 |
 |                                           | `key_path`  | String  | File path for TLS private key                                 |
 |                                           | `watch`     | Boolean | Watch file system changes and reload certificate and key file. Auto reload is not supported by `grpc.tls`; keep `grpc.tls.watch` set to `false`. |
+
+#### HTTP TLS
+
+From v1.4.0-beta.1, all components can serve HTTPS. Configure each component separately. The `--tls-*` command-line flags do not configure HTTP.
+
+```toml
+[http.tls]
+mode = "require"
+cert_path = "/path/to/server.crt"
+key_path = "/path/to/server.key"
+```
+
+`disable` (default) and `prefer` serve plain HTTP. `require`, `verify_ca` and `verify_full` serve HTTPS only. These settings cover both `http.addr` and the optional `http.api_server_addr`. Update health checks and metrics scrapers to use HTTPS on the main listener. HTTP does not verify client certificates or reload certificates automatically. Restart the component after replacing its certificate or key.
 
 ### Server-side write batching
 
@@ -397,6 +413,33 @@ A sample configuration:
 [query]
 parallelism = 0
 ```
+
+#### Native PromQL and query caches
+
+These experimental options are available from v1.4.0-beta.1 and disabled by default.
+
+On Frontend or Standalone, set `query.experimental_native_promql = true` to use the native engine for compatible PromQL queries. A session or request can override this default. See [Native PromQL](/user-guide/query-data/promql.md#native-promql).
+
+**PromQL range results.** On each Frontend or Standalone instance, enable the local cache for eligible range queries. For example, `rate(http_requests_total[5m])` can use it. Instant queries and bare selectors such as `http_requests_total` bypass it.
+
+```toml
+[promql_rollup_cache]
+enable = true
+tail = "5m"
+ttl = "30m"
+```
+
+- `tail` excludes points at or after the current wall-clock time minus `tail`, regardless of the query end time.
+- `ttl` limits how long a result can be served after the original read. Writes do not invalidate cached results. Late data and backfills can remain invisible for up to `ttl`. Use `nocache=true` on `query_range` for a fresh read. This bypass leaves the old entry in place. To clear the cache after a backfill, send `POST /debug/reset_promql_rollup_cache` to **each** instance on its main HTTP listener. This route is available only when the cache is enabled and uses the same authentication as other `/debug` routes.
+- `max_bytes` defaults to 1/128 of host or pod memory, with a minimum of 32 MiB and a maximum of 8 GiB. The fallback is 32 MiB if memory detection fails.
+
+**Partial aggregations.** On Datanode or Standalone, set `query.experimental_slice_agg_cache = true` to reuse partial results for eligible aggregations over bounded time ranges on Mito tables. Metric Engine scans bypass this cache. A request can override the setting with `x-greptime-hints: query.experimental_slice_agg_cache=true`. A slice is reused only if the scanner reports an unchanged data fingerprint. Changed slices are recomputed.
+
+| Key under `[query]` | Default behavior |
+| --- | --- |
+| `experimental_slice_agg_cache_size` | 1/16 of system memory, capped at 512 MiB. Falls back to 256 MiB if memory detection fails. |
+| `experimental_slice_agg_cache_slice_width` | Windows under 1 hour bypass the cache. Slice widths are 5 minutes from 1 hour, 15 minutes from 6 hours and 30 minutes from 3 days. The engine can widen slices to fit time buckets or limit the number of slices. Set a duration to override automatic selection. |
+| `experimental_slice_agg_cache_idle_timeout` | Drop entries after `1h` without a read. |
 
 #### Experimental disk spilling and memory allocation
 
@@ -439,6 +482,8 @@ allow_server_credentials = false
 ### Storage options
 
 The `storage` options are valid in datanode and standalone mode, which specify the database data directory and other storage-related options.
+
+From v1.4.0-beta.1, `storage.probe_on_startup` defaults to `true`. Datanode and Standalone test each non-File store, including entries in `[[storage.providers]]`. They write, read, overwrite, list and delete a temporary object under `.greptime_probe/` at the store root. A failed probe stops startup. If credentials are intentionally restricted to a narrower prefix, verify the required operations there before setting `probe_on_startup = false` in `[storage]`. This disables checks for all providers.
 
 GreptimeDB supports storing data in local file system, AWS S3 and compatible services (including MinIO, RustFS, digitalocean space, Tencent Cloud Object Storage(COS), Baidu Object Storage(BOS) and so on), Azure Blob Storage, Aliyun OSS, and Hadoop Distributed File System (HDFS).
 
@@ -622,7 +667,7 @@ default_ratio = 1.0
 - `otlp_headers`: Additional HTTP headers sent with OTLP export requests, configured as key-value pairs in the `[logging.otlp_headers]` table. Only takes effect when `otlp_export_protocol` is `http`.
 - `append_stdout`: Whether to append logs to stdout. Defaults to `true`.
 - `enable_file_logging`: Whether to write log files. Defaults to `true`; set to `false` to disable file output.
-- `max_log_dir_size`: The maximum total size of managed log files in `dir`. Old closed log files are removed before writing when necessary, while active files may exceed the limit. Set to `0B` to disable.
+- `max_log_dir_size`: The maximum total size of managed log files in `dir`. Old closed log files are removed before writing when necessary, while active files may exceed the limit. Set to `0B` to disable. A nonzero limit requires permission to create symbolic links in the log directory. On Windows, enable Developer Mode or leave the limit at `0B`.
 - `tracing_sample_ratio`: This field can configure the sampling rate of tracing. How to use `tracing_sample_ratio`, please refer to [How to configure tracing sampling rate](/user-guide/deployments-administration/monitoring/tracing.md#guide-how-to-configure-tracing-sampling-rate).
 
 How to use distributed tracing, please reference [Tracing](/user-guide/deployments-administration/monitoring/tracing.md#tutorial-use-jaeger-to-trace-greptimedb)
@@ -694,9 +739,9 @@ reconcile_catalog, reconcile_database, reconcile_table, reconcile_logical_tables
 
 ### Region engine options
 
-The parameters corresponding to different storage engines can be configured for `datanode` and `standalone` in the `[region_engine]` section. The default configuration lists the `mito` and `file` engines; the `metric` engine is always registered, so naming it only supplies its options rather than enabling the engine.
+The parameters corresponding to different storage engines can be configured for `datanode` and `standalone` in the `[region_engine]` section. The default configuration lists the `mito` and `file` engines; the `metric` engine is always registered, so naming it only supplies its options rather than enabling the engine. Declare each engine type only once. Duplicate entries prevent startup.
 
-Since v1.4.0, the options of a named engine can also be set with environment variables; see [Environment variable rules](#environment-variable-rules).
+Since v1.4.0-beta.1, the options of a named engine can also be set with environment variables; see [Environment variable rules](#environment-variable-rules).
 
 Frequently used options:
 
@@ -717,13 +762,13 @@ vector_cache_size = "512MB"
 page_cache_size = "512MB"
 write_cache_size = "5GB"
 write_cache_ttl = "8h"
-scan_memory_limit = "25%"
+scan_memory_limit = "30%"
 scan_memory_mode = "basic"
 scan_memory_on_exhausted = "fail"
 min_compaction_interval = "0m"
 schedule_compaction_after_edit = true
 default_flat_format = true
-experimental_series_scan_v2 = false
+experimental_metadata_aggr = true
 sst_write_buffer_size = "8MB"
 max_concurrent_scan_files = 384
 
@@ -755,7 +800,7 @@ Available options:
 | `manifest_checkpoint_distance`           | Integer | `10`          | Number of meta action updated to trigger a new checkpoint for the manifest.                                                                                                                                                                                                                                                                                                                                                                                                                        |
 | `compress_manifest`                      | Bool    | `false`      | Whether to compress manifest and checkpoint file by gzip.                                                                                                                                                                                                                                                                                                                                                                                                                                        |
 | `max_background_flushes`                 | Integer | `Auto` | Max number of running background flush jobs (default: 1/2 of cpu cores).                                                                                                                                                                                                                                                                                                                                                                                                                        |
-| `max_background_compactions`            | Integer | `Auto` | Max number of running background compaction jobs (default: 1/4 of cpu cores).                                                                                                                                                                                                                                                                                                                                                                                                                        |
+| `max_background_compactions` | Integer | Auto | Limits concurrent local compaction units across the engine and merge outputs per automatic region compaction selection. Defaults to 1/4 of CPU cores. Manual compaction uses the requested parallelism. |
 | `max_background_purges`                | Integer | `Auto` | Max number of running background purge jobs (default: cpu cores).                                                                                                                                                                                                                                                                                                                                                                                                                        |
 | `auto_flush_interval`                    | String  | `10m`          | Interval to auto flush a region if it has not flushed yet. Can be overridden per table with the [`auto_flush_interval` table option](/reference/sql/create.md#table-options).                                                                                                                                                                                                                                                                                                                       |
 | `global_write_buffer_size`               | String  | Auto          | Global write buffer size for all regions. If not set, it's default to 1/8 of OS memory with a max limitation of 1GB.                                                                                                                                                                                                                                                                                                                                                                               |
@@ -771,18 +816,19 @@ Available options:
 | `enable_refill_cache_on_read`            | Bool    | `true`        | Enable refilling cache on read operations (default: true).<br/>When disabled, cache refilling on read won't happen.                                                                                                                                                                                                                                                                                                                                                                                |
 | `manifest_cache_size`                    | String  | `256MB`       | Capacity for manifest cache (default: 256MB).                                                                                                                                                                                                                                                                                                                                                                                                                                                      |
 | `selector_result_cache_size`             | String  | Auto          | Cache size for time series selector (e.g. `last_value()`). Setting it to 0 to disable the cache.<br/>If not set, it's default to 1/16 of OS memory with a max limitation of 512MB.                                                                                                                                                                                                                                                                                                                 |
-| `range_result_cache_size`                | String  | Auto          | Cache size for flat range scan results. Setting it to 0 to disable the cache.<br/>If not set, it's default to 1/16 of OS memory with a max limitation of 512MB.                                                                                                                                                                                                                                                                                                                                     |
+| `range_result_cache_size` | String | Auto | Cache for decoded flat range scans. Defaults to 1/16 of system memory, capped at 512 MiB. Set to `0` to disable. Loads and results held by readers also consume cache budgets. A scan that cannot reserve space bypasses the cache. |
 | `prefilter_result_cache_size`            | String  | Auto          | Cache size for prefilter results. Setting it to 0 to disable the cache.<br/>If not set, it's default to 1/32 of OS memory with a max limitation of 128MB.                                                                                                                                                                                                                                                                                                                                           |
 | `sst_write_buffer_size`                  | String  | `8MB`         | Buffer size for SST writing.                                                                                                                                                                                                                                                                                                                                                                                                                                                                       |
 | `max_concurrent_scan_files` | Integer | `384` | Maximum number of SST files to scan concurrently. Applies when `scan_memory_limit` is disabled, and also to scans using enterprise extension sources. |
 | `allow_stale_entries`                 | Bool    | `false`      | Whether to allow stale WAL entries during replay.                                                                                                                                                                                                                                                                                                                                                                                                                                                  |
-| `scan_memory_limit` | String | `25%` | Memory limit shared by table scans across queries. Supports an absolute size (e.g., "2GB") or a percentage of available memory, respecting container memory limits. Set to 0 or "unlimited" to disable this limit. |
+| `scan_memory_limit` | String | `30%` | Memory limit shared by table scans across queries. Supports an absolute size (e.g., "2GB") or a percentage of available memory, respecting container memory limits. Set to 0 or "unlimited" to disable this limit. |
 | `scan_memory_mode` | String | `basic` | `basic` counts the estimated memory needed to decode scan data. `extended` also counts the cumulative size of batches produced by a scan until it finishes. The same limit can reject more queries in `extended` mode. |
 | `scan_memory_on_exhausted` | String | `fail` | Queries fail immediately when the scan-memory limit is reached. Legacy `wait` and `wait(<duration>)` values are accepted with a warning but behave as `fail`. |
 | `min_compaction_interval`           | String  | `0m`         | Minimum time interval between two compactions. Set to "0m" (default) to allow compactions to run immediately without restriction.                                                                                                                                                                                                                                             |
 | `schedule_compaction_after_edit`    | Bool    | `true`       | Whether to allow scheduling a compaction after a successful region edit.<br/>Setting this to `true` is a necessary but not sufficient condition for scheduling compaction after a region edit. Other constraints, such as `min_compaction_interval`, may still prevent compaction from being scheduled.<br/>Setting this to `false` guarantees that compaction will not be scheduled after a region edit. |
 | `default_flat_format`                | Bool    | `true`       | Whether Regions without an explicit `sst_format` use flat SSTs. Flat SSTs use the bulk memtable.                                                                                                                                                                                                                                                                      |
-| `experimental_series_scan_v2`       | Bool    | `false`      | Whether to enable the experimental two-phase mode for series scans of metric engine physical regions. When disabled, these scans use the legacy mode. Other series scans always use the legacy mode.                                                                                                                                                                                                                                           |
+| `experimental_compaction_output_parallelism` | Integer | `1` | Parallelism per compaction output, applied separately to input decoding and SST column encoding. Values below `2` disable parallel processing. |
+| `experimental_metadata_aggr` | Bool | `true` | From v1.4.0-beta.1, eligible scalar `COUNT` queries on Mito and Metric Engine tables can use SST metadata when filters cover a whole file and the engine can prove the row count. Other data is scanned. Set to `false` to disable this optimization. |
 | `scan_parallelism`                       | Integer | `0`           | (Deprecated, use `max_concurrent_scan_files` instead) Legacy option for scan parallelism.                                                                                                                                                                                                                                                                                                              |
 | `index`                                  | --      | --            | The options for index in Mito engine.                                                                                                                                                                                                                                                                                                                                                                                                                                                              |
 | `index.build_mode` | String | `sync` | When to build indexes for new SST files.<br/>- `sync`: Build indexes while writing SST files during flush and compaction.<br/>- `async`: Build indexes in the background after the SST files are written. Queries read these files without indexes until the build finishes. |
@@ -806,9 +852,13 @@ The `metric` engine is optimized for handling metrics data with a large number o
 
 :::note
 Starting from v1.2, sparse primary key encoding is always enabled for the metric engine and cannot be disabled. It encodes only non-null primary key columns, improving write and query performance. Any `sparse_primary_key_encoding` setting in your configuration file is accepted but has no effect.
+
+From v1.4.0-beta.1, an encoded sparse key is limited to 16 MiB. New keys omit the first label that would exceed the limit and all remaining labels. See [the upgrade guidance](./upgrade.md#check-partition-rules-and-sparse-keys) before writing large label sets.
 :::
 
 #### Scan memory accounting
+
+From v1.4.0-beta.1, the default limit is 30% of available memory, respecting the container limit. With any nonzero limit, 15% of the budget is reserved for reading ahead Parquet row groups and 85% is available for required scan work.
 
 Use `scan_memory_limit` to control memory consumed by concurrent table scans.
 It is separate from `query.memory_pool_size`; neither setting limits total
@@ -894,6 +944,8 @@ For information on how the client time zone affects data ingestion and querying,
 refer to the [Time Zone](/user-guide/timezone.md#impact-of-time-zone-on-sql-statements) guide.
 
 ### Metasrv-only configuration
+
+The top-level `user_provider` also controls Metasrv administration from v1.4.0-beta.1. By default `/admin/*` allows anonymous access. Restrict access to the HTTP listener. If a provider is configured, all admin requests, including `GET /admin/health`, require authentication and admin permission. The static and watched-file providers allow users with default, `rw` or `wo` permissions and deny `ro`. Use [HTTP TLS](#http-tls) to protect credentials.
 
 The `datanode.client` options configure outbound gRPC connections from Metasrv to Datanodes.
 The client message size limits are independent of the `[grpc]` server message size limits.
@@ -1169,7 +1221,7 @@ timeout = "5s"
 | `enable_region_failover`                      | Bool    | `false`                      | Whether to enable region failover.<br/>This feature is only available on GreptimeDB running on cluster mode and:<br/>- Using Remote WAL, the object store WAL (Enterprise, preview), or Local WAL with `allow_region_failover_on_local_wal` set to `true`<br/>- Using shared storage (e.g., S3).                                                                                                                                                                                                                                                                                                                                                                                                                                           |
 | `region_failure_detector_initialization_delay` | String  | `10m`                        | The delay before starting region failure detection. This delay helps prevent Metasrv from triggering unnecessary region failovers before all Datanodes are fully started. Especially useful when the cluster is not deployed with GreptimeDB Operator and maintenance mode is not enabled. |
 | `allow_region_failover_on_local_wal`          | Bool    | `false`                      | Whether to allow region failover on local WAL.<br/>**This option is not recommended to be set to true, because it may lead to data loss during failover.**                                                                                                                                                                                                                                                                                                                                                                                                                                                              |
-| `node_max_idle_time`                          | String  | `24hours`                    | Max allowed idle time before removing node info from metasrv memory. Nodes that haven't sent heartbeats for this duration will be considered inactive and removed.                                                                                                                                                                                                                                                                                                                                                                                                                                                      |
+| `node_max_idle_time` | String | `24hours` | Idle time before a node registration becomes eligible for cleanup. For Datanodes, the shorter of this duration and five Datanode leases applies. |
 | `backend_tls`                                 | --      | --                           | TLS configuration for kv store backend. Applicable for etcd, PostgreSQL, and MySQL backends. If TLS is configured here and in `store_addrs`, this section overrides `store_addrs` TLS settings. |
 | `backend_tls.mode`                            | String  | `prefer`                     | TLS mode for the kv store backend. Options are `disable`, `prefer`, `require`, `verify_ca`, and `verify_full`. |
 | `backend_tls.cert_path`                       | String  | --                           | File path for the client TLS certificate. |

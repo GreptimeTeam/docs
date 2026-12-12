@@ -14,6 +14,12 @@ description: 介绍如何将 GreptimeDB 升级到最新版本，包括一些不�
 
 完整的版本历史和功能新增，请参见[发行说明](/release-notes/)。
 
+## 从 v1.3 试用 v1.4
+
+v1.4.0-beta.1 是预发布版，建议使用独立的数据副本进行测试。
+请先查看 [v1.4 的变更](#从-v13-升级到-v14)和[升级检查清单](#升级检查清单)。
+如果当前使用较早的 v1.3 补丁版本，还需检查后续补丁版本的变更。
+
 ## 升级到 v1.3 的路径
 
 ### 从 v1.2 到 v1.3
@@ -62,11 +68,44 @@ description: 介绍如何将 GreptimeDB 升级到最新版本，包括一些不�
 
 ## 各版本的破坏性变更
 
-### 尚未发布的 Nightly 变更
+<AnchorAlias id="尚未发布的-nightly-变更" />
+
+### 从 v1.3 升级到 v1.4
+
+以下变更从 v1.4.0-beta.1 开始生效。
+
+#### 迁移流式 Flow
+
+升级前执行 `SELECT flow_name, options FROM information_schema.flows`，对包含 `"flow_type":"streaming"` 的每个 Flow，保存 `SHOW CREATE FLOW flow_name` 的输出。批处理调度器无法恢复这些 Flow。请先让源表持久化数据，再删除并[重新创建这些 Flow](/user-guide/flow-computation/manage-flow.md)。`ttl='instant'` 的源表没有可回放的历史记录。切换前就要开始保留数据，如需补写更早的数据，请使用上游副本。
+
+没有可用时间窗口的 SQL Flow（包括简单投影）需要添加 `EVAL INTERVAL`。每次计算都可能读取整张源表。恢复写入前，请检查查询开销以及结果表对重复行的处理方式。
+
+#### 检查分区规则和稀疏主键
+
+- 用 `SHOW CREATE TABLE` 检查去重表。每个分区列都必须是主键列或 `TIME INDEX` 列。已有规则会保留，主键和时间戳相同的行仍可能落入不同 Region。恢复表结构前请修正不符合要求的 DDL。在分布式集群中，可选择符合要求的列[重新分区](/user-guide/deployments-administration/manage-data/repartition.md)，并检查是否有重复数据。
+- 使用稀疏主键的表（包括 Metric Engine 表）在恢复写入前应检查较大的标签集合。新编码遇到第一个会使主键超过 **16 MiB** 的标签就会停止，丢弃该标签及其后的所有标签。已存储的主键保留原有标签。后续写入可能将同一条时间序列拆开，也可能将不同序列合并。请在上游缩减过大的标签。超过上限的预编码主键会被拒绝。
+
+#### 更新客户端和探针
+
+- 升级前将 Metasrv 的 `/admin/*` 请求从 gRPC 端口（默认 `3002`）迁到 HTTP 端口（默认 `4000`）。健康检查、leader 和心跳探针请使用 `GET`。如果脚本依赖 `/admin/health`、`/admin/leader` 或 `/admin/heartbeat/help` 原有的文本响应，请指定 `Accept: text/plain`，默认响应为 JSON。若 Metasrv 配置了 `user_provider`，还需提供具有管理权限的凭据。
+- 向 leader 发送 `POST /admin/maintenance/enable` 或 `POST /admin/maintenance/disable` 切换维护模式。HTTP 端口上的 `GET /admin/maintenance?enable=true` 只查询状态。滚动升级期间，即使旧版 follower 返回成功，也应在 leader 上确认实际状态。升级后的 follower 对仅限 leader 处理的请求返回 HTTP `503` 和错误码 `1012`，请改用 leader 的 HTTP 地址重试。
+- 如果使用自定义 `UserProvider`，请在使用 `GET /v1/dashboards`、`GET /v1/users/current` 等 catalog 级接口前实现 `authorize_catalog`。该方法默认拒绝访问，接口仍会检查具体资源的权限。启用权限检查器后，`SELECT * FROM information_schema.tables` 等元数据查询会按调用者的权限过滤返回的行。盘点或迁移时，请使用能看到所有目标对象的账号。
+- 检查使用扩展协议 Describe 的 PostgreSQL 客户端。返回的列名现在与执行结果一致。`SHOW CREATE TABLE` 返回 `Table` 和 `Create Table`，`SHOW TRIGGERS` 返回 `Triggers`，`SHOW VARIABLES` 使用请求中的变量名。
+- 对照 [Prometheus 映射规则](/user-guide/ingest-data/for-observability/opentelemetry.md#兼容-prometheus)检查旧版 OTLP 指标名称和表结构。更新查询及仪表盘，表结构冲突时可改写到新的目标库。`otlp_metric_compat` 不再切换转换模式，已有数据保持不变。
+- 检查非 UTC 会话的 `RANGE ... ALIGN` 查询。默认对齐原点改为会话时区的 1970 年 1 月 1 日零点。如需固定原点，请显式指定 `TO` 并重新计算受影响的聚合结果。
+
+#### 检查启动条件和内存预算
+
+- 检查 Datanode 和 Standalone 上每个远程存储提供方的权限。若无法访问 `.greptime_probe/` 下的对象，新的[启动探测](/user-guide/deployments-administration/configuration.md#存储选项)可能阻止服务启动。
+- 移除 `mysql.runtime_size` 和 `postgres.runtime_size`。默认情况下，服务会对未知 TOML 配置项发出警告并忽略它们，使用 `--strict` 时则会拒绝启动。使用 Kafka WAL 时，请移除 `wal.create_index` 和 `wal.dump_index_interval`。如果此前启用了索引，回放时的读取量可能增加，已有索引文件会保留。
+- `region_engine.mito.scan_memory_limit` 默认值从 `25%` 提高到 `30%`。启用限制后，无论是否显式指定，都会预留 15% 给预读。请核对[扫描内存](/user-guide/deployments-administration/configuration.md#扫描内存计量)，并为查询和缓存留出空间。加载中的数据和读取方仍在使用的结果现在也计入缓存预算。如果 `range_result_cache_size` 较小，并发范围扫描可能更频繁地绕过缓存。
+- 从 `[region_engine.mito]` 中移除失效的实验性配置项，包括 `experimental_series_scan_v2`、`experimental_enable_series_index`、`experimental_enable_range_index`、`experimental_series_index_max_size`、`experimental_series_index_bucket_width`、`experimental_manifest_keep_removed_file_count` 和 `experimental_manifest_keep_removed_file_ttl`。
+- 符合条件的标量 `COUNT` 查询默认使用 SST 元数据计数。如需关闭，请设置 `region_engine.mito.experimental_metadata_aggr = false`。
+- 如果配置了 `max_in_flight_write_bytes`，请重新测试写入峰值。解码缓冲区和数据转换的预估内存现在也计入配额。如果写入被拒绝，请减小批次或降低并发。
 
 #### 指标 exemplar 存储
 
-如果此前使用 v1.4 Nightly 存储 exemplar，升级时请按写入协议调整每个 Frontend 或 Standalone 实例的[协议选项](/user-guide/deployments-administration/configuration.md#协议选项)，以继续存储新的 exemplar。
+如果此前使用的是尚未引入分协议开关的早期 v1.4 Nightly，并且已在存储 exemplar，升级时请按写入协议调整每个 Frontend 或 Standalone 实例的[协议选项](/user-guide/deployments-administration/configuration.md#协议选项)，以继续存储新的 exemplar。
 
 - 对于 Prometheus Remote Write，设置 `prom_store.store_exemplars = true`。
 - 对于 OTLP 指标，设置 `otlp.store_exemplars = true`。

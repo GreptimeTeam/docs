@@ -128,6 +128,10 @@ is_strict_mode = false
 # ...
 ```
 
+### Authentication configuration
+
+`GET /v1/auth/config` returns `auth_required` and the available login `methods`. Browser clients can call it before signing in. For example, a server without a user provider returns `{"auth_required":false,"methods":[]}`.
+
 ### Dashboard
 
 - **Paths**: `/dashboard`
@@ -211,6 +215,10 @@ For operational guidance, see [Collect profiling data](/user-guide/deployments-a
 ## Query Endpoints
 
 These endpoints execute SQL, PromQL, or structured log queries.
+
+### Batch creation of logical tables
+
+Send a form-encoded `POST /v1/ddl/logical-tables` with `sql` and an optional `db`. The decoded SQL can contain 1 to 128 explicit `CREATE TABLE ... ENGINE=metric` statements, separated by semicolons, totaling at most 1 MiB. Use distinct table names in the same catalog and database and set the same `on_physical_table` value for every statement.
 
 ### SQL API
 
@@ -324,7 +332,7 @@ The detailed documentation for InfluxDB protocol can be found at [here](/user-gu
 - **Description**: Supports Prometheus remote write and read APIs.
 - **Usage**:
   - Send metric data using Prometheus remote write protocol.
-  - Read metric data using Prometheus remote read protocol.
+  - Read float samples or native histograms in a `SAMPLES` response. See [Remote Read and native histograms](/user-guide/ingest-data/for-observability/prometheus.md#native-histograms).
 
 ### Prometheus HTTP API
 
@@ -334,6 +342,7 @@ The detailed documentation for InfluxDB protocol can be found at [here](/user-gu
   - `/status/buildinfo`
   - `/query`
   - `/query_range`
+  - `/query_exemplars`
   - `/labels`
   - `/metadata`
   - `/series`

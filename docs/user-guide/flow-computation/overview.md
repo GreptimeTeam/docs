@@ -17,7 +17,7 @@ Use cases include:
 ## Programming Model
 
 :::note
-Flow uses batching mode for aggregation and TQL workloads. Simple non-aggregation Flow queries without `EVAL INTERVAL` currently use the deprecated streaming mode and are not recommended for new workloads.
+From v1.4.0-beta.1, Flow uses only the batching scheduler. Use persisted source tables. TQL and SQL queries without a usable time window require `EVAL INTERVAL`. See [Manage Flows](./manage-flow.md).
 :::
 
 Upon data insertion into the source table, the data is made available to the Flow engine.

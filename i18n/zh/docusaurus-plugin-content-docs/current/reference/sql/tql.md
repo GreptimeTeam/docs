@@ -20,7 +20,7 @@ TQL [EVAL | EVALUATE] (start, end, step, [lookback]) expr [AS alias]
 - `start`: `<rfc3339 | unix_timestamp | expression >`: 查询的起始时间戳，范围中包含该值。
 - `end`: `<rfc3339 | unix_timestamp | expression>`: 查询的截止时间戳，范围中包含该值。
 - `step`: `<duration | float>`: 查询分辨率步长，采用 `duration` 格式或浮点秒数。
-- `lookback`: `<duration | float>`: 查询评估的最大过去持续时间，默认 5 分钟，可选参数。
+- `lookback` 指定计算时向前查找样本的最长时间，默认为 `5m`。在 v1.4.0-beta.1 中，可用数字 `0` 仅匹配计算时刻的样本。TQL 会拒绝负数和零时长字符串 `'0s'`。
 
 `expr` 是 TQL (PromQL) 的查询字符串。
 

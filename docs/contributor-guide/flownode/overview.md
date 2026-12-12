@@ -1,6 +1,6 @@
 ---
 keywords: [continuous aggregation, flow management, standalone mode, Flownode components, Flownode limitations]
-description: Overview of Flownode, a component providing Flow computation capabilities to the database, including batching mode, deprecated streaming mode, and core components.
+description: How Flownode schedules and runs continuous queries in standalone and distributed deployments.
 ---
 
 # Flownode
@@ -13,14 +13,10 @@ description: Overview of Flownode, a component providing Flow computation capabi
 
 `Flownode` support both `standalone` and `distributed` mode. In `standalone` mode, `Flownode` runs in the same process as the database. In `distributed` mode, `Flownode` runs in a separate process and communicates with the database through the network.
 
-There are two execution modes for a flow:
-- **Batching Mode**: The active mode for continuous data aggregation. It periodically executes a user-defined SQL query over small, discrete time windows. Aggregation and TQL queries use this mode. For more details, see [Batching Mode](./batching_mode.md).
-- **Streaming Mode (deprecated)**: The original mode where data is processed as it arrives. It is kept for legacy compatibility and is not recommended for new workloads.
+From v1.4.0-beta.1, Flownode runs all flows in [batching mode](./batching_mode.md). It periodically queries persisted source tables and writes the results to sink tables.
 
 ## Components
 
-A `Flownode` contains all the components needed to execute a flow. The specific components involved depend on the execution mode. At a high level, the key parts are:
-
 - **Flow Manager**: A central component responsible for managing the lifecycle of all flows.
-- **Task Executor**: The runtime environment where the flow logic is executed. In batching mode, this is a `BatchingTask`; in the deprecated streaming mode, this is typically a `FlowWorker`.
+- **Task Executor** runs the query for each flow in a `BatchingTask`.
 - **Flow Task**: Represents a single, independent data flow, containing the logic for transforming data from a source to a sink.

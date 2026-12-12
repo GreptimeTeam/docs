@@ -16,6 +16,8 @@ greptime metasrv start --help
 | Option                                | Description                                                                                                                                        |
 | ------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `-c`/`--config-file <CONFIG_FILE>`    | Metasrv 的配置文件                                                                                                                                 |
+| `--strict` | 启动时拒绝包含未知配置项的 TOML 文件。默认发出警告并忽略未知配置项。 |
+| `--user-provider <USER_PROVIDER>` | 要求所有 `/admin/*` 请求（包括健康探针）通过认证并具备管理权限。 |
 | `--enable-region-failover <ENABLE_REGION_FAILOVER>` | 是否启用 Region 自动容灾，默认为 `false`。启用条件参见 [Region 自动容灾](/user-guide/deployments-administration/manage-data/region-failover.md) |
 | `--backend <BACKEND>`                 | 元数据存储后端：`etcd-store`、`memory-store`、`postgres-store` 或 `mysql-store`                                                                    |
 | `--data-home <DATA_HOME>`             | Metasrv 实例的工作目录                                                                                                                            |

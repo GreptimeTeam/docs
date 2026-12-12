@@ -15,6 +15,12 @@ mean you need to install each one; follow the supported upgrade paths below.
 
 For complete version history and feature additions, see the [Release Notes](/release-notes/).
 
+## Trying v1.4 from v1.3
+
+v1.4.0-beta.1 is a pre-release. Test it on a separate copy of your data.
+Review [the v1.4 changes](#upgrading-from-v13-to-v14) and the [upgrade checklist](#upgrade-checklist).
+If you run an earlier v1.3 patch, also review the intervening patch releases.
+
 ## Upgrade Paths to v1.3
 
 ### From v1.2 to v1.3
@@ -67,11 +73,44 @@ If you are running a version earlier than v0.16, you must first upgrade to v0.16
 
 ## Breaking Changes by Version
 
-### Unreleased Nightly changes
+<AnchorAlias id="unreleased-nightly-changes" />
+
+### Upgrading from v1.3 to v1.4
+
+The following changes apply from v1.4.0-beta.1.
+
+#### Migrate streaming flows
+
+Check `SELECT flow_name, options FROM information_schema.flows` before upgrading. For each entry with `"flow_type":"streaming"`, save the output of `SHOW CREATE FLOW flow_name`. The batching scheduler cannot resume these flows. Drop and [recreate these flows](/user-guide/flow-computation/manage-flow.md) with persisted sources. A source with `ttl='instant'` retains no history to replay. Start retaining data before switching over and use an upstream copy if you need to backfill earlier rows.
+
+Add `EVAL INTERVAL` to SQL flows without a usable time window, including simple projections. Each evaluation can read the entire source. Check the query cost and how the sink handles repeated rows before restarting writes.
+
+#### Check partition rules and sparse keys
+
+- Inspect `SHOW CREATE TABLE` for deduplicating tables. Every partition column must be a primary key column or the `TIME INDEX`. Existing rules stay in place, so rows with the same key and timestamp can still land in different regions. Correct incompatible DDL before restoring schemas. In a distributed cluster, [repartition](/user-guide/deployments-administration/manage-data/repartition.md) on supported columns and check for duplicates.
+- For sparse primary keys, including Metric Engine keys, check large label sets before resuming ingestion. New encodings stop before the first label that would exceed **16 MiB** and omit all subsequent labels. Previously stored keys retain their labels. Later writes can split a series or merge distinct series. Reduce oversized labels upstream. Pre-encoded keys over the limit are rejected.
+
+#### Update clients and probes
+
+- Move Metasrv `/admin/*` requests off the gRPC port (default `3002`) to the HTTP listener (default `4000`) before upgrading. Use `GET` for health, leader and heartbeat probes. Request `Accept: text/plain` if you parse the old text responses to `/admin/health`, `/admin/leader` or `/admin/heartbeat/help`. The default is JSON. Include credentials with admin permission if Metasrv has a `user_provider`.
+- Send maintenance changes to the leader with `POST /admin/maintenance/enable` or `POST /admin/maintenance/disable`. On the HTTP listener, `GET /admin/maintenance?enable=true` only reads status. During a rolling upgrade, verify the resulting state on the leader even if an old follower reports success. An upgraded follower rejects leader-only requests with HTTP `503` and code `1012`. Use the leader's HTTP address for retries.
+- If you use a custom `UserProvider`, implement `authorize_catalog` before relying on catalog-level requests such as `GET /v1/dashboards` or `GET /v1/users/current`. It denies access by default. Resource permissions still apply. With a permission checker, metadata queries such as `SELECT * FROM information_schema.tables` now filter rows for the caller. Run inventory and migration checks with an account that can see all the objects you need.
+- Check PostgreSQL clients that use extended-protocol Describe. Column names now match execution, including `Table` and `Create Table` for `SHOW CREATE TABLE`, `Triggers` for `SHOW TRIGGERS` and the requested variable name for `SHOW VARIABLES`.
+- For OTLP metrics, compare legacy names and schemas with the [Prometheus mapping](/user-guide/ingest-data/for-observability/opentelemetry.md#prometheus-compatibility). Update queries and dashboards or write to a new destination if schemas conflict. `otlp_metric_compat` no longer switches conversion modes. Existing data is unchanged.
+- Check `RANGE ... ALIGN` queries in non-UTC sessions. The default origin is now local midnight on January 1, 1970. Specify `TO` explicitly if you need a fixed origin and recompute affected rollups.
+
+#### Check startup and memory budgets
+
+- Test the permissions of every remote storage provider on Datanodes and Standalone. The new [startup probe](/user-guide/deployments-administration/configuration.md#storage-options) can stop startup if access under `.greptime_probe/` is denied.
+- Remove `mysql.runtime_size` and `postgres.runtime_size`. Unknown TOML keys are ignored with a warning by default and rejected with `--strict`. Remove `wal.create_index` and `wal.dump_index_interval` for Kafka WAL. If you enabled the old index, allow for more reads during replay. Existing index files are left in place.
+- The default `region_engine.mito.scan_memory_limit` rises from `25%` to `30%`. Read-ahead reserves 15% of any enabled limit, including explicit limits. Review [scan memory](/user-guide/deployments-administration/configuration.md#scan-memory-accounting) and leave room for query and cache memory. Concurrent range scans may bypass a small `range_result_cache_size` more often because loads and results held by readers now count toward cache budgets.
+- Remove obsolete Mito options from `[region_engine.mito]`. These include `experimental_series_scan_v2`, `experimental_enable_series_index`, `experimental_enable_range_index`, `experimental_series_index_max_size`, `experimental_series_index_bucket_width`, `experimental_manifest_keep_removed_file_count` and `experimental_manifest_keep_removed_file_ttl`.
+- Eligible scalar `COUNT` queries now use SST metadata by default. Set `region_engine.mito.experimental_metadata_aggr = false` to opt out.
+- If you set `max_in_flight_write_bytes`, retest peak ingestion. Decoder buffers and estimated conversion memory now count toward the quota. Reduce batch size or concurrency if writes are rejected.
 
 #### Metric exemplar storage
 
-To keep storing exemplars when upgrading from an earlier v1.4 Nightly,
+If you stored exemplars on an earlier v1.4 Nightly before the per-protocol switches were introduced,
 enable the [protocol options](/user-guide/deployments-administration/configuration.md#protocol-options)
 you need on each Frontend or Standalone instance.
 

@@ -16,6 +16,7 @@ greptime standalone start --help
 | Option                            | Description                                                             |
 | --------------------------------- | ----------------------------------------------------------------------- |
 | `-c`/`--config-file <CONFIG_FILE>` | The configuration file for the standalone instance                     |
+| `--strict` | Reject unknown TOML configuration keys at startup. By default the server warns and ignores them. |
 | `--data-home <DATA_HOME>`         | Working directory of the standalone instance                            |
 | `--env-prefix <ENV_PREFIX>`       | The prefix of environment variables, default is `GREPTIMEDB_STANDALONE` |
 | `--http-addr <HTTP_ADDR>`         | HTTP server address                                                     |

@@ -10,7 +10,7 @@ It continuously updates the aggregated data based on the incoming data.
 This document describes how to create, and delete a flow.
 
 :::note
-`EVAL INTERVAL` forces batching and schedules evaluations; TQL workloads require it. See [Create a flow](#create-a-flow) for execution routing and instant-TTL restrictions.
+From v1.4.0-beta.1, all flows use the batching scheduler. Before upgrading older streaming flows, follow the [migration steps](/user-guide/deployments-administration/upgrade.md#migrate-streaming-flows).
 :::
 
 ## Create a Source Table
@@ -26,7 +26,7 @@ CREATE TABLE temp_sensor_data (
   PRIMARY KEY(sensor_id, loc)
 );
 ```
-For new workloads, avoid `WITH ('ttl' = 'instant')` on Flow source tables. This is a legacy pattern and is not recommended for new aggregation or TQL workloads. Keep source data with an appropriate retention policy instead.
+Flow reads persisted rows. A source table with `WITH ('ttl' = 'instant')` is rejected. Keep source data long enough for evaluation and retries.
 
 ## Create a Sink Table
 
@@ -103,12 +103,15 @@ AS
 ```
 
 The clauses must appear in the order shown: `EXPIRE AFTER` comes before `EVAL INTERVAL`.
-`EVAL INTERVAL` forces batching and schedules evaluations regardless of SQL shape. For time-window SQL, an
-evaluation can be incremental rather than a full-query evaluation. TQL flows require it. A source table with
-`WITH ('ttl' = 'instant')` cannot be combined with `EVAL INTERVAL`. Without `EVAL INTERVAL`, SQL plans containing
-`Aggregate` or `Distinct` use batching, while ordinary projections and non-aggregate joins use legacy streaming. An
-instant-TTL source without `EVAL INTERVAL` also uses legacy streaming. Batching time-window aggregate flows can run
-without `EVAL INTERVAL`.
+TQL flows and SQL flows without a usable time-window expression require `EVAL INTERVAL`. For example, this projection runs the full query once a minute.
+
+```sql
+CREATE FLOW sensor_projection SINK TO sensor_locations
+EVAL INTERVAL '1m' AS
+SELECT sensor_id, loc, ts FROM temp_sensor_data;
+```
+
+Time-window SQL flows can omit the interval and let the scheduler poll for changed windows.
 
 When `OR REPLACE` is specified, any existing flow with the same name will be updated to the new version. It's important to note that this only affects the flow task itself; the source and sink tables will remain unchanged.
 
@@ -119,7 +122,7 @@ Conversely, when `IF NOT EXISTS` is specified, the command will have no effect i
 - `sink-table-name` is the table name where the materialized aggregated data is stored.
   It can be an existing table or a new one; see [Create a Sink Table](#create-a-sink-table) for creation and validation behavior.
 - `EXPIRE AFTER` is an optional interval to expire data from the Flow engine. For more details, please refer to the [`EXPIRE AFTER`](#expire-after) section.
-- `EVAL INTERVAL` is an optional interval that forces batching and schedules evaluations.
+- `EVAL INTERVAL` sets the interval between scheduled evaluations.
 - `COMMENT` is the description of the flow.
 - `WITH` specifies flow options.
   The user-facing options documented below are `defer_on_missing_source` and the experimental `experimental_enable_incremental_read`.
@@ -147,7 +150,7 @@ The created flow groups `max(temperature)` into 10-second windows and stores the
 
 ### EXPIRE AFTER
 
-The `EXPIRE AFTER` clause specifies the interval after which data will expire from the flow engine.
+The `EXPIRE AFTER` clause specifies how long the flow engine retains data. Negative intervals are rejected.
 
 For a Flow with a usable time-window expression, data in the source table older than the specified interval is excluded from calculations, and older sink rows are not updated. This limits the state and recomputation range for time-window flows, including stateful queries such as those involving `GROUP BY`.
 
@@ -237,8 +240,7 @@ FROM <source_table>
 GROUP BY {time_window | column1, column2,.. };
 ```
 
-The query engine and Flow plan determine which SQL expressions and clauses are supported. `EVAL INTERVAL` forces
-batching and schedules evaluations; TQL flows require it. Planner-valid joins, subqueries, and SQL CTEs are supported.
+The query engine and Flow plan determine which SQL expressions and clauses are supported. Planner-valid joins, subqueries, and SQL CTEs are supported.
 The query planner must still produce a valid plan; unsupported queries fail when the Flow is created. For batching
 time-window aggregates, `GROUP BY` commonly includes the time-window expression. See [Expressions](expressions.md)
 for functions commonly used in Flow queries, and [Define time window](#define-time-window) for fixed windows.

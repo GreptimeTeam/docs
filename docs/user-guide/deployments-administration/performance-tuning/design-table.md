@@ -262,10 +262,9 @@ The `last_row` merge mode doesn't have to check each individual field value so i
 
 :::warning Deduplication and partitioning
 Deduplication and merging happen **within a single partition**.
-If you partition a deduplicating table (any table that is not append-only) by a column that is **not** part of the primary key, rows with the same primary key can be spread across different partitions and won't be deduplicated against each other.
+Rows with the same primary key and timestamp must reach the same partition. A field value can change between writes, so using it to route those writes can leave two copies of a row in different partitions.
 
-To keep deduplication correct, only use primary key columns as partition columns, so that rows with the same primary key always go to the same partition.
-GreptimeDB does not enforce this — it is your responsibility.
+From v1.4.0-beta.1, GreptimeDB checks partition columns when creating or repartitioning a deduplicating table. Existing rules are not rewritten.
 See [Distributed Tables](#distributed-tables).
 :::
 
@@ -506,8 +505,7 @@ using the data center name as a partition column is appropriate.
 If the data distribution is not well understood, perform aggregate queries on existing data to gather relevant information.
 
 :::warning Partition columns and deduplication
-If your table is **not append-only** (deduplication is enabled), the partition columns **must be a subset of the primary key columns**.
-Deduplication and merging only happen within a partition, so rows with the same primary key must always be routed to the same partition. Partitioning on a non-primary-key column would scatter rows with the same primary key across partitions and break deduplication.
+On a deduplicating table, choose primary key columns, the `TIME INDEX`, or a combination of these. With no explicit primary key, only the time index qualifies.
 Append-only tables don't deduplicate, so they can be partitioned by any column.
 See [Data updating and merging](#data-updating-and-merging).
 :::
