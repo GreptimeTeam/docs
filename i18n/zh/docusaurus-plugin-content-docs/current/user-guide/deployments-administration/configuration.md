@@ -54,7 +54,7 @@ greptime [standalone | frontend | datanode | flownode | metasrv] start -c config
 greptime standalone start -c standalone.example.toml
 ```
 
-从 v1.4.0-beta.1 开始，服务启动时会警告并忽略未知的 TOML 配置项。给启动命令加上 `--strict` 可以拒绝包含未知配置项的文件。例如，启用严格模式前请先删除已移除的 `mysql.runtime_size` 和 `postgres.runtime_size`。
+从 v1.4.0-beta.1 开始，服务启动时遇到未知的 TOML 配置项，默认会记录 `ERROR` 级别的日志并忽略该配置项。给启动命令加上 `--strict` 可以拒绝包含未知配置项的文件。例如，启用严格模式前请先删除已移除的 `mysql.runtime_size` 和 `postgres.runtime_size`。
 
 #### 示例文件
 

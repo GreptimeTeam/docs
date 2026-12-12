@@ -97,7 +97,7 @@ v1.4.0-beta.1 是预发布版，建议使用独立的数据副本进行测试。
 #### 检查启动条件和内存预算
 
 - 检查 Datanode 和 Standalone 上每个远程存储提供方的权限。若无法访问 `.greptime_probe/` 下的对象，新的[启动探测](/user-guide/deployments-administration/configuration.md#存储选项)可能阻止服务启动。
-- 移除 `mysql.runtime_size` 和 `postgres.runtime_size`。默认情况下，服务会对未知 TOML 配置项发出警告并忽略它们，使用 `--strict` 时则会拒绝启动。使用 Kafka WAL 时，请移除 `wal.create_index` 和 `wal.dump_index_interval`。如果此前启用了索引，回放时的读取量可能增加，已有索引文件会保留。
+- 移除 `mysql.runtime_size` 和 `postgres.runtime_size`。遇到未知的 TOML 配置项时，服务默认会记录 `ERROR` 级别的日志并忽略该配置项。启用 `--strict` 后，服务会拒绝启动。使用 Kafka WAL 时，请移除 `wal.create_index` 和 `wal.dump_index_interval`。如果此前启用了索引，回放时的读取量可能增加，已有索引文件会保留。
 - `region_engine.mito.scan_memory_limit` 默认值从 `25%` 提高到 `30%`。启用限制后，无论是否显式指定，都会预留 15% 给预读。请核对[扫描内存](/user-guide/deployments-administration/configuration.md#扫描内存计量)，并为查询和缓存留出空间。加载中的数据和读取方仍在使用的结果现在也计入缓存预算。如果 `range_result_cache_size` 较小，并发范围扫描可能更频繁地绕过缓存。
 - 从 `[region_engine.mito]` 中移除失效的实验性配置项，包括 `experimental_series_scan_v2`、`experimental_enable_series_index`、`experimental_enable_range_index`、`experimental_series_index_max_size`、`experimental_series_index_bucket_width`、`experimental_manifest_keep_removed_file_count` 和 `experimental_manifest_keep_removed_file_ttl`。
 - 符合条件的标量 `COUNT` 查询默认使用 SST 元数据计数。如需关闭，请设置 `region_engine.mito.experimental_metadata_aggr = false`。

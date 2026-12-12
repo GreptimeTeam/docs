@@ -81,7 +81,7 @@ ALTER TABLE sensor_readings UNSET 'repartition.partition.num.hint';
 
 重分区列 hint 有以下限制：
 
-- 从 v1.4.0-beta.1 开始，SQL 选项可以指定一个或多个不重复的列名，列名之间用逗号分隔。使用 sketch 选择拆分点时，请指定单列。
+- 无论使用 SQL 采样还是 sketch 选择拆分点，都只能指定一列。
 - 指定的列必须存在于表中。
 - 指定的列不能是 time index 列。
 - 只能在没有 partition metadata 的表上设置。

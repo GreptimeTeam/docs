@@ -81,7 +81,7 @@ The hints only record metadata for future Auto Repartition planning. They do not
 
 The repartition column hint has the following restrictions:
 
-- From v1.4.0-beta.1, the SQL option accepts one or more distinct column names separated by commas. Use a single column for sketch selection.
+- Specify exactly one column for both SQL sampling and sketch selection.
 - The specified column must exist in the table.
 - The specified column cannot be the time index column.
 - It can only be set on a table without partition metadata.

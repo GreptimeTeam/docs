@@ -348,7 +348,7 @@ ALTER DATABASE logs UNSET 'ingest_rows_rate_limit';
 ALTER TABLE table_name SET 'repartition.column.hint'='column_name';
 ```
 
-从 v1.4.0-beta.1 开始，可以用逗号分隔多个候选列，例如 `'host,zone'`。列名不能为空或重复。
+使用 Auto Repartition 时，请只指定一列。GreptimeDB v1.4.0-beta.1 允许在 SQL 中用逗号分隔多个不重复的列名，但企业版调度器会跳过指定了多列 hint 的未分区表。
 
 你还可以设置后续 Auto Repartition 规划使用的目标分区数。该值必须是 `u32` 范围内的正整数：
 

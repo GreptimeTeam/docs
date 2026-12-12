@@ -146,7 +146,7 @@ GROUP BY time_window;
 
 ### EXPIRE AFTER
 
-`EXPIRE AFTER` 子句指定数据将在 flow 引擎中过期的时间间隔。不允许使用负的时间间隔。
+`EXPIRE AFTER` 子句指定 Flow 引擎保留数据的时长。该时长不能为负数。
 
 对于包含可用时间窗口表达式的 Flow，source 表中早于指定间隔的数据会被排除在计算之外，sink 表中较早的行也不会被更新。这会限制时间窗口 Flow 的状态和重新计算范围，包括涉及 `GROUP BY` 的有状态查询。
 

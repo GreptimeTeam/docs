@@ -53,7 +53,7 @@ For example, to start in standalone mode:
 greptime standalone start -c standalone.example.toml
 ```
 
-Starting with v1.4.0-beta.1, the server warns about unknown TOML keys and ignores them. Add `--strict` to the start command to reject such files. For example, remove the obsolete `mysql.runtime_size` and `postgres.runtime_size` before starting in strict mode.
+Starting with v1.4.0-beta.1, the server logs unknown TOML keys at the `ERROR` level and ignores them by default. Add `--strict` to the start command to reject such files. For example, remove the obsolete `mysql.runtime_size` and `postgres.runtime_size` before starting in strict mode.
 
 #### Example files
 

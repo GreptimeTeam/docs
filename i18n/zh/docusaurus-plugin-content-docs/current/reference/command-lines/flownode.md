@@ -15,7 +15,7 @@ greptime flownode start --help
 | Option                                | Description                                                                                                                                     |
 | ------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------- |
 | `-c`/`--config-file <CONFIG_FILE>`    | Flownode 配置文件                                                                                                                               |
-| `--strict` | 启动时拒绝包含未知配置项的 TOML 文件。默认发出警告并忽略未知配置项。 |
+| `--strict` | 启动时拒绝包含未知配置项的 TOML 文件。默认情况下，服务会记录 `ERROR` 级别的日志并忽略未知配置项。 |
 | `--env-prefix <ENV_PREFIX>`           | 配置的环境变量前缀，默认为`GREPTIMEDB_FLOWNODE`                                                                                                 |
 | `--http-addr <HTTP_ADDR>`             | HTTP 服务地址                                                                                                                                   |
 | `--http-timeout <HTTP_TIMEOUT>`       | HTTP 请求超时时间，单位为秒                                                                                                                     |
