@@ -73,8 +73,6 @@ If you are running a version earlier than v0.16, you must first upgrade to v0.16
 
 ## Breaking Changes by Version
 
-<AnchorAlias id="unreleased-nightly-changes" />
-
 ### Upgrading from v1.3 to v1.4
 
 #### Migrate streaming flows

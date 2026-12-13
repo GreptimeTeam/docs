@@ -68,8 +68,6 @@ description: 介绍如何将 GreptimeDB 升级到最新版本，包括一些不�
 
 ## 各版本的破坏性变更
 
-<AnchorAlias id="尚未发布的-nightly-变更" />
-
 ### 从 v1.3 升级到 v1.4
 
 #### 迁移流式 Flow
