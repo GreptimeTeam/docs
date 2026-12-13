@@ -68,6 +68,10 @@ description: 介绍如何将 GreptimeDB 升级到最新版本，包括一些不�
 
 ## 各版本的破坏性变更
 
+### v1.4.0-beta.1 之后的未发布变更
+
+v1.4.0-beta.1 之后暂未记录影响升级的变更。
+
 <AnchorAlias id="尚未发布的-nightly-变更" />
 
 ### 从 v1.3 升级到 v1.4
