@@ -73,6 +73,10 @@ If you are running a version earlier than v0.16, you must first upgrade to v0.16
 
 ## Breaking Changes by Version
 
+### Unreleased changes after v1.4.0-beta.1
+
+No upgrade-impacting changes have been recorded since v1.4.0-beta.1.
+
 <AnchorAlias id="unreleased-nightly-changes" />
 
 ### Upgrading from v1.3 to v1.4
