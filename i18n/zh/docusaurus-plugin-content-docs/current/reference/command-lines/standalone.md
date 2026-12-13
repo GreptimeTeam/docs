@@ -16,6 +16,7 @@ greptime standalone start --help
 | Option                            | Description                                       |
 | --------------------------------- | ------------------------------------------------- |
 | `-c`/`--config-file <CONFIG_FILE>` | Standalone 的配置文件                            |
+| `--strict` | 启动时拒绝包含未知配置项的 TOML 文件。默认情况下，服务会记录 `ERROR` 级别的日志并忽略未知配置项。 |
 | `--data-home <DATA_HOME>`         | Standalone 实例的工作目录                         |
 | `--env-prefix <ENV_PREFIX>`       | 配置的环境变量前缀，默认为`GREPTIMEDB_STANDALONE` |
 | `--http-addr <HTTP_ADDR>`         | HTTP 服务器地址                                   |

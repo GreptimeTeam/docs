@@ -369,6 +369,28 @@ SHOW FULL PROCESSLIST;
 +-----------------------+----------+--------------------+------------------------+---------------------+----------------------------+-----------------+-----------------------+
 ```
 
+## SHOW VARIABLES
+
+使用 `SHOW VARIABLES <变量名>` 查看单个变量。例如，`SHOW VARIABLES time_zone;` 返回的列名为 `TIME_ZONE`。查询选项的列名保留请求中的原始拼写。
+
+使用 `SET` 可以修改当前 MySQL 或 PostgreSQL 连接的查询选项。请在同一连接上执行以下语句：
+
+```sql
+SHOW VARIABLES query.parallelism;
+SET query.parallelism = 2;
+SHOW VARIABLES query.parallelism;
+```
+
+最后一条语句在 `query.parallelism` 列中返回 `2`。会话级并行度的取值范围为 `1` 到 `1024`。设置无效值时语句会返回错误，原值保持不变。PostgreSQL 也支持 `SET query.parallelism TO 2`。在 PostgreSQL 预处理语句中，请用双引号括起完整的选项名，例如 `SHOW VARIABLES "query.parallelism";`。
+
+以下查询选项接受 `true` 或 `false`：
+
+- `query.allow_query_fallback`
+- `query.enable_remote_dynamic_filter_pushdown`
+- `query.experimental_enable_factorized_join_agg`
+- `query.experimental_native_promql`
+- `query.experimental_slice_agg_cache`
+
 ## SHOW TRIGGERS
 
 请参考 [Trigger 语法](/reference/sql/trigger-syntax.md#show-triggers)文档。
@@ -471,6 +493,6 @@ SHOW REGION FROM [table] [IN database] [WHERE where]
 ```
 
 其他 `SHOW` 扩展语句：
-* `SHOW STATUS` 和 `SHOW VARIABLES` 不支持，仅返回空结果。
+* `SHOW STATUS` 用于兼容 MySQL，返回空结果。
 * `SHOW TABLE STATUS` 是 `INFORMATION_SCHEMA.TABLES` 的扩展。
 

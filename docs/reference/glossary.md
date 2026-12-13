@@ -68,7 +68,7 @@ The query processing layer in GreptimeDB's distributed architecture that serves 
 
 
 ### Flow Engine
-GreptimeDB's engine for continuous computation over incoming rows from source tables. It materializes results in sink tables. Aggregation and TQL workloads use batching mode; the original streaming mode is deprecated and is not recommended for new workloads.
+GreptimeDB's engine for continuous computation. It queries persisted source tables in batches and materializes results in sink tables.
 
 ---
 
@@ -188,7 +188,7 @@ The ability of a system to handle more data or work by adding resources to exist
 A standardized language for defining, managing, and querying relational data. GreptimeDB supports SQL for metrics, logs, traces, and event data.
 
 ### Stream Processing
-The continuous, real-time processing of data streams as they arrive. GreptimeDB's Flow Engine provides continuous aggregation through batching mode; its original streaming mode is deprecated and is not recommended for new workloads.
+The continuous processing of data streams as they arrive. GreptimeDB's Flow Engine uses batching for continuous aggregation.
 
 ---
 

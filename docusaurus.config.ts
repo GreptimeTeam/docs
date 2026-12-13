@@ -346,8 +346,20 @@ const config: Config = {
     // is a redirect page pointing back at the root path, which stays canonical.
     ['@docusaurus/plugin-client-redirects', {
       createRedirects(existingPath: string) {
+        const redirects: string[] = [];
         const alias = stableVersionAliasPath(existingPath, lastVersion, prefixedVersions);
-        return alias ? [alias] : undefined;
+        if (alias) {
+          redirects.push(alias);
+        }
+        // The streaming executor was removed after v1.3; redirect its old Nightly URL to v1.3.
+        const arrangementTarget =
+          lastVersion === '1.3'
+            ? '/contributor-guide/flownode/arrangement/'
+            : '/1.3/contributor-guide/flownode/arrangement/';
+        if (existingPath === arrangementTarget) {
+          redirects.push('/nightly/contributor-guide/flownode/arrangement/');
+        }
+        return redirects.length > 0 ? redirects : undefined;
       },
     }],
     robotsTxtGenerator,

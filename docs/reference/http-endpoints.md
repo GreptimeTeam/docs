@@ -128,6 +128,13 @@ is_strict_mode = false
 # ...
 ```
 
+### Authentication configuration
+
+- **Path**: `/v1/auth/config`
+- **Methods**: `GET`
+- **Description**: Returns `auth_required` and the available login `methods`. Browser clients can call this endpoint before signing in.
+- **Usage**: A server without a user provider returns `{"auth_required":false,"methods":[]}`.
+
 ### Dashboard
 
 - **Paths**: `/dashboard`
@@ -211,6 +218,13 @@ For operational guidance, see [Collect profiling data](/user-guide/deployments-a
 ## Query Endpoints
 
 These endpoints execute SQL, PromQL, or structured log queries.
+
+### Batch creation of logical tables
+
+- **Path**: `/v1/ddl/logical-tables`
+- **Methods**: `POST`
+- **Description**: Creates 1 to 128 logical tables in the same catalog and database. Use distinct table names and the same `on_physical_table` value for every table.
+- **Usage**: Send form-encoded `sql` and an optional `db`. The decoded SQL can contain up to 1 MiB of semicolon-separated, explicit `CREATE TABLE ... ENGINE=metric` statements.
 
 ### SQL API
 
@@ -324,7 +338,7 @@ The detailed documentation for InfluxDB protocol can be found at [here](/user-gu
 - **Description**: Supports Prometheus remote write and read APIs.
 - **Usage**:
   - Send metric data using Prometheus remote write protocol.
-  - Read metric data using Prometheus remote read protocol.
+  - Read float samples or native histograms in a `SAMPLES` response. See [Remote Read and native histograms](/user-guide/ingest-data/for-observability/prometheus.md#native-histograms).
 
 ### Prometheus HTTP API
 
@@ -334,6 +348,7 @@ The detailed documentation for InfluxDB protocol can be found at [here](/user-gu
   - `/status/buildinfo`
   - `/query`
   - `/query_range`
+  - `/query_exemplars`
   - `/labels`
   - `/metadata`
   - `/series`

@@ -152,6 +152,8 @@ ENGINE = engine WITH([TTL | storage | ...] = expr, ...)
 `PRIMARY KEY` 列和 `TIME INDEX` 共同组成用于排序与合并数据行的存储键。与关系数据库的主键不同，该存储键不强制唯一性。[`merge_mode`](#创建带有-merge-模式的表)和 [`append_mode`](#创建-append-only-表)决定 GreptimeDB 如何处理存储键相同的数据行。
 :::
 
+对于去重表（包括默认配置的 Mito 表和 Metric Engine 表），`PARTITION ON COLUMNS` 中的每一列都必须是 `PRIMARY KEY` 列或 `TIME INDEX` 列。未显式指定主键时，只有时间索引列符合要求。追加写入表（`append_mode = 'true'`）和 File Engine 表不受此限制。
+
 如果表已经存在且创建表时指定了 `IF NOT EXISTS`，`CREATE` 语句不会返回错误；否则返回错误。
 
 #### 索引
@@ -170,6 +172,7 @@ GreptimeDB 提供了丰富的索引实现来加速查询，请在[索引](/user-
 | `ttl`                                       | 表数据的存储时间                         | 一个时间范围字符串，例如 `'60m'`, `'1h'` 代表 1 小时， `'14d'` 代表 14 天等。支持的时间单位有：`s` / `m` / `h` / `d`                                                     |
 | `storage`                                   | 自定义表的存储引擎，存储引擎提供商的名字 | 字符串，类似 `S3`、`Gcs` 等。必须在 `[[storage.providers]]` 列表里配置，参考 [configuration](/user-guide/deployments-administration/configuration.md#存储引擎提供商)。                 |
 | `compaction.type`                           | Compaction 策略                          | 字符串值。只支持 `twcs`。你可以阅读这篇[文章](https://cassandra.apache.org/doc/latest/cassandra/managing/operating/compaction/twcs.html)来了解 `twcs` compaction 策略    |
+| `compaction.experimental_output_parallelism` | Compaction 生成每个输出文件时，输入解码和 SST 列编码的并行度。两个阶段分别受此并行度限制。 | 正整数，例如 `'4'`。覆盖 `region_engine.mito.experimental_compaction_output_parallelism`（默认 `1`）。 |
 | `compaction.twcs.active_window.trigger_file_num` | 活跃时间窗口内触发 compaction 的最小 L0 文件数量 | 字符串值，如 '8'，默认为 '4'。只在 `compaction.type` 为 `twcs` 时可用。活跃窗口和非活跃窗口的说明见 [Compaction](/user-guide/deployments-administration/manage-data/compaction.md#时间窗口压缩策略twcs)。 |
 | `compaction.twcs.trigger_file_num`   | `compaction.twcs.active_window.trigger_file_num` 的别名 | 字符串值，如 '8'。同时指定这两个选项且取值不同时会报错。`SHOW CREATE TABLE` 使用该键显示活跃窗口的触发文件数。 |
 | `compaction.twcs.active_window.l1_merge_trigger` | 活跃时间窗口内触发 L1 文件合并的最小 L1 文件数量 | 字符串值，如 '16'，默认为 '16'，取值不能小于 2。只在 `compaction.type` 为 `twcs` 时可用 |
@@ -232,7 +235,7 @@ CREATE TABLE IF NOT EXISTS temperatures(
 
 - [时间范围字符串](/reference/time-durations.md)，如 `1hour 12min 5s`。
 - `forever`, `NULL`, `0s` （或任何长度为 0 的时间范围，如 `0d`）或空字符串 `''`，表示数据永远不会被删除。
-- `instant`, 注意数据库的 TTL 不能设置为 `instant`。`instant` 表示数据在插入时立即删除。对于新的 Flow workload，请避免使用 `instant` TTL 的 source 表，因为它们会回退到已废弃的 streaming mode；请参阅 [Flow 管理文档](/user-guide/flow-computation/manage-flow.md#创建输入表)了解更多细节。
+- `instant` 表示数据在插入时立即删除。数据库级别的 TTL 不能设为 `instant`，设置了该值的表也不能作为 [Flow 源表](/user-guide/flow-computation/manage-flow.md#创建-source-表)。
 - 未设置，可以使用 `ALTER TABLE <table-name> UNSET 'ttl'` 来取消表的 `ttl` 设置，这样表将继承数据库的 `ttl` 策略（如果有的话）。
 
 如果一张表有自己的 TTL 策略，那么它将使用该 TTL 策略。否则，数据库的 TTL 策略将被应用到表上。
@@ -510,7 +513,9 @@ SHOW CREATE TABLE spans;
 
 ## CREATE EXTERNAL TABLE
 
-创建或扫描远程外部表时会应用 [SQL 远程存储访问配置](/user-guide/deployments-administration/configuration.md#sql-访问远程存储)，凭据要求与 [COPY](/reference/sql/copy.md) 相同。如果已保存的凭据无效，请使用正确的连接选项重新创建外部表。文件引擎将这些选项保存在 Region manifest 中，不支持原地修改。如果是远程存储策略拒绝访问，请检查 Frontend 和 Datanode 上的主机和服务端凭据配置。单机部署时检查 Standalone 配置。
+查询本地或对象存储中的文件时，使用默认的文件引擎。查询 MySQL 表时，使用[关系型引擎](#mysql-外部表)。
+
+创建或扫描远程文件外部表时会应用 [SQL 远程存储访问配置](/user-guide/deployments-administration/configuration.md#sql-访问远程存储)，凭据要求与 [COPY](/reference/sql/copy.md) 相同。如果已保存的凭据无效，请使用正确的连接选项重新创建外部表。文件引擎将这些选项保存在 Region manifest 中，不支持原地修改。如果是远程存储策略拒绝访问，请检查 Frontend 和 Datanode 上的主机和服务端凭据配置。单机部署时检查 Standalone 配置。
 
 ### Syntax
 
@@ -561,7 +566,7 @@ CREATE EXTERNAL TABLE [IF NOT EXISTS] [db.]table_name
 
 ### 时间索引列
 
-在利用 `CREATE EXTERNAL TABLE` 语句创建外部表时，要求使用 `TIME INDEX` 约束来指定一个时间索引列。
+显式声明文件外部表的列时，请指定 `TIME INDEX` 列。如果省略列定义，GreptimeDB 将按下文的规则推断时间索引。
 
 ### 示例
 
@@ -593,6 +598,26 @@ CREATE EXTERNAL TABLE city (
 ```
 
 在这个例子中，我们明确定义了 `ts` 列作为时间索引列。如果在文件中没有适合的时间索引列，你也可以创建一个占位符列，并添加 `DEFAULT expr` 约束。
+
+### MySQL 外部表
+
+使用 `ENGINE=relational` 可以创建映射到 MySQL 表的只读外部表。GreptimeDB 在建表时读取远端表结构，查询时从 MySQL 读取数据。
+
+```sql
+CREATE EXTERNAL TABLE products_ext
+ENGINE=relational
+WITH (
+  connection='mysql://<user>:<password>@<host>:3306/inventory',
+  remote_table='products'
+);
+```
+
+- `connection` 是 MySQL 连接 URL。建议使用对源表只有读取权限的专用账号。
+- `remote_table` 可以填写 URL 中指定数据库下的表名，也可以使用 `数据库名.表名`。
+- 省略列定义时，GreptimeDB 会推断所有列。只需部分列时，请指定与远端一致的列名以及对应的 GreptimeDB 类型。选中的列包含不支持的类型时，建表会失败。
+- GreptimeDB 自动添加 `greptime_timestamp` 作为时间索引，其值为 Unix 纪元起点。请勿声明这个保留列名，也不能将远端列指定为 `TIME INDEX`。
+
+只查询部分列的示例见[查询 MySQL 表](/user-guide/query-data/query-external-data.md#查询-mysql-表)。
 
 ## 创建 Flow
 

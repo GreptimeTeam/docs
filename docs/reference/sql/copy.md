@@ -370,6 +370,7 @@ COPY DATABASE <db_name>
     START_TIME = "<START TIMESTAMP>",
     END_TIME = "<END TIMESTAMP>",
     PARALLELISM = <number>
+    [, EXPERIMENTAL_METRIC_EXPORT = 'true' ]
   )
   [CONNECTION(
     REGION = "<REGION NAME>",
@@ -385,6 +386,7 @@ COPY DATABASE <db_name>
 | `FORMAT` | Export file format, available options: JSON, CSV, Parquet  | **Required** |
 | `START_TIME`/`END_TIME`| The time range within which data should be exported. `START_TIME` is inclusive and `END_TIME` is exclusive. | Optional |
 | `PARALLELISM` | Number of tables to process in parallel. For example, if a database contains 30 tables and `PARALLELISM` is set to 8, then 8 tables will be processed concurrently. Defaults to the total number of CPU cores, with a minimum value of 1. | Optional |
+| `EXPERIMENTAL_METRIC_EXPORT` | Set to `'true'` to use the experimental export path for Metric Engine tables in this `COPY DATABASE ... TO` statement. Defaults to `'false'`. | Optional |
 
 > - When copying databases, `<PATH>` must end with `/`.
 > - `CONNECTION` parameters can also be used to copying databases to/from object storage services like AWS S3, GCS, and Azure Blob Storage.

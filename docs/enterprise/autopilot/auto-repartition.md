@@ -79,12 +79,12 @@ ALTER TABLE sensor_readings UNSET 'repartition.partition.num.hint';
 
 The hints only record metadata for future Auto Repartition planning. They do not trigger Repartition immediately. After the table meets the Auto Repartition trigger conditions, GreptimeDB Enterprise can use the hinted column to generate partition boundaries and submit a Repartition action.
 
-The repartition column hint has the following restrictions:
+Specify one column for Auto Repartition. SQL accepts a comma-separated list of distinct column names, but the Enterprise planner skips unpartitioned tables with multi-column hints for both SQL sampling and sketch selection.
 
-- It must specify exactly one column.
-- The specified column must exist in the table.
-- The specified column cannot be the time index column.
-- It can only be set on a table without partition metadata.
+The following restrictions apply when setting the hint:
+
+- Each column must exist in the table and cannot be the time index.
+- The table must have no partition metadata.
 - When using `ALTER TABLE`, repartition hints can be set or unset together, but separately from other table options.
 
 ## Limitations

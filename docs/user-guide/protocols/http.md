@@ -114,6 +114,10 @@ Supported hints:
 | `merge_mode` | String | None | Sets the [merge mode](/reference/sql/create.md#create-a-table-with-merge-mode) for the table, e.g. `last_non_null`, `last_row`. For auto-created InfluxDB line protocol tables, this hint takes precedence over [`influxdb.default_merge_mode`](/user-guide/deployments-administration/configuration.md), which defaults to `last_non_null`. When `append_mode` is enabled, only `last_row` is allowed. |
 | `physical_table` | String | None | Specifies the physical table name for the [metric engine](/contributor-guide/datanode/metric-engine.md). |
 | `query.enable_remote_dynamic_filter_pushdown` | Boolean | `true` | Enables remote dynamic filter pushdown for SQL queries. Set it to `false` to disable Frontend-to-Datanode dynamic filter propagation for the current request. See [Remote dynamic filter pushdown](/user-guide/query-data/sql.md#remote-dynamic-filter-pushdown). |
+| `compaction.twcs.time_window` | Duration | Table default | Set the compaction window at table creation, for example `x-greptime-hints: compaction.twcs.time_window=1h`. |
+| `query.experimental_enable_factorized_join_agg` | Boolean | `false` | Allow an experimental rewrite of eligible join aggregations. Reordering floating-point operations can change results substantially, even their sign. Leave disabled when accuracy matters. |
+| `query.experimental_native_promql` | Boolean | Server setting | Request native execution for compatible PromQL queries. |
+| `query.experimental_slice_agg_cache` | Boolean | Server setting | Enable or disable the [slice aggregation cache](/user-guide/deployments-administration/configuration.md#native-promql-and-query-caches) for this request. |
 | `skip_wal` | Boolean | `false` | Disables WAL (Write-Ahead Log) for automatically created tables. Does not change existing tables. |
 | `sst_format` | String | None | Sets the SST (Sorted String Table) file format for the table. Valid values: `flat`, `primary_key`. |
 | `trace_table_partitions` | Int | None | Override default partition number (16) of trace tables. Set to `0` or `1` to disable partitioning. |

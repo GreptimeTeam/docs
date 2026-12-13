@@ -65,7 +65,7 @@ GreptimeDB 分布式架构中负责数据存储和处理的核心组件。Datano
 用于保存测量值、日志内容、trace 属性和其他值的列语义。Field 列不参与主键。
 
 ### Flow Engine (Flow 引擎)
-GreptimeDB 针对持续写入源表的数据行执行连续计算的引擎。计算结果会物化到 sink table。聚合和 TQL workload 使用 batching mode；原始的 streaming mode 已经废弃，不推荐新 workload 使用。
+GreptimeDB 的持续计算引擎。它批量查询持久化的源表数据，并将计算结果物化到结果表。
 
 ### Frontend (前端节点)
 GreptimeDB 分布式架构中的查询处理层，作为客户端连接的入口点。Frontend 节点处理 SQL 解析、查询规划、分布式查询协调和结果聚合。它们将查询路由到适当的 datanode，管理客户端会话，并为各种数据库接口（包括 MySQL、PostgreSQL 和 GreptimeDB 原生协议）提供协议兼容性。
@@ -186,7 +186,7 @@ GreptimeDB 架构中数据分布的基本单元。Region 包含表数据的子�
 用于定义、管理和查询关系数据的标准语言。GreptimeDB 支持使用 SQL 查询 metrics、logs、traces 和事件数据。
 
 ### Stream Processing (流式处理)
-对到达的数据流进行连续实时处理的技术。GreptimeDB 的 Flow Engine 通过 batching mode 提供持续聚合能力；其原始的 streaming mode 已经废弃，不推荐新 workload 使用。
+对持续到达的数据流进行处理的技术。GreptimeDB 的 Flow 引擎通过批处理提供持续聚合能力。
 
 ---
 

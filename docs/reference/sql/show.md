@@ -368,6 +368,28 @@ Output:
 +-----------------------+----------+--------------------+------------------------+---------------------+----------------------------+-----------------+-----------------------+
 ```
 
+## SHOW VARIABLES
+
+Use `SHOW VARIABLES <name>` to inspect one variable. For example, `SHOW VARIABLES time_zone;` returns a column named `TIME_ZONE`. Query options preserve the spelling you request.
+
+Use `SET` to change a query option for the current MySQL or PostgreSQL connection. Run these statements on the same connection:
+
+```sql
+SHOW VARIABLES query.parallelism;
+SET query.parallelism = 2;
+SHOW VARIABLES query.parallelism;
+```
+
+The last statement returns `2` in the `query.parallelism` column. Session values range from `1` to `1024`. An invalid setting returns an error, and the previous value stays in effect. PostgreSQL also accepts `SET query.parallelism TO 2`. In prepared PostgreSQL statements, quote the full option name as in `SHOW VARIABLES "query.parallelism";`.
+
+Other supported query options take `true` or `false`:
+
+- `query.allow_query_fallback`
+- `query.enable_remote_dynamic_filter_pushdown`
+- `query.experimental_enable_factorized_join_agg`
+- `query.experimental_native_promql`
+- `query.experimental_slice_agg_cache`
+
 ## SHOW TRIGGERS
 
 Please refer to the [Trigger syntax](/reference/sql/trigger-syntax.md#show-triggers) documentation.
@@ -469,5 +491,5 @@ SHOW REGION FROM [table] [IN database] [WHERE where]
 ```
 
 Other `SHOW` statements:
-* `SHOW STATUS`  and `SHOW VARIABLES` are not supported, just return empty results.
+* `SHOW STATUS` returns an empty result for MySQL compatibility.
 * `SHOW TABLE STATUS` is the extension of  `INFORMATION_SCHEMA.TABLES`.

@@ -153,6 +153,8 @@ The table constraints contain the following:
 The `PRIMARY KEY` columns and `TIME INDEX` together form the storage key used to order and merge rows. Unlike a primary key in a relational database, this storage key does not enforce uniqueness. The [`merge_mode`](#create-a-table-with-merge-mode) and [`append_mode`](#create-an-append-only-table) options determine how GreptimeDB handles rows with the same storage key.
 :::
 
+Every column in `PARTITION ON COLUMNS` must be a `PRIMARY KEY` column or the `TIME INDEX` on deduplicating tables, including default Mito and Metric Engine tables. If there is no explicit primary key, only the time index qualifies. This restriction does not apply to append-only (`append_mode = 'true'`) or File Engine tables.
+
 The statement won't do anything if the table already exists and `IF NOT EXISTS` is presented; otherwise returns an error.
 
 #### Indexes
@@ -168,6 +170,7 @@ Users can add table options by using `WITH`. The valid options contain the follo
 | `ttl`                                       | The storage time of the table data                              | A time duration string such as `'60m'`, `'1h'` for one hour, `'14d'` for 14 days etc. Supported time units are: `s` / `m` / `h` / `d`.                                                                                                                      |
 | `storage`                                   | The name of the table storage engine provider                   | String value, such as `S3`, `Gcs`, etc. It must be configured in `[[storage.providers]]`, see [configuration](/user-guide/deployments-administration/configuration.md#storage-engine-provider).                                                                            |
 | `compaction.type`                           | Compaction strategy of the table                                | String value. Only `twcs` is allowed.                                                                                                                                                                                                                       |
+| `compaction.experimental_output_parallelism` | Per-output parallelism for decoding inputs and encoding SST columns during compaction. Each stage has its own limit. | Positive integer such as `'4'`. Overrides `region_engine.mito.experimental_compaction_output_parallelism` (default `1`). |
 | `compaction.twcs.active_window.trigger_file_num` | Number of L0 files in the active time window to trigger a compaction | String value, such as '8'. Default is '4'. Only available when `compaction.type` is `twcs`. See [Compaction](/user-guide/deployments-administration/manage-data/compaction.md#time-windowed-compaction-strategy-twcs) for active and inactive windows. You can refer to this [document](https://cassandra.apache.org/doc/latest/cassandra/managing/operating/compaction/twcs.html) to learn more about the `twcs` compaction strategy. |
 | `compaction.twcs.trigger_file_num`          | Alias of `compaction.twcs.active_window.trigger_file_num` | String value, such as '8'. Specifying both options with different values returns an error. `SHOW CREATE TABLE` displays the active-window trigger under this key. |
 | `compaction.twcs.active_window.l1_merge_trigger` | Number of L1 files in the active time window to trigger a compaction of those L1 files | String value, such as '16'. Default is '16'. The value must be at least 2. Only available when `compaction.type` is `twcs`. |
@@ -231,7 +234,7 @@ The `ttl` value can be one of the following:
 
 - A [duration](/reference/time-durations.md) like `1hour 12min 5s`.
 - `forever`, `NULL`, an empty string `''` and `0s` (or any zero length duration, like `0d`), means the data will never be deleted.
-- `instant`, note that database's TTL can't be set to `instant`. `instant` means the data will be deleted instantly when inserted. Avoid using `instant` TTL source tables for new Flow workloads because they fall back to the deprecated streaming mode; see the [flow management documents](/user-guide/flow-computation/manage-flow.md#create-a-source-table).
+- `instant` discards data immediately on insertion. You cannot set it at the database level or use a table with this TTL as a [Flow source](/user-guide/flow-computation/manage-flow.md#create-a-source-table).
 - Unset, `ttl` can be unset by using `ALTER TABLE <table-name> UNSET 'ttl'`, which means the table will inherit the database's ttl policy (if any).
 
 If a table has its own TTL policy, it will take precedence over the database TTL policy.
@@ -498,7 +501,9 @@ Please refer to [Partition](/user-guide/deployments-administration/manage-data/t
 
 ## CREATE EXTERNAL TABLE
 
-Creating or scanning a remote external table uses the [SQL remote storage policy](/user-guide/deployments-administration/configuration.md#sql-access-to-remote-storage) and the same credential requirements as [COPY](/reference/sql/copy.md). If the stored credentials are invalid, recreate the external table with corrected connection options. The file engine stores those options in the region manifest and cannot update them in place. If the remote storage policy denies access, check the host and server credential settings on both Frontends and Datanodes, or on the standalone server.
+Use the default file engine for files in local or object storage. To query a MySQL table, use the [relational engine](#mysql-external-tables).
+
+Creating or scanning a remote file table uses the [SQL remote storage policy](/user-guide/deployments-administration/configuration.md#sql-access-to-remote-storage) and the same credential requirements as [COPY](/reference/sql/copy.md). If the stored credentials are invalid, recreate the external table with corrected connection options. The file engine stores those options in the region manifest and cannot update them in place. If the remote storage policy denies access, check the host and server credential settings on both Frontends and Datanodes, or on the standalone server.
 
 ### Syntax
 
@@ -549,7 +554,7 @@ CREATE EXTERNAL TABLE [IF NOT EXISTS] [db.]table_name
 
 ### Time Index Column
 
-When creating an external table using the `CREATE EXTERNAL TABLE` statement, you are required to use the `TIME INDEX` constraint to specify a Time Index column.
+When you declare columns for a file table, specify a `TIME INDEX` column. If you omit the column list, GreptimeDB infers the time index as described below.
 
 ### Examples
 
@@ -582,6 +587,26 @@ CREATE EXTERNAL TABLE city (
 
 In this example, we explicitly defined the `ts` column as the Time Index column. If there is no suitable Time Index column in the file, you can also create a placeholder column and add a `DEFAULT expr` constraint.
 
+
+### MySQL external tables
+
+Use `ENGINE=relational` to create a read-only table backed by MySQL. GreptimeDB reads the remote schema at creation and fetches rows from MySQL when you query the table.
+
+```sql
+CREATE EXTERNAL TABLE products_ext
+ENGINE=relational
+WITH (
+  connection='mysql://<user>:<password>@<host>:3306/inventory',
+  remote_table='products'
+);
+```
+
+- `connection` is a MySQL connection URL. Use a dedicated account with read access to the source table.
+- `remote_table` names a table in the database specified by the URL, or a qualified `database.table`.
+- Omit the column list to infer all columns. To expose a subset, declare the exact remote column names and their corresponding GreptimeDB types. An unsupported type in a selected column fails creation.
+- GreptimeDB adds `greptime_timestamp` as a synthetic time index with the Unix epoch as its value. Do not declare this reserved name or use a remote column as the `TIME INDEX`.
+
+See [Query a MySQL table](/user-guide/query-data/query-external-data.md#query-a-mysql-table) for a projection example.
 
 ## CREATE FLOW
 
