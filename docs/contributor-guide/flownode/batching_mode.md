@@ -24,14 +24,14 @@ The batching mode consists of several key components that work together to achie
 
 ```mermaid
 flowchart TB
-    SRC["Source table"] -->|"write"| ENG["BatchingEngine"]
+    FE_W["Frontend (write path)"] -->|"DirtyWindowRequests<br/>(timestamps / time ranges)"| ENG["BatchingEngine"]
     ENG -->|"mark affected windows"| DTW("DirtyTimeWindows<br/>pending ranges per task")
     DTW -->|"read at next evaluation"| RUN["BatchingTask<br/>schedule or polling cadence"]
     RUN -.->|"clear processed"| DTW
-    RUN -->|"windowed: INSERT INTO sink SELECT<br/>with time predicates"| FE["Frontend"]
-    RUN -->|"TQL or unprunable plan:<br/>unfiltered full query"| FE
-    FE -->|"scan"| SRC
-    FE -->|"upsert by time window"| SINK["Sink table"]
+    RUN -->|"windowed: INSERT INTO sink SELECT<br/>with time predicates"| FE_Q["Frontend (query path)"]
+    RUN -->|"TQL or unprunable plan:<br/>unfiltered full query"| FE_Q
+    FE_Q -->|"scan"| SRC["Source table"]
+    FE_Q -->|"upsert by time window"| SINK["Sink table"]
 ```
 
 ### `BatchingEngine`
@@ -39,7 +39,7 @@ flowchart TB
 The `BatchingEngine` is the heart of the batching mode. It's a central component that manages all active flows. Its primary responsibilities are:
 
 -   **Task Management**: It maintains a map of `FlowId` to `BatchingTask`. It handles the creation, deletion, and retrieval of these tasks.
--   **Event Dispatching**: When new data arrives (via `handle_inserts_inner`) or when time windows are explicitly marked as dirty (`handle_mark_dirty_time_window`), the `BatchingEngine` identifies which flows are affected and forwards the information to the corresponding `BatchingTask`s.
+-   **Event Dispatching**: When Frontend sends `DirtyWindowRequests` containing source timestamps or time ranges (handled via `handle_mark_dirty_time_window`), the `BatchingEngine` identifies which flows are affected and marks the corresponding windows dirty in each `BatchingTask`. Notifications are best-effort: Frontend drops requests that exceed its pending timestamp limit and only logs RPC failures.
 
 ### `BatchingTask`
 
@@ -73,7 +73,7 @@ The same calculation is used to mark dirty windows and generate the source-table
 Here's a simplified step-by-step walkthrough of how a query is executed in batch mode:
 
 1.  **Data Ingestion**: New data is written to a source table.
-2.  **Marking Dirty**: The `BatchingEngine` receives a notification about the new data. It uses the `TimeWindowExpr` associated with each relevant flow to determine which time windows are affected by the new data points. These windows are then added to the `DirtyTimeWindows` set in the corresponding `TaskState`. Marking a window dirty does not wake the task.
+2.  **Marking Dirty**: After writing to the source table, `Frontend` sends a best-effort `DirtyWindowRequests` notification carrying the affected timestamps or time ranges (not row data) to `BatchingEngine`. `BatchingEngine` uses the `TimeWindowExpr` associated with each relevant flow to map those timestamps to time windows and adds them to the `DirtyTimeWindows` set in the corresponding `TaskState`. Marking a window dirty does not wake the task.
 3.  **Next Evaluation**: The `BatchingTask`'s execution loop reaches its next evaluation, either at a scheduled time or after its adaptive polling interval, and consumes the pending dirty windows.
 4.  **Plan Generation**: The task calls `gen_insert_plan`. This method:
     -   Inspects the `DirtyTimeWindows`.

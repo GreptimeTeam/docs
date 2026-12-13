@@ -380,7 +380,7 @@ SET query.parallelism = 2;
 SHOW VARIABLES query.parallelism;
 ```
 
-The last statement returns `2` in the `query.parallelism` column. Session values range from `1` to `1024`. An invalid setting leaves the previous value in place. PostgreSQL also accepts `SET query.parallelism TO 2`. In prepared PostgreSQL statements, quote the full option name as in `SHOW VARIABLES "query.parallelism";`.
+The last statement returns `2` in the `query.parallelism` column. Session values range from `1` to `1024`. An invalid setting returns an error, and the previous value stays in effect. PostgreSQL also accepts `SET query.parallelism TO 2`. In prepared PostgreSQL statements, quote the full option name as in `SHOW VARIABLES "query.parallelism";`.
 
 Other supported query options take `true` or `false`:
 

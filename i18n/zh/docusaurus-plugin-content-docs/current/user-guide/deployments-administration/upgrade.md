@@ -76,14 +76,14 @@ description: 介绍如何将 GreptimeDB 升级到最新版本，包括一些不�
 
 升级前执行 `SELECT flow_name, options FROM information_schema.flows`，对包含 `"flow_type":"streaming"` 的每个 Flow，保存 `SHOW CREATE FLOW flow_name` 的输出。如果跳过迁移，Flownode 仍能启动，但恢复每个流式 Flow 时都会失败并记录警告。`information_schema.flows` 中仍能查到这些 Flow，但它们不再更新结果表。
 
-请先让源表持久化数据，再删除并[重新创建这些 Flow](/user-guide/flow-computation/manage-flow.md)。`ttl='instant'` 的源表没有可回放的历史记录。切换前就要开始保留数据，如需补写更早的数据，请使用上游副本。
+请先修改源表的 TTL，使其保留数据，再删除并[重新创建这些 Flow](/user-guide/flow-computation/manage-flow.md)。`ttl='instant'` 的源表没有可回放的历史记录。切换前就要开始保留数据，如需补写更早的数据，请使用上游副本。
 
 没有可用时间窗口的 SQL Flow（包括简单投影）需要添加 `EVAL INTERVAL`。每次计算都可能读取整张源表。恢复写入前，请检查查询开销以及结果表对重复行的处理方式。
 
 #### 检查分区规则和稀疏主键
 
 - 用 `SHOW CREATE TABLE` 检查去重表。每个分区列都必须是主键列或 `TIME INDEX` 列。已有规则会保留，主键和时间戳相同的行仍可能落入不同 Region。恢复表结构前请修正不符合要求的 DDL。在分布式集群中，可选择符合要求的列[重新分区](/user-guide/deployments-administration/manage-data/repartition.md)，并检查是否有重复数据。
-- 使用稀疏主键的表（包括 Metric Engine 表）在恢复写入前应检查较大的标签集合。新编码遇到第一个会使主键超过 **16 MiB** 的标签就会停止，丢弃该标签及其后的所有标签。已存储的主键保留原有标签。后续写入同一时间序列时，可能生成不同的主键。Metric Engine 在截断前用全部标签计算 `__tsid`。如果两条序列仅在被省略的标签上有差异，它们的主键仍然不同，但查询结果中的标签看起来完全相同。请在上游缩减过大的标签。超过上限的预编码主键会被拒绝。
+- 使用稀疏主键的表（包括 Metric Engine 表）在恢复写入前应检查较大的标签集合。新编码遇到第一个会使主键超过 **16 MiB** 的标签就会停止，省略该标签及其后的所有标签。已存储的主键保留原有标签。后续写入同一时间序列时，可能生成不同的主键。Metric Engine 在截断前用全部标签计算 `__tsid`。如果两条序列仅在被省略的标签上有差异，它们的主键仍然不同，但查询结果中的标签看起来完全相同。请在上游缩减过大的标签。超过上限的预编码主键会被拒绝。
 
 #### 更新客户端和探针
 

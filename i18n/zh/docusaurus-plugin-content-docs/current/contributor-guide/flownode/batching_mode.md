@@ -24,14 +24,14 @@ Flownode 定期执行用户定义的查询。如果能识别时间窗口，就�
 
 ```mermaid
 flowchart TB
-    SRC["源表"] -->|"写入"| ENG["BatchingEngine"]
+    FE_W["Frontend（写入路径）"] -->|"DirtyWindowRequests<br/>（时间戳 / 时间范围）"| ENG["BatchingEngine"]
     ENG -->|"标记受影响的时间窗口"| DTW("DirtyTimeWindows<br/>每个任务的待处理区间")
     DTW -->|"在下次求值时读取"| RUN["BatchingTask<br/>按调度或轮询节奏运行"]
     RUN -.->|"清除已处理窗口"| DTW
-    RUN -->|"按窗口：INSERT INTO sink SELECT<br/>带时间谓词"| FE["Frontend"]
-    RUN -->|"TQL 或无法裁剪的计划：<br/>非过滤全量查询"| FE
-    FE -->|"扫描"| SRC
-    FE -->|"按时间窗口 upsert"| SINK["目标表"]
+    RUN -->|"按窗口：INSERT INTO sink SELECT<br/>带时间谓词"| FE_Q["Frontend（查询路径）"]
+    RUN -->|"TQL 或无法裁剪的计划：<br/>非过滤全量查询"| FE_Q
+    FE_Q -->|"扫描"| SRC["源表"]
+    FE_Q -->|"按时间窗口 upsert"| SINK["目标表"]
 ```
 
 ### `BatchingEngine`
@@ -39,7 +39,7 @@ flowchart TB
 `BatchingEngine` 是批处理模式的核心。它是一个管理所有活动 flow 的中心组件。其主要职责是：
 
 -   **任务管理**: 维护一个从 `FlowId` 到 `BatchingTask` 的映射。它处理这些任务的创建、删除和检索。
--   **事件分发**: 当新数据到达（通过 `handle_inserts_inner`）或当时间窗口被显式标记为脏（`handle_mark_dirty_time_window`）时，`BatchingEngine` 会识别受影响的 flow，并将信息转发给相应的 `BatchingTask`。
+-   **事件分发**: 当 Frontend 发送包含源表时间戳或时间范围的 `DirtyWindowRequests`（由 `handle_mark_dirty_time_window` 处理）时，`BatchingEngine` 会识别受影响的 flow，并在对应的 `BatchingTask` 中将相关窗口标记为脏。这类通知是尽力而为（best-effort）的：超过待处理时间戳上限时 Frontend 会丢弃请求，RPC 失败也仅记录日志。
 
 ### `BatchingTask`
 
@@ -73,7 +73,7 @@ flowchart TB
 以下是批处理模式下查询执行的简化分步演练：
 
 1.  **数据摄取**: 新数据被写入源表。
-2.  **标记为脏**: `BatchingEngine` 收到有关新数据的通知。它使用与每个相关 flow 关联的 `TimeWindowExpr` 来确定哪些时间窗口受到新数据点的影响。然后将这些窗口添加到相应 `TaskState` 中的 `DirtyTimeWindows` 集合中。标记脏窗口不会唤醒任务。
+2.  **标记为脏**: 写入源表后，`Frontend` 以尽力而为（best-effort）的方式向 `BatchingEngine` 发送包含受影响时间戳或时间范围（不含数据行）的 `DirtyWindowRequests` 通知。`BatchingEngine` 使用与每个相关 flow 关联的 `TimeWindowExpr` 将这些时间戳映射到对应时间窗口，并添加到相应 `TaskState` 的 `DirtyTimeWindows` 集合中。标记脏窗口不会唤醒任务。
 3.  **下一次求值**: `BatchingTask` 的执行循环在调度时间点或自适应轮询间隔结束后进入下一次求值，取出待处理的脏窗口。
 4.  **计划生成**: 任务调用 `gen_insert_plan`。此方法：
     -   检查 `DirtyTimeWindows`。

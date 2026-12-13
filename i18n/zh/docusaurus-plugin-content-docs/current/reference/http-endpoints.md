@@ -133,7 +133,7 @@ is_strict_mode = false
 - **路径**: `/v1/auth/config`
 - **方法**: `GET`
 - **描述**: 返回是否需要认证（`auth_required`）及可用的登录方式（`methods`）。浏览器客户端可在登录前调用该接口。
-- **用法**: 未配置用户提供方时，返回 `{"auth_required":false,"methods":[]}`。
+- **用法**: 未配置 User Provider 时，返回 `{"auth_required":false,"methods":[]}`。
 
 ### 仪表盘
 

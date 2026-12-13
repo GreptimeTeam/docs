@@ -172,7 +172,7 @@ GreptimeDB 提供了丰富的索引实现来加速查询，请在[索引](/user-
 | `ttl`                                       | 表数据的存储时间                         | 一个时间范围字符串，例如 `'60m'`, `'1h'` 代表 1 小时， `'14d'` 代表 14 天等。支持的时间单位有：`s` / `m` / `h` / `d`                                                     |
 | `storage`                                   | 自定义表的存储引擎，存储引擎提供商的名字 | 字符串，类似 `S3`、`Gcs` 等。必须在 `[[storage.providers]]` 列表里配置，参考 [configuration](/user-guide/deployments-administration/configuration.md#存储引擎提供商)。                 |
 | `compaction.type`                           | Compaction 策略                          | 字符串值。只支持 `twcs`。你可以阅读这篇[文章](https://cassandra.apache.org/doc/latest/cassandra/managing/operating/compaction/twcs.html)来了解 `twcs` compaction 策略    |
-| `compaction.experimental_output_parallelism` | Compaction 生成每个输出文件时，输入解码和 SST 列编码的并行度。两个阶段分别限流。 | 正整数，例如 `'4'`。覆盖 `region_engine.mito.experimental_compaction_output_parallelism`（默认 `1`）。 |
+| `compaction.experimental_output_parallelism` | Compaction 生成每个输出文件时，输入解码和 SST 列编码的并行度。两个阶段分别受此并行度限制。 | 正整数，例如 `'4'`。覆盖 `region_engine.mito.experimental_compaction_output_parallelism`（默认 `1`）。 |
 | `compaction.twcs.active_window.trigger_file_num` | 活跃时间窗口内触发 compaction 的最小 L0 文件数量 | 字符串值，如 '8'，默认为 '4'。只在 `compaction.type` 为 `twcs` 时可用。活跃窗口和非活跃窗口的说明见 [Compaction](/user-guide/deployments-administration/manage-data/compaction.md#时间窗口压缩策略twcs)。 |
 | `compaction.twcs.trigger_file_num`   | `compaction.twcs.active_window.trigger_file_num` 的别名 | 字符串值，如 '8'。同时指定这两个选项且取值不同时会报错。`SHOW CREATE TABLE` 使用该键显示活跃窗口的触发文件数。 |
 | `compaction.twcs.active_window.l1_merge_trigger` | 活跃时间窗口内触发 L1 文件合并的最小 L1 文件数量 | 字符串值，如 '16'，默认为 '16'，取值不能小于 2。只在 `compaction.type` 为 `twcs` 时可用 |

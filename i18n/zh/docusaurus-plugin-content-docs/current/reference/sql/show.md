@@ -381,7 +381,7 @@ SET query.parallelism = 2;
 SHOW VARIABLES query.parallelism;
 ```
 
-最后一条语句在 `query.parallelism` 列中返回 `2`。会话级并行度的取值范围为 `1` 到 `1024`。设置无效值时，原值保持不变。PostgreSQL 也支持 `SET query.parallelism TO 2`。在 PostgreSQL 预处理语句中，请用双引号括起完整的选项名，例如 `SHOW VARIABLES "query.parallelism";`。
+最后一条语句在 `query.parallelism` 列中返回 `2`。会话级并行度的取值范围为 `1` 到 `1024`。设置无效值时语句会返回错误，原值保持不变。PostgreSQL 也支持 `SET query.parallelism TO 2`。在 PostgreSQL 预处理语句中，请用双引号括起完整的选项名，例如 `SHOW VARIABLES "query.parallelism";`。
 
 以下查询选项接受 `true` 或 `false`：
 

@@ -423,7 +423,7 @@ ttl = "30m"
 - `ttl` 限制从首次读取算起的缓存有效期。写入不会使缓存失效，迟到和补写的数据最长可能要等一个 `ttl` 才能查到。在 `query_range` 请求中使用 `nocache=true` 可直接读取最新结果，但不会更新已有缓存。补写后如需清空缓存，请向**每个**实例的主 HTTP 监听地址发送 `POST /debug/reset_promql_rollup_cache`。该接口仅在开启缓存时可用，认证规则与其他 `/debug` 接口相同。
 - `max_bytes` 默认为主机或 Pod 内存的 1/128，最小 32 MiB，最大 8 GiB。无法检测内存时使用 32 MiB。
 
-**按时间片缓存聚合结果。** 在 Datanode 或 Standalone 上设置 `query.experimental_slice_agg_cache = true`，可为时间范围有界且符合条件的 Mito 表聚合查询复用部分聚合结果。Metric Engine 表的扫描会绕过此缓存。单次请求可以用 `x-greptime-hints: query.experimental_slice_agg_cache=true` 覆盖该选项。只有扫描器确认时间片的数据指纹未变时才会复用，发生变化的时间片会重新计算。
+**时间片聚合缓存。** 在 Datanode 或 Standalone 上设置 `query.experimental_slice_agg_cache = true`，可为时间范围有界且符合条件的 Mito 表聚合查询复用部分聚合结果。Metric Engine 表的扫描会绕过此缓存。单次请求可以用 `x-greptime-hints: query.experimental_slice_agg_cache=true` 覆盖该选项。只有扫描器确认时间片的数据指纹未变时才会复用，发生变化的时间片会重新计算。
 
 | `[query]` 下的配置项 | 默认行为 |
 | --- | --- |
@@ -795,7 +795,7 @@ Mito 根据表选项和 SST format 为每个 Region 选择 memtable 实现。`de
 | `manifest_checkpoint_distance`           | 整数   | `10`          | 每写入 `manifest_checkpoint_distance` 个 manifest 文件创建一次 checkpoint                                              |
 | `compress_manifest`                      | 布尔值 | `false`       | 是否使用 gzip 压缩 manifest 和 checkpoint 文件。                                                                          |
 | `max_background_flushes`                 | 整数   | `自动` | 后台 flush 任务数（默认：1/2 CPU 核心数）。                                                                              |
-| `max_background_compactions` | 整数 | 自动 | 每个 Datanode 或 Standalone 实例上可同时运行的本地 SST Compaction 任务数上限，由所有 Region 共享。后台批量 Memtable Compaction 有独立的并发上限，数值相同。默认为 CPU 核心数的 1/4。手动 Compaction 使用请求指定的并行度。 |
+| `max_background_compactions` | 整数 | 自动 | 每个 Datanode 或 Standalone 实例上可同时运行的本地 SST Compaction 任务数上限，由所有 Region 共享。后台批量 Memtable Compaction 有独立的并发上限，数值相同。默认为 CPU 核心数的 1/4。手动 Compaction 使用请求指定的并行度，但上限同样受 `max_background_compactions` 限制。 |
 | `max_background_purges`                | 整数   | `自动` | 后台 purge 任务数（默认：CPU 核心数）。                                                                                  |
 | `auto_flush_interval`                    | 字符串 | `10m`          | 自动 flush 超过 `auto_flush_interval` 没 flush 的 region。可以通过[表选项 `auto_flush_interval`](/reference/sql/create.md#table-options) 按表覆盖 |
 | `global_write_buffer_size`               | 字符串 | 自动            | 写入缓冲区大小，默认值为内存总量的 1/8，但不会超过 1GB                                                                 |
@@ -933,7 +933,7 @@ default_timezone = "UTC"
 
 ### 仅限于 Metasrv 的配置
 
-Metasrv 的顶层配置项 `user_provider` 也控制管理接口的访问。默认情况下 `/admin/*` 允许匿名访问，请限制对 HTTP 端口的网络访问。配置用户提供方后，所有管理请求（包括 `GET /admin/health`）都需要认证和管理权限。静态和文件监听两种用户提供方允许默认权限、`rw` 和 `wo` 用户访问，拒绝 `ro` 用户。请使用 [HTTP TLS](#http-tls) 保护凭据。
+Metasrv 的顶层配置项 `user_provider` 也控制管理接口的访问。默认情况下 `/admin/*` 允许匿名访问，请限制对 HTTP 端口的网络访问。配置 User Provider 后，所有管理请求（包括 `GET /admin/health`）都需要认证和管理权限。静态和文件监听两种 User Provider 允许默认权限、`rw` 和 `wo` 用户访问，拒绝 `ro` 用户。请使用 [HTTP TLS](#http-tls) 保护凭据。
 
 `datanode.client` 选项用于配置从 Metasrv 到 Datanode 的出站 gRPC 连接。
 客户端的消息大小限制独立于 `[grpc]` 服务器的消息大小限制。
