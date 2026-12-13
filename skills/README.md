@@ -13,6 +13,7 @@ This is the GreptimeDB documentation for AI agents.
 - `self-monitoring-export`: For GreptimeDB Cluster incidents — infer the required log export time range from the user's abnormal-behavior description, then export complete cluster self-monitoring logs and relevant monitoring metrics for engineering investigation
 - `compaction-advisor`: Assess SST fragmentation and window sizing, generate table/region compaction SQL, and verify results with self-monitoring.
 - `greptimedb-performance-diagnosis`: For diagnosing a performance problem — find the bottleneck behind a slow query, lagging/stalled ingestion, or high CPU/memory, then hand off to a fix skill
+- `greptimedb-deadlock-diagnosis` — Trace thread and Tokio task waits when GreptimeDB stops making progress, even without a task dump.
 - `greptimedb-performance-tuning`: For tuning server config and table options — cache sizing, write buffer, WAL, and ingestion throughput
 - `greptimedb-table-design`: For designing a table schema for performance, or improving an existing one — primary key, indexes, append-only/merge mode, and partitioning
 - `greptimedb-cluster-health-check`: For verifying a deployment is healthy after a deploy/restart — pod readiness, object-store smoke test, error logs, and key metrics
@@ -55,6 +56,10 @@ Using `skills` cli tool to install the skill to your coding agents.
 ### `greptimedb-performance-diagnosis`
 
 `npx skills add https://github.com/GreptimeTeam/docs/tree/main/skills/greptimedb-performance-diagnosis`
+
+### `greptimedb-deadlock-diagnosis`
+
+`npx skills add https://github.com/GreptimeTeam/docs/tree/main/skills/greptimedb-deadlock-diagnosis`
 
 ### `greptimedb-performance-tuning`
 
