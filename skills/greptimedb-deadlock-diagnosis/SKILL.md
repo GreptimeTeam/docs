@@ -10,8 +10,19 @@ description: Diagnose suspected GreptimeDB deadlocks when requests, region worke
 ## Step 1. Locate the stall
 
 Compare logs and metrics with a healthy instance. Find the last completed
-step for one request, region, or procedure. For a stalled write, check whether
-the datanode received it, the region worker dequeued it, and the WAL replied.
+step on the affected path.
+
+- For writes, check whether the datanode received the request, the region
+  worker dequeued it, and the WAL replied.
+- If a region stays in `Editing`, `Altering`, or `Downgrading`, trace the
+  manifest write lock, the update, and any notification back to the worker.
+  The state alone cannot identify the lock holder.
+- For object storage, compare in-flight counts by operation with completions.
+  Use `opendal_operation_executing` and `opendal_http_executing` where exposed.
+  Find the time of the last OpenDAL event for the affected request.
+- For Metasrv, check `status` and `lock_keys` in `information_schema.procedure_info`.
+  Verify conflicting keys against acquisition logs. Follow pending mailbox
+  requests to the datanode. Declared keys alone do not prove ownership.
 
 ## Step 2. Capture stacks
 
@@ -96,19 +107,44 @@ Verify this build's state masks and reference count encoding. Exclude
 `NOTIFIED`, `JOIN_INTEREST`). Leave unverified fields unknown. A root future
 symbol alone cannot identify the suspended await point.
 
+Compare task IDs, counts, and states across two time-separated snapshots
+when safe. Check completions too. A stable count can hide task turnover.
+
+Check `spawn_blocking` jobs separately from `OwnedTasks`. If a job retains
+`NOTIFIED`, `JOIN_INTEREST`, and its initial reference count, check whether
+it stays in the blocking queue. Compare queue age, idle threads, and active
+worker stacks before concluding that the pool is starved.
+
 ## Step 5. Find the waiter and the holder
 
-Follow pointers from a frame or suspended future. Use a region ID to narrow
-the search, then verify the resource address on both sides.
+Follow pointers from a frame or suspended future. If the lock address is
+unknown, search the core for a distinctive non-secret ID, string, or config
+value. Follow references to the enclosing object. Verify field offsets with
+debug types or disassembly and match the resource address on both sides.
+Keep credentials and raw memory out of reports.
 
 - For an ordinary glibc mutex, match `__owner` to an LWP. For Rust locks,
   look for a live guard or logs showing who still holds the lock.
-- For a Tokio lock or semaphore, inspect permits and the wait queue. Follow
-  a waker's data pointer to a task header only after verifying Tokio's
-  native waker vtable. This identifies a waiter. Find the holder separately
-  through a guard or permit pointing to the same resource.
+- For async locks (`tokio`, `mea`, `async-lock`, `futures::lock`),
+  verify the deployed layout and inspect the lock state, wait list, and
+  any reserved permits. For `mea::Mutex` in `reqsign` credential refresh,
+  check for a live guard or a permit granted to a waiter already off the
+  queue. Match the latter to a pending `Acquire` by semaphore and waiter
+  index, then trace who can poll it.
 - For a full channel, follow the receiver. For a `JoinHandle`, follow the
   task that must finish.
+
+A waker identifies a wake target. Verify its vtable before interpreting
+`data`. Use a live guard or permit to confirm ownership independently.
+
+1. For a native Tokio waker, follow `data` to the task header.
+2. For a `FuturesUnordered` waker, follow `data` to the child `Task`, then its weak
+   `ready_to_run_queue` link to the live queue. Read the outer waker
+   registered in its `AtomicWaker`. Repeat for nested wrappers until reaching
+   a verified Tokio waker. Stop at an unknown vtable.
+3. A wake can consume the registration. If empty, match the queue allocation
+   to the enclosing stream's `Arc` and locate that stream in the parent
+   future. Leave the parent unknown if the match fails.
 
 ## Step 6. Verify the cycle
 
@@ -116,9 +152,10 @@ Trace `task → resource → holder → next wait`. Cite evidence for each edge.
 Confirm a deadlock only when the cycle closes and no timeout, cancellation,
 or other participant can break it.
 
-For `select!`, `FuturesUnordered`, or `buffer_unordered`, check for a
-futurelock. Verify that a child still holds the lock its parent awaits and
-that only the blocked parent can poll the child again.
+For a futurelock in `select!`, `FuturesUnordered`, or `buffer_unordered`,
+verify that a live child holds the lock its parent awaits and only that
+parent can poll the child again. In `FuturesUnordered`, even a queued
+child needs another `poll_next` on the stream.
 
 Report the scope, wait chain, and conclusion in the user's language. For
 any missing edge, name the evidence needed. After recovery, repeat Step 1.
