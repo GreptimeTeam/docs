@@ -226,7 +226,7 @@ sum by (job, instance, stage) (rate(greptime_mito_write_stage_elapsed_sum{job="<
 
 先比较 `create_seconds` 和 `seal_to_durable_seconds`，再查看每种情况对应的指标：
 
-- **上传耗时长。** `greptime_logstore_object_store_wal_create_seconds` 很高，每个上传名额被占用的时间变长。原因可能是对象存储、网络或对象较大。请检查以下几项：
+- **上传耗时长。** `greptime_logstore_object_store_wal_create_seconds` 很高，单次上传占用名额的时间变长。原因可能是对象存储、网络或对象较大。请检查以下几项：
   - 对象存储的延迟。
   - 下文所述的对象大小。
   - `Retry after` 警告。`create_seconds` 包含对象存储客户端的重试，每次重试都会记录一条写明操作和路径的警告。针对 `<prefix>/datanodes/<node_id>/epochs/<generation>/objects/` 下写入的警告属于该 Datanode 的上传。该路径下的读取可能属于上传，也可能属于恢复，不能作为依据。
