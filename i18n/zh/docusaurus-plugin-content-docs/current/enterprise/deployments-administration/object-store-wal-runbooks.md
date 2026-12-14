@@ -169,10 +169,10 @@ Metasrv 成为 Leader 之后，只有在 Region 的 Leader 所在 Datanode 通�
 
 告警：`enqueued` 模式下的 `ObjectStoreWalStalled`、`ObjectStoreWalFailing`。
 
-- **含义**：`enqueued` 模式下，已确认的写入在上传之前保存在内存中。如果上传跟不上，积压会达到 `max_unpersisted_bytes` 或 `max_unpersisted_age`，需要该 WAL 的新写入要等待。如果 Datanode 同时失去了 Metasrv 的租约，这些写入会立即失败，暂缓写入的计数也不会增长。如果对象存储以拒绝访问、bucket 不存在等错误拒绝上传，`failing` 为 1，需要该 WAL 的新写入会失败，返回可重试的错误（HTTP 状态码 503）。积压中没有 flush 到 SST 文件的写入，会在 Datanode 崩溃时丢失；其中某个 Region 的写入，也会在该 Region 被另一个 Datanode 接管时丢失。
+- **含义**：`enqueued` 模式下，已确认的写入在上传之前保存在内存中。如果上传跟不上，积压会达到 `max_unpersisted_bytes` 或 `max_unpersisted_age`，需要该 WAL 的新写入要等待。如果 Datanode 同时失去了 Metasrv 的租约，这些写入会立即失败，暂缓写入的计数也不会增长。如果对象存储以拒绝访问、bucket 不存在等错误拒绝上传，`failing` 为 1，需要该 WAL 的新写入会失败，返回可重试的错误（HTTP 状态码 503）。积压中既没有到达对象存储、也没有 flush 到 SST 文件的写入，会在 Datanode 崩溃时丢失；其中某个 Region 的写入，也会在该 Region 被另一个 Datanode 接管时丢失。
 - **确认**：查看上传耗时，例如 `histogram_quantile(0.99, rate(greptime_logstore_object_store_wal_seal_to_durable_seconds_bucket[5m]))`。该直方图统计对象存储确认过的上传，`greptime_logstore_object_store_wal_created_objects_total` 则统计所有确认过的创建，包括 WAL 打开时写入的对象。在写入等待期间，比较同一个 Datanode 进程的该计数的相邻样本：如果没有增长，说明这两次采集之间没有上传得到确认。跨越重启时，数值不变并不能说明什么，因为该计数会重新开始。`greptime_logstore_object_store_wal_create_failures_total` 和日志可以说明上传是否在尝试并且失败。查看 `opendal_http_status_errors_total`，确认是否有错误。`failing` 为 1 时，日志中会出现 `Object store WAL cannot upload its backlog of <n> objects`，之后还会出现 `Object store WAL still cannot upload its backlog`。如果 `greptime_logstore_object_store_wal_io_permission_unavailable` 为 1，说明 Datanode 没有来自 Metasrv 的有效租约（例如还没有第一次获得租约），不再发起新的上传，已经在进行的上传可能会完成，日志中会出现 `Object store WAL I/O permission unavailable`。请检查 Datanode 与 Metasrv 之间的连接。
 - **处理**：修复对象存储、凭证或与 Metasrv 的连接。写入无需重启就会恢复。从 `failing` 状态恢复时，日志中会出现 `Object store WAL is no longer failing`；其他情况下，请确认写入能够完成，并且 `greptime_logstore_object_store_wal_created_objects_total` 重新开始增长。如果上传变慢但没有报错，请检查对象存储的延迟和请求限额。
-- **不要**：在无法上传时重启或停止 Datanode。停止时它会先尝试上传积压，上传失败时，其中没有 flush 的写入会丢失。也不要为了消除写入等待而调大 `max_unpersisted_bytes` 或 `max_unpersisted_age`，这会让更多已确认的写入留在内存中，一旦崩溃就会丢失。
+- **不要**：在无法上传时重启或停止 Datanode。停止时它会先尝试上传积压，上传失败时，其中既没有到达对象存储、也没有 flush 的写入会丢失。也不要为了消除写入等待而调大 `max_unpersisted_bytes` 或 `max_unpersisted_age`，这会让更多已确认的写入留在内存中，一旦崩溃就会丢失。
 
 ## 写入变慢
 
@@ -200,7 +200,7 @@ sum by (job, instance, stage) (rate(greptime_mito_write_stage_elapsed_sum{job="<
 
 如果测得的时间主要花在其他阶段，请检查其他原因，例如 memtable、flush 和写入阻塞。`greptime_mito_write_stall_total` 统计被阻塞的写入请求数。本文不涉及这些原因。
 
-平均值可能掩盖个别较慢的写入，而且 `write_wal` 的样本可能在客户端超时之后才记录。要检查受影响时段内是否有较长的 WAL 等待，请在 `durable` 模式下查看 `greptime_logstore_object_store_wal_append_ack_seconds`，在 `enqueued` 模式下查看 `greptime_logstore_object_store_wal_stalled_append_seconds`，时间范围要延续到客户端超时之后。
+平均值可能掩盖个别较慢的写入，而且 `write_wal` 的样本可能在客户端超时之后才记录。要检查受影响时段内是否有较长的 WAL 等待，请在 `durable` 模式下查看 `greptime_logstore_object_store_wal_append_ack_seconds`，在 `enqueued` 模式下查看 `greptime_logstore_object_store_wal_stalled_append_seconds`，所选时间范围内的采集要覆盖 WAL 等待结束的时刻，这个时刻可能在客户端超时之后。
 
 ### 2. 检查 `durable` 模式下的确认等待
 
@@ -226,7 +226,7 @@ sum by (job, instance, stage) (rate(greptime_mito_write_stage_elapsed_sum{job="<
 
 先比较 `create_seconds` 和 `seal_to_durable_seconds`，再查看每种情况对应的指标：
 
-- **上传耗时长。** `greptime_logstore_object_store_wal_create_seconds` 很高，每次上传占用的时间变长。原因可能是对象存储、网络或对象较大。请检查以下几项：
+- **上传耗时长。** `greptime_logstore_object_store_wal_create_seconds` 很高，每个上传名额被占用的时间变长。原因可能是对象存储、网络或对象较大。请检查以下几项：
   - 对象存储的延迟。
   - 下文所述的对象大小。
   - `Retry after` 警告。`create_seconds` 包含对象存储客户端的重试，每次重试都会记录一条写明操作和路径的警告。针对 `<prefix>/datanodes/<node_id>/epochs/<generation>/objects/` 下写入的警告属于该 Datanode 的上传。该路径下的读取可能属于上传，也可能属于恢复，不能作为依据。
@@ -249,7 +249,7 @@ sum by (job, instance, stage) (rate(greptime_mito_write_stage_elapsed_sum{job="<
 - 如果 `sealed_batches` 持续下降，说明积压正在消化。
 - 如果 `sealed_batches` 持平，请检查 `created_objects_total` 是否在增长，以及 `stalled_appends_total` 是否升高。
 
-上传占用的时间并不都体现在 `create_seconds` 中：
+上传名额被占用的时间并不都体现在 `create_seconds` 中：
 
 - 仍在进行的尝试。`create_seconds` 只在尝试返回时记录。
 - `enqueued` 模式下，WAL 再次尝试失败的上传之前的延迟。失败的那次尝试在 `create_seconds` 中有样本，这段延迟则没有。每次失败的尝试都会使 `greptime_logstore_object_store_wal_create_failures_total` 增长。
@@ -269,7 +269,7 @@ Datanode 的对象存储客户端会先重试限流之类的临时错误，WAL �
 
 ### 5. 检查重启、迁移或故障切换变慢
 
-- **重启。** 启动时，WAL 会列出该 Datanode 的所有 WAL 对象，并读取它们的元数据来重建 WAL 索引。`greptime_logstore_object_store_wal_recovery_seconds` 统计一次成功恢复的耗时。之后每个 Region 在打开时从 WAL 读取自己的写入，`greptime_logstore_object_store_wal_read_seconds` 统计这些读取的耗时。
+- **重启。** 启动时，WAL 会列出该 Datanode 的所有 WAL 对象，并且只读取每个对象的头部、尾部和 footer 来重建 WAL 索引。`greptime_logstore_object_store_wal_recovery_seconds` 统计一次成功恢复的耗时。之后每个 Region 在打开时从 WAL 读取自己的写入，`greptime_logstore_object_store_wal_read_seconds` 统计这些读取的耗时。
 - **迁移和故障切换。** 新的 Datanode 在后台回放数据 Region 的 WAL 尾部，并写入 SST 文件。
   - `greptime_mito_tail_replay_elapsed` 按 `type` 统计这些 SST 写入的耗时。`greptime_mito_tail_replay_bytes_total` 和 `greptime_mito_tail_replay_file_total` 统计写入的字节数和文件数。
   - `read_seconds` 不包含从原 Datanode 的 WAL 读取尾部的时间。
