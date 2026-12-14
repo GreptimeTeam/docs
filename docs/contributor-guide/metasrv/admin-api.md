@@ -276,5 +276,6 @@ The `/datanode` and `/procedure/status` endpoints return the shared JSON error b
 ```
 
 - `1006` (`IllegalState`, HTTP `500`): the request reached a follower Metasrv, a drain of the node is already running, a drain is in progress when scheduling is restored, or the Metasrv has not completed procedure recovery.
-- `1004` (`InvalidArguments`, HTTP `400`): the drain target equals the source node, `parallelism` is outside 1–32, `timeout` is zero or too large to schedule, or the `procedure_id` is malformed or unknown.
+- `1004` (`InvalidArguments`, HTTP `400`): the drain target equals the source node, `parallelism` is outside 1–32, `timeout` is zero or too large to schedule, or the `procedure_id` is malformed.
+- `1013` (`ResourceNotFound`, HTTP `404`): `/procedure/status` has no recorded state for a valid `procedure_id`. Finished procedure state can expire, so this error does not prove that the procedure was never submitted. Do not resubmit the operation based on this error alone.
 - HTTP `422`: the JSON body cannot be parsed, for example a missing required field, an unknown `strategy` value, or a malformed `timeout` duration. A request that parses but fails validation, such as `parallelism` outside 1–32, returns HTTP `400`.

@@ -276,5 +276,6 @@ curl -X POST \
 ```
 
 - `1006`（`IllegalState`，HTTP `500`）：请求打到了 follower Metasrv；该节点已有 Drain 在运行；恢复调度时该节点正在 Drain；或 Metasrv 尚未完成 Procedure 恢复。
-- `1004`（`InvalidArguments`，HTTP `400`）：Drain 的目标节点与源节点相同；`parallelism` 超出 1–32；`timeout` 为零或大到无法调度；或 `procedure_id` 格式不合法、不存在。
+- `1004`（`InvalidArguments`，HTTP `400`）：Drain 的目标节点与源节点相同；`parallelism` 超出 1–32；`timeout` 为零或大到无法调度；或 `procedure_id` 格式不合法。
+- `1013`（`ResourceNotFound`，HTTP `404`）：`/procedure/status` 查不到合法 `procedure_id` 的状态记录。已结束的 Procedure 状态可能过期，因此该错误不能证明 Procedure 从未提交过，不要仅凭该错误重新提交操作。
 - HTTP `422`：JSON 请求体无法解析，例如缺少必填字段、`strategy` 取值未知或 `timeout` 时长格式错误。能正常解析但未通过校验的取值（例如 `parallelism` 超出 1–32）返回 HTTP `400`。

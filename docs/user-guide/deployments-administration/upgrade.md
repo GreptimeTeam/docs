@@ -75,7 +75,7 @@ If you are running a version earlier than v0.16, you must first upgrade to v0.16
 
 ### Unreleased changes after v1.4.0-beta.1
 
-No upgrade-impacting changes have been recorded since v1.4.0-beta.1.
+- Looking up a valid procedure ID with no recorded state returns code `1013` (`ResourceNotFound`) instead of `1004`. Metasrv `GET /admin/procedure/status` returns HTTP `404`, gRPC returns `NotFound`, PostgreSQL clients receive SQLSTATE `42704`, and MySQL clients receive `ER_UNKNOWN_ERROR`. A malformed ID still returns `1004`. Update clients that check for `1004`. During a rolling upgrade, `ADMIN procedure_state` on an older Frontend shows `Internal error: 1003` for this case.
 
 <AnchorAlias id="unreleased-nightly-changes" />
 
