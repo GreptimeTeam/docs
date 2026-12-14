@@ -139,7 +139,7 @@ When creating or modifying a full-text index, you can specify the following opti
   - Supported values: `bloom`, `tantivy`
   - Default: `bloom`
 
-- `granularity`: (For `bloom` backend) The size of data chunks covered by each filter. A smaller granularity improves filtering but increases index size.
+- `granularity`: (For `bloom` backend) The number of rows covered by each Bloom filter. A smaller granularity typically means fewer candidate rows for a sparse present term when no other false positive occurs, but makes the index larger and makes a false positive more likely to keep a row group; a larger granularity keeps the index small and prunes absent terms more reliably, and at the size of a row group it trades a whole row group of candidate rows for each group that survives. See [Choosing a granularity](#choosing-a-granularity).
   - Supported values: positive integer
   - Default: `10240`
 
@@ -149,32 +149,72 @@ When creating or modifying a full-text index, you can specify the following opti
 
 #### Choosing a granularity
 
-The `bloom` backend samples the text into one Bloom segment every `granularity`
-rows, `10240` by default, and prunes a row group only when every segment that
-overlaps it reports the term absent. A 102400-row row group therefore holds about
-10 segments, so the chance that at least one of them keeps the group is roughly
-`1 - (1 - r)^10`, where `r` is the configured `false_positive_rate`. The
-following synthetic measurement indexes one SST with 3 row groups of 102400 rows
-and places the queried term in exactly one row group:
+The `bloom` backend writes one Bloom filter for every `granularity` rows,
+`10240` by default, and adds every token in those rows to that filter. Nothing
+is sampled. A row group is pruned only when every filter that overlaps it
+reports the term absent. How many filters overlap a row group is the number that
+actually falls in its rows, which depends on the file-relative offsets of the
+filters. With the default `max_row_group_row_count` of `102400` rows and aligned
+filters, a row group holds `10` filters at the default granularity.
+
+A present term and an absent term behave differently:
+
+- **Present term.** The filter that holds the term reports it present, so the
+  row group is kept. If the term occurs in one filter and no other filter
+  reports a false positive, the candidate rows are about one granularity, the
+  range that filter covers: `10240` at the default. An additional filter that
+  also holds the term, or a false positive, adds its candidate rows too. A term
+  that occurs in every filter overlapping the group can leave the whole row
+  group as candidates, so reading a whole row group is not automatic for every
+  larger granularity. Rows decoded from the candidate ranges can still include
+  rows that do not match the term.
+- **Absent term.** Each of the `n` filters in a row group can report a false
+  positive on its own, with probability `r`, the configured
+  `false_positive_rate`, so the group is kept with probability about
+  `1 - (1 - r)^n`. At the defaults, `r = 0.01` and `n = 10` give about 9.6% per
+  row group.
+
+The following synthetic measurement indexes one SST of 307200 rows, which forms
+3 row groups of the default `max_row_group_row_count`, and sets
+`false_positive_rate = 0.01`. For the present-term case the queried term occurs
+in exactly one filter. For the absent-term case, each of 160 random terms occurs
+nowhere in the SST, so 160 queries over 3 row groups give 480 row-group checks:
 
 | | `granularity = 10240` (default) | `granularity = 102400` |
 | --- | --- | --- |
-| Rows read, term present in the surviving row group | 10240 | 102400 |
-| Queries that could not prune all 3 row groups, term absent | 21.2% | 0.6% |
-| Row-group checks kept by a false positive, term absent | 9.58% | 0.21% |
+| Rows read, present term in one filter of the surviving row group | 10240 | 102400 |
+| Absent terms: queries that could not prune all 3 row groups | 34/160 (21.2%) | 1/160 (0.6%) |
+| Absent terms: row-group checks kept by a false positive | 46/480 (9.58%) | 1/480 (0.21%) |
 | Index size, same 1.35 MB of data | 784 KB | 517 KB |
-| Cold query, index bytes read / pages | 784 KB / 12 | 517 KB / 8 |
+| Cold query, empty cache: index bytes read / index ranges read | 784 KB / 12 | 517 KB / 8 |
 
-Queries that look for terms they expect to find benefit from the default, which
-reads a tenth of the rows in a row group that survives pruning. Workloads
-dominated by "does this term appear at all" over large row groups may prefer a
-larger granularity, which prunes almost every row group and reads more rows
-whenever a group is kept.
+The single kept check at `granularity = 102400` is one event out of 480, so read
+that cell as an illustration rather than a precise rate.
+
+"Cold" here means the first query after the process starts, with an empty
+cache, so every index byte is fetched from storage. The last row counts the
+ranges used to read the index content, not the number of filters.
+
+Queries for terms expected to be present benefit from the default, which
+reduces the candidate rows of a sparse term: `10240` rows, one filter's worth,
+when no other filter reports a false positive. False positives add more
+candidate filters and rows, and a term that occurs in every filter of a group
+can leave the whole group to read. Workloads dominated by "does this term
+appear at all" over large row groups may prefer a larger granularity, which
+keeps the index small and prunes almost every row group. When a granularity
+matches the row-group size, as in the aligned example above, each surviving
+group costs the whole group; other granularities retain only the filters that
+hold the term or report a false positive.
 
 Treat the numbers as a synthetic benchmark rather than a guarantee. The result
-depends on `false_positive_rate` and on how many segments fit in a row group.
+depends on `false_positive_rate` and on how many filters a row group holds.
 Finer granularity also means a larger index and more index bytes read per query,
 as the last two rows show.
+
+Keep `granularity` at or below `max_row_group_row_count`, `102400` by default.
+Filters follow the file's row order, not row-group boundaries, so with a larger
+granularity one filter spans several row groups, and a term found anywhere in
+that filter prevents pruning all of them.
 
 #### Backend Selection
 
