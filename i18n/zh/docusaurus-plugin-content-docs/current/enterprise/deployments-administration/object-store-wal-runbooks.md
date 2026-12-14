@@ -59,7 +59,7 @@ WAL 关闭时，会从 `greptime_logstore_object_store_wal_creates_in_flight`、
 
 - 在同一个 Datanode 进程内，`increase(metric[5m]) > 0` 需要区间内两个样本之间有增长。重启会让 Counter 归零。`increase()` 把数值下降视为归零，并把区间内归零前后的增长加在一起，因此重启后不久触发的告警可能包含上一个进程的事件。区间内只有一个样本时，`increase()` 不返回结果；至少有两个样本并且所有样本的值都相同时，它返回 0，被 `> 0` 过滤掉。新序列第一次被采集到的值没有更早的样本，因此 `increase()` 不会计入这次采集之前发生的事件，只有之后再次增长，表达式才会成立。带 `for` 的告警要在表达式持续成立这么久之后才会触发。这类规则只适用于问题持续时会反复发生的事件。
 - 对 Counter（例如 `greptime_logstore_object_store_wal_poisoned_total`）来说，`metric > 0` 从该 Counter 增长后的第一次采集起成立，一直到 Datanode 重启。对 Gauge（例如 `greptime_logstore_object_store_wal_failing`）来说，只有 Prometheus 在规则的 `for` 时长内一直看到正值，告警才会触发，告警会漏掉持续时间更短的情况。
-- 不要用 `absent(metric)` 告警。首次事件之前，没有 `greptime_mito_tail_replay_failure_total` 或 `opendal_*` 序列是正常的，而且只有在所有采集目标都没有该序列时，`absent()` 才返回结果，结果中也没有 `instance` 标签。它无法指出是哪个 Datanode 出了问题，只要有一个 Datanode 发生事件就不再返回结果。
+- 不要用 `absent(metric)` 告警。首次事件之前，没有 `greptime_mito_tail_replay_failure_total` 序列或上面两个 OpenDAL 错误计数的序列是正常的，而且只有在所有采集目标都没有该序列时，`absent()` 才返回结果，结果中也没有 `instance` 标签。它无法指出是哪个 Datanode 出了问题，只要有一个 Datanode 发生事件就不再返回结果。
 
 ## 告警规则
 
@@ -200,7 +200,7 @@ sum by (job, instance, stage) (rate(greptime_mito_write_stage_elapsed_sum{job="<
 
 如果测得的时间主要花在其他阶段，请检查其他原因，例如 memtable、flush 和写入暂停。`greptime_mito_write_stall_total` 统计被写入暂停挡住的请求数。本文不涉及这些原因。
 
-平均值可能掩盖个别较慢的写入，而且 `write_wal` 的样本可能在客户端超时之后才记录。要检查受影响时段内是否有较长的 WAL 等待，请在 `durable` 模式下查看 `greptime_logstore_object_store_wal_append_ack_seconds`，在 `enqueued` 模式下查看 `greptime_logstore_object_store_wal_stalled_append_seconds`。时间范围要包含这些写入完成的时刻。然后在第 3 步中检查上传是否在完成。
+平均值可能掩盖个别较慢的写入，而且 `write_wal` 的样本可能在客户端超时之后才记录。要检查受影响时段内是否有较长的 WAL 等待，请在 `durable` 模式下查看 `greptime_logstore_object_store_wal_append_ack_seconds`，在 `enqueued` 模式下查看 `greptime_logstore_object_store_wal_stalled_append_seconds`。时间范围要包含 WAL 等待结束的时刻。WAL 等待可能在客户端超时之后才结束。然后在第 3 步中检查上传是否在完成。
 
 ### 2. 检查 `durable` 模式下的确认等待
 
@@ -222,9 +222,9 @@ sum by (job, instance, stage) (rate(greptime_mito_write_stage_elapsed_sum{job="<
 
 有两个迹象说明上传跟不上：`greptime_logstore_object_store_wal_seal_to_durable_seconds` 很高；WAL 开始暂缓写入后，`greptime_logstore_object_store_wal_stalled_appends_total` 增长。如果上传完全停止，这两个指标可能都没有变化。此时请检查是否有客户端的写入在等待，以及 `greptime_logstore_object_store_wal_created_objects_total` 是否不再增长，参见[告警规则](#告警规则)。
 
-一个 Datanode 同时最多上传 4 个对象，这个上限不能修改。已封口的批次堆积时，`greptime_logstore_object_store_wal_sealed_batches` 升高。接近它的固定上限时，两种模式下 WAL 都会暂缓新写入，`stalled_appends_total` 统计这些写入。
+一个 Datanode 同时最多上传 4 个对象，这个上限不能修改。已封口的批次堆积时，`greptime_logstore_object_store_wal_sealed_batches` 升高。已封口的批次有一个固定上限，与 4 个上传名额无关。接近这个上限时，两种模式下 WAL 都会暂缓新写入，`stalled_appends_total` 统计这些写入。
 
-以下两个指标可以区分原因：
+先比较 `create_seconds` 和 `seal_to_durable_seconds`，再查看每种情况对应的指标：
 
 - **上传耗时长。** `greptime_logstore_object_store_wal_create_seconds` 很高，每次上传占用名额的时间变长。原因可能是对象存储、网络或对象较大。请检查以下几项：
   - 对象存储的延迟。
@@ -241,11 +241,11 @@ sum by (job, instance, stage) (rate(greptime_mito_write_stage_elapsed_sum{job="<
   - 没有失败。
   - Datanode 持有租约。
 
-  此时对象封口的速度可能超过了同时 4 个上传能够保存的速度。请确认同一时段内 `created_objects_total` 在持续增长。一个较慢的较早上传也会让 `sealed_batches` 持续升高，而其他名额仍在保存之后的对象，参见下面的列表。
+  此时对象封口的速度可能超过了同时 4 个上传能够保存的速度。请确认同一时段内 `created_objects_total` 在持续增长。一个较慢的较早上传也可能造成积压，参见下面的列表。
 
 `sealed_batches` 的走势这样看：
 
-- WAL 按顺序为批次建立索引。一个尚未完成的较早上传会让后面已保存的批次留在 `sealed_batches` 中。
+- WAL 按顺序为批次建立索引。一个尚未完成的较早上传会让后面已保存的批次留在 `sealed_batches` 中，其他名额则继续保存之后的对象。这期间每封口一个批次，`sealed_batches` 就会升高。
 - 如果 `sealed_batches` 持续下降，说明积压正在消化。
 - 如果 `sealed_batches` 持平，请检查 `created_objects_total` 是否在增长，以及 `stalled_appends_total` 是否升高。
 

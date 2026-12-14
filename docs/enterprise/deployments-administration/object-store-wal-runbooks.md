@@ -59,7 +59,7 @@ The `greptime_logstore_object_store_wal_*` metrics appear on `/metrics` when the
 
 - Within one Datanode process, `increase(metric[5m]) > 0` needs a rise between two samples in the range. A restart resets the counters. `increase()` treats a drop as a reset and adds up the growth before and after it within the range, so an alert soon after a restart can include events of the previous process. With one sample in the range, `increase()` returns no result. If there are at least two samples and all of them have the same value, it returns 0, which `> 0` filters out. The first scraped value of a new series has no earlier sample, so `increase()` does not count the events before that scrape, and the expression becomes true only on a later rise. An alert with `for` fires once the expression has stayed true that long. Use such rules only for events that repeat while the problem persists.
 - `metric > 0` on a counter, such as `greptime_logstore_object_store_wal_poisoned_total`, is true from the first scrape after the counter rises until the Datanode restarts. On a gauge, such as `greptime_logstore_object_store_wal_failing`, an alert fires only while Prometheus sees a positive value for the `for` duration of the rule, so the alert misses an episode shorter than that.
-- Do not alert on `absent(metric)`. Before the first event, a missing `greptime_mito_tail_replay_failure_total` or `opendal_*` series is normal, and `absent()` returns a result, without an `instance` label, only when no target exports the series at all. It cannot tell which Datanode is affected, and it stops as soon as any Datanode has the event.
+- Do not alert on `absent(metric)`. Before the first event, a missing `greptime_mito_tail_replay_failure_total` series or a missing series of either OpenDAL error counter is normal, and `absent()` returns a result, without an `instance` label, only when no target exports the series at all. It cannot tell which Datanode is affected, and it stops as soon as any Datanode has the event.
 
 ## Alert rules
 
@@ -200,7 +200,7 @@ If writes wait now, check whether uploads complete, as described in step 3 and i
 
 If the other stages take most of the measured time, check other causes, such as memtables, flushes and write stalls. `greptime_mito_write_stall_total` counts the requests that write stalls hold back. This page does not cover those causes.
 
-Averages can hide single slow writes, and a `write_wal` sample can be recorded after the client timed out. To check for long WAL waits in the affected period, check `greptime_logstore_object_store_wal_append_ack_seconds` in `durable` mode or `greptime_logstore_object_store_wal_stalled_append_seconds` in `enqueued` mode. Use a time range that includes the moment the writes completed. Then check in step 3 whether uploads complete.
+Averages can hide single slow writes, and a `write_wal` sample can be recorded after the client timed out. To check for long WAL waits in the affected period, check `greptime_logstore_object_store_wal_append_ack_seconds` in `durable` mode or `greptime_logstore_object_store_wal_stalled_append_seconds` in `enqueued` mode. Use a time range that includes the end of the WAL wait. The WAL wait can end after the client timed out. Then check in step 3 whether uploads complete.
 
 ### 2. Check the acknowledgement wait in `durable` mode
 
@@ -222,9 +222,9 @@ For how the two modes differ, see [Durability modes](/user-guide/deployments-adm
 
 Two signs show that uploads do not keep up. `greptime_logstore_object_store_wal_seal_to_durable_seconds` is high, and once the WAL holds writes back, `greptime_logstore_object_store_wal_stalled_appends_total` increases. If uploads stop completely, both can stay flat. In that case, check for clients whose writes wait and for a flat `greptime_logstore_object_store_wal_created_objects_total`, as described in [Alert rules](#alert-rules).
 
-A Datanode uploads at most 4 objects at a time, and you cannot change this limit. When sealed batches pile up, `greptime_logstore_object_store_wal_sealed_batches` rises. Near its fixed limit, the WAL holds new writes back in both modes, and `stalled_appends_total` counts these writes.
+A Datanode uploads at most 4 objects at a time, and you cannot change this limit. When sealed batches pile up, `greptime_logstore_object_store_wal_sealed_batches` rises. Sealed batches have a fixed limit, separate from the 4 upload slots. Near that limit, the WAL holds new writes back in both modes, and `stalled_appends_total` counts these writes.
 
-Two metrics tell the causes apart:
+Compare `create_seconds` with `seal_to_durable_seconds` first, then check the metrics for each case:
 
 - **Uploads take long.** `greptime_logstore_object_store_wal_create_seconds` is high, so each upload holds its slot for longer. The cause can be the object store, the network or large objects. Check the following:
   - The latency of the object store.
@@ -241,11 +241,11 @@ Two metrics tell the causes apart:
   - No failures occur.
   - The Datanode holds its lease.
 
-  Objects may then be sealed faster than 4 uploads at a time can store them. Check that `created_objects_total` keeps increasing in the same period. A slow earlier upload can also keep `sealed_batches` rising while the other slots store later objects, see the list below.
+  Objects may then be sealed faster than 4 uploads at a time can store them. Check that `created_objects_total` keeps increasing in the same period. A slow earlier upload can also explain the backlog, see the list below.
 
 To read the trend of `sealed_batches`:
 
-- The WAL indexes batches in order. One unfinished earlier upload keeps the later stored batches in `sealed_batches`.
+- The WAL indexes batches in order. One unfinished earlier upload keeps the later stored batches in `sealed_batches`, while the other slots keep storing later objects. Each batch sealed meanwhile then raises `sealed_batches`.
 - If `sealed_batches` falls steadily, a backlog is draining.
 - If `sealed_batches` stays flat, check whether `created_objects_total` increases and whether `stalled_appends_total` rises.
 
