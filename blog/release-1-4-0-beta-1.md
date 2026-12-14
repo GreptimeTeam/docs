@@ -22,16 +22,26 @@ remote_write:
 
 A write with this parameter creates a `narthex` physical table and is rejected if its metrics already belong to a Parquet physical table, so start with a new database. The engine runs in standalone and distributed deployments.
 
+PromQL compatibility against Prometheus 3.15, measured with [promql-compat](https://github.com/GreptimeTeam/promql-compat) (cases using native histograms or experimental functions excluded):
+
+| Suite | Default engine | Native engine |
+|---|---|---|
+| Upstream promqltest corpus | 60.6% | 96.4% |
+| prometheus/compliance queries | 62.9% | 100% |
+| Generated queries | 70.1% | 97.3% |
+
+A query the native engine does not support yet fails with an error instead of falling back to the default engine.
+
 #### Result caches for dashboard queries (experimental)
 
-Two caches serve the parts of a repeated query that have not changed, both off by default. `[promql_rollup_cache]` on the frontend caches PromQL range-query results ([#10798](https://github.com/GreptimeTeam/greptimedb/pull/10798)). It checks freshness only by age: points newer than `tail` (default `5m`) are always computed, and a late write to an older point can stay invisible for up to `ttl` (default `30m`).
+Two caches serve the parts of a repeated query that have not changed, both off by default. `[promql_rollup_cache]` on the frontend caches PromQL range-query results ([#10798](https://github.com/GreptimeTeam/greptimedb/pull/10798)). Only range queries whose expressions are on the window allowlist are eligible. It checks freshness only by age: points newer than `tail` (default `5m`) are always computed, and a late write to an older point can stay invisible for up to `ttl` (default `30m`).
 
 ```toml
 [promql_rollup_cache]
 enable = true
 ```
 
-`query.experimental_slice_agg_cache` on datanodes or standalone caches partial aggregation states per time slice, so an aggregation over a sliding window, such as a dashboard panel, scans only the slices that changed ([#10623](https://github.com/GreptimeTeam/greptimedb/pull/10623)). It can also be enabled per request with the `query.experimental_slice_agg_cache` query option.
+`query.experimental_slice_agg_cache` on datanodes or standalone caches partial aggregation states per time slice, so an aggregation over a sliding window, such as a dashboard panel, scans only the slices that changed ([#10623](https://github.com/GreptimeTeam/greptimedb/pull/10623)). It can also be enabled per request with the `query.experimental_slice_agg_cache` query option. With the automatic slice width, windows shorter than one hour are not cached.
 
 #### Faster queries
 
@@ -88,7 +98,7 @@ The bundled dashboard moves from v0.14.7 to v0.14.9. It adds a plan-first Explai
 
 ### Upgrade and compatibility notes
 
-* **Breaking: partition columns of deduplicating tables must be in the primary key.** For Mito tables without `append_mode` and for metric-engine tables, `CREATE TABLE` rejects partition rules on other columns. To move an existing table to a valid rule, use `ALTER TABLE ... PARTITION ON COLUMNS` ([#11066](https://github.com/GreptimeTeam/greptimedb/pull/11066)).
+* **Breaking: every partition column of a deduplicating table must be a primary key column or the time index.** For Mito tables without `append_mode` and for metric-engine tables, `CREATE TABLE` rejects partition rules on other columns. To move an existing table to a valid rule, use `ALTER TABLE ... PARTITION ON COLUMNS` ([#11066](https://github.com/GreptimeTeam/greptimedb/pull/11066)).
 * **Breaking: metasrv admin HTTP API moved to the HTTP port.** Metasrv no longer serves `/admin/*`, health, leader, and maintenance routes on the gRPC port (default `3002`). Point clients at the HTTP port (default `4000`); responses are JSON, and follower-side failures return `503` with status code `1012` ([#11129](https://github.com/GreptimeTeam/greptimedb/pull/11129)).
 * **Breaking: OTLP metrics always use Prometheus-compatible naming.** The legacy conversion is removed, and `otlp_metric_compat` has no effect. If you query legacy metric names or schemas, migrate to the Prometheus-compatible ones ([#9754](https://github.com/GreptimeTeam/greptimedb/pull/9754)).
 * **Breaking: sparse primary keys are capped at 16 MiB.** Labels past the cap are left out of newly encoded keys, so such a write can land in a different series. Pre-encoded keys over 16 MiB are rejected, and stored keys are unaffected ([#10814](https://github.com/GreptimeTeam/greptimedb/pull/10814)).
