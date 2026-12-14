@@ -59,7 +59,7 @@ WAL 关闭时，会从 `greptime_logstore_object_store_wal_creates_in_flight`、
 
 - 在同一个 Datanode 进程内，`increase(metric[5m]) > 0` 需要区间内两个样本之间有增长。重启会让 Counter 归零。`increase()` 把数值下降视为归零，并把区间内归零前后的增长加在一起，因此重启后不久触发的告警可能包含上一个进程的事件。区间内只有一个样本时，`increase()` 不返回结果；至少有两个样本并且所有样本的值都相同时，它返回 0，被 `> 0` 过滤掉。新序列第一次被采集到的值没有更早的样本，因此 `increase()` 不会计入这次采集之前发生的事件，只有之后再次增长，表达式才会成立。带 `for` 的告警要在表达式持续成立这么久之后才会触发。这类规则只适用于问题持续时会反复发生的事件。
 - 对 Counter（例如 `greptime_logstore_object_store_wal_poisoned_total`）来说，`metric > 0` 从该 Counter 增长后的第一次采集起成立，一直到 Datanode 重启。对 Gauge（例如 `greptime_logstore_object_store_wal_failing`）来说，只有 Prometheus 在规则的 `for` 时长内一直看到正值，告警才会触发，告警会漏掉持续时间更短的情况。
-- 不要用 `absent(metric)` 告警。首次事件之前，没有 `greptime_mito_tail_replay_failure_total` 序列或上面两个 OpenDAL 错误计数的序列是正常的，而且只有在所有采集目标都没有该序列时，`absent()` 才返回结果，结果中也没有 `instance` 标签。它无法指出是哪个 Datanode 出了问题，只要有一个 Datanode 发生事件就不再返回结果。
+- 不要用 `absent(metric)` 告警。首次事件之前，没有 `greptime_mito_tail_replay_failure_total` 序列或上面两个 OpenDAL 错误计数的序列是正常的，而且只有在所有采集目标都没有该序列时，`absent()` 才返回结果，结果中也没有 `instance` 标签。它无法指出是哪个 Datanode 出了问题，只要 Prometheus 从任一采集目标采集到该序列，它就不再返回结果。
 
 ## 告警规则
 
@@ -200,7 +200,7 @@ sum by (job, instance, stage) (rate(greptime_mito_write_stage_elapsed_sum{job="<
 
 如果测得的时间主要花在其他阶段，请检查其他原因，例如 memtable、flush 和写入暂停。`greptime_mito_write_stall_total` 统计被写入暂停挡住的请求数。本文不涉及这些原因。
 
-平均值可能掩盖个别较慢的写入，而且 `write_wal` 的样本可能在客户端超时之后才记录。要检查受影响时段内是否有较长的 WAL 等待，请在 `durable` 模式下查看 `greptime_logstore_object_store_wal_append_ack_seconds`，在 `enqueued` 模式下查看 `greptime_logstore_object_store_wal_stalled_append_seconds`。时间范围要包含 WAL 等待结束的时刻。WAL 等待可能在客户端超时之后才结束。然后在第 3 步中检查上传是否在完成。
+平均值可能掩盖个别较慢的写入，而且 `write_wal` 的样本可能在客户端超时之后才记录。要检查受影响时段内是否有较长的 WAL 等待，请在 `durable` 模式下查看 `greptime_logstore_object_store_wal_append_ack_seconds`，在 `enqueued` 模式下查看 `greptime_logstore_object_store_wal_stalled_append_seconds`。所选时间范围内的采集要覆盖 WAL 等待结束的时刻。WAL 等待可能在客户端超时之后才结束，必要时把范围延长到超时之后。然后在第 3 步中检查上传是否在完成。
 
 ### 2. 检查 `durable` 模式下的确认等待
 
@@ -235,7 +235,7 @@ sum by (job, instance, stage) (rate(greptime_mito_write_stage_elapsed_sum{job="<
   - 失败的创建及再次尝试之前的延迟。每次创建失败都会使 `create_failures_total` 增长。
   - Datanode 没有租约期间的等待。没有租约期间，`greptime_logstore_object_store_wal_io_permission_unavailable` 为 1。
 
-  以下条件都成立时，名额可能是原因：
+  以下条件都成立时，名额很可能就是原因：
   - `greptime_logstore_object_store_wal_creates_in_flight` 一直是 4。
   - `sealed_batches` 持续升高。
   - 没有失败。

@@ -59,7 +59,7 @@ The `greptime_logstore_object_store_wal_*` metrics appear on `/metrics` when the
 
 - Within one Datanode process, `increase(metric[5m]) > 0` needs a rise between two samples in the range. A restart resets the counters. `increase()` treats a drop as a reset and adds up the growth before and after it within the range, so an alert soon after a restart can include events of the previous process. With one sample in the range, `increase()` returns no result. If there are at least two samples and all of them have the same value, it returns 0, which `> 0` filters out. The first scraped value of a new series has no earlier sample, so `increase()` does not count the events before that scrape, and the expression becomes true only on a later rise. An alert with `for` fires once the expression has stayed true that long. Use such rules only for events that repeat while the problem persists.
 - `metric > 0` on a counter, such as `greptime_logstore_object_store_wal_poisoned_total`, is true from the first scrape after the counter rises until the Datanode restarts. On a gauge, such as `greptime_logstore_object_store_wal_failing`, an alert fires only while Prometheus sees a positive value for the `for` duration of the rule, so the alert misses an episode shorter than that.
-- Do not alert on `absent(metric)`. Before the first event, a missing `greptime_mito_tail_replay_failure_total` series or a missing series of either OpenDAL error counter is normal, and `absent()` returns a result, without an `instance` label, only when no target exports the series at all. It cannot tell which Datanode is affected, and it stops as soon as any Datanode has the event.
+- Do not alert on `absent(metric)`. Before the first event, a missing `greptime_mito_tail_replay_failure_total` series or a missing series of either OpenDAL error counter is normal, and `absent()` returns a result, without an `instance` label, only when no target exports the series at all. It cannot tell which Datanode is affected, and it returns nothing once Prometheus scrapes a matching series from any target.
 
 ## Alert rules
 
@@ -200,7 +200,7 @@ If writes wait now, check whether uploads complete, as described in step 3 and i
 
 If the other stages take most of the measured time, check other causes, such as memtables, flushes and write stalls. `greptime_mito_write_stall_total` counts the requests that write stalls hold back. This page does not cover those causes.
 
-Averages can hide single slow writes, and a `write_wal` sample can be recorded after the client timed out. To check for long WAL waits in the affected period, check `greptime_logstore_object_store_wal_append_ack_seconds` in `durable` mode or `greptime_logstore_object_store_wal_stalled_append_seconds` in `enqueued` mode. Use a time range that includes the end of the WAL wait. The WAL wait can end after the client timed out. Then check in step 3 whether uploads complete.
+Averages can hide single slow writes, and a `write_wal` sample can be recorded after the client timed out. To check for long WAL waits in the affected period, check `greptime_logstore_object_store_wal_append_ack_seconds` in `durable` mode or `greptime_logstore_object_store_wal_stalled_append_seconds` in `enqueued` mode. Use a time range whose scrapes span the end of the WAL wait. The WAL wait can end after the client timed out, so extend the range past the timeout when needed. Then check in step 3 whether uploads complete.
 
 ### 2. Check the acknowledgement wait in `durable` mode
 
@@ -235,7 +235,7 @@ Compare `create_seconds` with `seal_to_durable_seconds` first, then check the me
   - Failed creates and the delay before the next attempt. Each failed create increases `create_failures_total`.
   - Waits while the Datanode has no lease. `greptime_logstore_object_store_wal_io_permission_unavailable` is 1 while the lease is missing.
 
-  The slots are a possible cause when all of the following are true:
+  The slots are a likely cause when all of the following are true:
   - `greptime_logstore_object_store_wal_creates_in_flight` stays at 4.
   - `sealed_batches` keeps rising.
   - No failures occur.
