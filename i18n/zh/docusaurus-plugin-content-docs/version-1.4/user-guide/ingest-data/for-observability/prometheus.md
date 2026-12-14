@@ -94,7 +94,7 @@ remote_write:
 Narthex 仅适用于 Metric Engine 的物理表，且物理表只能有一个值列。如需自定义表名或表选项，可在写入前用 SQL 创建物理表，再通过 [`physical_table` 参数](#通过使用-metric-engine-提高效率)指定。写入已有的 Narthex 物理表时不需要 `experimental_narthex=true`。
 
 ```sql
-CREATE TABLE narthex_metrics (
+CREATE TABLE narthex_demo.narthex_metrics (
     greptime_timestamp TIMESTAMP(3) TIME INDEX,
     greptime_value DOUBLE
 ) ENGINE = metric

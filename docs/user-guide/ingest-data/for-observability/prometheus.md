@@ -96,7 +96,7 @@ The first write creates a physical table with `sst_format = 'narthex'`. The requ
 Narthex is available only for Metric Engine physical tables, and a Narthex physical table has exactly one value field. To choose the table name or table options, create the physical table before ingestion and select it with the [`physical_table` parameter](#improve-efficiency-by-using-metric-engine). Writes to an existing Narthex physical table do not need `experimental_narthex=true`.
 
 ```sql
-CREATE TABLE narthex_metrics (
+CREATE TABLE narthex_demo.narthex_metrics (
     greptime_timestamp TIMESTAMP(3) TIME INDEX,
     greptime_value DOUBLE
 ) ENGINE = metric
