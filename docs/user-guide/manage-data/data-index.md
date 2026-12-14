@@ -150,12 +150,12 @@ When creating or modifying a full-text index, you can specify the following opti
 #### Choosing a granularity
 
 The `bloom` backend writes one Bloom filter for every `granularity` rows,
-`10240` by default, and adds every token in those rows to that filter. Nothing
-is sampled. A row group is pruned only when every filter that overlaps it
-reports the term absent. How many filters overlap a row group is the number that
-actually falls in its rows, which depends on the file-relative offsets of the
-filters. With the default `max_row_group_row_count` of `102400` rows and aligned
-filters, a row group holds `10` filters at the default granularity.
+`10240` by default, and adds every token in those rows to that filter. A row
+group is pruned only when every filter that overlaps it reports the term
+absent. How many filters overlap a row group is the number that actually falls
+in its rows, which depends on the file-relative offsets of the filters. With the
+default `max_row_group_row_count` of `102400` rows and aligned filters, a row
+group holds `10` filters at the default granularity.
 
 A present term and an absent term behave differently:
 
@@ -165,8 +165,7 @@ A present term and an absent term behave differently:
   range that filter covers: `10240` at the default. An additional filter that
   also holds the term, or a false positive, adds its candidate rows too. A term
   that occurs in every filter overlapping the group can leave the whole row
-  group as candidates, so reading a whole row group is not automatic for every
-  larger granularity. Rows decoded from the candidate ranges can still include
+  group as candidates. Rows decoded from the candidate ranges can still include
   rows that do not match the term.
 - **Absent term.** Each of the `n` filters in a row group can report a false
   positive on its own, with probability `r`, the configured
@@ -177,9 +176,8 @@ A present term and an absent term behave differently:
 The following synthetic measurement indexes one SST of 307200 rows, which forms
 3 row groups of the default `max_row_group_row_count`, and sets
 `false_positive_rate = 0.01`. For the present-term case the queried term occurs
-in exactly one filter. For the absent-term case, 1000 terms generated with seed
-3093 all occur nowhere in the SST, so 1000 queries over 3 row groups give 3000
-row-group checks:
+in exactly one filter. For the absent-term case, 1000 terms all occur nowhere in
+the SST, so 1000 queries over 3 row groups give 3000 row-group checks:
 
 | | `granularity = 10240` (default) | `granularity = 102400` |
 | --- | --- | --- |
@@ -193,11 +191,9 @@ The `8.83%` check rate is close to the `9.6%` the formula predicts for 10
 filters, while `0.93%` is close to `r = 0.01` for a single filter; these are
 observed rates from one synthetic sample, not a guarantee.
 
-The present-term, index size, and cold-query rows come from the initial run on
-the same data and index geometry, not from this 1000-term sweep. "Cold" here
-means the first query after the process starts, with an empty cache, so every
-index byte is fetched from storage. The last row counts the ranges used to read
-the index content, not the number of filters.
+"Cold" here means the first query after the process starts, with an empty
+cache, so every index byte is fetched from storage. The last row counts the
+ranges used to read the index content, not the number of filters.
 
 Queries for terms expected to be present benefit from the default, which
 reduces the candidate rows of a sparse term: `10240` rows, one filter's worth,
