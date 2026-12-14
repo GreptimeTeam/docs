@@ -9,7 +9,7 @@ description: 介绍 Metasrv 用于状态检查、集群控制、Drain Datanode �
 请向 Metasrv 的 HTTP 地址（`http.addr`，默认 `127.0.0.1:4000`）发送 Admin API 请求。RPC 端口（默认 `3002`）不提供这些 HTTP 端点。
 :::
 
-Admin API 用于查询 Metasrv 状态、控制集群和修复元数据。请通过网络策略限制对 HTTP 端口的访问。如果 Metasrv 配置了用户认证，调用这些端点（包括健康检查）也需要相应权限。
+Admin API 用于查询 Metasrv 状态、控制集群和修复元数据。默认情况下，`/admin/*` 允许匿名访问，请限制对 HTTP 端口的网络访问。配置 Metasrv 的 [`user_provider`](/user-guide/deployments-administration/configuration.md#metasrv-only-configuration) 后，所有管理请求（包括 `GET /admin/health`）都需要认证和管理权限。静态和文件监听两种 User Provider 允许默认权限、`rw` 和 `wo` 用户访问，拒绝 `ro` 用户。请使用 [HTTP TLS](/user-guide/deployments-administration/configuration.md#http-tls) 保护凭据。
 本页介绍以下 API：
 
 - /health
@@ -25,7 +25,7 @@ Admin API 用于查询 Metasrv 状态、控制集群和修复元数据。请通�
 
 所有这些 API 都在父资源 `/admin` 下。
 
-以下示例假设 Metasrv 的 HTTP 端口为 `4000`。所有内置端点的成功和错误响应都默认使用 JSON。需要文本时，请设置 `Accept: text/plain`。如果 `Accept` 同时明确接受 `application/json` 和 `text/plain`，则返回 JSON。`Accept` 不改变 HTTP 状态码，也不替代用于声明请求体格式的 `Content-Type`。
+以下示例假设 Metasrv 的 HTTP 端口为 `4000`。Admin API 默认返回 JSON。需要文本时，请设置 `Accept: text/plain`。如果 `Accept` 同时明确接受 `application/json` 和 `text/plain`，则返回 JSON；`q=0` 表示不接受该类型。`Accept` 不改变 HTTP 状态码，也不替代用于声明请求体格式的 `Content-Type`。
 
 ## /health HTTP 端点
 
@@ -287,15 +287,18 @@ curl -X POST \
 
 ## 错误响应
 
-所有内置端点默认返回 JSON 错误响应。例如，对已有 Drain 在运行的节点再次提交 Drain 时，响应如下：
+Admin API 自身产生的错误响应使用协商的格式，并包含 `x-greptime-err-code` 响应头。如果请求在 HTTP 中间件中超时，则返回 HTTP `408`，响应体为空，不包含该响应头。例如，对已有 Drain 在运行的节点再次提交 Drain 时，返回 HTTP `500`，默认的 JSON 响应如下：
 
 ```json
 {"code":1006,"error":"Another drain procedure is running for datanode: 1","execution_time_ms":0}
 ```
 
-- `1012`（`NotLeader`，HTTP `503`）：向 follower 发送了需要 leader 处理的请求。请改用 leader 的 HTTP 地址。
+- HTTP `401`：未提供凭据或凭据无效。
+- HTTP `403`（`PermissionDenied`，错误码 `7006`）：已认证的用户没有管理权限。
+- `1012`（`NotLeader`，HTTP `503`）：向 follower 发送了需要 leader 处理的请求。请改用 leader 的 HTTP 地址。 需要 leader 处理的请求包括所有 `/datanode` 端点、`/procedure/status`，以及 `/maintenance`、`/procedure-manager`、`/recovery` 和 `/sequence/table` 下的 POST 操作。
 - `1006`（`IllegalState`，HTTP `500`）：该节点已有 Drain 在运行；恢复调度时该节点正在 Drain；或 Metasrv 尚未完成 Procedure 恢复。
-- `1004`（`InvalidArguments`，HTTP `400`）：Drain 的目标节点与源节点相同；`parallelism` 超出 1–32；`timeout` 为零或大到无法调度；或 `procedure_id` 格式不合法、不存在。
+- `1004`（`InvalidArguments`，HTTP `400`）：Drain 的目标节点与源节点相同；`parallelism` 超出 1–32；`timeout` 为零或大到无法调度；或 `procedure_id` 格式不合法。
+- `1013`（`ResourceNotFound`，HTTP `404`）：`procedure_id` 是有效的 UUID，但找不到对应的 Procedure。
 - 请求参数或请求体解析失败时，错误码为 `1004`。JSON 语法错误或查询参数无效返回 HTTP `400`，请求体缺少 JSON 类型声明或类型不符返回 HTTP `415`，JSON 语法正确但字段缺失或类型错误返回 HTTP `422`。访问不存在的端点返回 HTTP `404`，使用端点不支持的方法返回 HTTP `405`。
 
 设置 `Accept: text/plain` 时，响应体只包含错误消息。两种格式的 HTTP 状态码和 `x-greptime-err-code` 响应头相同。例如，以下请求返回 HTTP `404`，错误码为 `1004`，正文为 `Admin endpoint not found`：

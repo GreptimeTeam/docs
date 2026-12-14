@@ -117,15 +117,16 @@ The call is idempotent, so repeating it succeeds. It fails while a drain of the 
 
 ## Responses and errors
 
-Successful requests return HTTP `200`. JSON is the default for both success and failure. For example, submitting a drain while another drain of the same node is running returns HTTP `500`:
+Successful requests return HTTP `200`. Successful responses and errors from the admin API default to JSON. For example, submitting a drain while another drain of the same node is running returns HTTP `500`:
 
 ```json
 {"code":1006,"error":"Another drain procedure is running for datanode: 1","execution_time_ms":0}
 ```
 
-To read a response as plain text, add `-H 'Accept: text/plain'` to the same curl command. On failure the body contains only the error message; the HTTP status and the `x-greptime-err-code` header do not change.
+To read a response as plain text, add `-H 'Accept: text/plain'` to the same curl command. For errors from the admin API, the body contains only the error message; the HTTP status and the `x-greptime-err-code` header do not change. A timeout in the HTTP middleware can return HTTP `408` with no body or error-code header.
 
 - `1012` (`NotLeader`, HTTP `503`): the request reached a follower. Send it to the leader's HTTP listener.
 - `1006` (`IllegalState`, HTTP `500`): another drain of the node is running, a drain is in progress when you restore scheduling, or Metasrv has not completed procedure recovery.
-- `1004` (`InvalidArguments`, HTTP `400`): the drain target equals the source node, `parallelism` is outside 1–32, `timeout` is zero or too large to schedule, or the `procedure_id` is malformed or unknown.
+- `1004` (`InvalidArguments`, HTTP `400`): the drain target equals the source node, `parallelism` is outside 1–32, `timeout` is zero or too large to schedule, or the `procedure_id` is malformed.
+- `1013` (`ResourceNotFound`, HTTP `404`): the `procedure_id` is a valid UUID, but no procedure was found for it.
 - HTTP `422` (code `1004`): the body is valid JSON but does not match the request, for example because `node_id` is missing, `strategy` is unknown, or `timeout` is not a duration. Malformed JSON returns HTTP `400`; a non-JSON content type returns HTTP `415`.

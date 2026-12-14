@@ -91,8 +91,10 @@ v1.4.0-beta.1 之后暂未记录影响升级的变更。
 
 #### 更新客户端和探针
 
-- 升级前将 Metasrv 的 `/admin/*` 请求从 gRPC 端口（默认 `3002`）迁到 HTTP 端口（默认 `4000`）。健康检查、leader 和心跳探针请使用 `GET`。如果脚本依赖 `/admin/health`、`/admin/leader` 或 `/admin/heartbeat/help` 原有的文本响应，请指定 `Accept: text/plain`，默认响应为 JSON。若 Metasrv 配置了 `user_provider`，还需提供具有管理权限的凭据。
-- 向 leader 发送 `POST /admin/maintenance/enable` 或 `POST /admin/maintenance/disable` 切换维护模式。HTTP 端口上的 `GET /admin/maintenance?enable=true` 只查询状态。滚动升级期间，即使旧版 follower 返回成功，也应在 leader 上确认实际状态。升级后的 follower 对仅限 leader 处理的请求返回 HTTP `503` 和错误码 `1012`，请改用 leader 的 HTTP 地址重试。
+- 升级前，将 [Metasrv Admin API](/contributor-guide/metasrv/admin-api.md) 请求从 gRPC 端口（默认 `3002`）迁到 HTTP 端口（默认 `4000`）。健康检查、leader、节点租约（node-lease）和心跳探针请改用 `GET`。若 Metasrv 配置了 `user_provider`，还需提供具有管理权限的凭据。
+- 仅当客户端依赖 `/admin/health`、`/admin/leader` 或 `/admin/heartbeat/help` 原有的文本响应时，才指定 `Accept: text/plain`。如需 JSON 响应，请省略该请求头或指定 `application/json`。
+- 滚动升级期间，始终向 leader 发送维护模式变更请求。将 `GET /admin/maintenance?enable=true` 或 `?enable=false` 改为 `POST /admin/maintenance/enable` 或 `POST /admin/maintenance/disable`。HTTP 端口上的 `GET` 只查询当前状态。v1.3.2 的 follower 可能会切换维护模式并返回 HTTP `200`，请在 leader 上确认实际状态。只有已限制由 leader 切换维护模式、但尚未引入 `503` 响应的版本，才会在 follower 上以 HTTP `500` 拒绝这类请求。
+- 升级后的 follower 对仅限 leader 处理的请求返回 HTTP `503` 和错误码 `1012`，请改用 leader 的 HTTP 地址重试。如果同一 Datanode 已有 Drain 在运行，再次发起 Drain 会返回 HTTP `500` 和错误码 `1006`，这种情况无需改向其他 Metasrv 重试。
 - 如果使用自定义 `UserProvider`，请在使用 `GET /v1/dashboards`、`GET /v1/users/current` 等 catalog 级接口前实现 `authorize_catalog`。该方法默认拒绝访问，接口仍会检查具体资源的权限。启用权限检查器后，`SELECT * FROM information_schema.tables` 等元数据查询会按调用者的权限过滤返回的行。盘点或迁移时，请使用能看到所有目标对象的账号。
 - 检查使用 PostgreSQL 扩展协议 Describe 的客户端。返回的列名现在与执行结果一致。`SHOW CREATE TABLE` 返回 `Table` 和 `Create Table`。[`SHOW VARIABLES`](/reference/sql/show.md#show-variables) 保留 `query.parallelism` 等查询选项的原始拼写，其他变量名则转为大写，例如 `time_zone` 返回 `TIME_ZONE`。企业版的 `SHOW TRIGGERS` 返回 `Triggers`。
 - 对照 [Prometheus 映射规则](/user-guide/ingest-data/for-observability/opentelemetry.md#兼容-prometheus)检查旧版 OTLP 指标名称和表结构。更新查询及仪表盘，表结构冲突时可改写到新的目标库。`otlp_metric_compat` 不再切换转换模式，已有数据保持不变。
@@ -107,12 +109,6 @@ v1.4.0-beta.1 之后暂未记录影响升级的变更。
 - 从 `[region_engine.mito]` 中移除失效的实验性配置项，包括 `experimental_series_scan_v2`、`experimental_enable_series_index`、`experimental_enable_range_index`、`experimental_series_index_max_size`、`experimental_series_index_bucket_width`、`experimental_manifest_keep_removed_file_count` 和 `experimental_manifest_keep_removed_file_ttl`。
 - 符合条件的标量 `COUNT` 查询默认使用 SST 元数据计数。如需关闭，请设置 `region_engine.mito.experimental_metadata_aggr = false`。
 - 如果配置了 `max_in_flight_write_bytes`，请重新测试写入峰值。解码缓冲区和数据转换的预估内存现在也计入配额。如果写入被拒绝，请减小批次或降低并发。
-
-#### 更新 Metasrv Admin API 客户端
-
-- 升级前，将 [Metasrv Admin API](/contributor-guide/metasrv/admin-api.md) 的请求从 gRPC 端口（默认 `3002`）切换到 HTTP 端口（默认 `4000`）。如果脚本通过 `/admin/maintenance?enable=true` 或 `?enable=false` 切换维护模式，请改用 `POST /admin/maintenance/enable` 或 `POST /admin/maintenance/disable`。如果保留 `GET` 请求而只改端口，请求只会查询当前状态，不会切换维护模式。
-- `/admin/health`、`/admin/leader` 和 `/admin/heartbeat/help` 现在默认返回 JSON 对象。如果脚本需要原来的 `OK`、不带引号的 leader 地址或多行帮助文本，请发送 `Accept: text/plain`。如果脚本以 JSON 解析其他接口的响应，请使用 `application/json`，不要指定 `text/plain`。
-- 滚动升级期间，对于只能由 leader 处理的请求，旧版 Metasrv follower 返回 HTTP `500`（原本返回 JSON 错误的接口还会返回错误码 `1006`），升级后的 follower 返回 HTTP `503` 和错误码 `1012`。请向 leader 重试；如果同一 Datanode 已有 Drain 在运行，仍会返回 HTTP `500` 和错误码 `1006`。
 
 #### 指标 exemplar 存储
 
