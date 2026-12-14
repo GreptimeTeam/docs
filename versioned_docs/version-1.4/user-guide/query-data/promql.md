@@ -110,6 +110,8 @@ curl -G 'http://localhost:4000/v1/prometheus/api/v1/query' \
 
 On `/query` and `/query_range`, `experimental_narthex` selects the query engine for that request. In Grafana, set `experimental_narthex=true` in the Prometheus data source's custom query parameters. This option does not convert existing tables. In a SQL session, use `SET query.experimental_native_promql = true` for PromQL in TQL statements.
 
+The native engine also runs on tables stored in the default Parquet format; Narthex storage is not required. A query that the native engine does not support fails with an error instead of falling back to the default engine.
+
 For dashboards, review the [query cache settings](/user-guide/deployments-administration/configuration.md#native-promql-and-query-caches) before enabling caching. When the PromQL range cache is enabled, add `nocache=true` to `/query_range` to check late or backfilled data.
 
 ## SQL

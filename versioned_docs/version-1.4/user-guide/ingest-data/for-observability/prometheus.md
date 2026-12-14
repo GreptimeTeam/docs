@@ -93,6 +93,23 @@ remote_write:
 
 The first write creates a physical table with `sst_format = 'narthex'`. The request fails if it targets an existing Parquet physical table. The automatically created Narthex table has a single float value field and cannot add a second field for native histograms. See [Native PromQL](/user-guide/query-data/promql.md#native-promql) to query the new database.
 
+Narthex is available only for Metric Engine physical tables, and a Narthex physical table has exactly one value field. To choose the table name or table options, create the physical table before ingestion and select it with the [`physical_table` parameter](#improve-efficiency-by-using-metric-engine). Writes to an existing Narthex physical table do not need `experimental_narthex=true`.
+
+```sql
+CREATE TABLE narthex_metrics (
+    greptime_timestamp TIMESTAMP(3) TIME INDEX,
+    greptime_value DOUBLE
+) ENGINE = metric
+WITH (physical_metric_table = '', sst_format = 'narthex');
+```
+
+```yaml
+remote_write:
+  - url: "http://localhost:4000/v1/prometheus/write?db=narthex_demo&physical_table=narthex_metrics"
+```
+
+Logical tables on a Narthex physical table support SQL `INSERT` and queries like other metric tables. The Narthex format is experimental and can change incompatibly between releases. A table written by an earlier build may need to be exported and reingested.
+
 ### Grafana Alloy configuration file
 
 If you are using Grafana Alloy, configure the remote write endpoint in the Alloy configuration file (`config.alloy`). For more information, refer to the [Alloy documentation](alloy.md#prometheus-remote-write).

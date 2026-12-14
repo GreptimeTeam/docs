@@ -17,7 +17,7 @@ GreptimeDB 可以按列的哈希值对表进行分区，即 `iceberg_hash` 分�
 这四个函数都是不可变的，只产生值或文本：它们都不会创建或修改分区。
 
 :::note 可用版本
-本页函数及 `iceberg_hash` 分区规则目前仅在 Nightly 版本中提供，不包含在 GreptimeDB v1.3.0 和 v1.3.1 中。
+本页函数及 `iceberg_hash` 分区规则需要 GreptimeDB v1.4 或更高版本。
 :::
 
 ## Iceberg 哈希

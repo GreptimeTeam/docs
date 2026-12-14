@@ -72,7 +72,7 @@ The parentheses in `PARTITION ON COLUMNS (...)` only accept column names (e.g., 
 ## Hash partitioning
 
 :::note Availability
-Hash partitioning with `iceberg_hash` rules is available in Nightly builds. It is not included in GreptimeDB v1.3.0 or v1.3.1.
+Hash partitioning with `iceberg_hash` rules requires GreptimeDB v1.4 or later.
 :::
 
 Range rules on raw values need hand-written ranges, and how evenly rows spread across them depends on the value distribution. A rule can instead compare the hash of a partition column against `INT32` literals: wrap the column in `iceberg_hash(...)` and split the hash space into equal-width buckets. This usually distributes distinct keys evenly, but rows with the same key always share a bucket, so hot or frequently repeated keys can still create hot partitions.

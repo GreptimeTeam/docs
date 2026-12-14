@@ -17,7 +17,7 @@ GreptimeDB can partition a table by the hash of a column with `iceberg_hash` par
 All four functions are immutable and only produce values or text: none of them creates or changes a partition.
 
 :::note Availability
-The functions on this page and `iceberg_hash` partition rules are available in Nightly builds. They are not included in GreptimeDB v1.3.0 or v1.3.1.
+The functions on this page and `iceberg_hash` partition rules require GreptimeDB v1.4 or later.
 :::
 
 ## The Iceberg hash
