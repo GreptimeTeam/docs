@@ -177,23 +177,27 @@ A present term and an absent term behave differently:
 The following synthetic measurement indexes one SST of 307200 rows, which forms
 3 row groups of the default `max_row_group_row_count`, and sets
 `false_positive_rate = 0.01`. For the present-term case the queried term occurs
-in exactly one filter. For the absent-term case, each of 160 random terms occurs
-nowhere in the SST, so 160 queries over 3 row groups give 480 row-group checks:
+in exactly one filter. For the absent-term case, 1000 terms generated with seed
+3093 all occur nowhere in the SST, so 1000 queries over 3 row groups give 3000
+row-group checks:
 
 | | `granularity = 10240` (default) | `granularity = 102400` |
 | --- | --- | --- |
 | Rows read, present term in one filter of the surviving row group | 10240 | 102400 |
-| Absent terms: queries that could not prune all 3 row groups | 34/160 (21.2%) | 1/160 (0.6%) |
-| Absent terms: row-group checks kept by a false positive | 46/480 (9.58%) | 1/480 (0.21%) |
+| Absent terms: queries that could not prune all 3 row groups | 211/1000 (21.1%) | 26/1000 (2.6%) |
+| Absent terms: row-group checks kept by a false positive | 265/3000 (8.83%) | 28/3000 (0.93%) |
 | Index size, same 1.35 MB of data | 784 KB | 517 KB |
 | Cold query, empty cache: index bytes read / index ranges read | 784 KB / 12 | 517 KB / 8 |
 
-The single kept check at `granularity = 102400` is one event out of 480, so read
-that cell as an illustration rather than a precise rate.
+The `8.83%` check rate is close to the `9.6%` the formula predicts for 10
+filters, while `0.93%` is close to `r = 0.01` for a single filter; these are
+observed rates from one synthetic sample, not a guarantee.
 
-"Cold" here means the first query after the process starts, with an empty
-cache, so every index byte is fetched from storage. The last row counts the
-ranges used to read the index content, not the number of filters.
+The present-term, index size, and cold-query rows come from the initial run on
+the same data and index geometry, not from this 1000-term sweep. "Cold" here
+means the first query after the process starts, with an empty cache, so every
+index byte is fetched from storage. The last row counts the ranges used to read
+the index content, not the number of filters.
 
 Queries for terms expected to be present benefit from the default, which
 reduces the candidate rows of a sparse term: `10240` rows, one filter's worth,
@@ -206,10 +210,9 @@ matches the row-group size, as in the aligned example above, each surviving
 group costs the whole group; other granularities retain only the filters that
 hold the term or report a false positive.
 
-Treat the numbers as a synthetic benchmark rather than a guarantee. The result
-depends on `false_positive_rate` and on how many filters a row group holds.
-Finer granularity also means a larger index and more index bytes read per query,
-as the last two rows show.
+The rates depend on `false_positive_rate` and on how many filters a row group
+holds. Finer granularity also means a larger index and more index bytes read per
+query, as the last two rows show.
 
 Keep `granularity` at or below `max_row_group_row_count`, `102400` by default.
 Filters follow the file's row order, not row-group boundaries, so with a larger
