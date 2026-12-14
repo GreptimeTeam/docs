@@ -54,7 +54,7 @@ If [authentication](/user-guide/deployments-administration/authentication/overvi
 ## Write to VictoriaMetrics and GreptimeDB at the same time
 
 Keep VictoriaMetrics as the primary system and add GreptimeDB as a second Remote Write destination.
-Record the time when GreptimeDB starts receiving data. You import the data written before this time in [Import data into GreptimeDB](#import-data-into-greptimedb).
+After every `vmagent` and Prometheus instance writes to GreptimeDB, record the time. This time ends the backfill range: data collected before a writer was switched exists only in VictoriaMetrics, so the range must cover the last writer that was switched. A later end time is safe because the import does not create duplicate samples. `vmalert` recording rules are switched later and backfilled separately; see [vmalert](#vmalert).
 
 ### vmagent
 
@@ -69,6 +69,8 @@ vmagent \
 
 GreptimeDB supports the [VictoriaMetrics Remote Write protocol](/user-guide/ingest-data/for-observability/prometheus.md#victoriametrics-remote-write), and `vmagent` selects it automatically.
 Per-URL flags such as `-remoteWrite.basicAuth.username` and `-remoteWrite.basicAuth.password` apply to the `-remoteWrite.url` in the same position. If only GreptimeDB requires authentication, pass an empty value for the VictoriaMetrics URL.
+
+By default, `vmagent` replicates data to every `-remoteWrite.url`. If `-remoteWrite.shardByURL` is enabled, `vmagent` distributes series across the URLs instead, and adding GreptimeDB moves part of the series away from VictoriaMetrics. Do not add GreptimeDB to such a `vmagent`; run a separate `vmagent` that writes only to GreptimeDB.
 
 ### Prometheus
 
@@ -94,11 +96,11 @@ The `/api/v1/export` API returns raw samples in JSON lines. Each line contains t
 {"metric":{"__name__":"up","job":"node_exporter","instance":"localhost:9100"},"values":[0,1,1],"timestamps":[1765670400000,1765670415000,1765670430000]}
 ```
 
-Export the time range that ends when dual-write started.
+Export the time range that ends at the time recorded in [Write to VictoriaMetrics and GreptimeDB at the same time](#write-to-victoriametrics-and-greptimedb-at-the-same-time). Run the export after the writers have delivered their queued data to VictoriaMetrics.
 The following command exports all time series for one day and compresses the output:
 
 ```shell
-curl -H 'Accept-Encoding: gzip' http://<victoriametrics>:8428/api/v1/export \
+curl --fail -H 'Accept-Encoding: gzip' http://<victoriametrics>:8428/api/v1/export \
   -d 'match[]={__name__!=""}' \
   -d 'start=2026-12-01T00:00:00Z' \
   -d 'end=2026-12-02T00:00:00Z' \
@@ -106,6 +108,7 @@ curl -H 'Accept-Encoding: gzip' http://<victoriametrics>:8428/api/v1/export \
   > vm-2026-12-01.jsonl.gz
 ```
 
+* `--fail` makes `curl` exit with an error instead of saving an error response to the file.
 * `max_rows_per_line` splits a long time series across several lines, which limits the memory use and request size of the import.
 * Use a narrower `match[]` selector or a shorter time range to split a large export into several files. The duration of each export request is limited by the VictoriaMetrics `-search.maxExportDuration` flag.
 * VictoriaMetrics deduplicates the exported data according to its `-dedup.minScrapeInterval` flag.
@@ -129,6 +132,7 @@ import (
 	"fmt"
 	"io"
 	"log"
+	"math"
 	"net/http"
 	"os"
 	"sort"
@@ -148,7 +152,7 @@ func main() {
 	url := flag.String("url", "http://localhost:4000/v1/prometheus/write?db=public", "GreptimeDB remote write URL")
 	user := flag.String("user", "", "username, if authentication is enabled")
 	password := flag.String("password", "", "password, if authentication is enabled")
-	batchSamples := flag.Int("batch-samples", 50000, "maximum samples per request")
+	batchSamples := flag.Int("batch-samples", 50000, "send a request after reading this many samples")
 	flag.Parse()
 
 	var series []prompb.TimeSeries
@@ -178,17 +182,11 @@ func main() {
 
 		ts := prompb.TimeSeries{Labels: labels(line.Metric)}
 		for i, v := range line.Values {
-			value, ok, err := sampleValue(v)
+			value, err := sampleValue(v)
 			if err != nil {
 				log.Fatalf("%v: %v", line.Metric, err)
 			}
-			if !ok {
-				continue
-			}
 			ts.Samples = append(ts.Samples, prompb.Sample{Value: value, Timestamp: line.Timestamps[i]})
-		}
-		if len(ts.Samples) == 0 {
-			continue
 		}
 		series = append(series, ts)
 		samples += len(ts.Samples)
@@ -209,19 +207,21 @@ func labels(metric map[string]string) []prompb.Label {
 	return out
 }
 
-// sampleValue skips staleness markers, which VictoriaMetrics exports as null,
-// and parses infinities, which it exports as strings.
-func sampleValue(v any) (float64, bool, error) {
+// Prometheus staleness marker. VictoriaMetrics exports it as null.
+var staleNaN = math.Float64frombits(0x7ff0000000000002)
+
+// sampleValue restores staleness markers and parses infinities, which
+// VictoriaMetrics exports as strings.
+func sampleValue(v any) (float64, error) {
 	switch v := v.(type) {
 	case nil:
-		return 0, false, nil
+		return staleNaN, nil
 	case float64:
-		return v, true, nil
+		return v, nil
 	case string:
-		f, err := strconv.ParseFloat(v, 64)
-		return f, err == nil, err
+		return strconv.ParseFloat(v, 64)
 	default:
-		return 0, false, fmt.Errorf("unexpected sample value %v", v)
+		return 0, fmt.Errorf("unexpected sample value %v", v)
 	}
 }
 
@@ -264,13 +264,15 @@ go build -o vm2greptime .
 Import an export file:
 
 ```shell
+set -o pipefail
 gunzip -c vm-2026-12-01.jsonl.gz | ./vm2greptime \
   -url 'http://<greptimedb>:4000/v1/prometheus/write?db=public'
 ```
 
+With `pipefail`, the command exits with a nonzero status if decompression fails, for example because an export file is truncated.
 Add `-user` and `-password` if authentication is enabled. The program behaves as follows:
 
-* It skips staleness markers, which VictoriaMetrics exports as `null`, and writes `"Infinity"` and `"-Infinity"` as infinite floats.
+* It writes staleness markers, which VictoriaMetrics exports as `null`, as Prometheus staleness markers at their original timestamps, so PromQL stops returning a series after its marker. It writes `"Infinity"` and `"-Infinity"` as infinite floats.
 * It sends a request after it reads `-batch-samples` samples (default `50000`). Because it adds each export line as a whole, a request can exceed this number by up to one line. `max_rows_per_line` in the export command limits the size of a line.
 * It stops at the first failed request. GreptimeDB keeps one sample for each series and timestamp, so you can rerun the same file, and an export that overlaps the dual-write period does not create duplicate samples.
 
@@ -318,7 +320,9 @@ Test every dashboard panel and rule against GreptimeDB, and see the [PromQL limi
 Point the `vmalert` data source and Remote Write URLs to GreptimeDB.
 See [vmalert](/user-guide/integrations/vmalert.md) for the required flags.
 
+Recording rule results written before the switch exist only in VictoriaMetrics. After the switch, export the series that the recording rules produce, up to the switch time, and import them as described in [Import data into GreptimeDB](#import-data-into-greptimedb).
+
 ### Stop writing to VictoriaMetrics
 
-After dashboards and alerts work with GreptimeDB and the historical data has been imported, remove the VictoriaMetrics URL from `vmagent` and Prometheus.
+After dashboards and alerts work with GreptimeDB and the historical data, including recording rule results, has been imported, remove the VictoriaMetrics URL from `vmagent` and Prometheus.
 Keep VictoriaMetrics until you no longer need to compare results.
