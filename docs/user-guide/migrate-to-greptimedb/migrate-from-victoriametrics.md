@@ -40,7 +40,7 @@ GreptimeDB creates a table on the first write of each metric and adds a tag colu
 
 ## Database connection information
 
-The following endpoints replace each other during the migration.
+The following table maps each VictoriaMetrics endpoint to its GreptimeDB counterpart.
 Replace the host names, ports, tenant IDs, and the database name with your own values.
 
 | Purpose | VictoriaMetrics single-node | VictoriaMetrics cluster | GreptimeDB |
@@ -54,7 +54,7 @@ If [authentication](/user-guide/deployments-administration/authentication/overvi
 ## Write to VictoriaMetrics and GreptimeDB at the same time
 
 Keep VictoriaMetrics as the primary system and add GreptimeDB as a second Remote Write destination.
-Record the time when GreptimeDB starts receiving data; historical data before this time is imported in a later step.
+Record the time when GreptimeDB starts receiving data. You import the data written before this time in [Import data into GreptimeDB](#import-data-into-greptimedb).
 
 ### vmagent
 
@@ -108,7 +108,7 @@ curl -H 'Accept-Encoding: gzip' http://<victoriametrics>:8428/api/v1/export \
 
 * `max_rows_per_line` splits a long time series across several lines, which limits the memory use and request size of the import.
 * Use a narrower `match[]` selector or a shorter time range to split a large export into several files. The duration of each export request is limited by the VictoriaMetrics `-search.maxExportDuration` flag.
-* The exported data is deduplicated according to the VictoriaMetrics `-dedup.minScrapeInterval` flag.
+* VictoriaMetrics deduplicates the exported data according to its `-dedup.minScrapeInterval` flag.
 * For a VictoriaMetrics cluster, send the request to the `vmselect` export URL of each tenant.
 
 ## Import data into GreptimeDB
@@ -270,9 +270,9 @@ gunzip -c vm-2026-12-01.jsonl.gz | ./vm2greptime \
 
 Add `-user` and `-password` if authentication is enabled. The program behaves as follows:
 
-* Staleness markers, which VictoriaMetrics exports as `null`, are skipped. Infinite values, exported as `"Infinity"` and `"-Infinity"`, are written as infinite floats.
-* Each request contains at most `-batch-samples` samples. The default is `50000`.
-* The program stops at the first failed request. GreptimeDB keeps one sample for each series and timestamp, so you can rerun the same file, and an export that overlaps the dual-write period does not create duplicate samples.
+* It skips staleness markers, which VictoriaMetrics exports as `null`, and writes `"Infinity"` and `"-Infinity"` as infinite floats.
+* It sends a request after it reads `-batch-samples` samples (default `50000`). Because it adds each export line as a whole, a request can exceed this number by up to one line. `max_rows_per_line` in the export command limits the size of a line.
+* It stops at the first failed request. GreptimeDB keeps one sample for each series and timestamp, so you can rerun the same file, and an export that overlaps the dual-write period does not create duplicate samples.
 
 ## Verify the migration
 

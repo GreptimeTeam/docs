@@ -40,7 +40,7 @@ GreptimeDB 将 Remote Write 数据存储在 [metric engine](/user-guide/ingest-d
 
 ## 数据库连接信息
 
-迁移过程中，各端点的对应关系如下。
+下表列出 VictoriaMetrics 各端点在 GreptimeDB 中对应的端点。
 请将主机名、端口、租户 ID 和数据库名替换为实际值。
 
 | 用途 | VictoriaMetrics 单机版 | VictoriaMetrics 集群版 | GreptimeDB |
@@ -54,7 +54,7 @@ GreptimeDB 将 Remote Write 数据存储在 [metric engine](/user-guide/ingest-d
 ## 同时写入 VictoriaMetrics 和 GreptimeDB
 
 保留 VictoriaMetrics 作为主系统，将 GreptimeDB 添加为第二个 Remote Write 目标。
-记录 GreptimeDB 开始接收数据的时间，此前的历史数据在后续步骤中导入。
+记录 GreptimeDB 开始接收数据的时间。此前写入的数据在[将数据导入 GreptimeDB](#将数据导入-greptimedb)一节中导入。
 
 ### vmagent
 
@@ -108,7 +108,7 @@ curl -H 'Accept-Encoding: gzip' http://<victoriametrics>:8428/api/v1/export \
 
 * `max_rows_per_line` 将长时间序列拆分到多行，限制导入时的内存占用和单个请求的大小。
 * 数据量较大时，缩小 `match[]` 选择器或时间范围，分成多个文件导出。单次导出请求的时长受 VictoriaMetrics 的 `-search.maxExportDuration` 参数限制。
-* 导出的数据会按照 VictoriaMetrics 的 `-dedup.minScrapeInterval` 参数去重。
+* VictoriaMetrics 会按照其 `-dedup.minScrapeInterval` 参数对导出的数据去重。
 * VictoriaMetrics 集群版需要分别向每个租户的 `vmselect` 导出地址发送请求。
 
 ## 将数据导入 GreptimeDB
@@ -271,7 +271,7 @@ gunzip -c vm-2026-12-01.jsonl.gz | ./vm2greptime \
 如果启用了鉴权，添加 `-user` 和 `-password` 参数。程序的行为如下：
 
 * 跳过 VictoriaMetrics 以 `null` 导出的陈旧标记（staleness marker）。以 `"Infinity"` 和 `"-Infinity"` 导出的无穷值按浮点无穷写入。
-* 每个请求最多包含 `-batch-samples` 个样本，默认值为 `50000`。
+* 读满 `-batch-samples` 个样本（默认为 `50000`）后发送一个请求。程序按整行累积样本，因此一个请求最多比该值多出一行；导出命令中的 `max_rows_per_line` 限制每行的大小。
 * 任一请求失败时程序退出。GreptimeDB 对同一时间序列的同一时间戳只保留一个样本，因此可以重新导入同一文件；导出范围与双写时段重叠也不会产生重复样本。
 
 ## 验证迁移结果
