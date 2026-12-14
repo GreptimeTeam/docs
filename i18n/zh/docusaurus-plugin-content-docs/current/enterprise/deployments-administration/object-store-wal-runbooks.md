@@ -200,7 +200,7 @@ sum by (job, instance, stage) (rate(greptime_mito_write_stage_elapsed_sum{job="<
 
 如果测得的时间主要花在其他阶段，请检查其他原因，例如 memtable、flush 和写入阻塞。`greptime_mito_write_stall_total` 统计被阻塞的写入请求数。本文不涉及这些原因。
 
-平均值可能掩盖个别较慢的写入，而且 `write_wal` 的样本可能在客户端超时之后才记录。要检查受影响时段内是否有较长的 WAL 等待，请在 `durable` 模式下查看 `greptime_logstore_object_store_wal_append_ack_seconds`，在 `enqueued` 模式下查看 `greptime_logstore_object_store_wal_stalled_append_seconds`，所选时间范围内的采集要覆盖 WAL 等待结束的时刻，这个时刻可能在客户端超时之后。
+平均值可能掩盖个别较慢的写入。要检查受影响时段内是否有较长的 WAL 等待，请在 `durable` 模式下查看 `greptime_logstore_object_store_wal_append_ack_seconds`，在 `enqueued` 模式下查看 `greptime_logstore_object_store_wal_stalled_append_seconds`，所选时间范围内的采集要覆盖 WAL 等待结束的时刻，这个时刻可能在客户端超时之后。
 
 ### 2. 检查 `durable` 模式下的确认等待
 

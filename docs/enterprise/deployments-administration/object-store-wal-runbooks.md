@@ -200,7 +200,7 @@ If writes wait now, check whether uploads complete, as described in step 3 and i
 
 If the other stages take most of the measured time, check other causes, such as memtables, flushes and write stalls. `greptime_mito_write_stall_total` counts stalled write requests. This page does not cover those causes.
 
-Averages can hide single slow writes, and a `write_wal` sample can be recorded after the client timed out. To check for long WAL waits in the affected period, check `greptime_logstore_object_store_wal_append_ack_seconds` in `durable` mode or `greptime_logstore_object_store_wal_stalled_append_seconds` in `enqueued` mode, over a range whose scrapes span the end of the WAL wait, which can come after the client timeout.
+Averages can hide single slow writes. To check for long WAL waits in the affected period, check `greptime_logstore_object_store_wal_append_ack_seconds` in `durable` mode or `greptime_logstore_object_store_wal_stalled_append_seconds` in `enqueued` mode, over a range whose scrapes span the end of the WAL wait, which can come after the client timeout.
 
 ### 2. Check the acknowledgment wait in `durable` mode
 
