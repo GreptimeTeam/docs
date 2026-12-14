@@ -30,6 +30,8 @@ The `matches_term` function finds an exact character sequence and applies bounda
   - Terms containing Han characters match as contiguous substrings without requiring word boundaries.
   - Supports whole-word matching and phrase matching
 
+`matches_term` can use the `bloom` full-text index, which is the default backend, to skip row groups that cannot contain the term. That index keeps one Bloom filter for every `granularity` rows and adds every token in those rows to it. A column indexed by the `tantivy` backend is different: the index serves `matches()` queries, while `matches_term` on that column executes by scanning. See [Choosing a granularity](/user-guide/manage-data/data-index.md#choosing-a-granularity) for how `granularity` trades rows read against row groups pruned.
+
 ## Query Statements
 
 ### Simple Term Matching
