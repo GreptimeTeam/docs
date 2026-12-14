@@ -59,7 +59,7 @@ WAL 关闭时，会从 `greptime_logstore_object_store_wal_creates_in_flight`、
 
 - 在同一个 Datanode 进程内，`increase(metric[5m]) > 0` 需要区间内两个样本之间有增长。重启会让 Counter 归零。`increase()` 把数值下降视为归零，并把区间内归零前后的增长加在一起，因此重启后不久触发的告警可能包含上一个进程的事件。区间内只有一个样本时，`increase()` 不返回结果；至少有两个样本并且所有样本的值都相同时，它返回 0，被 `> 0` 过滤掉。新序列第一次被采集到的值没有更早的样本，因此 `increase()` 不会计入这次采集之前发生的事件，只有之后再次增长，表达式才会成立。带 `for` 的告警要在表达式持续成立这么久之后才会触发。这类规则只适用于问题持续时会反复发生的事件。
 - 对 Counter（例如 `greptime_logstore_object_store_wal_poisoned_total`）来说，`metric > 0` 从该 Counter 增长后的第一次采集起成立，一直到 Datanode 重启。对 Gauge（例如 `greptime_logstore_object_store_wal_failing`）来说，只有 Prometheus 在规则的 `for` 时长内一直看到正值，告警才会触发，告警会漏掉持续时间更短的情况。
-- 不要用 `absent(metric)` 告警。首次事件之前，没有 `greptime_mito_tail_replay_failure_total` 序列或上面两个 OpenDAL 错误计数的序列是正常的，而且只有在所有采集目标都没有该序列时，`absent()` 才返回结果，结果中也没有 `instance` 标签。它无法指出是哪个 Datanode 出了问题，只要 Prometheus 从任一采集目标采集到该序列，它就不再返回结果。
+- 不要用 `absent(metric)` 告警。首次事件之前，没有 `greptime_mito_tail_replay_failure_total` 序列或上面两个 OpenDAL 错误计数的序列是正常的，而且只有在求值时选择器找不到任何序列，`absent()` 才返回结果，结果中也没有 `instance` 标签。它无法指出是哪个 Datanode 出了问题，只要 Prometheus 已从任一采集目标采集到该序列，它就不再返回结果。
 
 ## 告警规则
 
@@ -232,7 +232,7 @@ sum by (job, instance, stage) (rate(greptime_mito_write_stage_elapsed_sum{job="<
   - `Retry after` 警告。`create_seconds` 包含对象存储客户端的重试，每次重试都会记录一条写明操作和路径的警告。针对 `<prefix>/datanodes/<node_id>/epochs/<generation>/objects/` 下写入的警告属于该 Datanode 的上传。该路径下的读取可能属于上传，也可能属于恢复，不能作为依据。
   - 第 4 步所述的报错。
 - **上传名额可能全部占满。** `create_seconds` 正常，但 `seal_to_durable_seconds` 明显高于它。这两个直方图采样的对象不同，仅凭这个差距不能说明问题。除了等待名额，差距还可能有两个原因：
-  - 失败的创建及再次尝试之前的延迟。每次创建失败都会使 `create_failures_total` 增长。
+  - `enqueued` 模式下，失败的创建及 WAL 再次尝试之前的延迟。每次创建失败都会使 `create_failures_total` 增长。
   - Datanode 没有租约期间的等待。没有租约期间，`greptime_logstore_object_store_wal_io_permission_unavailable` 为 1。
 
   以下条件都成立时，名额很可能就是原因：
@@ -245,14 +245,14 @@ sum by (job, instance, stage) (rate(greptime_mito_write_stage_elapsed_sum{job="<
 
 `sealed_batches` 的走势这样看：
 
-- WAL 按顺序为批次建立索引。一个尚未完成的较早上传会让后面已保存的批次留在 `sealed_batches` 中，其他名额则继续保存之后的对象。这期间每封口一个批次，`sealed_batches` 就会升高。
+- WAL 按顺序为批次建立索引。一个尚未完成的较早上传会让后面的批次即使已上传完成也留在 `sealed_batches` 中。这期间每封口一个批次，`sealed_batches` 就会升高。查看 `created_objects_total` 可以确认上传是否在完成。
 - 如果 `sealed_batches` 持续下降，说明积压正在消化。
 - 如果 `sealed_batches` 持平，请检查 `created_objects_total` 是否在增长，以及 `stalled_appends_total` 是否升高。
 
 上传占用名额的时间并不都体现在 `create_seconds` 中：
 
 - 仍在进行的尝试。`create_seconds` 只在尝试返回时记录。
-- WAL 再次尝试失败的上传之前的延迟。失败的那次尝试在 `create_seconds` 中有样本，这段延迟则没有。每次失败的尝试都会使 `greptime_logstore_object_store_wal_create_failures_total` 增长。
+- `enqueued` 模式下，WAL 再次尝试失败的上传之前的延迟。失败的那次尝试在 `create_seconds` 中有样本，这段延迟则没有。每次失败的尝试都会使 `greptime_logstore_object_store_wal_create_failures_total` 增长。
 
 `greptime_logstore_object_store_wal_object_bytes` 可以提示 WAL 因何封口：
 

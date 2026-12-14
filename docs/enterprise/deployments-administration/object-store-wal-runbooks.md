@@ -59,7 +59,7 @@ The `greptime_logstore_object_store_wal_*` metrics appear on `/metrics` when the
 
 - Within one Datanode process, `increase(metric[5m]) > 0` needs a rise between two samples in the range. A restart resets the counters. `increase()` treats a drop as a reset and adds up the growth before and after it within the range, so an alert soon after a restart can include events of the previous process. With one sample in the range, `increase()` returns no result. If there are at least two samples and all of them have the same value, it returns 0, which `> 0` filters out. The first scraped value of a new series has no earlier sample, so `increase()` does not count the events before that scrape, and the expression becomes true only on a later rise. An alert with `for` fires once the expression has stayed true that long. Use such rules only for events that repeat while the problem persists.
 - `metric > 0` on a counter, such as `greptime_logstore_object_store_wal_poisoned_total`, is true from the first scrape after the counter rises until the Datanode restarts. On a gauge, such as `greptime_logstore_object_store_wal_failing`, an alert fires only while Prometheus sees a positive value for the `for` duration of the rule, so the alert misses an episode shorter than that.
-- Do not alert on `absent(metric)`. Before the first event, a missing `greptime_mito_tail_replay_failure_total` series or a missing series of either OpenDAL error counter is normal, and `absent()` returns a result, without an `instance` label, only when no target exports the series at all. It cannot tell which Datanode is affected, and it returns nothing once Prometheus scrapes a matching series from any target.
+- Do not alert on `absent(metric)`. Before the first event, a missing `greptime_mito_tail_replay_failure_total` series or a missing series of either OpenDAL error counter is normal, and `absent()` returns a result, without an `instance` label, only when its selector finds no series at evaluation time. It cannot tell which Datanode is affected, and it returns nothing once Prometheus has scraped a matching series from any target.
 
 ## Alert rules
 
@@ -232,7 +232,7 @@ Compare `create_seconds` with `seal_to_durable_seconds` first, then check the me
   - The `Retry after` warnings. `create_seconds` includes the retries of the object store client, and each retry logs a warning that names the operation and the path. Warnings for writes under `<prefix>/datanodes/<node_id>/epochs/<generation>/objects/` belong to the uploads of this Datanode. A read under that path can belong to an upload or to a recovery, so it proves nothing.
   - The errors described in step 4.
 - **All upload slots may be busy.** `create_seconds` is normal, but `seal_to_durable_seconds` is well above it. The two histograms sample different things, so this gap alone proves nothing. Besides the wait for a slot, the gap can have two other causes:
-  - Failed creates and the delay before the next attempt. Each failed create increases `create_failures_total`.
+  - In `enqueued` mode, failed creates and the delay before the WAL repeats them. Each failed create increases `create_failures_total`.
   - Waits while the Datanode has no lease. `greptime_logstore_object_store_wal_io_permission_unavailable` is 1 while the lease is missing.
 
   The slots are a likely cause when all of the following are true:
@@ -245,14 +245,14 @@ Compare `create_seconds` with `seal_to_durable_seconds` first, then check the me
 
 To read the trend of `sealed_batches`:
 
-- The WAL indexes batches in order. One unfinished earlier upload keeps the later stored batches in `sealed_batches`, while the other slots keep storing later objects. Each batch sealed meanwhile then raises `sealed_batches`.
+- The WAL indexes batches in order. One unfinished earlier upload keeps later batches in `sealed_batches` even after their uploads complete. Each batch sealed meanwhile raises `sealed_batches`. Check `created_objects_total` to see whether uploads complete.
 - If `sealed_batches` falls steadily, a backlog is draining.
 - If `sealed_batches` stays flat, check whether `created_objects_total` increases and whether `stalled_appends_total` rises.
 
 `create_seconds` does not show all the time that uploads hold a slot:
 
 - An attempt that is still in flight. `create_seconds` records an attempt only when it returns.
-- The delay before the WAL repeats a failed attempt. The failed attempt has a sample in `create_seconds`, but the delay does not. Each failed attempt increases `greptime_logstore_object_store_wal_create_failures_total`.
+- In `enqueued` mode, the delay before the WAL repeats a failed attempt. The failed attempt has a sample in `create_seconds`, but the delay does not. Each failed attempt increases `greptime_logstore_object_store_wal_create_failures_total`.
 
 `greptime_logstore_object_store_wal_object_bytes` hints at why the WAL seals batches:
 
@@ -271,7 +271,7 @@ The object store client of the Datanode retries temporary errors, such as thrott
 
 - **Restarts.** At startup, the WAL reads every WAL object of this Datanode, and `greptime_logstore_object_store_wal_recovery_seconds` times this read. Each region then reads its own writes from the WAL when it opens, and `greptime_logstore_object_store_wal_read_seconds` times these reads.
 - **Migrations and failovers.** The new Datanode replays the WAL tail of a data region in the background and writes it to SST files.
-  - `greptime_mito_tail_replay_elapsed` times these SST writes, by `stage`. `greptime_mito_tail_replay_bytes_total` and `greptime_mito_tail_replay_file_total` count the bytes and the files that they write.
+  - `greptime_mito_tail_replay_elapsed` times these SST writes, by `stage`. `greptime_mito_tail_replay_bytes_total` and `greptime_mito_tail_replay_file_total` count the bytes and files written by tail replays.
   - `read_seconds` does not include the read of the tail from the WAL of the previous Datanode.
   - Metadata regions of the metric engine have no background replay, see [How it works](/enterprise/deployments-administration/object-store-wal.md#how-it-works).
   - A data region accepts writes as soon as the move completes, so the replay delays reads, not writes. For a delay before writes resume, see [During a failover](#during-a-failover).
