@@ -108,7 +108,7 @@ remote_write:
   - url: "http://localhost:4000/v1/prometheus/write?db=narthex_demo&physical_table=narthex_metrics"
 ```
 
-Logical tables on a Narthex physical table support SQL `INSERT` and queries like other metric tables. The Narthex format is experimental and can change incompatibly between releases. A table written by an earlier build may need to be exported and reingested.
+Logical tables on a Narthex physical table support SQL `INSERT` and queries like other metric tables. The Narthex format is experimental and can change incompatibly between releases. You might need to export and reingest a table that an earlier build wrote.
 
 ### Grafana Alloy configuration file
 

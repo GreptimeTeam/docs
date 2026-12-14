@@ -106,7 +106,7 @@ remote_write:
   - url: "http://localhost:4000/v1/prometheus/write?db=narthex_demo&physical_table=narthex_metrics"
 ```
 
-Narthex 物理表上的逻辑表与其他指标表一样，支持 SQL `INSERT` 和查询。Narthex 格式仍处于实验阶段，不同版本之间可能发生不兼容的变更，由早期版本写入的表可能需要导出后重新写入。
+Narthex 物理表上的逻辑表与其他指标表一样，支持 SQL `INSERT` 和查询。Narthex 格式仍处于实验阶段，不同版本之间可能出现不兼容的变更。早期版本写入的表可能需要导出后重新写入。
 
 ### Grafana Alloy 配置文件
 

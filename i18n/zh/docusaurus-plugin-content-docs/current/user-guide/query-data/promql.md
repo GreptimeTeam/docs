@@ -112,7 +112,7 @@ curl -G 'http://localhost:4000/v1/prometheus/api/v1/query' \
 
 在 `/query` 和 `/query_range` 接口中，`experimental_narthex` 为本次请求选择查询引擎。使用 Grafana 时，可在 Prometheus 数据源的自定义查询参数中设置 `experimental_narthex=true`。该选项不会转换已有表。在 SQL 会话中可用 `SET query.experimental_native_promql = true` 为 TQL 语句中的 PromQL 启用原生引擎。
 
-原生引擎同样适用于以默认 Parquet 格式存储的表，并不要求使用 Narthex 存储。原生引擎尚不支持的查询会直接返回错误，不会回退到默认引擎。
+原生引擎同样适用于以默认 Parquet 格式存储的表，不要求使用 Narthex 存储。原生引擎尚不支持的查询会直接返回错误，不会回退到默认引擎。
 
 为仪表盘开启缓存前，请先了解[查询缓存设置](/user-guide/deployments-administration/configuration.md#原生-promql-和查询缓存)。如果启用了 PromQL 范围查询缓存，可在 `/query_range` 请求中加入 `nocache=true` 来核对迟到或补写的数据。
 
