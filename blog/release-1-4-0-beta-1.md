@@ -7,61 +7,102 @@ date: 2026-12-11
 
 Release date: December 11, 2026
 
-GreptimeDB v1.4.0-beta.1 is the first preview of the v1.4 line. It adds an opt-in native PromQL execution path, answers eligible scalar COUNT queries from SST metadata without a config change, adds `COPY ... FROM STDIN` ingestion to the PostgreSQL interface, and extends fulltext, JSON2 and native-histogram support. It also carries breaking changes in partition validation, sparse primary key encoding, the metasrv admin HTTP API, and the MySQL/PostgreSQL protocol servers; read the upgrade notes before deploying. This is a pre-release build: defaults and behavior may still change before v1.4.0.
+GreptimeDB v1.4.0-beta.1 is the first preview of v1.4: it adds an experimental native PromQL engine with its own storage format, result caches for repeated dashboard queries, faster scans, and PostgreSQL `COPY FROM STDIN` ingestion in six formats. Try it on non-production data.
 
 ### 👍 Highlights
 
-#### Native PromQL execution, off by default
+#### Native PromQL engine (experimental)
 
-A native execution path for PromQL keeps raw series in series form from scan to result, with its own compiler and runtime, native aggregation with partial-state merging, and native histogram evaluation ([#10480](https://github.com/GreptimeTeam/greptimedb/pull/10480)). It is opt-in: `query.experimental_native_promql` defaults to `false` and can be enabled per session (`SET query.experimental_native_promql = true`) or per request, and only PromQL queries can take the path; SQL has no native branch. Compatible queries without the option stay on the legacy plan, and the supporting series-index artifacts are produced only when `experimental_series_index_format = Columnar`. A TTL-based range cache for PromQL results is included ([#10798](https://github.com/GreptimeTeam/greptimedb/pull/10798)).
+The native PromQL engine combines `narthex`, a series-oriented storage format, with a query engine that keeps data in series form from scan to result, including native aggregation and native histogram functions ([#10480](https://github.com/GreptimeTeam/greptimedb/pull/10480), [#10526](https://github.com/GreptimeTeam/greptimedb/pull/10526)). To try it, add `experimental_narthex=true` to the Prometheus Remote Write URL and to Prometheus query API requests, for example through the custom query parameters of a Grafana data source ([#11107](https://github.com/GreptimeTeam/greptimedb/pull/11107)):
 
-#### Metadata-only COUNT
+```yaml
+remote_write:
+  - url: http://localhost:4000/v1/prometheus/write?db=narthex&experimental_narthex=true
+```
 
-`region_engine.mito.experimental_metadata_aggr` now defaults to `true`, so an eligible scalar `COUNT` on a Mito table can be answered from SST metadata instead of scanning rows. Files are counted from metadata only when their footer proves the rows are unique puts, the filters cover the file, and no other file or memtable overlaps the same `(time, primary key)` points; recent files and memtables are still scanned, and the two parts are merged in the plan ([#10140](https://github.com/GreptimeTeam/greptimedb/pull/10140), [#10447](https://github.com/GreptimeTeam/greptimedb/pull/10447), [#10889](https://github.com/GreptimeTeam/greptimedb/pull/10889)). Metric-engine logical regions participate ([#10141](https://github.com/GreptimeTeam/greptimedb/pull/10141)), and exact row counts from Mito statistics are tightened ([#10933](https://github.com/GreptimeTeam/greptimedb/pull/10933)). Set the option to `false` to restore scan-only counts.
+A write with this parameter creates a `narthex` physical table and is rejected if its metrics already belong to a Parquet physical table, so start with a new database. The engine runs in standalone and distributed deployments.
 
-#### COPY FROM STDIN on the PostgreSQL interface
+#### Result caches for dashboard queries (experimental)
 
-Clients can stream data into GreptimeDB through the PostgreSQL `COPY ... FROM STDIN` subprotocol instead of row-by-row inserts: text and binary input ([#9297](https://github.com/GreptimeTeam/greptimedb/pull/9297)), JSONL ([#10109](https://github.com/GreptimeTeam/greptimedb/pull/10109)), Arrow IPC through Flight bulk ingestion ([#10470](https://github.com/GreptimeTeam/greptimedb/pull/10470)), InfluxDB line protocol ([#9982](https://github.com/GreptimeTeam/greptimedb/pull/9982)), Prometheus Remote Write protobuf ([#10092](https://github.com/GreptimeTeam/greptimedb/pull/10092)), and OTLP metrics, traces and logs ([#10050](https://github.com/GreptimeTeam/greptimedb/pull/10050), [#10449](https://github.com/GreptimeTeam/greptimedb/pull/10449)).
+Two caches serve the parts of a repeated query that have not changed, both off by default. `[promql_rollup_cache]` on the frontend caches PromQL range-query results ([#10798](https://github.com/GreptimeTeam/greptimedb/pull/10798)). It checks freshness only by age: points newer than `tail` (default `5m`) are always computed, and a late write to an older point can stay invisible for up to `ttl` (default `30m`).
 
-#### Fulltext and JSON2 index pruning
+```toml
+[promql_rollup_cache]
+enable = true
+```
 
-Fulltext scans now prune row groups for OR-ed term probes ([#11084](https://github.com/GreptimeTeam/greptimedb/pull/11084)), conjunction branches inside an OR chain ([#11102](https://github.com/GreptimeTeam/greptimedb/pull/11102)), regex literals ([#11106](https://github.com/GreptimeTeam/greptimedb/pull/11106)) and anchored regex prefixes ([#11109](https://github.com/GreptimeTeam/greptimedb/pull/11109)). JSON2 columns gain inverted ([#9324](https://github.com/GreptimeTeam/greptimedb/pull/9324)) and fulltext ([#10064](https://github.com/GreptimeTeam/greptimedb/pull/10064)) indexes and can now be used on non-append-only tables ([#9985](https://github.com/GreptimeTeam/greptimedb/pull/9985)).
+`query.experimental_slice_agg_cache` on datanodes or standalone caches partial aggregation states per time slice, so an aggregation over a sliding window, such as a dashboard panel, scans only the slices that changed ([#10623](https://github.com/GreptimeTeam/greptimedb/pull/10623)). It can also be enabled per request with the `query.experimental_slice_agg_cache` query option.
 
-#### Native histograms and exemplars
+#### Faster queries
 
-Prometheus Remote Write exemplars are stored ([#9922](https://github.com/GreptimeTeam/greptimedb/pull/9922)) and queried from persisted data ([#9924](https://github.com/GreptimeTeam/greptimedb/pull/9924)), and OTLP metric exemplars are validated and stored ([#9923](https://github.com/GreptimeTeam/greptimedb/pull/9923)). Native histograms are returned by sampled remote read ([#9971](https://github.com/GreptimeTeam/greptimedb/pull/9971)) and stored in Narthex samples ([#10667](https://github.com/GreptimeTeam/greptimedb/pull/10667)); auto-created metric-engine physical tables include the native histogram field ([#11029](https://github.com/GreptimeTeam/greptimedb/pull/11029)). OTLP also accepts raw delta exponential histograms, which changes legacy conversion behavior; see the upgrade notes ([#9754](https://github.com/GreptimeTeam/greptimedb/pull/9754)).
+* **COUNT from file metadata, on by default.** An eligible `COUNT(*)` on Mito and metric-engine tables reads row counts from SST metadata and scans only recent or overlapping data ([#9891](https://github.com/GreptimeTeam/greptimedb/pull/9891), [#10140](https://github.com/GreptimeTeam/greptimedb/pull/10140), [#10141](https://github.com/GreptimeTeam/greptimedb/pull/10141)). A file is counted from metadata only when its rows are proven unique and the filters cover the whole file; to scan instead, set `region_engine.mito.experimental_metadata_aggr = false` ([#10889](https://github.com/GreptimeTeam/greptimedb/pull/10889)).
+* **Cold reads from object storage.** Scans fetch the next Parquet row groups while decoding the current ones, and unordered scans skip the time index and internal columns they don't read. Nine log search queries on a 100M-row dataset took 12.66 s instead of 19.14 s cold ([#11122](https://github.com/GreptimeTeam/greptimedb/pull/11122), [#11126](https://github.com/GreptimeTeam/greptimedb/pull/11126)).
+* **File and partition pruning.** Files are pruned by primary key range before their footers are read, which cut GET requests by 35–50% in a Kubernetes metrics benchmark ([#10564](https://github.com/GreptimeTeam/greptimedb/pull/10564)). Filters on `date_trunc` or `date_bin` of the time index prune by time range ([#10358](https://github.com/GreptimeTeam/greptimedb/pull/10358), [#10345](https://github.com/GreptimeTeam/greptimedb/pull/10345)), and `iceberg_hash` partitions are pruned on equality and across time ranges ([#10735](https://github.com/GreptimeTeam/greptimedb/pull/10735), [#10766](https://github.com/GreptimeTeam/greptimedb/pull/10766)).
+* **Log search filters.** Fulltext indexes prune row groups for `OR` chains such as `matches_term(message, 'error') OR matches_term(message, 'fail')` and for regex filters with literal parts or an anchored prefix ([#11084](https://github.com/GreptimeTeam/greptimedb/pull/11084), [#11102](https://github.com/GreptimeTeam/greptimedb/pull/11102), [#11106](https://github.com/GreptimeTeam/greptimedb/pull/11106), [#11109](https://github.com/GreptimeTeam/greptimedb/pull/11109)). A regex predicate is compiled once per scan instead of once per batch ([#10517](https://github.com/GreptimeTeam/greptimedb/pull/10517)).
+* **Parallel scans and TopK.** Files with disjoint primary keys split into parallel scan ranges; a full-table `count(md5(payload))` went from 10.4 s to 1.3 s, with higher peak memory ([#10561](https://github.com/GreptimeTeam/greptimedb/pull/10561)). `ORDER BY ... LIMIT` over a selective filter fills its TopK heap early and stops scanning sooner ([#10515](https://github.com/GreptimeTeam/greptimedb/pull/10515)).
 
-#### Shared scan caches and overlapped object-storage reads
+#### Ingestion over PostgreSQL `COPY FROM STDIN`
 
-Decoded flat range scan results are now shared across concurrent readers and invalidated when their SSTs are retired or purged, with a bounded number of shared loads ([#9935](https://github.com/GreptimeTeam/greptimedb/pull/9935)). Parquet row-group reads are overlapped with decoding ([#11122](https://github.com/GreptimeTeam/greptimedb/pull/11122)), unordered scans skip time index and internal columns they do not read ([#11126](https://github.com/GreptimeTeam/greptimedb/pull/11126)), and this release also shares SST metadata ([#9729](https://github.com/GreptimeTeam/greptimedb/pull/9729)), Puffin metadata and index pages ([#9792](https://github.com/GreptimeTeam/greptimedb/pull/9792)), Parquet byte pages ([#9793](https://github.com/GreptimeTeam/greptimedb/pull/9793)) and streaming range results ([#9794](https://github.com/GreptimeTeam/greptimedb/pull/9794)).
+Clients can stream CSV, JSONL, Arrow IPC, InfluxDB line protocol, OTLP, and Prometheus Remote Write payloads through any PostgreSQL driver ([#9297](https://github.com/GreptimeTeam/greptimedb/pull/9297), [#10109](https://github.com/GreptimeTeam/greptimedb/pull/10109), [#10470](https://github.com/GreptimeTeam/greptimedb/pull/10470), [#9982](https://github.com/GreptimeTeam/greptimedb/pull/9982), [#10050](https://github.com/GreptimeTeam/greptimedb/pull/10050), [#10092](https://github.com/GreptimeTeam/greptimedb/pull/10092)). In one benchmark with 1,000-row batches, COPY sustained 841,000 rows/s against 49,000 rows/s for `INSERT`. InfluxDB, OTLP, and Remote Write payloads create tables automatically:
 
-#### HTTPS for the shared HTTP servers
+```sql
+COPY FROM STDIN WITH (FORMAT influxdb);
+```
 
-The HTTP servers used by frontend, standalone, datanode, flownode and metasrv accept an optional `[http.tls]` section, with the same certificate loading and enablement semantics as gRPC: `disable`/`prefer` keep plaintext and forcing modes serve HTTPS only. TLS stays disabled by default, and certificate hot reload and client-certificate verification are not supported, matching gRPC ([#10775](https://github.com/GreptimeTeam/greptimedb/pull/10775)).
+See [PostgreSQL COPY FROM STDIN](https://docs.greptime.com/nightly/user-guide/protocols/postgresql-copy-in) for formats and options.
+
+#### Exemplars and native histograms
+
+GreptimeDB can store exemplars from Prometheus Remote Write v1/v2 and OTLP metrics and serve them at `/v1/prometheus/api/v1/query_exemplars` ([#9922](https://github.com/GreptimeTeam/greptimedb/pull/9922), [#9923](https://github.com/GreptimeTeam/greptimedb/pull/9923), [#9924](https://github.com/GreptimeTeam/greptimedb/pull/9924)). Exemplar storage is off by default. To enable it, set `prom_store.store_exemplars = true` or `otlp.store_exemplars = true`; both require `prom_store.with_metric_engine = true` ([#10962](https://github.com/GreptimeTeam/greptimedb/pull/10962)). Native histograms are now returned by Prometheus remote read ([#9971](https://github.com/GreptimeTeam/greptimedb/pull/9971)) and included in auto-created metric-engine physical tables ([#11029](https://github.com/GreptimeTeam/greptimedb/pull/11029)).
+
+#### Security hardening
+
+The HTTP server of every component accepts a `[http.tls]` section with the same modes as gRPC. TLS is disabled by default ([#10775](https://github.com/GreptimeTeam/greptimedb/pull/10775)):
+
+```toml
+[http.tls]
+mode = "require"
+cert_path = "/path/to/server.crt"
+key_path = "/path/to/server.key"
+```
+
+* **Metasrv admin API.** If you configure a `user_provider` for metasrv, its `/admin/*` endpoints require credentials with the admin permission; without a provider, admin access remains anonymous ([#10774](https://github.com/GreptimeTeam/greptimedb/pull/10774)). Followers reject admin changes ([#11116](https://github.com/GreptimeTeam/greptimedb/pull/11116)), and the admin routes leave the gRPC port; see [Upgrade and compatibility notes](#upgrade-and-compatibility-notes).
+* **Browser access over gRPC-Web.** CORS on the frontend gRPC server is off by default. When `grpc.enable_cors = true`, `grpc.cors_allowed_origins` lists the allowed origins, and an empty list allows any origin ([#9374](https://github.com/GreptimeTeam/greptimedb/pull/9374)).
+* **Input limits.** PostgreSQL `COPY FROM STDIN` checks the payload size against `postgres.max_copy_in_payload` before buffering it ([#10632](https://github.com/GreptimeTeam/greptimedb/pull/10632)). Long `UNION ALL` chains no longer overflow the stack and abort the process ([#10386](https://github.com/GreptimeTeam/greptimedb/pull/10386)), and an invalid `DECIMAL` precision or a `/0` CIDR mask returns an error instead of panicking ([#10736](https://github.com/GreptimeTeam/greptimedb/pull/10736), [#10733](https://github.com/GreptimeTeam/greptimedb/pull/10733)).
 
 #### Dashboard v0.14.9
 
-The bundled dashboard moves from v0.14.7 (shipped with v1.3.2) to v0.14.9. New in these versions: an Explain view with a plan-first chart, DataGrid column reordering, links between trace and log queries, a trace-all-spans view, smoother refresh of Perses dashboards, and URL state synchronized with query controls ([#10778](https://github.com/GreptimeTeam/greptimedb/pull/10778), [#10990](https://github.com/GreptimeTeam/greptimedb/pull/10990)).
+The bundled dashboard moves from v0.14.7 to v0.14.9. It adds a plan-first Explain view, column reordering in result grids, links between trace and log queries, an all-spans view for traces, and smoother refresh of Perses dashboards ([#10778](https://github.com/GreptimeTeam/greptimedb/pull/10778), [#10990](https://github.com/GreptimeTeam/greptimedb/pull/10990)).
 
-### Upgrade notes
+#### Other new features
 
-* **Deduplicating tables validate partition columns against the primary key.** `CREATE TABLE` now rejects a partition expression that reads a column other than a primary key or the time index for deduplicating tables (mito with `append_mode = 'false'`, the default, and metric engine). Append-only and file-engine tables are exempt, and time-index partitioning keeps working. `ALTER TABLE ... PARTITION ON COLUMNS` and `REPARTITION ... ON COLUMNS` validate the target columns, so an existing table can still be moved to a supported rule. Rejected statements return `1004 (InvalidArguments)` ([#11066](https://github.com/GreptimeTeam/greptimedb/pull/11066)).
-* **Sparse primary key encoding is capped at 16 MiB.** The shared sparse key encoder stops before the first whole label that would exceed 16 MiB; that label and later labels are omitted from newly encoded keys and read back as absent, so a new write of the same original labels can land in a different exact series. Keys already stored keep their labels on reads, and writes that supply pre-encoded keys above 16 MiB are rejected before WAL admission ([#10814](https://github.com/GreptimeTeam/greptimedb/pull/10814)).
-* **metasrv admin HTTP moved off the gRPC port.** Admin HTTP requests (`/admin/*`, health, leader, heartbeat, maintenance, procedure-manager) are no longer served on the metasrv gRPC port (default `3002`); point clients at the HTTP listener (default `4000`). Responses are JSON by default, with the legacy text body only when `text/plain` is requested explicitly, and follower-side failures that returned HTTP `500` now return `503` with status code `1012`. Move clients to the HTTP listener first, and handle both the old `500` and the new `503`/`1012` while the cluster is mixed ([#11129](https://github.com/GreptimeTeam/greptimedb/pull/11129)).
-* **MySQL/PostgreSQL configuration and Describe output.** `mysql.runtime_size` and `postgres.runtime_size` are removed; configuration files that still set them keep loading and the keys are ignored, as before. PostgreSQL Describe now uses the execution schema, so extended-protocol clients see `Table`/`Create Table` for `SHOW CREATE`, `Triggers` for `SHOW TRIGGERS`, and the name as written for `SHOW VARIABLES`, matching MySQL and simple-protocol clients ([#10859](https://github.com/GreptimeTeam/greptimedb/pull/10859)).
-* **OTLP metrics use Prometheus-compatible conversion only.** The legacy OTLP conversion, mode detection and caching are removed; `otlp_metric_compat` is still accepted but no longer controls conversion. Deployments that relied on legacy metric names or schemas need to migrate. Raw delta exponential histograms are stored as interval values carrying `otlp_aggregation_temporality="delta"` and a gauge reset hint ([#9754](https://github.com/GreptimeTeam/greptimedb/pull/9754)).
-* **The datanode no longer maintains a Kafka WAL index.** The deprecated index, its JSON persistence and its sparse replay path are removed, and WAL replay uses the contiguous offset scan. `create_index` and `dump_index_interval` remain accepted and ignored, existing index files are left in place, and deployments that explicitly enabled the index may see more Kafka reads during replay. Client APIs and persisted WAL formats are unchanged ([#9563](https://github.com/GreptimeTeam/greptimedb/pull/9563)).
-* **Size the range result cache for its working set.** `region_engine.mito.range_result_cache_size` sets the capacity of the decoded flat range scan cache; when unset it is 1/16 of OS memory capped at 512 MiB, and `0` disables it, unchanged from earlier releases. Before this release, that capacity only evicted results already stored in the cache: loads being built and results still held by readers were not charged against it, so a burst of concurrent range scans could push real memory use past the configured size. Loads and results held by readers are now charged against budgets derived from the configured capacity, and admission is enforced: a load that cannot reserve its share stops admitting readers, and a cache hit that cannot reserve is bypassed, so both fall back to an ordinary scan instead of running past the budget. Deployments that run many concurrent wide or repeated range scans against a small configured capacity may therefore see fewer cache hits, with repeated scans answered on the ordinary scan path instead of from memory; raise the capacity until it covers the results you want retained concurrently. It is not a process RSS cap: Arrow batches already handed to query operators, decoder memory and other allocations are outside it, and temporary compaction keeps its own budget. Size it against the working set of repeated range scans you want served from memory, leave datanode memory headroom for the page cache and for the memory governed by `region_engine.mito.scan_memory_limit` and `query.memory_pool_size` ([#9935](https://github.com/GreptimeTeam/greptimedb/pull/9935)).
-* **COUNT from metadata is enabled by default.** `region_engine.mito.experimental_metadata_aggr` defaults to `true`; eligible scalar `COUNT` queries may read Parquet footers to verify row counts, and non-append files also need proof of uniqueness and the absence of deletes. Set the option to `false` to opt out of metadata COUNT preparation ([#10889](https://github.com/GreptimeTeam/greptimedb/pull/10889)).
+* Datanode drain through the metasrv HTTP API, with batched migrations and configurable parallelism ([#9961](https://github.com/GreptimeTeam/greptimedb/pull/9961), [#10083](https://github.com/GreptimeTeam/greptimedb/pull/10083), [#10218](https://github.com/GreptimeTeam/greptimedb/pull/10218)).
+* Query endpoints for Jaeger UI v2 ([#9409](https://github.com/GreptimeTeam/greptimedb/pull/9409)).
+* `iceberg_hash` in partition rules, and the `iceberg_hash` and `iceberg_hash_bounds` SQL functions ([#9693](https://github.com/GreptimeTeam/greptimedb/pull/9693), [#10361](https://github.com/GreptimeTeam/greptimedb/pull/10361)).
+* Per-column `COMPRESSION` and encoding options for SST columns ([#9426](https://github.com/GreptimeTeam/greptimedb/pull/9426), [#9629](https://github.com/GreptimeTeam/greptimedb/pull/9629)).
+* `information_schema.compaction_tasks`, and cancelling a compaction by task ID ([#10173](https://github.com/GreptimeTeam/greptimedb/pull/10173), [#10229](https://github.com/GreptimeTeam/greptimedb/pull/10229)).
+* JSON2 columns support inverted, fulltext, and skipping indexes and can be used in non-append-only tables; JSON columns support dot access ([#9324](https://github.com/GreptimeTeam/greptimedb/pull/9324), [#10064](https://github.com/GreptimeTeam/greptimedb/pull/10064), [#9967](https://github.com/GreptimeTeam/greptimedb/pull/9967), [#9985](https://github.com/GreptimeTeam/greptimedb/pull/9985), [#9775](https://github.com/GreptimeTeam/greptimedb/pull/9775)).
+* A `logfmt` processor for pipelines ([#9586](https://github.com/GreptimeTeam/greptimedb/pull/9586)).
+* Wait and timeout options for `TRUNCATE TABLE` ([#9753](https://github.com/GreptimeTeam/greptimedb/pull/9753)).
+* Connection pool options for the MySQL and PostgreSQL metadata backends of metasrv ([#11077](https://github.com/GreptimeTeam/greptimedb/pull/11077)).
 
-### Breaking changes
+### Upgrade and compatibility notes
 
-* refactor!: remove datanode remote WAL index by [@WenyXu](https://github.com/WenyXu) in [#9563](https://github.com/GreptimeTeam/greptimedb/pull/9563)
-* feat(otlp)!: support raw delta exponential histograms by [@shuiyisong](https://github.com/shuiyisong) in [#9754](https://github.com/GreptimeTeam/greptimedb/pull/9754)
-* feat(mito2)!: add short-series IPC storage for Narthex by [@evenyag](https://github.com/evenyag) in [#10814](https://github.com/GreptimeTeam/greptimedb/pull/10814)
-* fix!: drop unused MySQL/PG runtime_size and fix PG Describe column names by [@killme2008](https://github.com/killme2008) in [#10859](https://github.com/GreptimeTeam/greptimedb/pull/10859)
-* fix(operator)!: require partition columns in the primary key for deduplicating tables by [@v0y4g3r](https://github.com/v0y4g3r) in [#11066](https://github.com/GreptimeTeam/greptimedb/pull/11066)
-* feat(meta)!: negotiate admin responses and remove gRPC-port admin routes by [@WenyXu](https://github.com/WenyXu) in [#11129](https://github.com/GreptimeTeam/greptimedb/pull/11129)
+* **Breaking: partition columns of deduplicating tables must be in the primary key.** For Mito tables without `append_mode` and for metric-engine tables, `CREATE TABLE` rejects partition rules on other columns. To move an existing table to a valid rule, use `ALTER TABLE ... PARTITION ON COLUMNS` ([#11066](https://github.com/GreptimeTeam/greptimedb/pull/11066)).
+* **Breaking: metasrv admin HTTP API moved to the HTTP port.** Metasrv no longer serves `/admin/*`, health, leader, and maintenance routes on the gRPC port (default `3002`). Point clients at the HTTP port (default `4000`); responses are JSON, and follower-side failures return `503` with status code `1012` ([#11129](https://github.com/GreptimeTeam/greptimedb/pull/11129)).
+* **Breaking: OTLP metrics always use Prometheus-compatible naming.** The legacy conversion is removed, and `otlp_metric_compat` has no effect. If you query legacy metric names or schemas, migrate to the Prometheus-compatible ones ([#9754](https://github.com/GreptimeTeam/greptimedb/pull/9754)).
+* **Breaking: sparse primary keys are capped at 16 MiB.** Labels past the cap are left out of newly encoded keys, so such a write can land in a different series. Pre-encoded keys over 16 MiB are rejected, and stored keys are unaffected ([#10814](https://github.com/GreptimeTeam/greptimedb/pull/10814)).
+* **PostgreSQL Describe returns the executed schema.** For `SHOW CREATE`, `SHOW TRIGGERS`, and `SHOW VARIABLES`, extended-protocol clients see the same column names as MySQL and simple-protocol clients. The `mysql.runtime_size` and `postgres.runtime_size` options are removed and ignored if set ([#10859](https://github.com/GreptimeTeam/greptimedb/pull/10859)).
+* **The Kafka WAL index is removed.** `wal.create_index` and `wal.dump_index_interval` are ignored. If you enabled the index, replay may read more from Kafka ([#9563](https://github.com/GreptimeTeam/greptimedb/pull/9563)).
+* **`scan_memory_limit` defaults to 30% of memory, up from 25%.** Read-ahead takes 15% of the limit, so required scan memory gets 85% of the default or of an explicit value ([#11122](https://github.com/GreptimeTeam/greptimedb/pull/11122)).
+* **Datanodes probe remote object storage at startup.** The probe writes and deletes an object under `.greptime_probe/` at the storage root, and a failed probe stops startup. If the credentials cover only a narrower prefix, set `storage.probe_on_startup = false` ([#9954](https://github.com/GreptimeTeam/greptimedb/pull/9954)).
+* **`max_in_flight_write_bytes` counts more memory.** If you set it, the quota also covers decoder buffers and estimated protobuf-to-Arrow conversion memory, so the same value admits fewer concurrent writes ([#10363](https://github.com/GreptimeTeam/greptimedb/pull/10363)).
+
+### Try it
+
+* Docker: `docker pull greptime/greptimedb:v1.4.0-beta.1`. Binaries are attached to this release.
+* Feedback: [GitHub issues](https://github.com/GreptimeTeam/greptimedb/issues) or [Slack](https://greptime.com/slack).
+* Defaults and behavior may change before v1.4.0.
 
 ### 🚀 Features
 
@@ -112,7 +153,6 @@ The bundled dashboard moves from v0.14.7 (shipped with v1.3.2) to v0.14.9. New i
 * feat: share concurrent SST metadata loads by [@WenyXu](https://github.com/WenyXu) in [#9729](https://github.com/GreptimeTeam/greptimedb/pull/9729)
 * feat(json2): support skipping indexes by [@fengys1996](https://github.com/fengys1996) in [#9967](https://github.com/GreptimeTeam/greptimedb/pull/9967)
 * feat(meta): orchestrate datanode draining with detached migrations by [@WenyXu](https://github.com/WenyXu) in [#9961](https://github.com/GreptimeTeam/greptimedb/pull/9961)
-* feat(ci): support optional Docker targets for query regression by [@WenyXu](https://github.com/WenyXu) in [#10028](https://github.com/GreptimeTeam/greptimedb/pull/10028)
 * feat: add relational region engine skeleton and registration by [@tian1220A](https://github.com/tian1220A) in [#9953](https://github.com/GreptimeTeam/greptimedb/pull/9953)
 * feat: share Puffin metadata and index page loads by [@WenyXu](https://github.com/WenyXu) in [#9792](https://github.com/GreptimeTeam/greptimedb/pull/9792)
 * feat(ingest): report confirmed progress for batched writes by [@shuiyisong](https://github.com/shuiyisong) in [#9921](https://github.com/GreptimeTeam/greptimedb/pull/9921)
@@ -249,6 +289,10 @@ The bundled dashboard moves from v0.14.7 (shipped with v1.3.2) to v0.14.9. New i
 * feat(query): fall back to the frontend join when the broadcast materialization fails by [@discord9](https://github.com/discord9) in [#10896](https://github.com/GreptimeTeam/greptimedb/pull/10896)
 * feat(mito2): query persisted column sketches through Region.Handle by [@WenyXu](https://github.com/WenyXu) in [#10296](https://github.com/GreptimeTeam/greptimedb/pull/10296)
 * feat(mito2): tighten exact row-count statistics for Mito scans by [@Aumnertic](https://github.com/Aumnertic) in [#10933](https://github.com/GreptimeTeam/greptimedb/pull/10933)
+* refactor!: remove datanode remote WAL index by [@WenyXu](https://github.com/WenyXu) in [#9563](https://github.com/GreptimeTeam/greptimedb/pull/9563)
+* feat(otlp)!: support raw delta exponential histograms by [@shuiyisong](https://github.com/shuiyisong) in [#9754](https://github.com/GreptimeTeam/greptimedb/pull/9754)
+* feat(mito2)!: add short-series IPC storage for Narthex by [@evenyag](https://github.com/evenyag) in [#10814](https://github.com/GreptimeTeam/greptimedb/pull/10814)
+* feat(meta)!: negotiate admin responses and remove gRPC-port admin routes by [@WenyXu](https://github.com/WenyXu) in [#11129](https://github.com/GreptimeTeam/greptimedb/pull/11129)
 
 ### 🐛 Bug Fixes
 
@@ -258,19 +302,14 @@ The bundled dashboard moves from v0.14.7 (shipped with v1.3.2) to v0.14.9. New i
 * fix(flow): retain tracked write completion across transient failures by [@discord9](https://github.com/discord9) in [#9525](https://github.com/GreptimeTeam/greptimedb/pull/9525)
 * fix(log-store): refuse to open object store WAL regions whose history is missing by [@fengjiachun](https://github.com/fengjiachun) in [#9561](https://github.com/GreptimeTeam/greptimedb/pull/9561)
 * fix(meta): allow affinity fallback during failover by [@WenyXu](https://github.com/WenyXu) in [#9641](https://github.com/GreptimeTeam/greptimedb/pull/9641)
-* fix(test): download darwin release assets for compat runs on macOS by [@killme2008](https://github.com/killme2008) in [#9630](https://github.com/GreptimeTeam/greptimedb/pull/9630)
 * fix(datanode): stop the object store WAL before the region server by [@fengjiachun](https://github.com/fengjiachun) in [#9639](https://github.com/GreptimeTeam/greptimedb/pull/9639)
 * fix(log-store): refuse an object store that ignores conditional create by [@fengjiachun](https://github.com/fengjiachun) in [#9909](https://github.com/GreptimeTeam/greptimedb/pull/9909)
-* fix(ci): scope Aliyun janitor sweeps to the owning repository by [@WenyXu](https://github.com/WenyXu) in [#9966](https://github.com/GreptimeTeam/greptimedb/pull/9966)
-* fix(mito2): coordinate range cache invalidation and singleflight reads by [@v0y4g3r](https://github.com/v0y4g3r) in [#9935](https://github.com/GreptimeTeam/greptimedb/pull/9935)
 * fix(log-store): accept a retried first create of the conditional create probe by [@fengjiachun](https://github.com/fengjiachun) in [#10034](https://github.com/GreptimeTeam/greptimedb/pull/10034)
 * fix: optimize Prometheus remote write v2 ingestion by [@shuiyisong](https://github.com/shuiyisong) in [#9928](https://github.com/GreptimeTeam/greptimedb/pull/9928)
 * fix(meta): forward flushed Parquet bytes in region statistics by [@WenyXu](https://github.com/WenyXu) in [#10100](https://github.com/GreptimeTeam/greptimedb/pull/10100)
-* fix(ci): skip unsupported stacked PRs in nightly merge by [@WenyXu](https://github.com/WenyXu) in [#10063](https://github.com/GreptimeTeam/greptimedb/pull/10063)
 * fix(mito-codec): return the first field from dense decode_leftmost by [@Aumnertic](https://github.com/Aumnertic) in [#10090](https://github.com/GreptimeTeam/greptimedb/pull/10090)
 * fix(mito2): prevent automatic compaction candidate starvation by [@v0y4g3r](https://github.com/v0y4g3r) in [#9946](https://github.com/GreptimeTeam/greptimedb/pull/9946)
 * fix(grafana): correct autopilot counters and show baseline reasons by [@WenyXu](https://github.com/WenyXu) in [#10160](https://github.com/GreptimeTeam/greptimedb/pull/10160)
-* fix(ci): honor configured region in metric snapshot benchmark by [@WenyXu](https://github.com/WenyXu) in [#10157](https://github.com/GreptimeTeam/greptimedb/pull/10157)
 * fix(mito2): suppress redundant leader conversion warnings by [@WenyXu](https://github.com/WenyXu) in [#10213](https://github.com/GreptimeTeam/greptimedb/pull/10213)
 * fix(mito2): publish manifest deltas by conditional create under a lease by [@fengjiachun](https://github.com/fengjiachun) in [#10234](https://github.com/GreptimeTeam/greptimedb/pull/10234)
 * fix(mito2): check the lease before manifest commits and reload regions after conflicts by [@fengjiachun](https://github.com/fengjiachun) in [#10311](https://github.com/GreptimeTeam/greptimedb/pull/10311)
@@ -286,7 +325,6 @@ The bundled dashboard moves from v0.14.7 (shipped with v1.3.2) to v0.14.9. New i
 * fix(mito2): notify flush waiters after failure cleanup by [@WenyXu](https://github.com/WenyXu) in [#10398](https://github.com/GreptimeTeam/greptimedb/pull/10398)
 * fix(metric-engine): reuse existing column ids when adding columns is retried by [@WenyXu](https://github.com/WenyXu) in [#10372](https://github.com/GreptimeTeam/greptimedb/pull/10372)
 * fix(mito2): coordinate region edits with repartition lifecycle requests by [@WenyXu](https://github.com/WenyXu) in [#10354](https://github.com/GreptimeTeam/greptimedb/pull/10354)
-* fix(ci): bound nightly kind deployment and restore inotify limits by [@evenyag](https://github.com/evenyag) in [#10423](https://github.com/GreptimeTeam/greptimedb/pull/10423)
 * fix(mito2): avoid unrelated sparse tag expansion during compaction by [@evenyag](https://github.com/evenyag) in [#10414](https://github.com/GreptimeTeam/greptimedb/pull/10414)
 * fix(telemetry): avoid spurious log directory error on first start by [@shuxiachai](https://github.com/shuxiachai) in [#10446](https://github.com/GreptimeTeam/greptimedb/pull/10446)
 * fix(mito2): cancel compaction merges at batch boundaries by [@WenyXu](https://github.com/WenyXu) in [#10411](https://github.com/GreptimeTeam/greptimedb/pull/10411)
@@ -430,65 +468,8 @@ The bundled dashboard moves from v0.14.7 (shipped with v1.3.2) to v0.14.9. New i
 * fix(metric-engine): keep region count gauges in sync with engine state by [@fengjiachun](https://github.com/fengjiachun) in [#11083](https://github.com/GreptimeTeam/greptimedb/pull/11083)
 * fix(operator): report target schema on ALTER DATABASE read-only error and return InvalidArguments for invalid DDL names by [@fengjiachun](https://github.com/fengjiachun) in [#11082](https://github.com/GreptimeTeam/greptimedb/pull/11082)
 * fix(mito2): keep encoded SSTs after ambiguous flush commits by [@evenyag](https://github.com/evenyag) in [#11125](https://github.com/GreptimeTeam/greptimedb/pull/11125)
-
-### 🚜 Refactor
-
-* refactor(function): rename uadf_impl to udf_impl in aggregate functions by [@fengyue-xve](https://github.com/fengyue-xve) in [#9482](https://github.com/GreptimeTeam/greptimedb/pull/9482)
-* refactor(mito): retain region compaction and DDL lifecycle state by [@v0y4g3r](https://github.com/v0y4g3r) in [#9498](https://github.com/GreptimeTeam/greptimedb/pull/9498)
-* refactor(promql): centralize PromQL function registration in promql::functions by [@fengyue-xve](https://github.com/fengyue-xve) in [#9500](https://github.com/GreptimeTeam/greptimedb/pull/9500)
-* refactor(flow): remove tracked-write protocol by [@discord9](https://github.com/discord9) in [#9992](https://github.com/GreptimeTeam/greptimedb/pull/9992)
-* refactor(meta): separate migration construction and drain child tracking by [@WenyXu](https://github.com/WenyXu) in [#10130](https://github.com/GreptimeTeam/greptimedb/pull/10130)
-* refactor: rename flushed_parquet_bytes to ingested_parquet_bytes by [@WenyXu](https://github.com/WenyXu) in [#10258](https://github.com/GreptimeTeam/greptimedb/pull/10258)
-* refactor(mito2): unify builtin index planning and execution by [@WenyXu](https://github.com/WenyXu) in [#10293](https://github.com/GreptimeTeam/greptimedb/pull/10293)
-* refactor(meta): make coordinated invalidation the default for metadata caches by [@WenyXu](https://github.com/WenyXu) in [#10550](https://github.com/GreptimeTeam/greptimedb/pull/10550)
-* refactor: reuse the backend for packed database exports by [@fengjiachun](https://github.com/fengjiachun) in [#10482](https://github.com/GreptimeTeam/greptimedb/pull/10482)
-* refactor(promql): fold the legacy histogram aggregate through the native kernel by [@discord9](https://github.com/discord9) in [#10505](https://github.com/GreptimeTeam/greptimedb/pull/10505)
-* refactor(promql): fold legacy histogram aggregates through the native accumulator by [@discord9](https://github.com/discord9) in [#10483](https://github.com/GreptimeTeam/greptimedb/pull/10483)
-* refactor(mito2): share SST reading with multi-region compaction by [@evenyag](https://github.com/evenyag) in [#10583](https://github.com/GreptimeTeam/greptimedb/pull/10583)
-* refactor(promql): trim native PromQL comments and redundant tests by [@killme2008](https://github.com/killme2008) in [#10704](https://github.com/GreptimeTeam/greptimedb/pull/10704)
-* refactor(mito2): retire Parquet series and range indexes by [@evenyag](https://github.com/evenyag) in [#10709](https://github.com/GreptimeTeam/greptimedb/pull/10709)
-* refactor(promql): define each duplicated native rule once by [@killme2008](https://github.com/killme2008) in [#10748](https://github.com/GreptimeTeam/greptimedb/pull/10748)
-* refactor(promql): walk native runtime children through one accessor by [@killme2008](https://github.com/killme2008) in [#10747](https://github.com/GreptimeTeam/greptimedb/pull/10747)
-* refactor: extract shared sketch states by [@WenyXu](https://github.com/WenyXu) in [#10773](https://github.com/GreptimeTeam/greptimedb/pull/10773)
-* refactor(promql): drop dead native code and gate test-only entry points by [@killme2008](https://github.com/killme2008) in [#10756](https://github.com/GreptimeTeam/greptimedb/pull/10756)
-* refactor(promql): build native runtime nodes through one tree builder by [@killme2008](https://github.com/killme2008) in [#10779](https://github.com/GreptimeTeam/greptimedb/pull/10779)
-* refactor(promql): share the repeated checks of native tree validation by [@killme2008](https://github.com/killme2008) in [#10780](https://github.com/GreptimeTeam/greptimedb/pull/10780)
-* refactor(promql): report a declined shape instead of planning it the old way by [@discord9](https://github.com/discord9) in [#10701](https://github.com/GreptimeTeam/greptimedb/pull/10701)
-* refactor(promql): always budget vector kernels and panic on a misread cursor row by [@killme2008](https://github.com/killme2008) in [#10784](https://github.com/GreptimeTeam/greptimedb/pull/10784)
-* refactor(datatypes): share series frame decoding and pack streams by [@killme2008](https://github.com/killme2008) in [#10786](https://github.com/GreptimeTeam/greptimedb/pull/10786)
-* refactor(promql): type FusedSeries output modes and drop redundant checks by [@killme2008](https://github.com/killme2008) in [#10785](https://github.com/GreptimeTeam/greptimedb/pull/10785)
-* refactor(promql): read evaluated and raw repartition chains with one loop by [@killme2008](https://github.com/killme2008) in [#10841](https://github.com/GreptimeTeam/greptimedb/pull/10841)
-* refactor(promql): drop a dead split gate and narrow two sub-millisecond histogram refusals by [@discord9](https://github.com/discord9) in [#10813](https://github.com/GreptimeTeam/greptimedb/pull/10813)
-* refactor(query): remove dead code, duplicate tests and stale comments in dist_plan by [@killme2008](https://github.com/killme2008) in [#10845](https://github.com/GreptimeTeam/greptimedb/pull/10845)
-* refactor(servers): share numeric and type-mismatch handling in PostgreSQL parameter conversion by [@killme2008](https://github.com/killme2008) in [#10844](https://github.com/GreptimeTeam/greptimedb/pull/10844)
-* refactor(mito-codec): remove sparse key size compatibility bypass by [@evenyag](https://github.com/evenyag) in [#10871](https://github.com/GreptimeTeam/greptimedb/pull/10871)
-* refactor(frontend): drop dead trace reconcile error messages by [@killme2008](https://github.com/killme2008) in [#10858](https://github.com/GreptimeTeam/greptimedb/pull/10858)
-* refactor(tests-integration): drop duplicated harness code and tests by [@killme2008](https://github.com/killme2008) in [#10856](https://github.com/GreptimeTeam/greptimedb/pull/10856)
-* refactor(frontend): share query registration and timeout handling by [@killme2008](https://github.com/killme2008) in [#10848](https://github.com/GreptimeTeam/greptimedb/pull/10848)
-* refactor(mito2): drive set_role by a transition table by [@killme2008](https://github.com/killme2008) in [#10851](https://github.com/GreptimeTeam/greptimedb/pull/10851)
-* refactor(flow): add the generic admin flow route by [@discord9](https://github.com/discord9) in [#10609](https://github.com/GreptimeTeam/greptimedb/pull/10609)
-* refactor(mito2): remove shared SST compaction by [@v0y4g3r](https://github.com/v0y4g3r) in [#10934](https://github.com/GreptimeTeam/greptimedb/pull/10934)
-* refactor(mito2): drop the staging reads that follow the alter and truncate switch by [@killme2008](https://github.com/killme2008) in [#10938](https://github.com/GreptimeTeam/greptimedb/pull/10938)
-* refactor: move implied_time_range_from_exprs to table::predicate by [@killme2008](https://github.com/killme2008) in [#10637](https://github.com/GreptimeTeam/greptimedb/pull/10637)
-* refactor(mito2): shrink Narthex descriptors by [@evenyag](https://github.com/evenyag) in [#11091](https://github.com/GreptimeTeam/greptimedb/pull/11091)
-
-### 📚 Documentation
-
-* docs: point vulnerability reports to GitHub private reporting by [@killme2008](https://github.com/killme2008) in [#9459](https://github.com/GreptimeTeam/greptimedb/pull/9459)
-* docs(config): qualify when the object store WAL batch seals on size by [@fengjiachun](https://github.com/fengjiachun) in [#9538](https://github.com/GreptimeTeam/greptimedb/pull/9538)
-* docs: add the object store WAL RFC by [@fengjiachun](https://github.com/fengjiachun) in [#9195](https://github.com/GreptimeTeam/greptimedb/pull/9195)
-* docs: cover pre-releases and upgrade notes in the release-note skill by [@killme2008](https://github.com/killme2008) in [#9635](https://github.com/GreptimeTeam/greptimedb/pull/9635)
-* docs: link the observability database definition from README by [@killme2008](https://github.com/killme2008) in [#10061](https://github.com/GreptimeTeam/greptimedb/pull/10061)
-* docs: add demo link by [@sunchanglong](https://github.com/sunchanglong) in [#10184](https://github.com/GreptimeTeam/greptimedb/pull/10184)
-* docs: tighten README facts and move quick start up by [@killme2008](https://github.com/killme2008) in [#10194](https://github.com/GreptimeTeam/greptimedb/pull/10194)
-* docs: record authorization invariants in servers and frontend guides by [@killme2008](https://github.com/killme2008) in [#10384](https://github.com/GreptimeTeam/greptimedb/pull/10384)
-* docs(rfc): add object-store authority and leader election RFC by [@Alorun](https://github.com/Alorun) in [#10306](https://github.com/GreptimeTeam/greptimedb/pull/10306)
-* docs(skills): focus release notes on user impact by [@killme2008](https://github.com/killme2008) in [#10442](https://github.com/GreptimeTeam/greptimedb/pull/10442)
-* docs: correct when Rust CI runs the Windows compilation check by [@shuxiachai](https://github.com/shuxiachai) in [#10458](https://github.com/GreptimeTeam/greptimedb/pull/10458)
-* docs(rfc): propose an in-memory frontend write retry queue by [@lczllx](https://github.com/lczllx) in [#10045](https://github.com/GreptimeTeam/greptimedb/pull/10045)
-* docs: require structured PR descriptions for agent-drafted changes by [@v0y4g3r](https://github.com/v0y4g3r) in [#11027](https://github.com/GreptimeTeam/greptimedb/pull/11027)
-* docs(rfc): propose query-local exact row counts for Mito scans by [@Aumnertic](https://github.com/Aumnertic) in [#10776](https://github.com/GreptimeTeam/greptimedb/pull/10776)
-* docs: add RFC for time-slice aggregate cache by [@killme2008](https://github.com/killme2008) in [#10516](https://github.com/GreptimeTeam/greptimedb/pull/10516)
+* fix!: drop unused MySQL/PG runtime_size and fix PG Describe column names by [@killme2008](https://github.com/killme2008) in [#10859](https://github.com/GreptimeTeam/greptimedb/pull/10859)
+* fix(operator)!: require partition columns in the primary key for deduplicating tables by [@v0y4g3r](https://github.com/v0y4g3r) in [#11066](https://github.com/GreptimeTeam/greptimedb/pull/11066)
 
 ### ⚡ Performance
 
@@ -558,68 +539,7 @@ The bundled dashboard moves from v0.14.7 (shipped with v1.3.2) to v0.14.9. New i
 * perf: skip unread time index and internal columns in unordered scans by [@killme2008](https://github.com/killme2008) in [#11126](https://github.com/GreptimeTeam/greptimedb/pull/11126)
 * perf(mito2): overlap Parquet row group and Narthex sample reads by [@killme2008](https://github.com/killme2008) in [#11122](https://github.com/GreptimeTeam/greptimedb/pull/11122)
 
-### 🧪 Testing
-
-* test: support metasrv plugins in integration cluster builder by [@discord9](https://github.com/discord9) in [#9423](https://github.com/GreptimeTeam/greptimedb/pull/9423)
-* test(log-store): drive recovery, read, delete and stall failures through the fault matrix by [@fengjiachun](https://github.com/fengjiachun) in [#9488](https://github.com/GreptimeTeam/greptimedb/pull/9488)
-* test: add inverted index compatibility case by [@NightG1owZ](https://github.com/NightG1owZ) in [#9519](https://github.com/GreptimeTeam/greptimedb/pull/9519)
-* test: only assert genuinely invalid read-preference values at request ingresses by [@sunng87](https://github.com/sunng87) in [#9576](https://github.com/GreptimeTeam/greptimedb/pull/9576)
-* test: add manual S3 metric snapshot benchmark by [@fengjiachun](https://github.com/fengjiachun) in [#9573](https://github.com/GreptimeTeam/greptimedb/pull/9573)
-* test(sqlness): cover query options in merge-scan regressions by [@Byte-Naut](https://github.com/Byte-Naut) in [#9956](https://github.com/GreptimeTeam/greptimedb/pull/9956)
-* test(meta): cover datanode draining with Kafka and local WAL by [@WenyXu](https://github.com/WenyXu) in [#10060](https://github.com/GreptimeTeam/greptimedb/pull/10060)
-* test: disable the event recorder in tests that count WAL writes by [@fengjiachun](https://github.com/fengjiachun) in [#10316](https://github.com/GreptimeTeam/greptimedb/pull/10316)
-* test(operator): allow memory admission before metering rejection by [@WenyXu](https://github.com/WenyXu) in [#10486](https://github.com/GreptimeTeam/greptimedb/pull/10486)
-* test(query): skip the far-future overflow test when SystemTime cannot represent it by [@discord9](https://github.com/discord9) in [#10545](https://github.com/GreptimeTeam/greptimedb/pull/10545)
-* test(perf): cover short series and enforce the native PromQL route by [@discord9](https://github.com/discord9) in [#10523](https://github.com/GreptimeTeam/greptimedb/pull/10523)
-* test(metric-engine): pin cancelling an add-column request while the physical alter is pending by [@BootstrapperSBL](https://github.com/BootstrapperSBL) in [#10679](https://github.com/GreptimeTeam/greptimedb/pull/10679)
-* test(promql): share native test helpers and fixture parsing by [@killme2008](https://github.com/killme2008) in [#10749](https://github.com/GreptimeTeam/greptimedb/pull/10749)
-* test(fuzz): materialise before a repartition merge by [@discord9](https://github.com/discord9) in [#10738](https://github.com/GreptimeTeam/greptimedb/pull/10738)
-* test(mito2): pin narthex finality, order and append dedup by [@discord9](https://github.com/discord9) in [#10702](https://github.com/GreptimeTeam/greptimedb/pull/10702)
-* test(fuzz): make a duplicated repartition row observable by [@discord9](https://github.com/discord9) in [#10753](https://github.com/GreptimeTeam/greptimedb/pull/10753)
-* test(promql): share the repartition and fused series test fixtures by [@killme2008](https://github.com/killme2008) in [#10787](https://github.com/GreptimeTeam/greptimedb/pull/10787)
-* test(promql): trim kernel golden fixtures and share their parser by [@killme2008](https://github.com/killme2008) in [#10788](https://github.com/GreptimeTeam/greptimedb/pull/10788)
-* test(promql): make planner test assertions able to fail by [@killme2008](https://github.com/killme2008) in [#10846](https://github.com/GreptimeTeam/greptimedb/pull/10846)
-* test(frontend): cover TTL rollup cache and perf by [@discord9](https://github.com/discord9) in [#10799](https://github.com/GreptimeTeam/greptimedb/pull/10799)
-* test(promql): drop tests that repeat other coverage and table-drive the rest by [@killme2008](https://github.com/killme2008) in [#10855](https://github.com/GreptimeTeam/greptimedb/pull/10855)
-* test(promql): share the native integration setup and drop a subsumed prefix test by [@killme2008](https://github.com/killme2008) in [#11065](https://github.com/GreptimeTeam/greptimedb/pull/11065)
-* test(mito2): run the stale manifest commit test against a second leader by [@fengjiachun](https://github.com/fengjiachun) in [#11074](https://github.com/GreptimeTeam/greptimedb/pull/11074)
-* test: build expected expressions with the stored column name by [@discord9](https://github.com/discord9) in [#11005](https://github.com/GreptimeTeam/greptimedb/pull/11005)
-* test(sqlness): cover sketch DDL rejection in the default build by [@WenyXu](https://github.com/WenyXu) in [#11070](https://github.com/GreptimeTeam/greptimedb/pull/11070)
-* test(sqlness): pin fulltext OR pruning at row-group granularity by [@discord9](https://github.com/discord9) in [#11097](https://github.com/GreptimeTeam/greptimedb/pull/11097)
-
-### ⚙️ Miscellaneous Tasks
-
-* chore: bump version and start new 1.4 release cycle by [@sunng87](https://github.com/sunng87) in [#9403](https://github.com/GreptimeTeam/greptimedb/pull/9403)
-* chore: update jieba-rs by [@yihong0618](https://github.com/yihong0618) in [#9453](https://github.com/GreptimeTeam/greptimedb/pull/9453)
-* chore: open middleware by [@shuiyisong](https://github.com/shuiyisong) in [#9502](https://github.com/GreptimeTeam/greptimedb/pull/9502)
-* ci(coverage): set RUST_MIN_STACK=8MB in merge_group coverage job by [@discord9](https://github.com/discord9) in [#9615](https://github.com/GreptimeTeam/greptimedb/pull/9615)
-* ci: add crash, restart, multi-region and drop cells to the S3 WAL benchmark by [@fengjiachun](https://github.com/fengjiachun) in [#9632](https://github.com/GreptimeTeam/greptimedb/pull/9632)
-* ci: do not run these actions on fork by [@yihong0618](https://github.com/yihong0618) in [#9721](https://github.com/GreptimeTeam/greptimedb/pull/9721)
-* ci: compare several images in one object store WAL S3 benchmark run by [@fengjiachun](https://github.com/fengjiachun) in [#9691](https://github.com/GreptimeTeam/greptimedb/pull/9691)
-* ci: allow independent Linux release architecture selection by [@WenyXu](https://github.com/WenyXu) in [#9865](https://github.com/GreptimeTeam/greptimedb/pull/9865)
-* ci(query-regression): bump RUNNER_IMAGE_EPOCH to 8 by [@MichaelScofield](https://github.com/MichaelScofield) in [#10019](https://github.com/GreptimeTeam/greptimedb/pull/10019)
-* ci: reuse fuzz corpora across integration runs by [@dhruvxvaishnav](https://github.com/dhruvxvaishnav) in [#9979](https://github.com/GreptimeTeam/greptimedb/pull/9979)
-* chore(ci): gate fuzz, E2E and KV backends by diff scope by [@WenyXu](https://github.com/WenyXu) in [#9927](https://github.com/GreptimeTeam/greptimedb/pull/9927)
-* ci: enqueue eligible pull requests during the nightly window by [@WenyXu](https://github.com/WenyXu) in [#10040](https://github.com/GreptimeTeam/greptimedb/pull/10040)
-* ci: reduce repeated Windows and fuzz tests on pull requests by [@WenyXu](https://github.com/WenyXu) in [#10043](https://github.com/GreptimeTeam/greptimedb/pull/10043)
-* ci: authenticate ECR Public pulls in benchmark workflows by [@WenyXu](https://github.com/WenyXu) in [#10056](https://github.com/GreptimeTeam/greptimedb/pull/10056)
-* ci: reduce duplicate and PR-scoped Rust cache writes by [@WenyXu](https://github.com/WenyXu) in [#10047](https://github.com/GreptimeTeam/greptimedb/pull/10047)
-* chore(ci): use standard AWS secrets in CI workflows by [@daviderli614](https://github.com/daviderli614) in [#10116](https://github.com/GreptimeTeam/greptimedb/pull/10116)
-* ci: compare GreptimeDB File and S3 in observability benchmarks by [@WenyXu](https://github.com/WenyXu) in [#10187](https://github.com/GreptimeTeam/greptimedb/pull/10187)
-* ci: add Prometheus and align Traces benchmark artifact auditing by [@WenyXu](https://github.com/WenyXu) in [#10188](https://github.com/GreptimeTeam/greptimedb/pull/10188)
-* chore(ci): update compatibility versions by [@MichaelScofield](https://github.com/MichaelScofield) in [#10439](https://github.com/GreptimeTeam/greptimedb/pull/10439)
-* chore: remove stray merge-main.log by [@shuxiachai](https://github.com/shuxiachai) in [#10445](https://github.com/GreptimeTeam/greptimedb/pull/10445)
-* chore: fix cargo-shear warnings in common-telemetry and session by [@fengys1996](https://github.com/fengys1996) in [#10595](https://github.com/GreptimeTeam/greptimedb/pull/10595)
-* ci: make nightly merge opt-out and simplify Docbot labels by [@shuiyisong](https://github.com/shuiyisong) in [#10601](https://github.com/GreptimeTeam/greptimedb/pull/10601)
-* ci: save release and dependency-check Rust caches only on main by [@killme2008](https://github.com/killme2008) in [#10758](https://github.com/GreptimeTeam/greptimedb/pull/10758)
-* chore(ci): update compatibility versions by [@MichaelScofield](https://github.com/MichaelScofield) in [#10759](https://github.com/GreptimeTeam/greptimedb/pull/10759)
-* ci: scope GITHUB_TOKEN permissions in workflows and fix ReDoS in compat updater by [@sunng87](https://github.com/sunng87) in [#10739](https://github.com/GreptimeTeam/greptimedb/pull/10739)
-* chore: catch unused snafu variants shadowed by other crates and remove them by [@killme2008](https://github.com/killme2008) in [#10826](https://github.com/GreptimeTeam/greptimedb/pull/10826)
-* ci: support running the fuzz action from a subdirectory by [@WenyXu](https://github.com/WenyXu) in [#10883](https://github.com/GreptimeTeam/greptimedb/pull/10883)
-* chore: require greptimedb-create-pr and add an optional review skill by [@killme2008](https://github.com/killme2008) in [#9528](https://github.com/GreptimeTeam/greptimedb/pull/9528)
-* ci(fuzz): re-enable the repartition group and merge less often by [@discord9](https://github.com/discord9) in [#10964](https://github.com/GreptimeTeam/greptimedb/pull/10964)
-* ci: add a manual TSBS benchmark for GreptimeDB and InfluxDB 3 Core by [@WenyXu](https://github.com/WenyXu) in [#11098](https://github.com/GreptimeTeam/greptimedb/pull/11098)
-* chore: bump version to 1.4.0-beta.1 by [@discord9](https://github.com/discord9) in [#11108](https://github.com/GreptimeTeam/greptimedb/pull/11108)
+**Full changelog**: https://github.com/GreptimeTeam/greptimedb/compare/v1.3.2...v1.4.0-beta.1
 
 ## New Contributors
 
@@ -646,4 +566,4 @@ The bundled dashboard moves from v0.14.7 (shipped with v1.3.2) to v0.14.9. New i
 
 We would like to thank the following contributors from the GreptimeDB community:
 
-[@AbstractBike](https://github.com/AbstractBike), [@Alorun](https://github.com/Alorun), [@Aumnertic](https://github.com/Aumnertic), [@BootstrapperSBL](https://github.com/BootstrapperSBL), [@Byte-Naut](https://github.com/Byte-Naut), [@HeartyYF](https://github.com/HeartyYF), [@MichaelScofield](https://github.com/MichaelScofield), [@NightG1owZ](https://github.com/NightG1owZ), [@QuakeWang](https://github.com/QuakeWang), [@SAMARTHJAISWAL](https://github.com/SAMARTHJAISWAL), [@Tyagiquamar](https://github.com/Tyagiquamar), [@WenyXu](https://github.com/WenyXu), [@boaz2026](https://github.com/boaz2026), [@daviderli614](https://github.com/daviderli614), [@dayan02dev](https://github.com/dayan02dev), [@dhruvxvaishnav](https://github.com/dhruvxvaishnav), [@discord9](https://github.com/discord9), [@dxqlovestudy](https://github.com/dxqlovestudy), [@evenyag](https://github.com/evenyag), [@fengjiachun](https://github.com/fengjiachun), [@fengys1996](https://github.com/fengys1996), [@fengyue-xve](https://github.com/fengyue-xve), [@florissmit10](https://github.com/florissmit10), [@g4lb](https://github.com/g4lb), [@killme2008](https://github.com/killme2008), [@lczllx](https://github.com/lczllx), [@pcbeingused33](https://github.com/pcbeingused33), [@shuiyisong](https://github.com/shuiyisong), [@shuxiachai](https://github.com/shuxiachai), [@summer-boythink](https://github.com/summer-boythink), [@sunchanglong](https://github.com/sunchanglong), [@sunng87](https://github.com/sunng87), [@tian1220A](https://github.com/tian1220A), [@v0y4g3r](https://github.com/v0y4g3r), [@vishalkotak](https://github.com/vishalkotak), [@xingzihai](https://github.com/xingzihai), [@yihong0618](https://github.com/yihong0618)
+[@AbstractBike](https://github.com/AbstractBike), [@Alorun](https://github.com/Alorun), [@Aumnertic](https://github.com/Aumnertic), [@boaz2026](https://github.com/boaz2026), [@BootstrapperSBL](https://github.com/BootstrapperSBL), [@Byte-Naut](https://github.com/Byte-Naut), [@daviderli614](https://github.com/daviderli614), [@dayan02dev](https://github.com/dayan02dev), [@dhruvxvaishnav](https://github.com/dhruvxvaishnav), [@discord9](https://github.com/discord9), [@dxqlovestudy](https://github.com/dxqlovestudy), [@evenyag](https://github.com/evenyag), [@fengjiachun](https://github.com/fengjiachun), [@fengys1996](https://github.com/fengys1996), [@fengyue-xve](https://github.com/fengyue-xve), [@florissmit10](https://github.com/florissmit10), [@g4lb](https://github.com/g4lb), [@HeartyYF](https://github.com/HeartyYF), [@killme2008](https://github.com/killme2008), [@lczllx](https://github.com/lczllx), [@MichaelScofield](https://github.com/MichaelScofield), [@NightG1owZ](https://github.com/NightG1owZ), [@pcbeingused33](https://github.com/pcbeingused33), [@QuakeWang](https://github.com/QuakeWang), [@SAMARTHJAISWAL](https://github.com/SAMARTHJAISWAL), [@shuiyisong](https://github.com/shuiyisong), [@shuxiachai](https://github.com/shuxiachai), [@summer-boythink](https://github.com/summer-boythink), [@sunchanglong](https://github.com/sunchanglong), [@sunng87](https://github.com/sunng87), [@tian1220A](https://github.com/tian1220A), [@Tyagiquamar](https://github.com/Tyagiquamar), [@v0y4g3r](https://github.com/v0y4g3r), [@vishalkotak](https://github.com/vishalkotak), [@WenyXu](https://github.com/WenyXu), [@xingzihai](https://github.com/xingzihai), [@yihong0618](https://github.com/yihong0618)
