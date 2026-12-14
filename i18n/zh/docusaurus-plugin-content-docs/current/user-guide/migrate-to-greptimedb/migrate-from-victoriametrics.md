@@ -54,7 +54,7 @@ GreptimeDB 将 Remote Write 数据存储在 [metric engine](/user-guide/ingest-d
 ## 同时写入 VictoriaMetrics 和 GreptimeDB
 
 保留 VictoriaMetrics 作为主系统，将 GreptimeDB 添加为第二个 Remote Write 目标。
-所有 `vmagent` 和 Prometheus 实例都开始写入 GreptimeDB 后，记录当前时间，作为历史数据导入范围的截止时间。写入端切换前采集的数据只存在于 VictoriaMetrics 中，因此截止时间必须晚于最后一个写入端的切换时间。截止时间偏晚不影响结果，导入不会产生重复样本。`vmalert` 记录规则稍后切换，并单独补写历史数据，详见 [vmalert](#vmalert)。
+最后一个 `vmagent` 或 Prometheus 实例开始写入 GreptimeDB 后，记录当前时间，作为历史数据导入范围的截止时间。`vmalert` 记录规则稍后切换，单独补写历史数据，详见 [vmalert](#vmalert)。
 
 ### vmagent
 
@@ -70,7 +70,7 @@ vmagent \
 GreptimeDB 支持 [VictoriaMetrics Remote Write 协议](/user-guide/ingest-data/for-observability/prometheus.md#victoriametrics-remote-write)，`vmagent` 会自动选用该协议。
 `-remoteWrite.basicAuth.username`、`-remoteWrite.basicAuth.password` 等按 URL 生效的参数，按出现顺序对应同一位置的 `-remoteWrite.url`。如果只有 GreptimeDB 需要认证，为 VictoriaMetrics 的 URL 传入空值。
 
-`vmagent` 默认将数据完整复制到每个 `-remoteWrite.url`。如果启用了 `-remoteWrite.shardByURL`，`vmagent` 会把时间序列分散到各个 URL，此时加入 GreptimeDB 会使部分时间序列不再写入 VictoriaMetrics。这种情况下不要在该 `vmagent` 中添加 GreptimeDB，而是另外运行一个只写入 GreptimeDB 的 `vmagent`。
+如果启用了 `-remoteWrite.shardByURL`，`vmagent` 会把时间序列分散到各个 URL，而不是发送到每个 URL。这种情况下，另外运行一个只写入 GreptimeDB 的 `vmagent`。
 
 ### Prometheus
 
@@ -108,10 +108,8 @@ curl --fail -H 'Accept-Encoding: gzip' http://<victoriametrics>:8428/api/v1/expo
   > vm-2026-12-01.jsonl.gz
 ```
 
-* `--fail` 使 `curl` 在请求失败时报错退出，而不是将错误响应写入文件。
 * `max_rows_per_line` 将长时间序列拆分到多行，限制导入时的内存占用和单个请求的大小。
 * 数据量较大时，缩小 `match[]` 选择器或时间范围，分成多个文件导出。单次导出请求的时长受 VictoriaMetrics 的 `-search.maxExportDuration` 参数限制。
-* VictoriaMetrics 会按照其 `-dedup.minScrapeInterval` 参数对导出的数据去重。
 * VictoriaMetrics 集群版需要分别向每个租户的 `vmselect` 导出地址发送请求。
 
 ## 将数据导入 GreptimeDB
@@ -261,7 +259,7 @@ go get github.com/prometheus/prometheus/prompb github.com/golang/snappy
 go build -o vm2greptime .
 ```
 
-导入导出文件：
+导入数据：
 
 ```shell
 set -o pipefail
@@ -269,11 +267,10 @@ gunzip -c vm-2026-12-01.jsonl.gz | ./vm2greptime \
   -url 'http://<greptimedb>:4000/v1/prometheus/write?db=public'
 ```
 
-设置 `pipefail` 后，解压失败（例如导出文件不完整）时命令以非零状态退出。
 如果启用了鉴权，添加 `-user` 和 `-password` 参数。程序的行为如下：
 
-* VictoriaMetrics 以 `null` 导出的陈旧标记（staleness marker）按原时间戳写为 Prometheus 陈旧标记，PromQL 查询在标记之后不再返回该时间序列。以 `"Infinity"` 和 `"-Infinity"` 导出的无穷值按浮点无穷写入。
-* 读满 `-batch-samples` 个样本（默认为 `50000`）后发送一个请求。程序按整行累积样本，因此一个请求最多比该值多出一行；导出命令中的 `max_rows_per_line` 限制每行的大小。
+* 按原时间戳还原 VictoriaMetrics 以 `null` 导出的陈旧标记（staleness marker），将 `"Infinity"` 和 `"-Infinity"` 写为浮点无穷。
+* 读满 `-batch-samples` 个样本（默认为 `50000`）后发送一个请求。
 * 任一请求失败时程序退出。GreptimeDB 对同一时间序列的同一时间戳只保留一个样本，因此可以重新导入同一文件；导出范围与双写时段重叠也不会产生重复样本。
 
 ## 验证迁移结果

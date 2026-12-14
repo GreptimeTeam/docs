@@ -54,7 +54,7 @@ If [authentication](/user-guide/deployments-administration/authentication/overvi
 ## Write to VictoriaMetrics and GreptimeDB at the same time
 
 Keep VictoriaMetrics as the primary system and add GreptimeDB as a second Remote Write destination.
-After every `vmagent` and Prometheus instance writes to GreptimeDB, record the time. This time ends the backfill range: data collected before a writer was switched exists only in VictoriaMetrics, so the range must cover the last writer that was switched. A later end time is safe because the import does not create duplicate samples. `vmalert` recording rules are switched later and backfilled separately; see [vmalert](#vmalert).
+After the last `vmagent` or Prometheus instance starts writing to GreptimeDB, record the time. This time ends the range of historical data to import. `vmalert` recording rules are switched later and backfilled separately; see [vmalert](#vmalert).
 
 ### vmagent
 
@@ -70,7 +70,7 @@ vmagent \
 GreptimeDB supports the [VictoriaMetrics Remote Write protocol](/user-guide/ingest-data/for-observability/prometheus.md#victoriametrics-remote-write), and `vmagent` selects it automatically.
 Per-URL flags such as `-remoteWrite.basicAuth.username` and `-remoteWrite.basicAuth.password` apply to the `-remoteWrite.url` in the same position. If only GreptimeDB requires authentication, pass an empty value for the VictoriaMetrics URL.
 
-By default, `vmagent` replicates data to every `-remoteWrite.url`. If `-remoteWrite.shardByURL` is enabled, `vmagent` distributes series across the URLs instead, and adding GreptimeDB moves part of the series away from VictoriaMetrics. Do not add GreptimeDB to such a `vmagent`; run a separate `vmagent` that writes only to GreptimeDB.
+If `-remoteWrite.shardByURL` is enabled, `vmagent` distributes series across the URLs instead of sending them to every URL. In that case, run a separate `vmagent` that writes only to GreptimeDB.
 
 ### Prometheus
 
@@ -108,10 +108,8 @@ curl --fail -H 'Accept-Encoding: gzip' http://<victoriametrics>:8428/api/v1/expo
   > vm-2026-12-01.jsonl.gz
 ```
 
-* `--fail` makes `curl` exit with an error instead of saving an error response to the file.
 * `max_rows_per_line` splits a long time series across several lines, which limits the memory use and request size of the import.
 * Use a narrower `match[]` selector or a shorter time range to split a large export into several files. The duration of each export request is limited by the VictoriaMetrics `-search.maxExportDuration` flag.
-* VictoriaMetrics deduplicates the exported data according to its `-dedup.minScrapeInterval` flag.
 * For a VictoriaMetrics cluster, send the request to the `vmselect` export URL of each tenant.
 
 ## Import data into GreptimeDB
@@ -269,11 +267,10 @@ gunzip -c vm-2026-12-01.jsonl.gz | ./vm2greptime \
   -url 'http://<greptimedb>:4000/v1/prometheus/write?db=public'
 ```
 
-With `pipefail`, the command exits with a nonzero status if decompression fails, for example because an export file is truncated.
 Add `-user` and `-password` if authentication is enabled. The program behaves as follows:
 
-* It writes staleness markers, which VictoriaMetrics exports as `null`, as Prometheus staleness markers at their original timestamps, so PromQL stops returning a series after its marker. It writes `"Infinity"` and `"-Infinity"` as infinite floats.
-* It sends a request after it reads `-batch-samples` samples (default `50000`). Because it adds each export line as a whole, a request can exceed this number by up to one line. `max_rows_per_line` in the export command limits the size of a line.
+* It restores staleness markers, which VictoriaMetrics exports as `null`, at their original timestamps, and writes `"Infinity"` and `"-Infinity"` as infinite floats.
+* It sends a request after it reads `-batch-samples` samples (default `50000`).
 * It stops at the first failed request. GreptimeDB keeps one sample for each series and timestamp, so you can rerun the same file, and an export that overlaps the dual-write period does not create duplicate samples.
 
 ## Verify the migration
