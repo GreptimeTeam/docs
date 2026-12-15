@@ -91,7 +91,7 @@ remote_write:
 
 首次写入时会创建 `sst_format = 'narthex'` 的物理表。如果目标是已有的 Parquet 物理表，请求会失败。自动创建的 Narthex 表只有一个浮点值列，不能再添加第二个值列来存储原生直方图。查询新库的示例见[原生 PromQL](/user-guide/query-data/promql.md#原生-promql)。
 
-Narthex 仅适用于 Metric Engine 的物理表，且物理表只能有一个值列。如需自定义表名或表选项，可在写入前用 SQL 创建物理表，再通过 [`physical_table` 参数](#通过使用-metric-engine-提高效率)指定。写入已有的 Narthex 物理表时不需要 `experimental_narthex=true`。
+Narthex 仅适用于 Metric Engine 的物理表，且物理表只能有一个值列，类型必须是可为空的 `DOUBLE` 或原生直方图；其他类型或 `NOT NULL` 的值列会导致建表失败。如需自定义表名或表选项，可在写入前用 SQL 创建物理表，再通过 [`physical_table` 参数](#通过使用-metric-engine-提高效率)指定。写入已有的 Narthex 物理表时不需要 `experimental_narthex=true`。
 
 ```sql
 CREATE TABLE narthex_demo.narthex_metrics (

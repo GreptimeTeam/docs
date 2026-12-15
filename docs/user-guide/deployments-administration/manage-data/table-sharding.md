@@ -111,7 +111,7 @@ iceberg_hash("host") >= 1073741824
 ```
 
 :::warning Limitations
-- Filters on a hashed partition column do not prune regions: a query such as `WHERE host = 'x'` scans every hash range. Conditions on other columns still prune.
+- Only an equality filter between a hashed partition column and a literal of the same type, such as `WHERE host = 'x'`, prunes hash ranges. Region `0` and the region that receives `NULL` values are always scanned. Other filters on the hashed column, such as range comparisons, `IN` lists, and `OR`, scan every hash range. Hash ranges are not pruned while the table is being repartitioned. Conditions on other columns still prune.
 - Tables created with `iceberg_hash` rules require every node in the cluster to run a version that supports `iceberg_hash`; older nodes cannot read such partition metadata.
 :::
 

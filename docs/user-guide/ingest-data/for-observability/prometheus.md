@@ -93,7 +93,7 @@ remote_write:
 
 The first write creates a physical table with `sst_format = 'narthex'`. The request fails if it targets an existing Parquet physical table. The automatically created Narthex table has a single float value field and cannot add a second field for native histograms. See [Native PromQL](/user-guide/query-data/promql.md#native-promql) to query the new database.
 
-Narthex is available only for Metric Engine physical tables, and a Narthex physical table has exactly one value field. To choose the table name or table options, create the physical table before ingestion and select it with the [`physical_table` parameter](#improve-efficiency-by-using-metric-engine). Writes to an existing Narthex physical table do not need `experimental_narthex=true`.
+Narthex is available only for Metric Engine physical tables, and a Narthex physical table has exactly one value field, which must be a nullable `DOUBLE` or native histogram column. `CREATE TABLE` fails for other types or a `NOT NULL` value field. To choose the table name or table options, create the physical table before ingestion and select it with the [`physical_table` parameter](#improve-efficiency-by-using-metric-engine). Writes to an existing Narthex physical table do not need `experimental_narthex=true`.
 
 ```sql
 CREATE TABLE narthex_demo.narthex_metrics (
