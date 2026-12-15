@@ -99,6 +99,8 @@ x-greptime-hint-key1: value1
 x-greptime-hint-key2: value2
 ```
 
+`x-greptime-hint-<key>` 形式已弃用，只接受 `auto_create_table`、`ttl`、`append_mode`、`merge_mode`、`physical_table`、`skip_wal` 和 `read_preference`。其他 hint（包括 compaction 选项）请通过 `x-greptime-hints` 传递。请求中带有 `x-greptime-hints` 时，忽略所有 `x-greptime-hint-<key>` 请求头。
+
 支持的 hints：
 
 | Hint | 类型 | 默认值 | 说明 |

@@ -104,6 +104,8 @@ x-greptime-hint-key1: value1
 x-greptime-hint-key2: value2
 ```
 
+The `x-greptime-hint-<key>` form is deprecated and accepts only `auto_create_table`, `ttl`, `append_mode`, `merge_mode`, `physical_table`, `skip_wal`, and `read_preference`. Pass other hints, including the compaction options, in `x-greptime-hints`. If a request includes `x-greptime-hints`, its `x-greptime-hint-<key>` headers are ignored.
+
 Supported hints:
 
 | Hint | Type | Default | Description |
