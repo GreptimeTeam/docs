@@ -19,6 +19,8 @@ description: 介绍如何管理 GreptimeDB 集群维护模式，以便在防止�
 ### 使用 GreptimeDB Operator
 如果你使用 GreptimeDB Operator 升级集群，你不需要手动启用维护模式。Operator 会自动处理。
 
+默认情况下，Metasrv 通过 HTTP 端口（默认为 `4000`）提供维护模式接口。如果你使用的旧版 GreptimeDB Operator 通过 RPC 端口访问该接口，请在每个 Metasrv 实例上设置环境变量 `GREPTIME_METASRV_LEGACY_RPC_MAINTENANCE=true`，并重启实例使配置生效。
+
 ### 不使用 GreptimeDB Operator
 当不使用 GreptimeDB Operator 升级集群时，**在以下情况下必须手动启用 Metasrv 的维护模式**：
 1. 部署新集群（在 metasrv 节点就绪后启用维护模式）
