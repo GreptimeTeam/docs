@@ -23,7 +23,7 @@ Send the `COPY` statement on its own, then write the payload through the client'
 | `otlp` (logs or traces) | One uncompressed logs or traces export request | Optional; no column list | No, by default (including named targets) |
 | `promwrite` | One compressed Remote Write protobuf request | Not supported; each series identifies its metric table | No, by default |
 
-InfluxDB, OTLP, and Remote Write buffer **one request per COPY**, up to `postgres.max_copy_in_payload` of payload (`64MB` by default; see [protocol options](/user-guide/deployments-administration/configuration.md#protocol-options)). The shared request-memory limit can reject a smaller request. For larger imports, send multiple complete requests in separate COPY operations; splitting the same payload across network writes does not bypass the limit. CSV, JSONL, and Arrow instead write batches as they arrive. If a later batch fails, earlier batches can remain in the table.
+InfluxDB, OTLP, and Remote Write buffer **one request per COPY**, up to 64 MiB of payload. The shared request-memory limit can reject a smaller request. For larger imports, send multiple complete requests in separate COPY operations; splitting the same payload across network writes does not bypass the limit. CSV, JSONL, and Arrow instead write batches as they arrive. If a later batch fails, earlier batches can remain in the table.
 
 ## Python client example (Psycopg 3)
 

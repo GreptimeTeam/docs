@@ -261,7 +261,6 @@ watch = false
 enable = true
 addr = "127.0.0.1:4003"
 keep_alive = "0s"
-max_copy_in_payload = "64MB"
 
 [postgres.tls]
 mode = "disable"
@@ -348,7 +347,6 @@ OTLP/HTTP 累积或增量指数直方图。
 |            | enable             | 布尔值 | 是否启用 PostgresSQL 协议，默认为 true                       |
 |            | addr               | 字符串 | 服务器地址，默认为 "127.0.0.1:4003"                          |
 |            | keep_alive         | 字符串 | 服务端保持连接时间。设为 `0s` 可禁用。 |
-|            | max_copy_in_payload | 字符串 | 单次 InfluxDB 行协议、OTLP 或 Remote Write `COPY ... FROM STDIN` 的最大数据量，默认为 `64MB`。CSV、JSONL 和 Arrow 不受此限制。设为 `0` 可取消限制。 |
 
 在 Frontend 或 Standalone 的配置文件顶层设置 `auto_create_physical_table_timestamp_unit`，可以指定 Metric Engine 自动创建物理表时使用的时间索引单位。可选值为 `Second`、`Millisecond`（默认）、`Microsecond` 和 `Nanosecond`。新逻辑表继承物理表的时间单位。修改该配置不会改变已有表，也不会提高客户端发送的时间戳精度。
 
