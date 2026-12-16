@@ -9,7 +9,7 @@
     "start": "docusaurus start",
     "start:zh": "DOC_LANG=zh pnpm start",
     "prebuild": "pnpm sync-skill",
-    "build": "docusaurus build",
+    "build": "NODE_OPTIONS=--max-old-space-size=8192 docusaurus build",
     "check:links": "DOCS_LINK_CHECK=true pnpm build",
     "swizzle": "docusaurus swizzle",
     "deploy": "docusaurus deploy",
