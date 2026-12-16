@@ -23,7 +23,7 @@ description: 通过 PostgreSQL 连接使用 COPY FROM STDIN 向 GreptimeDB 写�
 | `otlp`（日志或链路） | 一条未经压缩的日志或链路导出请求 | 可选，不支持列名列表 | 默认不需要，指定表名时也一样 |
 | `promwrite` | 一条压缩后的 Remote Write protobuf 请求 | 不支持，由各时间序列的指标名称决定表名 | 默认不需要 |
 
-对于 InfluxDB、OTLP 和 Remote Write，**每次 COPY 缓冲一个完整请求**，发送的数据最多为 64 MiB。共享的请求内存限额也可能使较小的请求被拒绝。数据量较大时，请拆成多个完整请求，分别执行 COPY；将同一请求分多次发送不能绕过限制。CSV、JSONL 和 Arrow 则按批次写入，后续批次失败时，先前的批次可能已经写入表中。
+对于 InfluxDB、OTLP 和 Remote Write，**每次 COPY 缓冲一个完整请求**，发送的数据量受 `postgres.max_copy_in_payload` 限制（默认为 `64MB`，参见[协议选项](/user-guide/deployments-administration/configuration.md#协议选项)）。共享的请求内存限额也可能使较小的请求被拒绝。数据量较大时，请拆成多个完整请求，分别执行 COPY；分多次发送同一个请求不能绕过限制。CSV、JSONL 和 Arrow 则按批次写入，后续批次失败时，先前的批次可能已经写入表中。
 
 ## Python 客户端示例（Psycopg 3）
 

@@ -268,6 +268,7 @@ watch = false
 enable = true
 addr = "127.0.0.1:4003"
 keep_alive = "0s"
+max_copy_in_payload = "64MB"
 
 [postgres.tls]
 mode = "disable"
@@ -358,6 +359,7 @@ The following table describes the options in detail:
 |            | enable               | Boolean | Whether to enable PostgresSQL protocol, true by default                                                                                                                                                                                                                                                                                                                                    |
 |            | addr                 | String  | Server address, "127.0.0.1:4003" by default                                                                                                                                                                                                                                                                                                                                                |
 |            | keep_alive           | String  | Server-side keep-alive time. Set to `0s` to disable. |
+|            | max_copy_in_payload  | String  | Maximum payload of one InfluxDB line protocol, OTLP, or Remote Write `COPY ... FROM STDIN`, `64MB` by default. CSV, JSONL, and Arrow are not limited by it. Set to `0` to disable the limit. |
 
 Set the top-level `auto_create_physical_table_timestamp_unit` on Frontend or Standalone to choose the time index unit for new, automatically created Metric Engine physical tables. Options are `Second`, `Millisecond` (default), `Microsecond` and `Nanosecond`. New logical tables inherit the physical table's unit. Changing this setting does not alter existing tables or increase the precision sent by a client.
 

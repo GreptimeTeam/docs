@@ -259,6 +259,7 @@ ALTER TABLE monitor MODIFY COLUMN load_15 DROP DEFAULT;
 - `compaction.twcs.active_window.l1_merge_trigger`: 活跃时间窗口内触发 L1 文件合并的最小 L1 文件数量，取值不能小于 2。
 - `compaction.twcs.inactive_window.trigger_file_num`: 非活跃时间窗口内触发 compaction 的最小文件数量。
 - `compaction.twcs.inactive_window.l1_merge_trigger`: 非活跃时间窗口内触发 compaction 的最小 L1 文件数量，取值不能小于 2。
+- `compaction.twcs.experimental_max_groups_per_window`: 实验性选项。一轮 compaction 中单个时间窗口最多合并的独立文件组数，取值必须为正整数。对 `merge_mode` 为 `last_non_null` 的表和严格窗口压缩（SWCS）不生效。
 - `sst_format`: 表的 SST 格式。值可以是 `flat` 或 `primary_key`。表支持双向格式转换：`primary_key` 转换为 `flat`，以及 `flat` 转换为 `primary_key`。
 - `write_buffer_size`: 表的单 region 写缓冲区阻塞阈值。设置为 `512MB` 等正值后，mutable memtable 内存用量达到该值的一半时，GreptimeDB 会调度 flush；达到该值时会阻塞写入，达到该值的 2 倍时会拒绝写入。该表选项会覆盖 `region_engine.mito.default_region_write_buffer_size`。即使引擎默认值非零，显式设置为 `0` 也会禁用单 region 限制。取消设置会移除表级覆盖，并回退到引擎默认值。
 - `auto_flush_interval`: 该表的 region 最长多久没有 flush 就触发一次 flush。值是一个[时间范围字符串](/reference/time-durations.md)，必须大于 0。该表选项会覆盖引擎级的 `region_engine.mito.auto_flush_interval`。

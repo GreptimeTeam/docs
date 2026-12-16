@@ -104,6 +104,8 @@ x-greptime-hint-key1: value1
 x-greptime-hint-key2: value2
 ```
 
+The `x-greptime-hint-<key>` form is deprecated and accepts only `auto_create_table`, `ttl`, `append_mode`, `merge_mode`, `physical_table`, `skip_wal`, and `read_preference`. Pass other hints, including the compaction options, in `x-greptime-hints`. If a request includes `x-greptime-hints`, its `x-greptime-hint-<key>` headers are ignored.
+
 Supported hints:
 
 | Hint | Type | Default | Description |
@@ -115,12 +117,15 @@ Supported hints:
 | `physical_table` | String | None | Specifies the physical table name for the [metric engine](/contributor-guide/datanode/metric-engine.md). |
 | `query.enable_remote_dynamic_filter_pushdown` | Boolean | `true` | Enables remote dynamic filter pushdown for SQL queries. Set it to `false` to disable Frontend-to-Datanode dynamic filter propagation for the current request. See [Remote dynamic filter pushdown](/user-guide/query-data/sql.md#remote-dynamic-filter-pushdown). |
 | `compaction.twcs.time_window` | Duration | Table default | Set the compaction window at table creation, for example `x-greptime-hints: compaction.twcs.time_window=1h`. |
+| `compaction.type`, other `compaction.twcs.*` options | String | Table default | Set other [compaction table options](/reference/sql/create.md#table-options) at table creation, for example `compaction.twcs.trigger_file_num=8`. A `compaction.twcs.*` hint without `compaction.type` sets `compaction.type` to `twcs`. |
 | `query.experimental_enable_factorized_join_agg` | Boolean | `false` | Allow an experimental rewrite of eligible join aggregations. Reordering floating-point operations can change results substantially, even their sign. Leave disabled when accuracy matters. |
 | `query.experimental_native_promql` | Boolean | Server setting | Request native execution for compatible PromQL queries. |
 | `query.experimental_slice_agg_cache` | Boolean | Server setting | Enable or disable the [slice aggregation cache](/user-guide/deployments-administration/configuration.md#native-promql-and-query-caches) for this request. |
 | `skip_wal` | Boolean | `false` | Disables WAL (Write-Ahead Log) for automatically created tables. Does not change existing tables. |
 | `sst_format` | String | None | Sets the SST (Sorted String Table) file format for the table. Valid values: `flat`, `primary_key`. |
 | `trace_table_partitions` | Int | None | Override default partition number (16) of trace tables. Set to `0` or `1` to disable partitioning. |
+
+Compaction hints do not apply to Metric Engine tables created on write, such as the tables that Prometheus Remote Write creates. To set compaction options for these tables, create the physical table with `CREATE TABLE` before ingestion.
 
 For example, the following request sets TTL and append mode for auto-created tables:
 

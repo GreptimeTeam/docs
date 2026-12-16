@@ -298,7 +298,7 @@ Admin API 自身产生的错误响应使用协商的格式，并包含 `x-grepti
 - `1012`（`NotLeader`，HTTP `503`）：向 follower 发送了需要 leader 处理的请求。请改用 leader 的 HTTP 地址。 需要 leader 处理的请求包括所有 `/datanode` 端点、`/procedure/status`，以及 `/maintenance`、`/procedure-manager`、`/recovery` 和 `/sequence/table` 下的 POST 操作。
 - `1006`（`IllegalState`，HTTP `500`）：该节点已有 Drain 在运行；恢复调度时该节点正在 Drain；或 Metasrv 尚未完成 Procedure 恢复。
 - `1004`（`InvalidArguments`，HTTP `400`）：Drain 的目标节点与源节点相同；`parallelism` 超出 1–32；`timeout` 为零或大到无法调度；或 `procedure_id` 格式不合法。
-- `1013`（`ResourceNotFound`，HTTP `404`）：`procedure_id` 是有效的 UUID，但找不到对应的 Procedure。
+- `1013`（`ResourceNotFound`，HTTP `404`）：`procedure_id` 是有效的 UUID，但找不到对应的 Procedure。已结束的 Procedure 状态可能过期，因此该错误不能证明 Procedure 从未提交过。不要仅凭该错误重新提交操作。
 - 请求参数或请求体解析失败时，错误码为 `1004`。JSON 语法错误或查询参数无效返回 HTTP `400`，请求体缺少 JSON 类型声明或类型不符返回 HTTP `415`，JSON 语法正确但字段缺失或类型错误返回 HTTP `422`。访问不存在的端点返回 HTTP `404`，使用端点不支持的方法返回 HTTP `405`。
 
 设置 `Accept: text/plain` 时，响应体只包含错误消息。两种格式的 HTTP 状态码和 `x-greptime-err-code` 响应头相同。例如，以下请求返回 HTTP `404`，错误码为 `1004`，正文为 `Admin endpoint not found`：

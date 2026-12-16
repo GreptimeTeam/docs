@@ -99,6 +99,8 @@ x-greptime-hint-key1: value1
 x-greptime-hint-key2: value2
 ```
 
+`x-greptime-hint-<key>` 形式已弃用，只接受 `auto_create_table`、`ttl`、`append_mode`、`merge_mode`、`physical_table`、`skip_wal` 和 `read_preference`。其他 hint（包括 compaction 选项）请通过 `x-greptime-hints` 传递。请求中带有 `x-greptime-hints` 时，忽略所有 `x-greptime-hint-<key>` 请求头。
+
 支持的 hints：
 
 | Hint | 类型 | 默认值 | 说明 |
@@ -110,12 +112,15 @@ x-greptime-hint-key2: value2
 | `physical_table` | String | 无 | 指定 [metric 引擎](/contributor-guide/datanode/metric-engine.md)的物理表名。 |
 | `query.enable_remote_dynamic_filter_pushdown` | Boolean | `true` | 为 SQL 查询启用远程动态过滤下推。设置为 `false` 可为当前请求关闭 Frontend 到 Datanode 的动态过滤传播。请参阅[远程动态过滤下推](/user-guide/query-data/sql.md#远程动态过滤下推)。 |
 | `compaction.twcs.time_window` | 时长 | 表默认值 | 自动建表时设置 Compaction 窗口，例如 `x-greptime-hints: compaction.twcs.time_window=1h`。 |
+| `compaction.type` 及其他 `compaction.twcs.*` 选项 | 字符串 | 表默认值 | 自动建表时设置其他 [compaction 表选项](/reference/sql/create.md#表选项)，例如 `compaction.twcs.trigger_file_num=8`。只指定 `compaction.twcs.*` 而未指定 `compaction.type` 时，`compaction.type` 自动设为 `twcs`。 |
 | `query.experimental_enable_factorized_join_agg` | Boolean | `false` | 允许对符合条件的连接聚合查询进行实验性改写。浮点运算顺序的变化可能使结果产生较大偏差，甚至改变正负号。对精度有要求时请保持关闭。 |
 | `query.experimental_native_promql` | Boolean | 服务端配置 | 请求使用原生引擎执行兼容的 PromQL 查询。 |
 | `query.experimental_slice_agg_cache` | Boolean | 服务端配置 | 为本次请求启用或关闭[时间片聚合缓存](/user-guide/deployments-administration/configuration.md#原生-promql-和查询缓存)。 |
 | `skip_wal` | Boolean | `false` | 为自动创建的表禁用预写日志（WAL），不修改已有表的设置。 |
 | `sst_format` | String | 无 | 设置表的 SST（Sorted String Table）文件格式。可选值：`flat`、`primary_key`。 |
 | `trace_table_partitions` | Int | None | 自定义 Trace 表的默认分区数（16）。设置为 `0` 或 `1` 时禁用分区。 |
+
+写入时自动创建的 Metric Engine 表（如 Prometheus Remote Write 创建的表）不应用 compaction hint。如需为这些表设置 compaction 选项，请在写入前用 `CREATE TABLE` 创建物理表。
 
 例如，以下请求为自动创建的表设置 TTL 和 append 模式：
 

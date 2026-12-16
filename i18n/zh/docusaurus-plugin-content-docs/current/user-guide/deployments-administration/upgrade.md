@@ -70,7 +70,7 @@ description: 介绍如何将 GreptimeDB 升级到最新版本，包括一些不�
 
 ### v1.4.0-beta.1 之后的未发布变更
 
-v1.4.0-beta.1 之后暂未记录影响升级的变更。
+- 查询合法但没有状态记录的 Procedure ID 时，错误码由 `1004` 改为 `1013`（`ResourceNotFound`）。Metasrv 的 `GET /admin/procedure/status` 返回 HTTP `404`，gRPC 返回 `NotFound`，PostgreSQL 客户端收到 SQLSTATE `42704`，MySQL 客户端收到 `ER_UNKNOWN_ERROR`。格式不合法的 ID 仍返回 `1004`。请更新依赖 `1004` 判断的客户端。滚动升级期间，在旧版本 Frontend 上执行 `ADMIN procedure_state` 遇到这种情况会显示 `Internal error: 1003`。
 
 <AnchorAlias id="尚未发布的-nightly-变更" />
 
