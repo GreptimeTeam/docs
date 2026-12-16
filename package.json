@@ -29,6 +29,7 @@
     "@docusaurus/core": "3.4.0",
     "@docusaurus/plugin-client-redirects": "3.4.0",
     "@docusaurus/preset-classic": "3.4.0",
+    "@docusaurus/theme-classic": "3.4.0",
     "@docusaurus/theme-mermaid": "^3.4.0",
     "@fontsource/geist": "^5.2.8",
     "@fontsource/geist-mono": "^5.2.7",
@@ -85,7 +86,17 @@
   },
   "pnpm": {
     "overrides": {
-      "webpack": "~5.97.0"
+      "webpack": "~5.97.0",
+      "@docusaurus/theme-classic": "3.4.0",
+      "@docusaurus/theme-common": "3.4.0",
+      "@docusaurus/types": "3.4.0",
+      "@docusaurus/plugin-content-docs": "3.4.0",
+      "@docusaurus/plugin-content-blog": "3.4.0"
+    },
+    "peerDependencyRules": {
+      "allowedVersions": {
+        "@docusaurus/theme-classic": "3.4.0"
+      }
     }
   }
 }
