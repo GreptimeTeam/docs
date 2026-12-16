@@ -91,6 +91,23 @@ remote_write:
 
 首次写入时会创建 `sst_format = 'narthex'` 的物理表。如果目标是已有的 Parquet 物理表，请求会失败。自动创建的 Narthex 表只有一个浮点值列，不能再添加第二个值列来存储原生直方图。查询新库的示例见[原生 PromQL](/user-guide/query-data/promql.md#原生-promql)。
 
+Narthex 仅适用于 Metric Engine 的物理表，且物理表只能有一个值列，类型必须是可为空的 `DOUBLE` 或原生直方图；其他类型或 `NOT NULL` 的值列会导致建表失败。如需自定义表名或表选项，可在写入前用 SQL 创建物理表，再通过 [`physical_table` 参数](#通过使用-metric-engine-提高效率)指定。写入已有的 Narthex 物理表时不需要 `experimental_narthex=true`。
+
+```sql
+CREATE TABLE narthex_demo.narthex_metrics (
+    greptime_timestamp TIMESTAMP(3) TIME INDEX,
+    greptime_value DOUBLE
+) ENGINE = metric
+WITH (physical_metric_table = '', sst_format = 'narthex');
+```
+
+```yaml
+remote_write:
+  - url: "http://localhost:4000/v1/prometheus/write?db=narthex_demo&physical_table=narthex_metrics"
+```
+
+Narthex 物理表上的逻辑表与其他指标表一样，支持 SQL `INSERT` 和查询。Narthex 格式仍处于实验阶段，不同版本之间可能出现不兼容的变更。早期版本写入的表可能需要导出后重新写入。
+
 ### Grafana Alloy 配置文件
 
 如果你使用 Grafana Alloy，请在 Alloy 配置文件（`config.alloy`）中配置 Remote Write。有关更多信息，请参阅 [Alloy 文档](alloy.md#prometheus-remote-write)。

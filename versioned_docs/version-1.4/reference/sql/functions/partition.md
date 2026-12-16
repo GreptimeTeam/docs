@@ -17,7 +17,7 @@ GreptimeDB can partition a table by the hash of a column with `iceberg_hash` par
 All four functions are immutable and only produce values or text: none of them creates or changes a partition.
 
 :::note Availability
-The functions on this page and `iceberg_hash` partition rules are available in Nightly builds. They are not included in GreptimeDB v1.3.0 or v1.3.1.
+The functions on this page and `iceberg_hash` partition rules require GreptimeDB v1.4 or later.
 :::
 
 ## The Iceberg hash
@@ -150,5 +150,5 @@ Use the breakpoints in the returned order when writing the rules.
 
 :::warning Limitations
 - Only `STRING` and integer columns can be hashed; other types fail at execution, as in a partition rule.
-- Filters on a hashed partition column do not prune regions. A query such as `WHERE host = 'x'` scans every hash range; only conditions on other columns prune.
+- Only an equality filter between a hashed partition column and a literal of the same type, such as `WHERE host = 'x'`, prunes hash ranges. Region `0` and the region that receives `NULL` values are always scanned. Other filters on the hashed column, such as range comparisons, `IN` lists, and `OR`, scan every hash range.
 :::

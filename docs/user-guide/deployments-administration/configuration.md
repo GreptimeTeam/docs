@@ -868,7 +868,8 @@ process memory. If queries fail because of memory limits, review both settings
 and the number of concurrent queries.
 
 `greptime_mito_scan_memory_usage_bytes` reports memory counted by the selected
-scan mode. Review its alert thresholds when changing modes or upgrading. See the
+scan mode plus memory reserved for read-ahead. Review its alert thresholds when
+changing modes or upgrading. See the
 [scan-memory upgrade guidance](/user-guide/deployments-administration/upgrade.md#scan-memory-accounting-changes)
 for changes that affect existing configurations.
 

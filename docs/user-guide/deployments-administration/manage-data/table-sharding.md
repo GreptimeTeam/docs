@@ -72,7 +72,7 @@ The parentheses in `PARTITION ON COLUMNS (...)` only accept column names (e.g., 
 ## Hash partitioning
 
 :::note Availability
-Hash partitioning with `iceberg_hash` rules is available in Nightly builds. It is not included in GreptimeDB v1.3.0 or v1.3.1.
+Hash partitioning with `iceberg_hash` rules requires GreptimeDB v1.4 or later.
 :::
 
 Range rules on raw values need hand-written ranges, and how evenly rows spread across them depends on the value distribution. A rule can instead compare the hash of a partition column against `INT32` literals: wrap the column in `iceberg_hash(...)` and split the hash space into equal-width buckets. This usually distributes distinct keys evenly, but rows with the same key always share a bucket, so hot or frequently repeated keys can still create hot partitions.
@@ -111,7 +111,7 @@ iceberg_hash("host") >= 1073741824
 ```
 
 :::warning Limitations
-- Filters on a hashed partition column do not prune regions: a query such as `WHERE host = 'x'` scans every hash range. Conditions on other columns still prune.
+- Only an equality filter between a hashed partition column and a literal of the same type, such as `WHERE host = 'x'`, prunes hash ranges. Region `0` and the region that receives `NULL` values are always scanned. Other filters on the hashed column, such as range comparisons, `IN` lists, and `OR`, scan every hash range. Hash ranges are not pruned while the table is being repartitioned. Conditions on other columns still prune.
 - Tables created with `iceberg_hash` rules require every node in the cluster to run a version that supports `iceberg_hash`; older nodes cannot read such partition metadata.
 :::
 
