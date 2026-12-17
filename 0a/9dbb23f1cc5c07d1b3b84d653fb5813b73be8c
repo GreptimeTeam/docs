@@ -1,0 +1,21 @@
+i18n/zh/docusaurus-plugin-content-docs/current/user-guide/deployments-administration/maintenance/maintenance-mode.md
+  s_3614d4c30ac43e::t_adc9fa2caef34f 26-27
+docs/user-guide/deployments-administration/maintenance/maintenance-mode.md
+  s_3614d4c30ac43e::t_adc9fa2caef34f 26-27
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "0a9dbb23f1cc5c07d1b3b84d653fb5813b73be8c",
+  "prompts": {},
+  "sessions": {
+    "s_3614d4c30ac43e": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a282c6-25d5-7663-87c9-5e3456555a69",
+        "model": "gpt-6.3-astra"
+      },
+      "human_author": "WenyXu <wenymedia@gmail.com>"
+    }
+  }
+}
