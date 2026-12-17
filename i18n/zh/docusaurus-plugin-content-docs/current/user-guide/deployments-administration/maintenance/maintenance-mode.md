@@ -23,6 +23,8 @@ description: 介绍如何管理 GreptimeDB 集群维护模式，以便在防止�
 
 早于 `v0.6.0` 的 GreptimeDB Operator 会向 RPC 端口（默认 `3002`）发送维护模式请求。使用这些版本时，请在现有的 `GreptimeDBCluster` 资源中为每个 Metasrv 实例设置以下环境变量：
 
+Operator 不会合并这两个环境变量列表。请保留 `spec.meta.template.main.env` 中的已有配置，并将 Metasrv 需要从 `spec.base.main.env` 继承的环境变量也加入该列表。
+
 ```yaml
 spec:
   meta:

@@ -23,6 +23,8 @@ By default, Metasrv serves the maintenance API only on its HTTP port (default `4
 
 GreptimeDB Operator versions earlier than `v0.6.0` send maintenance requests to the RPC port (default `3002`). For these versions, set the following environment variable for each Metasrv instance in your existing `GreptimeDBCluster` resource:
 
+The Operator does not merge the two environment variable lists. Keep existing entries in `spec.meta.template.main.env` and copy any variables Metasrv needs from `spec.base.main.env` into that list.
+
 ```yaml
 spec:
   meta:
