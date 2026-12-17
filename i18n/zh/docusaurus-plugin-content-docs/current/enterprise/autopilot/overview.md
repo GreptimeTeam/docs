@@ -83,9 +83,11 @@ max_actions_per_table_per_tick = 2
 | 配置项 | 默认值 | 说明 |
 | --- | --- | --- |
 | `tick_interval` | `"45s"` | Autopilot 的调度周期。较短的周期可以更快响应负载变化，但可能增加调度开销。 |
-| `write_load_basis` | `"memtable"` | Region Balancer 和 Auto Repartition 估算 Region 写负载时使用的字节口径。`"memtable"` 根据 memtable 大小的变化估算写入量；`"sst"` 根据 Datanode 上报的 flush 输出计算压缩后的 Parquet 字节数。 |
+| `write_load_basis` | `"memtable"` | Region Balancer 和 Auto Repartition 估算 Region 写负载时使用的字节口径。`"memtable"` 根据 memtable 大小的变化估算写入量；`"sst"` 统计 flush 完成和直接导入 Region 所产生的压缩后数据文件字节数。 |
 
-切换到 SST 前，先确认所有 Datanode 都会上报 flush 字节数。缺少这个计数时，该 Datanode 上的 Region 可能被判为空闲。在上例已有的插件配置段中设置以下两项。采样窗口可以先设为 5 分钟，再根据实际 flush 频率调整，让大多数窗口内至少有一次 flush 完成。
+请等所有 Datanode 都升级到支持按 Region 上报该字节计数的版本后，再切换到 `"sst"`。滚动升级期间，旧版 Datanode 上的 Region 可能被判为空闲。
+
+在上例已有的插件配置段中设置以下两项。如果写入主要通过 flush 落盘，采样窗口可以先设为 5 分钟，再根据实际 flush 频率调整，让大多数窗口内至少有一次 flush 完成。
 
 ```toml
 [[plugins]]
@@ -97,9 +99,11 @@ write_load_basis = "sst"
 sampling_window = "5m"
 ```
 
-距上次采样满 `sampling_window` 后，Metasrv 在收到下一次心跳时，用这段时间新增的 flush 字节数除以实际经过的时间，得到写入速率。如果期间没有 flush 完成，即使内存中有新写入，本次采样值也是零。SST 采样窗口短于 1 分钟时，Metasrv 会发出警告。调长窗口也会让读负载均衡对查询 CPU 负载变化的响应变慢。
+距上次采样满 `sampling_window` 后，Metasrv 在收到下一次心跳时，用这段时间内 Region 的字节计数增量除以实际经过的时间，得到写入速率。如果计数没有增加，即使内存中有新写入，本次采样值也是零。SST 采样窗口短于 1 分钟时，Metasrv 会发出警告。调长窗口也会让读负载均衡对查询 CPU 负载变化的响应变慢。
 
-切换到 SST 后，请根据实际观测到的压缩后 Parquet 写入速率（字节/秒），重新调整 Region Balancer 的 `min_load_threshold` 和 `region_min_load_threshold`。
+使用 SST 时，每个 Region 每个采样窗口新增一个写入样本。默认情况下，Region Balancer（`min_write_samples`）和 Auto Repartition（`min_samples`）都需要 3 个样本才能评估写入负载的稳定性。窗口设为 `5m` 时，Metasrv 启动或切换 Leader 后，至少需要 15 分钟才能收集到这些样本。Datanode 重启后，其上的 Region 需要重新积累样本。
+
+请按压缩后的写入速率（字节/秒）重新调整 Region Balancer 的阈值。如果写入主要通过 flush 落盘，切换前可以参考每个 Datanode 的 `rate(greptime_mito_flush_bytes_total[5m])` 设置 `min_load_threshold`。该指标汇总了整个 Datanode 上所有 Region 的 flush 输出，不包含直接导入的数据。请根据单个 Region 的写入速率单独调整 `region_min_load_threshold`。
 
 ## 集群统计配置
 

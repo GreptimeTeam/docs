@@ -83,9 +83,11 @@ If you only need one strategy, configure only `plugins.region_balancer` or `plug
 | Option | Default | Description |
 | --- | --- | --- |
 | `tick_interval` | `"45s"` | The interval of Autopilot scheduling cycles. A shorter interval reacts faster to load changes but may increase scheduling overhead. |
-| `write_load_basis` | `"memtable"` | Byte basis used by Region Balancer and Auto Repartition to estimate Region write load. `"memtable"` uses changes in memtable size. `"sst"` uses the compressed Parquet bytes that Datanodes report from flushes. |
+| `write_load_basis` | `"memtable"` | Byte basis used by Region Balancer and Auto Repartition to estimate Region write load. `"memtable"` uses changes in memtable size. `"sst"` uses the size of compressed data files from completed flushes and direct ingestion into the Region. |
 
-To use SST write load, first check that all Datanodes report flush bytes. Regions on a Datanode that omits this counter can appear idle. In the example above, set the following options in the existing plugin sections. Five minutes is a starting point. Choose a window that usually includes a completed flush.
+Switch to `"sst"` only after all Datanodes have been upgraded to a version that reports the per-Region byte counter. During a rolling upgrade, Regions on older Datanodes can appear idle.
+
+Update the existing plugin sections in the example above. Start with five minutes and adjust the window so that it usually includes at least one completed flush for flush-based workloads.
 
 ```toml
 [[plugins]]
@@ -97,9 +99,11 @@ write_load_basis = "sst"
 sampling_window = "5m"
 ```
 
-Once at least `sampling_window` has elapsed, Metasrv uses the next heartbeat to calculate the increase in flush bytes divided by the actual elapsed time. If no flush completes during that interval, the sample is zero even if writes are buffered in memory. Metasrv warns when the SST window is shorter than one minute. A longer window also makes read balancing slower to react to changes in query CPU load.
+On the first heartbeat after at least `sampling_window` has elapsed, Metasrv divides the increase in the Region's byte counter by the actual elapsed time. If the counter does not increase, the sample is zero even if writes are buffered in memory. Metasrv warns about SST windows shorter than one minute. Longer windows slow the response to changes in query CPU load.
 
-When switching to SST, tune the Region Balancer options `min_load_threshold` and `region_min_load_threshold` against the observed compressed Parquet bytes per second.
+Each SST window adds one write sample per Region. By default, Region Balancer (`min_write_samples`) and Auto Repartition (`min_samples`) each require three samples to evaluate write stability. With a `5m` window, collecting them takes at least 15 minutes after Metasrv starts or the leader changes. A Datanode restart resets the history for its Regions.
+
+Recalibrate Region Balancer thresholds in compressed bytes per second. Before switching, use `rate(greptime_mito_flush_bytes_total[5m])` per Datanode as a starting point for `min_load_threshold` if most writes go through flushes. This metric excludes direct ingestion and aggregates all Regions on the Datanode. Tune `region_min_load_threshold` separately based on the write rate of individual Regions.
 
 ## Cluster statistics configuration
 
