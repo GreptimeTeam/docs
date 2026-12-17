@@ -6,7 +6,7 @@ description: Details the Metasrv Admin API for status inspection, cluster contro
 # Admin API
 
 :::tip
-Send `/admin` requests to the Metasrv HTTP listener (`http.addr`, default `127.0.0.1:4000`), not the gRPC listener (default port `3002`).
+By default, Metasrv serves `/admin` requests only on its HTTP listener (`http.addr`, default `127.0.0.1:4000`). You can also enable the maintenance API on the RPC port (default `3002`).
 :::
 
 The Admin API exposes Metasrv status, cluster controls, and metadata recovery operations. Restrict network access to the HTTP listener. By default, `/admin/*` allows anonymous access. If Metasrv has a [`user_provider`](/user-guide/deployments-administration/configuration.md#metasrv-only-configuration), all admin requests, including `GET /admin/health`, require authentication and admin permission. The static and watched-file providers allow users with default, `rw`, or `wo` permissions and deny `ro`. Use [HTTP TLS](/user-guide/deployments-administration/configuration.md#http-tls) to protect credentials.
@@ -200,6 +200,8 @@ These endpoints behave as follows:
 ## /maintenance HTTP endpoint
 
 Maintenance mode temporarily disables automatic cluster management operations during upgrades, planned downtime, or similar work. See [Cluster Maintenance Mode](/user-guide/deployments-administration/maintenance/maintenance-mode.md) for its effect on the cluster.
+
+For GreptimeDB Operator versions earlier than `v0.6.0`, set `GREPTIME_METASRV_LEGACY_RPC_MAINTENANCE=true` and restart Metasrv to also expose `/admin/maintenance` and its subpaths on the RPC port. See [With GreptimeDB Operator](/user-guide/deployments-administration/maintenance/maintenance-mode.md#with-greptimedb-operator).
 
 The `/maintenance` endpoint supports the following HTTP requests:
 

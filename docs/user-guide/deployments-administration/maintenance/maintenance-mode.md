@@ -19,6 +19,35 @@ This mode is particularly useful during:
 ### With GreptimeDB Operator
 If you are upgrading a cluster using GreptimeDB Operator, you don't need to enable the maintenance mode manually. The operator handles this automatically.
 
+By default, Metasrv serves the maintenance API only on its HTTP port (default `4000`). GreptimeDB Operator `v0.6.0` and later use this port without additional configuration.
+
+GreptimeDB Operator versions earlier than `v0.6.0` send maintenance requests to the RPC port (default `3002`). For these versions, set the following environment variable for each Metasrv instance in your existing `GreptimeDBCluster` resource:
+
+The Operator does not merge the two environment variable lists. Keep existing entries in `spec.meta.template.main.env` and copy any variables Metasrv needs from `spec.base.main.env` into that list.
+
+```yaml
+spec:
+  meta:
+    template:
+      main:
+        env:
+          - name: GREPTIME_METASRV_LEGACY_RPC_MAINTENANCE
+            value: "true"
+```
+
+After the Metasrv Pods restart, the HTTP port continues to serve the maintenance API. The RPC port continues to serve gRPC and also exposes `/admin/maintenance` and its subpaths. It accepts the legacy query parameter form, so `GET /admin/maintenance?enable=true` **enables** maintenance mode. All other `/admin/*` endpoints remain HTTP-only.
+
+Both ports enforce the same `user_provider` authentication and permission checks. Only the Metasrv leader can enable or disable maintenance mode.
+
+To verify the configuration without changing maintenance mode, query its status on both ports. Run these commands where the Metasrv ports are reachable. The examples use the default ports on localhost:
+
+```bash
+curl --fail http://localhost:4000/admin/maintenance/status
+curl --fail http://localhost:3002/admin/maintenance/status
+```
+
+Both requests should succeed and report the same maintenance state. Enabling the compatibility setting alone does not enable maintenance mode.
+
 ### Without GreptimeDB Operator
 When upgrading a cluster without using GreptimeDB Operator, **you must manually enable Metasrv's maintenance mode before**:
 1. Deploying a new cluster (maintenance mode should be enabled after metasrv nodes are ready)

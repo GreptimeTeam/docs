@@ -19,6 +19,35 @@ description: 介绍如何管理 GreptimeDB 集群维护模式，以便在防止�
 ### 使用 GreptimeDB Operator
 如果你使用 GreptimeDB Operator 升级集群，你不需要手动启用维护模式。Operator 会自动处理。
 
+默认情况下，Metasrv 仅通过 HTTP 端口（默认 `4000`）提供维护模式接口。GreptimeDB Operator 从 `v0.6.0` 起使用该端口，无需额外配置。
+
+早于 `v0.6.0` 的 GreptimeDB Operator 会向 RPC 端口（默认 `3002`）发送维护模式请求。使用这些版本时，请在现有的 `GreptimeDBCluster` 资源中为每个 Metasrv 实例设置以下环境变量：
+
+Operator 不会合并这两个环境变量列表。请保留 `spec.meta.template.main.env` 中的已有配置，并将 Metasrv 需要从 `spec.base.main.env` 继承的环境变量也加入该列表。
+
+```yaml
+spec:
+  meta:
+    template:
+      main:
+        env:
+          - name: GREPTIME_METASRV_LEGACY_RPC_MAINTENANCE
+            value: "true"
+```
+
+Metasrv Pod 重启后，HTTP 端口继续提供维护模式接口，RPC 端口在提供 gRPC 服务的同时也提供 `/admin/maintenance` 及其子端点，并支持旧版查询参数形式。例如，`GET /admin/maintenance?enable=true` 会**启用**维护模式。其他 `/admin/*` 端点仍只能通过 HTTP 端口访问。
+
+两个端口使用相同的 `user_provider` 认证和权限检查。只有 Metasrv leader 可以启用或停用维护模式。
+
+要验证配置，可以分别通过两个端口查询维护模式状态。以下示例假设本机可通过默认端口访问 Metasrv：
+
+```bash
+curl --fail http://localhost:4000/admin/maintenance/status
+curl --fail http://localhost:3002/admin/maintenance/status
+```
+
+两个请求都应成功，并返回相同的维护模式状态。开启端口兼容并不会自动启用维护模式。
+
 ### 不使用 GreptimeDB Operator
 当不使用 GreptimeDB Operator 升级集群时，**在以下情况下必须手动启用 Metasrv 的维护模式**：
 1. 部署新集群（在 metasrv 节点就绪后启用维护模式）

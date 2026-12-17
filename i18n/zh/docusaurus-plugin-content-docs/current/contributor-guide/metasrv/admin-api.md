@@ -6,7 +6,7 @@ description: 介绍 Metasrv 用于状态检查、集群控制、Drain Datanode �
 # Admin API
 
 :::tip
-请向 Metasrv 的 HTTP 地址（`http.addr`，默认 `127.0.0.1:4000`）发送 Admin API 请求。RPC 端口（默认 `3002`）不提供这些 HTTP 端点。
+默认情况下，Metasrv 仅通过 HTTP 端口（`http.addr`，默认 `127.0.0.1:4000`）提供 `/admin` 接口。RPC 端口（默认 `3002`）可按需开放维护模式接口。
 :::
 
 Admin API 用于查询 Metasrv 状态、控制集群和修复元数据。默认情况下，`/admin/*` 允许匿名访问，请限制对 HTTP 端口的网络访问。配置 Metasrv 的 [`user_provider`](/user-guide/deployments-administration/configuration.md#metasrv-only-configuration) 后，所有管理请求（包括 `GET /admin/health`）都需要认证和管理权限。静态和文件监听两种 User Provider 允许默认权限、`rw` 和 `wo` 用户访问，拒绝 `ro` 用户。请使用 [HTTP TLS](/user-guide/deployments-administration/configuration.md#http-tls) 保护凭据。
@@ -200,6 +200,8 @@ curl -X GET 'http://localhost:4000/admin/datanode/scheduling/status?node_id=1'
 ## /maintenance HTTP 端点
 
 维护模式在升级、计划停机等操作期间临时禁用自动集群管理。它对集群的具体影响参见[集群维护模式](/user-guide/deployments-administration/maintenance/maintenance-mode.md)。
+
+如需兼容早于 `v0.6.0` 的 GreptimeDB Operator，请按[维护模式指南](/user-guide/deployments-administration/maintenance/maintenance-mode.md#使用-greptimedb-operator)设置 `GREPTIME_METASRV_LEGACY_RPC_MAINTENANCE=true` 并重启 Metasrv。重启后，RPC 端口也提供 `/admin/maintenance` 及其子端点。
 
 `/maintenance` 端点支持以下 HTTP 请求：
 
