@@ -1,0 +1,29 @@
+docs/user-guide/deployments-administration/maintenance/maintenance-mode.md
+  s_ee83bcfbef35d4::t_1d3d6dd09efe15 22-38
+  s_ee83bcfbef35d4::t_824b0775ff3c86 39-47
+docs/contributor-guide/metasrv/admin-api.md
+  s_ee83bcfbef35d4::t_1d3d6dd09efe15 9,204
+  s_ee83bcfbef35d4::t_ff6db65e08d359 205
+i18n/zh/docusaurus-plugin-content-docs/current/contributor-guide/metasrv/admin-api.md
+  s_ee83bcfbef35d4::t_1d3d6dd09efe15 9,204
+  s_ee83bcfbef35d4::t_24d65162b18743 205
+i18n/zh/docusaurus-plugin-content-docs/current/user-guide/deployments-administration/maintenance/maintenance-mode.md
+  s_ee83bcfbef35d4::t_1d3d6dd09efe15 22-38
+  s_ee83bcfbef35d4::t_e5bbe5edd3f8f1 39-47
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "ae608870f6c1bacb5543a02573f5a5075040f9fd",
+  "prompts": {},
+  "sessions": {
+    "s_ee83bcfbef35d4": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a28225-20cb-7aa1-9931-c2a31964172a",
+        "model": "gpt-6.3-astra"
+      },
+      "human_author": "WenyXu <wenymedia@gmail.com>"
+    }
+  }
+}
