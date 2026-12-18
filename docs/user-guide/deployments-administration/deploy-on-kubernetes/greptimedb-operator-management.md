@@ -191,6 +191,16 @@ You also can use one command to install or upgrade the GreptimeDB Operator with 
 helm -n greptimedb-admin upgrade --install greptimedb-operator greptime/greptimedb-operator -f values.yaml
 ```
 
+#### Watch Specific Namespaces
+
+By default, the GreptimeDB Operator watches `GreptimeDBCluster` and `GreptimeDBStandalone` resources in **all namespaces** (cluster-scoped).
+
+If you want the operator to reconcile only the resources in specific namespaces, set the `watchNamespaces` value:
+
+```yaml
+watchNamespaces: ["ns-a", "ns-b"]
+```
+
 ### Uninstallation
 
 You can use the `helm` command to uninstall the GreptimeDB Operator:
