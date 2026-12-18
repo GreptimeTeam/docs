@@ -1,0 +1,19 @@
+blog/release-1-3-3.md
+  s_893fc0e91eab60::t_c970c9c9716b97 10,16,20,24,26,28
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "2b052d441eb5ba8a28ff3bcc4691557cd35a9410",
+  "prompts": {},
+  "sessions": {
+    "s_893fc0e91eab60": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a287d5-e036-7232-b496-b65e6de4e402",
+        "model": "gpt-6.3-astra"
+      },
+      "human_author": "WenyXu <wenymedia@gmail.com>"
+    }
+  }
+}
