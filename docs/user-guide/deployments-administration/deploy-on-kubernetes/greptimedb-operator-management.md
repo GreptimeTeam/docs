@@ -193,7 +193,7 @@ helm -n greptimedb-admin upgrade --install greptimedb-operator greptime/greptime
 
 #### Watch Specific Namespaces
 
-By default, the GreptimeDB Operator watches `GreptimeDBCluster` and `GreptimeDBStandalone` resources in **all namespaces** (cluster-scoped).
+By default, the GreptimeDB Operator watches `GreptimeDBCluster` and `GreptimeDBStandalone` resources in **all namespaces**.
 
 If you want the operator to reconcile only the resources in specific namespaces, set the `watchNamespaces` value:
 
