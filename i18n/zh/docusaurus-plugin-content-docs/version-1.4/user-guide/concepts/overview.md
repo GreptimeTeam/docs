@@ -6,7 +6,7 @@ description: GreptimeDB 概念概览，包括产品定位、数据模型、架�
 
 # 概念
 
-GreptimeDB 是开源的[可观测性数据库](./why-greptimedb.md#什么是可观测性数据库)。它用同一个列式引擎处理 metrics、logs 和 traces，并支持以对象存储为持久化存储的可扩展部署。三类信号共享 Tag、Timestamp、Field 列语义，但可以使用不同的表、schema 和留存策略。
+GreptimeDB 是开源的[可观测性数据库](./why-greptimedb.md#什么是可观测性数据库)。它用同一个引擎处理 metrics、logs 和 traces，并支持以对象存储为持久化存储的可扩展部署。三类信号共享 Tag、Timestamp、Field 列语义，但可以使用不同的表、schema 和留存策略。
 
 **从这里开始：**
 - [为什么选择 GreptimeDB](./why-greptimedb.md) — 产品边界、统一处理、扩展方式、协议边界和部署形态

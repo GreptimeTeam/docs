@@ -5,11 +5,11 @@ description: Explains why teams evaluate GreptimeDB, how it handles metrics, log
 
 # Why GreptimeDB
 
-Teams usually evaluate a new observability backend when separate signal stores, storage expansion, or long-term analysis have become too expensive to operate. GreptimeDB addresses these problems with one columnar engine for metrics, logs, and traces, while keeping the data model and deployment choices explicit.
+Teams usually evaluate a new observability backend when separate signal stores, storage expansion, or long-term analysis have become too expensive to operate. GreptimeDB addresses these problems with one engine for metrics, logs, and traces, while keeping the data model and deployment choices explicit.
 
 ## What GreptimeDB Is
 
-GreptimeDB is an open-source observability database. It stores and queries metrics, logs, and traces with one columnar engine and a shared SQL layer. It can run as a standalone process on local storage or as a distributed cluster backed by object storage.
+GreptimeDB is an open-source observability database. It stores and queries metrics, logs, and traces with one engine and a shared SQL layer. It can run as a standalone process on local storage or as a distributed cluster backed by object storage.
 
 GreptimeDB is not a general-purpose transactional database. Its storage, indexing, retention, and query paths are designed for append-heavy, time-indexed workloads such as observability and IoT data.
 
@@ -30,7 +30,7 @@ For the reasoning behind the term and how it differs from observability platform
 
 When metrics, logs, and traces live in separate databases, each store brings its own capacity model, lifecycle policy, query path, and failure modes. Correlation also depends on moving data between systems or coordinating several queries during an incident.
 
-GreptimeDB uses the same columnar engine and [Tag, Timestamp, and Field semantics](./data-model.md) across the three signal types. This gives teams:
+GreptimeDB uses the same engine and [Tag, Timestamp, and Field semantics](./data-model.md) across the three signal types. This gives teams:
 
 - one storage and lifecycle-management system for metrics, logs, and traces;
 - SQL across all signal tables and PromQL for metrics;
@@ -39,7 +39,9 @@ GreptimeDB uses the same columnar engine and [Tag, Timestamp, and Field semantic
 
 Unification happens at the engine, storage, and query layers. It does not require metrics, logs, and traces to use one table, one schema, or the [wide-event model](./observability-2.md).
 
-## One Columnar Engine, Separate Tables
+<AnchorAlias id="one-columnar-engine-separate-tables" />
+
+## One Engine, Separate Tables
 
 Reducing the number of systems should not force unlike signals into the same schema. Metric samples, log records, spans, and wide events have different access patterns and retention needs.
 
