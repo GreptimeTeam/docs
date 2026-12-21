@@ -199,7 +199,7 @@ helm -n greptimedb-admin upgrade --install greptimedb-operator greptime/greptime
 
 默认情况下，GreptimeDB Operator 会监视所有命名空间中的 `GreptimeDBCluster` 和 `GreptimeDBStandalone` 资源。
 
-如果你希望 Operator 只监视特定命名空间中的资源，可以设置 `watchNamespaces` 参数：
+该参数需要 GreptimeDB Operator `v1.4.0-beta.2` 及以上版本（Helm chart `1.3.1` 及以上）。如果你希望 Operator 只监视特定命名空间中的资源，可以设置 `watchNamespaces` 参数：
 
 ```yaml
 watchNamespaces: ["ns-a", "ns-b"]
