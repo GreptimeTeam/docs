@@ -7,7 +7,7 @@ export const variables = {
   flinkConnectorVersion: '0.1.0',
   sparkConnectorVersion: '0.1.0',
   kafkaConnectVersion: '0.1.0',
-  debugPodVersion: '20260521-c19a702',
+  debugPodVersion: '20250606-04e3c7d',
   etcdChartVersion: "12.0.8",
   etcdImageVersion: "3.6.1-debian-12-r3",
   greptimedbOperatorVersion: 'v1.4.0-beta.2',
