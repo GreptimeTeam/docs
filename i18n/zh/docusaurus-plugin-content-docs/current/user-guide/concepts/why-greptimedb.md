@@ -5,11 +5,11 @@ description: 说明团队为什么评估 GreptimeDB、GreptimeDB 如何处理 me
 
 # 为什么选择 GreptimeDB
 
-团队开始评估新的可观测后端，往往是因为多套信号存储、存储扩容或长期分析的运维成本已经难以忽略。GreptimeDB 用同一个列式引擎处理 metrics、logs 和 traces，同时保留清晰的数据模型和部署边界。
+团队开始评估新的可观测后端，往往是因为多套信号存储、存储扩容或长期分析的运维成本已经难以忽略。GreptimeDB 用同一个引擎处理 metrics、logs 和 traces，同时保留清晰的数据模型和部署边界。
 
 ## GreptimeDB 是什么
 
-GreptimeDB 是开源的可观测性数据库。它用同一个列式引擎存储和查询 metrics、logs、traces，并提供统一的 SQL 查询层。GreptimeDB 既可以使用本地存储以单机模式运行，也可以组成以对象存储为持久化存储的分布式集群。
+GreptimeDB 是开源的可观测性数据库。它用同一个引擎存储和查询 metrics、logs、traces，并提供统一的 SQL 查询层。GreptimeDB 既可以使用本地存储以单机模式运行，也可以组成以对象存储为持久化存储的分布式集群。
 
 GreptimeDB 不是通用事务数据库。它的存储、索引、留存和查询路径面向以追加写入为主的时间索引数据，例如可观测数据和 IoT 数据。
 
@@ -30,7 +30,7 @@ GreptimeDB 不是通用事务数据库。它的存储、索引、留存和查询
 
 metrics、logs 和 traces 分散在不同数据库时，每套系统都有自己的容量模型、生命周期策略、查询方式和故障边界。故障排查要么搬运数据，要么在几套系统之间来回查询。
 
-GreptimeDB 用同一个列式引擎处理三类信号，并采用共同的 [Tag、Timestamp、Field 列语义](./data-model.md)：
+GreptimeDB 用同一个引擎处理三类信号，并采用共同的 [Tag、Timestamp、Field 列语义](./data-model.md)：
 
 - metrics、logs、traces 共用一套存储和生命周期管理机制；
 - 所有信号都可以使用 SQL 查询，metrics 还可以使用 PromQL；
@@ -39,7 +39,9 @@ GreptimeDB 用同一个列式引擎处理三类信号，并采用共同的 [Tag�
 
 这里的“统一”指引擎、存储和查询层，不要求 metrics、logs、traces 使用同一张表、同一套 schema，也不要求采用[宽事件模型](./observability-2.md)。
 
-## 一个列式引擎，不同的表
+<AnchorAlias id="一个列式引擎不同的表" />
+
+## 一个引擎，不同的表
 
 减少系统数量，不等于把不同信号硬塞进同一种 schema。指标点、日志、span 和宽事件，其访问方式和留存要求并不相同。
 

@@ -40,7 +40,7 @@ Installation, ingestion, queries, configuration — answered from this documenta
 
 ## Why GreptimeDB
 
-**Replace three systems with one.** Metrics, logs, and traces go into one columnar engine with native OpenTelemetry support, instead of a separate store, query language, and operational overhead for each signal.
+**Replace three systems with one.** Metrics, logs, and traces go into one engine with native OpenTelemetry support, instead of a separate store, query language, and operational overhead for each signal.
 
 **Pay object-storage prices.** S3, Azure Blob, and GCS are the primary store, and compute scales independently of them. Columnar storage and observability-tuned compression cut cost by up to 50x — [OceanBase Cloud](/user-guide/concepts/why-greptimedb.md#what-production-users-report) keeps 300 TB of logs and audit data on GreptimeDB and reports 60%+ lower storage cost after moving from Loki.
 
