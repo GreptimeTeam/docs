@@ -168,7 +168,7 @@ sample_every_polls = 16
 
 ### 写入内存限制选项
 
-内存限制选项控制所有协议（HTTP、gRPC 和 Arrow Flight）并发写入请求使用的总内存。
+内存限制选项控制所有协议（HTTP、gRPC、Arrow Flight 和 PostgreSQL `COPY FROM STDIN`）并发写入请求使用的总内存。
 这些选项适用于 `frontend` 和 `standalone` 子命令。
 
 ```toml
@@ -183,7 +183,7 @@ write_bytes_exhausted_policy = "wait"
 
 | 配置项                          | 类型   | 默认值    | 描述                                                                                                                                                                                                              |
 | ------------------------------- | ------ | --------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `max_in_flight_write_bytes`     | 字符串 | `0`     | 所有并发写入请求体和消息（HTTP、gRPC、Flight）的最大总内存。设置为 `0` 表示禁用限制（无限制）。支持的单位：`B`、`KB`、`MB`、`GB` 等。示例：`1GB` 将并发写入总量限制为 1GB。                              |
+| `max_in_flight_write_bytes`     | 字符串 | `0`     | 所有并发写入请求体和消息（HTTP、gRPC、Flight、PostgreSQL `COPY FROM STDIN`）的最大总内存。设置为 `0` 表示禁用限制（无限制）。支持的单位：`B`、`KB`、`MB`、`GB` 等。示例：`1GB` 将并发写入总量限制为 1GB。                              |
 | `write_bytes_exhausted_policy`  | 字符串 | `wait`  | 写入字节配额耗尽时的策略。可选值：`wait`（默认，等待最多 10 秒）、`wait(<duration>)`（自定义超时时间，例如 `wait(30s)`）、`fail`（立即拒绝请求）。                                                      |
 
 配额还包括解码器保留的缓冲区，以及普通表批次从 Protobuf 转换为 Arrow 所需的预估内存。批次和请求已有的内存预留合计不能超出配额。转换时不会等待额外内存。配置等待策略后，临时争用会返回可重试的错误。如果单个请求就超过配额，请减小批次。
@@ -261,6 +261,7 @@ watch = false
 enable = true
 addr = "127.0.0.1:4003"
 keep_alive = "0s"
+# 需要缓冲到 COPY 结束的 COPY ... FROM STDIN 载荷（influxdb、otlp、promwrite 格式）的最大大小
 max_copy_in_payload = "64MB"
 
 [postgres.tls]
@@ -348,7 +349,7 @@ OTLP/HTTP 累积或增量指数直方图。
 |            | enable             | 布尔值 | 是否启用 PostgresSQL 协议，默认为 true                       |
 |            | addr               | 字符串 | 服务器地址，默认为 "127.0.0.1:4003"                          |
 |            | keep_alive         | 字符串 | 服务端保持连接时间。设为 `0s` 可禁用。 |
-|            | max_copy_in_payload | 字符串 | 单次 InfluxDB 行协议、OTLP 或 Remote Write `COPY ... FROM STDIN` 的最大数据量，默认为 `64MB`。CSV、JSONL 和 Arrow 不受此限制。设为 `0` 可取消限制。 |
+|            | max_copy_in_payload | 字符串 | 需要缓冲到 COPY 结束的 `COPY ... FROM STDIN` 载荷的最大大小，类似一个 HTTP 请求体：适用于 `influxdb`、`otlp`（所有信号）和 `promwrite` 格式，无论语句中是否指定了表名。默认 `64MB`；`csv`、`jsonl` 和 `arrow` 格式流式写入，不受该选项限制。支持的单位：`B`、`KB`、`KiB`、`MB`、`MiB`、`GB`、`GiB`、`TB`、`TiB`、`PB`、`PiB`。设为 `0` 表示不限制；其他值必须至少为 1 字节。参见[载荷大小与内存限制](/user-guide/protocols/postgresql-copy-in.md#载荷大小与内存限制)。 |
 
 在 Frontend 或 Standalone 的配置文件顶层设置 `auto_create_physical_table_timestamp_unit`，可以指定 Metric Engine 自动创建物理表时使用的时间索引单位。可选值为 `Second`、`Millisecond`（默认）、`Microsecond` 和 `Nanosecond`。新逻辑表继承物理表的时间单位。修改该配置不会改变已有表，也不会提高客户端发送的时间戳精度。
 

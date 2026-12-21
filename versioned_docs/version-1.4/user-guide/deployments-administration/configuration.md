@@ -176,7 +176,7 @@ sample_every_polls = 16
 
 ### Write memory limiter options
 
-Memory limiter options control the total memory used by concurrent write requests across all protocols (HTTP, gRPC, and Arrow Flight).
+Memory limiter options control the total memory used by concurrent write requests across all protocols (HTTP, gRPC, Arrow Flight, and PostgreSQL `COPY FROM STDIN`).
 These options are valid in `frontend` and `standalone` subcommands.
 
 ```toml
@@ -191,7 +191,7 @@ write_bytes_exhausted_policy = "wait"
 
 | Option                          | Type   | Default | Description                                                                                                                                                                                                                                           |
 | ------------------------------- | ------ | ------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `max_in_flight_write_bytes`     | String | `0`    | Maximum total memory for all concurrent write request bodies and messages (HTTP, gRPC, Flight). Set to `0` to disable the limit (unlimited). Supports units: `B`, `KB`, `MB`, `GB`, etc. Example: `1GB` limits total concurrent writes to 1GB. |
+| `max_in_flight_write_bytes`     | String | `0`    | Maximum total memory for all concurrent write request bodies and messages (HTTP, gRPC, Flight, PostgreSQL `COPY FROM STDIN`). Set to `0` to disable the limit (unlimited). Supports units: `B`, `KB`, `MB`, `GB`, etc. Example: `1GB` limits total concurrent writes to 1GB. |
 | `write_bytes_exhausted_policy`  | String | `wait` | Policy when write bytes quota is exhausted. Options: `wait` (default, waits up to 10 seconds), `wait(<duration>)` (custom timeout, e.g., `wait(30s)`), `fail` (immediately reject the request).                                             |
 
 The quota also covers retained decoder buffers and estimated memory for converting ordinary table batches from Protobuf to Arrow. The batch must fit alongside the request's existing reservations. Conversion never waits for extra memory. With a wait policy, temporary contention returns a retryable error. Reduce the batch size if a single request exceeds the limit.
@@ -268,6 +268,7 @@ watch = false
 enable = true
 addr = "127.0.0.1:4003"
 keep_alive = "0s"
+# Maximum size of a COPY ... FROM STDIN payload that is buffered until the copy completes (influxdb, otlp, promwrite formats)
 max_copy_in_payload = "64MB"
 
 [postgres.tls]
@@ -359,7 +360,7 @@ The following table describes the options in detail:
 |            | enable               | Boolean | Whether to enable PostgresSQL protocol, true by default                                                                                                                                                                                                                                                                                                                                    |
 |            | addr                 | String  | Server address, "127.0.0.1:4003" by default                                                                                                                                                                                                                                                                                                                                                |
 |            | keep_alive           | String  | Server-side keep-alive time. Set to `0s` to disable. |
-|            | max_copy_in_payload  | String  | Maximum payload of one InfluxDB line protocol, OTLP, or Remote Write `COPY ... FROM STDIN`, `64MB` by default. CSV, JSONL, and Arrow are not limited by it. Set to `0` to disable the limit. |
+|            | max_copy_in_payload  | String  | Maximum size of a `COPY ... FROM STDIN` payload that is buffered until the copy completes, like an HTTP request body: the `influxdb`, `otlp` (all signals), and `promwrite` formats, whether or not the statement names a table. `64MB` by default; the `csv`, `jsonl`, and `arrow` formats stream and are not bound by it. Accepts `B`, `KB`, `KiB`, `MB`, `MiB`, `GB`, `GiB`, `TB`, `TiB`, `PB`, `PiB`. Set to `0` to disable the limit; any other value must be at least one byte. See [Payload size and memory limits](/user-guide/protocols/postgresql-copy-in.md#payload-size-and-memory-limits). |
 
 Set the top-level `auto_create_physical_table_timestamp_unit` on Frontend or Standalone to choose the time index unit for new, automatically created Metric Engine physical tables. Options are `Second`, `Millisecond` (default), `Microsecond` and `Nanosecond`. New logical tables inherit the physical table's unit. Changing this setting does not alter existing tables or increase the precision sent by a client.
 
