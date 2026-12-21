@@ -201,6 +201,12 @@ If you want the operator to reconcile only the resources in specific namespaces,
 watchNamespaces: ["ns-a", "ns-b"]
 ```
 
+:::warning
+Run one GreptimeDB Operator per set of namespaces. All operators watch the same `GreptimeDBCluster`/`GreptimeDBStandalone` CRDs, and `watchNamespaces` is an allow-list: an operator that watches all namespaces cannot be excluded from a tenant namespace, so it reconciles the same resources as a namespace-scoped operator installed next to it. Two operators whose namespaces overlap write the same resources and status concurrently, which causes churn and conflicting updates.
+
+The leader-election lease is named `greptimedb-operator` in the release namespace. If you install a second operator release in the same namespace, the two compete for that lease and only one becomes leader; the other silently stops reconciling.
+:::
+
 ### Uninstallation
 
 You can use the `helm` command to uninstall the GreptimeDB Operator:
