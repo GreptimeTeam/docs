@@ -195,7 +195,7 @@ helm -n greptimedb-admin upgrade --install greptimedb-operator greptime/greptime
 
 By default, the GreptimeDB Operator watches `GreptimeDBCluster` and `GreptimeDBStandalone` resources in **all namespaces**.
 
-If you want the operator to reconcile only the resources in specific namespaces, set the `watchNamespaces` value:
+Requires GreptimeDB Operator `v1.4.0-beta.2` or later (Helm chart `1.3.1` or later). If you want the operator to reconcile only the resources in specific namespaces, set the `watchNamespaces` value:
 
 ```yaml
 watchNamespaces: ["ns-a", "ns-b"]
