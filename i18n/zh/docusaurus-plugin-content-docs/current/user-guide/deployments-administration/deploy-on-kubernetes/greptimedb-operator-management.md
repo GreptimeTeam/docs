@@ -205,6 +205,12 @@ helm -n greptimedb-admin upgrade --install greptimedb-operator greptime/greptime
 watchNamespaces: ["ns-a", "ns-b"]
 ```
 
+:::warning
+同一组命名空间只应运行一个 GreptimeDB Operator。所有 Operator 监视同一套 `GreptimeDBCluster`/`GreptimeDBStandalone` CRD，而 `watchNamespaces` 是白名单：监视全部命名空间的 Operator 无法被排除在某个租户命名空间之外，因此它会与旁边安装的、仅监视该命名空间的 Operator 协调同一批资源。两个命名空间范围重叠的 Operator 会并发写入相同的资源与状态，导致反复重建与更新冲突。
+
+leader election 的租约名固定为 `greptimedb-operator`（位于各自的 release 命名空间）。若在同一命名空间安装第二个 Operator release，两者会争抢同一租约，只有其中一个成为 leader，另一个将静默停止协调。
+:::
+
 ### 卸载
 
 你可以使用 `helm` 命令来卸载 GreptimeDB Operator：
