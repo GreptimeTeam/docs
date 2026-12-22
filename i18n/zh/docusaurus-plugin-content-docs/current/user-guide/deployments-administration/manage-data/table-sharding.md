@@ -5,37 +5,20 @@ description: 介绍表分片技术及其在 GreptimeDB 中的应用，包括分�
 
 # 表分片
 
-表分片是一种将大表分成多个小表的技术。
-这种做法通常用于提高数据库系统的性能。
-
-在 GreptimeDB 中，数据从逻辑上被分片成多个分区。
-由于 GreptimeDB 使用“表”来分组数据并使用 SQL 来查询数据，
-因此采用了 OLTP 数据库中常用的术语“分区”。
+分区规则决定每一行数据写入哪个分区。在分布式集群中，GreptimeDB 可以将同一张表的不同分区放在不同的 Datanode 上。
 
 ## 表分片的时机
 
-在 GreptimeDB 中，数据管理和调度都是基于 region 级别的，
-每个 region 对应一个表分区。
-因此，当你的表太大而无法放入单个节点，
-或者表太热而无法由单个节点提供服务时，
-应该考虑进行分片。
+如果单个 Region 足以承载当前负载，建表时可以先不分区。当单个 Region 的写入吞吐量成为瓶颈，或需要将数据分散到多个 Datanode 时，再考虑分区。
 
-GreptimeDB 中的一个 region 具有相对固定的吞吐量，
-表中的 region 数量决定了表的总吞吐量容量。
-如果你想增加表的吞吐量容量，
-可以增加表中的 region 数量。
-理想情况下，表的整体吞吐量应与 region 的数量成正比。
+| 需求 | 建议做法 |
+| --- | --- |
+| 自行划分边界，将相关数据放在同一分区 | 按列值范围[创建分区表](#创建分区表)。 |
+| 建表时将大量不同的键分散到指定数量的分区 | 使用[哈希分区](#哈希分区)。对于 Metric Engine 物理表，可在建表时设置 `metric_table_partitions`。 |
+| 让 GreptimeDB Enterprise 根据写入负载自动拆分热点 Region | 先创建未分区表，再[配置 Auto Repartition](/enterprise/autopilot/auto-repartition.md)。Auto Repartition 无法拆分哈希分区。 |
+| 手动调整已有表的分区边界 | 使用[重分区](/user-guide/deployments-administration/manage-data/repartition.md)。 |
 
-至于使用哪个特定的分区列或创建多少个 region，
-这取决于数据分布和查询模式。
-一个常见的目标是使数据在 region 之间的分布尽可能均匀。
-在设计分区规则集时应考虑查询模式，
-因为一个查询可以在 region 之间并行处理。
-换句话说，查询延迟取决于“最慢”的 region 延迟。
-
-请注意，region 数量的增加会带来一些基本的消耗并增加系统的复杂性。
-你需要考虑数据写入速率的要求、查询性能、存储系统上的数据分布。
-只有在必要时才应进行表分片。
+选择分区列时，尽量让写入分散到不同分区。如果大部分写入的键值相同，即使采用哈希分区，这些数据仍会写入同一个分区。还应考虑常用的查询条件。按分区列过滤有助于 GreptimeDB 跳过无关分区。
 
 有关分区和 region 之间关系的更多信息，请参阅贡献者指南中的[表分片](/contributor-guide/frontend/table-sharding.md)部分。
 
@@ -177,6 +160,25 @@ ALTER TABLE sensor_readings PARTITION ON COLUMNS (device_id, area) (
 :::warning 警告
 为已有表分区属于重分区操作，仅支持分布式集群，并且需要共享对象存储和 GC。完整前置条件请参考[重分区](/user-guide/deployments-administration/manage-data/repartition.md#前置条件)。
 :::
+
+### 为 Narthex 物理表分区
+
+创建物理表时，省略 `PARTITION ON COLUMNS` 子句。建表后，可以按逻辑表 ID（`__table_id`）分区，也可以依次按逻辑表 ID 和时间序列 ID（`__table_id, __tsid`）分区。以下示例在创建第一张逻辑表之前，先按逻辑表 ID 为物理表分区：
+
+```sql
+CREATE TABLE narthex_metrics (
+    ts TIMESTAMP TIME INDEX,
+    val DOUBLE
+) ENGINE = metric
+WITH (physical_metric_table = 'true', sst_format = 'narthex');
+
+ALTER TABLE narthex_metrics PARTITION ON COLUMNS (__table_id, __tsid) (
+    __table_id < 10000,
+    __table_id >= 10000
+);
+```
+
+请根据实际的逻辑表 ID 选择分区边界。示例中首次分区只使用 `__table_id`。将 `__tsid` 也列为分区列后，当分区规则将某个 Region 限定在一张逻辑表内时，[Auto Repartition](/enterprise/autopilot/auto-repartition.md) 就可以继续按时间序列 ID 拆分该 Region。
 
 ## 调整分区规则
 
