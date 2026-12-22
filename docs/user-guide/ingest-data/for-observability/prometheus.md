@@ -173,25 +173,22 @@ After the first write, use `SHOW TABLES` to list the tables. Query a metric by i
 
 By default, a physical table has one Region, so one Datanode handles all writes to that table. To distribute writes across Datanodes, [choose a partitioning strategy](/user-guide/deployments-administration/manage-data/metric-engine.md#partition-a-physical-table) before sending data.
 
-For example, if writes are distributed evenly across Kubernetes namespaces, you can partition a Parquet physical table by the `namespace` label. Create the table before the first write to the default physical table.
+For example, if writes are distributed evenly across Kubernetes namespaces, you can partition a Parquet physical table by the `namespace` label. To use the URL above, create `prom_metrics` before the first write.
 
 ```sql
-CREATE TABLE greptime_physical_table (
-    greptime_timestamp TIMESTAMP(3) NOT NULL,
-    greptime_value DOUBLE NULL,
-    namespace STRING PRIMARY KEY,
-    TIME INDEX (greptime_timestamp),
+CREATE TABLE prom_metrics (
+    greptime_timestamp TIMESTAMP(3) TIME INDEX,
+    greptime_value DOUBLE,
+    namespace STRING PRIMARY KEY
 )
 PARTITION ON COLUMNS (namespace) (
-  namespace <'g',
-  namespace >= 'g' AND namespace < 'n',
-  namespace >= 'n' AND namespace < 't',
-  namespace >= 't'
+    namespace < 'g',
+    namespace >= 'g' AND namespace < 'n',
+    namespace >= 'n' AND namespace < 't',
+    namespace >= 't'
 )
 ENGINE = metric
-with (
-    "physical_metric_table" = "",
-);
+WITH (physical_metric_table = 'true');
 ```
 
 You only need to declare labels used in the partition rules. The Metric Engine adds other labels automatically.
@@ -288,13 +285,11 @@ For batching acknowledgment and HTTP timeout behavior, see [Server-side write ba
 
 ### Customized physical table
 
-By default, the metric engine will automatically create a physical table named `greptime_physical_table` if it does not already exist. For performance optimization, you may choose to create a physical table with customized configurations.
+Create the physical table before the first write to customize its settings. If `greptime_physical_table` already exists, use a new table name in the following examples and set `physical_table` in the Remote Write URL for new metrics.
 
 ### Byte-stream-split encoding for float fields
 
-Create this table before sending data to it. If the default physical table already exists, choose a new physical table name and route remote writes to it; this example does not change an existing table.
-
-If floating-point fields dominate the data you store, you can create a custom physical table with the [`experimental_sst_float_field_encoding`](/reference/sql/create.md#table-options) table option set to `byte_stream_split`:
+If most of your data consists of floating-point samples, try [byte-stream-split encoding](/reference/sql/create.md#create-a-table-with-byte-stream-split-float-encoding) to reduce storage and read I/O.
 
 ```sql
 CREATE TABLE greptime_physical_table (
@@ -309,29 +304,11 @@ WITH (
 );
 ```
 
-The encoding groups the bytes of each floating-point value by byte position before compression, which can reduce the size of the SST files that store metrics and the I/O needed to read float columns. It applies to every `FLOAT`/`DOUBLE` field column of the physical table, not only `greptime_value`, and never to tag or timestamp columns. It is a Mito table option, so it is not limited to the metric engine.
-
-The option is opt-in: `default` keeps the existing writer behavior, stored values and query results are unchanged, and SST files written with either encoding can be read. Whether it reduces storage and I/O depends on your data distribution and compression setup, and latency can change in either direction; data that already compresses well may not benefit, so benchmark your workload before enabling it in production. This experimental option is set only when the physical table is created: it cannot be switched back to `default` on that table because `ALTER TABLE` does not support it. To use the default encoding for newly created metrics, create another physical table without this option and point their Remote Write requests to it. Existing logical metric tables remain associated with their original physical table: changing the URL does not move their data or switch their encoding. SSTs written with either encoding remain readable. The `x-greptime-hints` remote-write header does not set this physical table option. If you use a different physical table name, pass it in the `physical_table` parameter of the remote write URL; the example above uses the default name, so no URL change is needed.
+This experimental option applies to all `FLOAT` and `DOUBLE` fields in the physical table. Benchmark it with your data before using it in production. You can set it only when you create the table. Neither `ALTER TABLE` nor the `x-greptime-hints` header can change it.
 
 ### Enable skipping index
 
-By default, the metric engine won't create indexes for columns. You can enable it by setting the `index.type` to `skipping`.
-
-Create a physical table with a skipping index; all automatically added columns will have this index applied.
-
-```sql
-CREATE TABLE greptime_physical_table (
-    greptime_timestamp TIMESTAMP(3) NOT NULL,
-    greptime_value DOUBLE NULL,
-    TIME INDEX (greptime_timestamp),
-)
-engine = metric
-with (
-    "physical_metric_table" = "",
-    "index.type" = "skipping"
-);
-```
-For more configurations, please refer to the [create table](/reference/sql/create.md#create-table) section.
+To create skipping indexes on tag columns added automatically during ingestion, set `index.type` to `skipping` when you [create the physical table](/reference/sql/create.md#create-a-physical-table-with-enable-skipping-index-for-columns).
 
 ## VictoriaMetrics remote write
 
@@ -349,7 +326,7 @@ vmagent -remoteWrite.url=http://localhost:4000/v1/prometheus/write
 ## Metric table timestamp precision
 
 Metric physical-table time indexes support `TIMESTAMP(0)`, `TIMESTAMP(3)`, `TIMESTAMP(6)`, and `TIMESTAMP(9)` for seconds, milliseconds, microseconds, and nanoseconds.
-Automatically created physical tables use millisecond precision. For another precision, create the physical table before ingestion and select it with `physical_table`:
+Automatically created physical tables use millisecond precision by default. To change the default for new tables, set [`auto_create_physical_table_timestamp_unit`](/user-guide/deployments-administration/configuration.md#protocol-options). To choose a precision for a single table, create it before ingestion and select it with `physical_table`.
 
 ```sql
 CREATE TABLE metrics_ns (

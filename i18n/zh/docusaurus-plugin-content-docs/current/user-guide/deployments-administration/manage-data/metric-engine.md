@@ -9,6 +9,8 @@ description: 介绍如何在 GreptimeDB 中创建和查询指标表、选择存�
 
 [Prometheus Remote Write](/user-guide/ingest-data/for-observability/prometheus.md#通过使用-metric-engine-提高效率) 默认使用 Metric Engine。写入数据时，GreptimeDB 会自动创建物理表 `greptime_physical_table`，并为每个新指标创建一张逻辑表。只有需要自定义存储格式、分区规则等表选项时，才需要提前创建物理表。
 
+写入 [OTLP 指标](/user-guide/ingest-data/for-observability/opentelemetry.md#metrics)时，如需指定名为 `metrics_ns` 的物理表，请使用请求头 `x-greptime-hints: physical_table=metrics_ns`。
+
 ## 使用 SQL 创建和查询指标表
 
 首先，创建名为 `metrics` 的物理表。将表引擎设为 `ENGINE = metric`，并指定 `physical_metric_table` 选项。
@@ -49,6 +51,8 @@ SELECT host, cpu FROM cpu_usage ORDER BY host;
 | b    | 2.5 |
 +------+-----+
 ```
+
+也可以直接查询物理表。例如，执行 `SELECT host, cpu FROM metrics WHERE host = 'a';` 可以查询共用 `metrics` 的各张逻辑表中符合条件的记录。
 
 如果要将其他指标存储在同一张物理表中，创建逻辑表时同样指定 `on_physical_table = 'metrics'` 即可。逻辑表在创建时就与物理表绑定。修改 Remote Write URL 中的 `physical_table` 参数不会将已有指标迁移到另一张物理表。
 

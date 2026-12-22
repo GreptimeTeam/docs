@@ -9,6 +9,8 @@ The Metric Engine lets multiple metrics share a **physical table**. Each metric 
 
 [Prometheus Remote Write](/user-guide/ingest-data/for-observability/prometheus.md#improve-efficiency-by-using-metric-engine) uses the Metric Engine by default. GreptimeDB creates the physical table `greptime_physical_table` and a logical table for each new metric as data arrives. You only need to create the physical table in advance if you want to customize options such as the storage format or partition rules.
 
+For [OTLP metrics](/user-guide/ingest-data/for-observability/opentelemetry.md#metrics), use the `x-greptime-hints: physical_table=metrics_ns` request header to select a physical table named `metrics_ns`.
+
 ## Create and query metric tables with SQL
 
 First, create a physical table named `metrics`. Set `ENGINE = metric` and specify the `physical_metric_table` option.
@@ -49,6 +51,8 @@ SELECT host, cpu FROM cpu_usage ORDER BY host;
 | b    | 2.5 |
 +------+-----+
 ```
+
+You can also query the physical table directly. For example, `SELECT host, cpu FROM metrics WHERE host = 'a';` returns matching rows across the logical tables that share `metrics`.
 
 To store another metric in the same physical table, create another logical table with `on_physical_table = 'metrics'`. Each logical table is bound to its physical table when you create it. Changing the `physical_table` parameter in a Remote Write URL does not move an existing metric.
 

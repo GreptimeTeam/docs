@@ -173,25 +173,22 @@ remote_write:
 
 默认情况下，一张物理表只有一个 Region，所有写入都由一个 Datanode 处理。要将写入负载分散到多个 Datanode，请在写入数据前[选择分区方式](/user-guide/deployments-administration/manage-data/metric-engine.md#为物理表分区)。
 
-例如，如果写入负载在 Kubernetes 各个命名空间之间分布均匀，可以按 `namespace` 标签为 Parquet 物理表分区。请在首次向默认物理表写入数据前创建该表。
+例如，如果写入负载在 Kubernetes 各个命名空间之间分布均匀，可以按 `namespace` 标签为 Parquet 物理表分区。如果使用上面的 URL，请在首次写入前创建 `prom_metrics`。
 
 ```sql
-CREATE TABLE greptime_physical_table (
-    greptime_timestamp TIMESTAMP(3) NOT NULL,
-    greptime_value DOUBLE NULL,
-    namespace STRING PRIMARY KEY,
-    TIME INDEX (greptime_timestamp),
+CREATE TABLE prom_metrics (
+    greptime_timestamp TIMESTAMP(3) TIME INDEX,
+    greptime_value DOUBLE,
+    namespace STRING PRIMARY KEY
 )
 PARTITION ON COLUMNS (namespace) (
-  namespace <'g',
-  namespace >= 'g' AND namespace < 'n',
-  namespace >= 'n' AND namespace < 't',
-  namespace >= 't'
+    namespace < 'g',
+    namespace >= 'g' AND namespace < 'n',
+    namespace >= 'n' AND namespace < 't',
+    namespace >= 't'
 )
 ENGINE = metric
-with (
-    "physical_metric_table" = "",
-);
+WITH (physical_metric_table = 'true');
 ```
 
 只需提前定义分区规则中用到的标签。Metric Engine 会自动添加其他标签。
@@ -291,16 +288,13 @@ Prometheus 及其他 Remote Write 发送端会对 `5xx` 响应进行重试，
 
 ### 自定义物理表
 
-默认情况下，metric engine 会自动创建一个名为 `greptime_physical_table` 的物理表。
-为了优化性能，你可以选择创建一个具有自定义配置的物理表。
+如需自定义表选项，请在首次写入前创建物理表。如果 `greptime_physical_table` 已存在，请将以下示例中的表名换成新表名，并在写入新指标时通过 Remote Write URL 中的 `physical_table` 参数指定该表。
 
 <AnchorAlias id="byte-stream-split-encoding-for-float-fields" />
 
 ### 浮点字段使用 byte-stream-split 编码
 
-请在向该表写入数据之前创建物理表。如果默认物理表已经存在，请使用新的物理表名称，并将 Remote Write 指向该表；以下示例不会修改已有表。
-
-如果存储的数据以浮点字段为主，可以在自定义物理表时通过 [`experimental_sst_float_field_encoding`](/reference/sql/create.md#table-options) 表选项启用 `byte_stream_split` 编码：
+如果大部分数据是浮点样本，可以尝试使用 [byte-stream-split 编码](/reference/sql/create.md#创建使用-byte-stream-split-浮点编码的表)来减少存储空间和读取 I/O。
 
 ```sql
 CREATE TABLE greptime_physical_table (
@@ -315,29 +309,11 @@ WITH (
 );
 ```
 
-如果物理表使用其他名称，需要在 Remote Write URL 的 `physical_table` 参数中指定该名称。该编码会在压缩前按字节位置重新排列每个浮点值的字节，可以减小存储指标数据的 SST 文件大小，并减少读取浮点列所需的 I/O。它作用于物理表中的所有 `FLOAT`/`DOUBLE` 字段列，而不只是 `greptime_value`，也不会作用于标签列和时间戳列。这是 Mito 的表选项，并不限于 metric engine。
-
-该选项默认关闭：`default` 保持当前写入行为，存储的值和查询结果都不变，两种编码写出的 SST 文件都可以读取。能否减少存储占用和 I/O 取决于数据分布和压缩配置，读写延迟的表现也因工作负载而异；原本压缩效果已经很好的数据可能不会受益，请先在自己的工作负载上进行基准测试，再在生产环境启用。这是实验性选项，只能在创建物理表时设置；`ALTER TABLE` 不支持将已有表改回 `default`。如果希望新创建的指标表使用默认编码，可以新建未设置该选项的物理表，并通过 Remote Write URL 将新指标写入该表。已有的逻辑指标表仍关联原物理表；修改 URL 不会迁移其已有数据，也不会切换其写入编码。两种编码写出的已有 SST 文件仍可读取。Remote Write 的 `x-greptime-hints` 请求头不能设置这个物理表选项。示例中使用的是默认物理表名称，因此无需修改 Remote Write URL。
+这个实验性选项适用于物理表中的所有 `FLOAT` 和 `DOUBLE` 字段列。请先用实际数据测试效果，再在生产环境中启用。此选项只能在建表时设置，无法通过 `ALTER TABLE` 或 `x-greptime-hints` 请求头修改。
 
 ### 启用跳数索引
 
-默认情况下，metric engine 不会为列创建索引。你可以通过设置 `index.type` 为 `skipping` 来设置索引类型。
-
-创建一个带有跳数索引的物理表。所有自动添加的列都将应用跳数索引。
-
-```sql
-CREATE TABLE greptime_physical_table (
-    greptime_timestamp TIMESTAMP(3) NOT NULL,
-    greptime_value DOUBLE NULL,
-    TIME INDEX (greptime_timestamp),
-)
-engine = metric
-with (
-    "physical_metric_table" = "",
-    "index.type" = "skipping"
-);
-```
-有关更多配置，请参阅 [create table](/reference/sql/create.md#create-table) 部分。
+如需为写入时自动添加的标签列创建跳数索引，请在[创建物理表](/reference/sql/create.md#创建一个带有跳数索引的物理表)时将 `index.type` 设为 `skipping`。
 
 ## VictoriaMetrics Remote Write
 
@@ -354,7 +330,7 @@ vmagent -remoteWrite.url=http://localhost:4000/v1/prometheus/write
 ## Metric 表的时间戳精度
 
 Metric 物理表的时间索引支持 `TIMESTAMP(0)`、`TIMESTAMP(3)`、`TIMESTAMP(6)` 和 `TIMESTAMP(9)`，分别表示秒、毫秒、微秒和纳秒。
-自动创建的物理表使用毫秒精度。需要其他精度时，在写入前创建物理表，并通过 `physical_table` 选择该表：
+自动创建的物理表默认使用毫秒精度。要修改新表的默认精度，请设置 [`auto_create_physical_table_timestamp_unit`](/user-guide/deployments-administration/configuration.md#协议选项)。如果只需为某张表指定精度，可以在写入前创建物理表，并通过 `physical_table` 指定该表。
 
 ```sql
 CREATE TABLE metrics_ns (

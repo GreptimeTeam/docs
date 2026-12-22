@@ -199,7 +199,7 @@ GreptimeDB 保存原始区间值，并添加 `otlp_aggregation_temporality="delt
 OTel Arrow 的传输格式缺少 `zero_threshold`，因此不支持指数直方图。
 
 启用 metric engine 时，传入的时间戳会对齐到目标表的时间索引精度。
-新建逻辑表继承物理表的精度；自动创建的物理表使用毫秒精度。
+新建逻辑表继承物理表的精度；自动创建的物理表默认使用毫秒精度。
 未启用 metric engine 时，OTLP 指标使用毫秒时间戳。
 
 ### 增量指标兼容性
