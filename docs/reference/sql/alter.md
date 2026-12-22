@@ -342,15 +342,15 @@ ALTER DATABASE logs UNSET 'ingest_rows_rate_limit';
 This option is available in GreptimeDB Enterprise. For details, see [Auto Repartition](/enterprise/autopilot/auto-repartition.md).
 :::
 
-In GreptimeDB Enterprise, `repartition.column.hint` and `repartition.partition.num.hint` can be specified in `CREATE TABLE ... WITH` or changed later with `ALTER TABLE`.
+Set repartition hints in `CREATE TABLE ... WITH` or change them later with `ALTER TABLE`. They take effect during future planning and do not trigger an immediate split.
 
-For an unpartitioned table, you can set the preferred column used by Auto Repartition:
+For an unpartitioned table, you can specify one or more columns for Auto Repartition:
 
 ```sql
 ALTER TABLE table_name SET 'repartition.column.hint'='column_name';
 ```
 
-Use a single column for Auto Repartition. GreptimeDB accepts a comma-separated list of distinct column names in SQL, but the Enterprise planner skips unpartitioned tables with multi-column hints.
+For multiple columns, list distinct names in split order, for example, `'host,instance'`. You cannot specify the time index. Parquet physical tables accept a column hint. Narthex physical tables use built-in partition columns and reject this hint.
 
 You can set a target partition count for future Auto Repartition planning. The value must be a positive integer within the `u32` range:
 
@@ -365,8 +365,6 @@ ALTER TABLE table_name UNSET 'repartition.column.hint';
 ALTER TABLE table_name UNSET 'repartition.partition.num.hint';
 ```
 
-The hints only record metadata for future Auto Repartition planning. They do not trigger Repartition immediately.
-
 When using `ALTER TABLE`, repartition hints can be set or unset together, but separately from other table options.
 
 <AnchorAlias id="split-or-merge-partitions" />
@@ -374,6 +372,8 @@ When using `ALTER TABLE`, repartition hints can be set or unset together, but se
 ### Repartition, split, or merge partitions
 
 GreptimeDB checks the **target** partition columns against the [CREATE TABLE constraints](/reference/sql/create.md#table-constraints). A deduplicating table can move from a rule that uses a field column to a rule based on primary key columns or the time index. A split that retains an invalid column fails.
+
+For Narthex physical tables, the target partition columns must be `(__table_id)` or `(__table_id, __tsid)`, in that order. This restriction also applies in append mode. If you omit `ON COLUMNS` when splitting a partition, GreptimeDB checks the inherited columns. For example, a split that inherits `host` from a legacy partition rule fails.
 
 Use `PARTITION ON COLUMNS` to repartition an unpartitioned table into multiple partitions:
 

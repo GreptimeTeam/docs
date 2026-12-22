@@ -370,9 +370,29 @@ with (
 );
 ```
 
+To use the experimental Narthex format, set `sst_format = 'narthex'`. Omit `PARTITION ON COLUMNS` and `repartition.column.hint`. To partition the table later, see [Table Sharding](/user-guide/deployments-administration/manage-data/table-sharding.md#partition-a-narthex-physical-table).
+
+Set `metric_table_partitions` to an integer from 2 to 1024 when creating a Metric Engine physical table in Narthex or Parquet format. You cannot combine this option with `PARTITION ON COLUMNS`.
+
+The following example creates 16 hash partitions. All time series from the same logical table initially share one partition.
+
+```sql
+CREATE TABLE metrics_phy (
+    ts TIMESTAMP TIME INDEX,
+    val DOUBLE
+) ENGINE = metric
+WITH (
+    physical_metric_table = 'true',
+    sst_format = 'narthex',
+    metric_table_partitions = '16'
+);
+```
+
+`SHOW CREATE TABLE` displays the option while the partition rules match the original ranges. Omit `metric_table_partitions` if you plan to use [Auto Repartition](/enterprise/autopilot/auto-repartition.md), which cannot split hash partitions.
+
 #### Create a physical table with enable skipping index for columns
 
-By default, the metric engine won't create indexes for columns. You can enable it by setting the `index.type` to `skipping`.
+By default, the Metric Engine does not create skipping indexes on automatically added tag columns. To enable them, set `index.type` to `skipping`.
 
 Create a physical table with a skipping index; all automatically added columns will have this index applied.
 
