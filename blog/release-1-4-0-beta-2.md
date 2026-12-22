@@ -40,17 +40,6 @@ By default, eligible ungrouped `COUNT(*)`, `COUNT(ts)`, `MIN(ts)` and `MAX(ts)` 
 
 The optional table pending-rows worker no longer drops acknowledged rows on shutdown, concurrent updates to a row in a `last_non_null` table keep acknowledged values by applying each batch in sequence order, and Flight `DoPut` no longer loses errors when its response channel is full ([#11425](https://github.com/GreptimeTeam/greptimedb/pull/11425), [#11463](https://github.com/GreptimeTeam/greptimedb/pull/11463), [#11428](https://github.com/GreptimeTeam/greptimedb/pull/11428)). Ingestion fixes cover OTLP stale markers, Loki labels shadowing fixed log columns and `%26` in InfluxDB credentials ([#11425](https://github.com/GreptimeTeam/greptimedb/pull/11425)); new metric tables created with `skip_wal` keep a WAL for their metadata, and garbage collection no longer acknowledges skipped work or races with repartition ([#11307](https://github.com/GreptimeTeam/greptimedb/pull/11307), [#10602](https://github.com/GreptimeTeam/greptimedb/pull/10602), [#11350](https://github.com/GreptimeTeam/greptimedb/pull/11350)).
 
-#### Object store WAL (experimental)
-
-Datanodes and standalone write their WAL to an object store with:
-
-```toml
-[wal]
-provider = "experimental_object_store"
-```
-
-New upload metrics and an `Object Store WAL` row with an Upload Queue panel in the bundled Grafana dashboard show the upload queue ([#11141](https://github.com/GreptimeTeam/greptimedb/pull/11141)). A restart now replays each object once for a batch of regions instead of once per region ([#11360](https://github.com/GreptimeTeam/greptimedb/pull/11360)). `wal.ack_mode` defaults to `durable`; `enqueued` returns before durability and a crash loses the unpersisted backlog.
-
 #### Dashboard
 
 The bundled dashboard moves to [v0.14.10](https://github.com/GreptimeTeam/dashboard/releases/tag/v0.14.10). Table Query, Logs Query and Traces Query now load more results as you scroll. Retrying a failed page preserves the rows already loaded ([#697](https://github.com/GreptimeTeam/dashboard/pull/697)), and Table Query result tabs can jump to their statement with Show in editor ([#695](https://github.com/GreptimeTeam/dashboard/pull/695)).
@@ -87,7 +76,6 @@ The bundled dashboard moves to [v0.14.10](https://github.com/GreptimeTeam/dashbo
 * feat(mito2): allow queries to skip missing SSTs by [@WenyXu](https://github.com/WenyXu) in [#11186](https://github.com/GreptimeTeam/greptimedb/pull/11186)
 * feat(mito): prepare time-index MIN and MAX from SST bounds by [@Aumnertic](https://github.com/Aumnertic) in [#11037](https://github.com/GreptimeTeam/greptimedb/pull/11037)
 * feat(query): optimize ungrouped time-index MIN and MAX with SST metadata by [@Aumnertic](https://github.com/Aumnertic) in [#11038](https://github.com/GreptimeTeam/greptimedb/pull/11038)
-* feat(log-store): add object store WAL upload metrics and dashboard row by [@fengjiachun](https://github.com/fengjiachun) in [#11141](https://github.com/GreptimeTeam/greptimedb/pull/11141)
 * feat(metric-engine): use XXH3-128 for the Narthex TSID by [@discord9](https://github.com/discord9) in [#11119](https://github.com/GreptimeTeam/greptimedb/pull/11119)
 * feat(mito2): allow altering the remote compaction option by [@WenyXu](https://github.com/WenyXu) in [#11156](https://github.com/GreptimeTeam/greptimedb/pull/11156)
 * feat(mito): write paired Narthex SSTs and honor bulk admission sequences by [@sunng87](https://github.com/sunng87) in [#11143](https://github.com/GreptimeTeam/greptimedb/pull/11143)
@@ -99,7 +87,6 @@ The bundled dashboard moves to [v0.14.10](https://github.com/GreptimeTeam/dashbo
 * feat(operator): log where COPY DATABASE TO spends its time by [@fengjiachun](https://github.com/fengjiachun) in [#11212](https://github.com/GreptimeTeam/greptimedb/pull/11212)
 * feat(mito2): write Narthex pairs without local index managers by [@sunng87](https://github.com/sunng87) in [#11228](https://github.com/GreptimeTeam/greptimedb/pull/11228)
 * feat: report the host that ran each export-v2 COPY by [@fengjiachun](https://github.com/fengjiachun) in [#11248](https://github.com/GreptimeTeam/greptimedb/pull/11248)
-* feat(log-store): submit a WAL batch and await its outcome separately by [@fengjiachun](https://github.com/fengjiachun) in [#11220](https://github.com/GreptimeTeam/greptimedb/pull/11220)
 * feat(mito2): gate SST preloading on ingest with an environment variable by [@paomian](https://github.com/paomian) in [#11297](https://github.com/GreptimeTeam/greptimedb/pull/11297)
 * feat: update dashboard to v0.14.10 by [@sunchanglong](https://github.com/sunchanglong) in [#11402](https://github.com/GreptimeTeam/greptimedb/pull/11402)
 * feat(export): add row-group parquet file assembler and export memory by [@fengjiachun](https://github.com/fengjiachun) in [#11333](https://github.com/GreptimeTeam/greptimedb/pull/11333)
@@ -165,7 +152,6 @@ The bundled dashboard moves to [v0.14.10](https://github.com/GreptimeTeam/dashbo
 * fix(meta-srv): consider small regions with pending file removals for GC by [@discord9](https://github.com/discord9) in [#11336](https://github.com/GreptimeTeam/greptimedb/pull/11336)
 * fix(meta-srv): serialize batch GC with same-table repartition by [@discord9](https://github.com/discord9) in [#11350](https://github.com/GreptimeTeam/greptimedb/pull/11350)
 * fix(mito2): allow series index compaction during ordinary edits by [@v0y4g3r](https://github.com/v0y4g3r) in [#11361](https://github.com/GreptimeTeam/greptimedb/pull/11361)
-* fix(metric-engine): wait for durable metadata in logical region DDL by [@fengjiachun](https://github.com/fengjiachun) in [#11306](https://github.com/GreptimeTeam/greptimedb/pull/11306)
 * fix(mito2): rebuild stale Narthex series indexes during maintenance by [@evenyag](https://github.com/evenyag) in [#11352](https://github.com/GreptimeTeam/greptimedb/pull/11352)
 * fix(meta): split etcd batch get when the response exceeds the size limit by [@iSparshP](https://github.com/iSparshP) in [#10947](https://github.com/GreptimeTeam/greptimedb/pull/10947)
 * fix(servers): evaluate native multi-metric PromQL requests once by [@discord9](https://github.com/discord9) in [#11231](https://github.com/GreptimeTeam/greptimedb/pull/11231)
@@ -211,7 +197,6 @@ The bundled dashboard moves to [v0.14.10](https://github.com/GreptimeTeam/dashbo
 * perf(datanode): use static dispatch for heartbeat handler futures by [@WenyXu](https://github.com/WenyXu) in [#11281](https://github.com/GreptimeTeam/greptimedb/pull/11281)
 * perf(cmd): share the async App adapter across built-in commands by [@WenyXu](https://github.com/WenyXu) in [#11282](https://github.com/GreptimeTeam/greptimedb/pull/11282)
 * perf(mito2): reuse the thread zstd context and drop dictionary clones by [@v0y4g3r](https://github.com/v0y4g3r) in [#11264](https://github.com/GreptimeTeam/greptimedb/pull/11264)
-* perf(mito2): apply durable WAL appends without blocking the worker by [@fengjiachun](https://github.com/fengjiachun) in [#11258](https://github.com/GreptimeTeam/greptimedb/pull/11258)
 * perf(mito2): merge Narthex series indexes without sparse keys by [@v0y4g3r](https://github.com/v0y4g3r) in [#11284](https://github.com/GreptimeTeam/greptimedb/pull/11284)
 * perf(mito): reuse parquet footer reads for deferred offset indexes by [@killme2008](https://github.com/killme2008) in [#11334](https://github.com/GreptimeTeam/greptimedb/pull/11334)
 * perf(mito2): share file metadata across region edits and staging by [@WenyXu](https://github.com/WenyXu) in [#11347](https://github.com/GreptimeTeam/greptimedb/pull/11347)
@@ -219,7 +204,6 @@ The bundled dashboard moves to [v0.14.10](https://github.com/GreptimeTeam/dashbo
 * perf(mito2): cancel unpublished checkpoints on staging entry by [@WenyXu](https://github.com/WenyXu) in [#11348](https://github.com/GreptimeTeam/greptimedb/pull/11348)
 * perf(mito2): reuse the committed local manifest for remapping by [@WenyXu](https://github.com/WenyXu) in [#11344](https://github.com/GreptimeTeam/greptimedb/pull/11344)
 * perf(mito2): stream remapped manifests into bounded staging uploads by [@WenyXu](https://github.com/WenyXu) in [#11345](https://github.com/GreptimeTeam/greptimedb/pull/11345)
-* perf(mito2): replay each object of the object store WAL with one read by [@fengjiachun](https://github.com/fengjiachun) in [#11360](https://github.com/GreptimeTeam/greptimedb/pull/11360)
 * perf(mito2): encode the file inventory once per region split by [@WenyXu](https://github.com/WenyXu) in [#11346](https://github.com/GreptimeTeam/greptimedb/pull/11346)
 * perf(query): push down native PromQL aggregates on both binary operands by [@discord9](https://github.com/discord9) in [#11271](https://github.com/GreptimeTeam/greptimedb/pull/11271)
 * perf(mito2): parallelize JSON conversion for large manifest file sets by [@WenyXu](https://github.com/WenyXu) in [#11367](https://github.com/GreptimeTeam/greptimedb/pull/11367)
