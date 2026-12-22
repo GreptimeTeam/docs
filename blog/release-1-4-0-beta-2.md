@@ -7,18 +7,29 @@ date: 2026-12-21
 
 Release date: December 21, 2026
 
-GreptimeDB v1.4.0-beta.2, the second preview of v1.4, extends the experimental native PromQL and Narthex paths, adds metadata-driven Prometheus discovery, and adds export timing and import schema checks. Try it on non-production data and tell us what breaks.
+GreptimeDB v1.4.0-beta.2, the second preview of v1.4, extends the experimental native PromQL and Narthex paths, adds cross-metric Prometheus discovery, and reports export timings and import schema differences. Try it on non-production data and tell us what breaks.
 
 ### 👍 Highlights
 
 #### Narthex (experimental)
 
-Narthex now ingests, flushes and compacts through its series indexes, writes new sample layouts without embedded sparse keys, and prunes discovery by per-series time bounds ([#11202](https://github.com/GreptimeTeam/greptimedb/pull/11202), [#11373](https://github.com/GreptimeTeam/greptimedb/pull/11373), [#11449](https://github.com/GreptimeTeam/greptimedb/pull/11449), [#11219](https://github.com/GreptimeTeam/greptimedb/pull/11219)). Create a table in the format:
+Narthex now ingests, flushes and compacts through its series indexes, writes new sample layouts without embedded sparse keys, and prunes discovery by per-series time bounds ([#11202](https://github.com/GreptimeTeam/greptimedb/pull/11202), [#11373](https://github.com/GreptimeTeam/greptimedb/pull/11373), [#11449](https://github.com/GreptimeTeam/greptimedb/pull/11449), [#11219](https://github.com/GreptimeTeam/greptimedb/pull/11219)). Create a physical table and a logical table that uses it:
 
 ```sql
-CREATE TABLE cpu (ts TIMESTAMP TIME INDEX, host STRING PRIMARY KEY, cpu DOUBLE)
-  ENGINE=metric WITH (physical_metric_table='true', sst_format='narthex');
+CREATE TABLE narthex_physical (
+  ts TIMESTAMP TIME INDEX,
+  host STRING PRIMARY KEY,
+  cpu DOUBLE
+) ENGINE=metric WITH (physical_metric_table='true', sst_format='narthex');
+
+CREATE TABLE narthex_cpu (
+  ts TIMESTAMP TIME INDEX,
+  host STRING PRIMARY KEY,
+  cpu DOUBLE
+) ENGINE=metric WITH (on_physical_table='narthex_physical');
 ```
+
+Write only to the logical table `narthex_cpu`, not to `narthex_physical`.
 
 #### Native PromQL (experimental)
 
@@ -26,7 +37,7 @@ CREATE TABLE cpu (ts TIMESTAMP TIME INDEX, host STRING PRIMARY KEY, cpu DOUBLE)
 
 #### Prometheus discovery and compatibility
 
-With the native path on, `/v1/prometheus/api/v1/labels`, `/series` and `/label/<name>/values` read Narthex metadata instead of evaluating PromQL on a time grid, selectable per request with `experimental_narthex` ([#11275](https://github.com/GreptimeTeam/greptimedb/pull/11275), [#11204](https://github.com/GreptimeTeam/greptimedb/pull/11204)). Native discovery returns only authorized Narthex metrics: Flat tables in the same database remain queryable with ordinary PromQL but do not appear in discovery, and `/series` requires `match[]`. The API also returns each series once, omits NULL tags, accepts POST requests with a non-form Content-Type, and rejects invalid `query_range` steps and ranges whose end precedes their start ([#11155](https://github.com/GreptimeTeam/greptimedb/pull/11155), [#11154](https://github.com/GreptimeTeam/greptimedb/pull/11154), [#11438](https://github.com/GreptimeTeam/greptimedb/pull/11438), [#11052](https://github.com/GreptimeTeam/greptimedb/pull/11052)).
+With the native path on, `/v1/prometheus/api/v1/labels`, `/series` and `/label/<name>/values` use catalog lookups and grouped `DISTINCT` scans over authorized Narthex tables, selectable per request with `experimental_narthex` ([#11275](https://github.com/GreptimeTeam/greptimedb/pull/11275), [#11204](https://github.com/GreptimeTeam/greptimedb/pull/11204)). Tag matchers and time bounds still read samples. Native discovery returns only authorized Narthex metrics: Flat tables in the same database remain queryable with ordinary PromQL but do not appear in discovery, and `/series` requires `match[]`. The API also returns each series once, omits NULL tags, accepts POST requests with a non-form Content-Type, and rejects invalid `query_range` steps and ranges whose end precedes their start ([#11155](https://github.com/GreptimeTeam/greptimedb/pull/11155), [#11154](https://github.com/GreptimeTeam/greptimedb/pull/11154), [#11438](https://github.com/GreptimeTeam/greptimedb/pull/11438), [#11052](https://github.com/GreptimeTeam/greptimedb/pull/11052)).
 
 #### Aggregates from file metadata
 
@@ -34,7 +45,7 @@ By default, eligible ungrouped `COUNT(*)`, `COUNT(ts)`, `MIN(ts)` and `MAX(ts)` 
 
 #### Export and import v2
 
-`export-v2` now logs where its time goes: per-chunk COPY wall and server time, rows, bytes and finalize time, per-job first-batch latency, scan wait and write time, plus the host that ran each COPY ([#11212](https://github.com/GreptimeTeam/greptimedb/pull/11212), [#11213](https://github.com/GreptimeTeam/greptimedb/pull/11213), [#11248](https://github.com/GreptimeTeam/greptimedb/pull/11248)); `import-v2 --dry-run` warns about target schema differences in columns, types, keys and engines ([#11324](https://github.com/GreptimeTeam/greptimedb/pull/11324)). Exports assemble Parquet row groups and admit buffered batches when memory is free ([#11333](https://github.com/GreptimeTeam/greptimedb/pull/11333), [#11454](https://github.com/GreptimeTeam/greptimedb/pull/11454)).
+The `export-v2` CLI logs per-chunk COPY wall and server time, rows, bytes and finalize time, plus the frontend host that ran each COPY ([#11213](https://github.com/GreptimeTeam/greptimedb/pull/11213), [#11248](https://github.com/GreptimeTeam/greptimedb/pull/11248)). The frontend logs per-job first-batch latency, scan wait and write time for `COPY DATABASE ... TO` ([#11212](https://github.com/GreptimeTeam/greptimedb/pull/11212)). `import-v2 --dry-run` warns about target schema differences in columns, types, keys and engines ([#11324](https://github.com/GreptimeTeam/greptimedb/pull/11324)). Exports assemble Parquet row groups and admit buffered batches when memory is free ([#11333](https://github.com/GreptimeTeam/greptimedb/pull/11333), [#11454](https://github.com/GreptimeTeam/greptimedb/pull/11454)).
 
 #### Write and cluster reliability
 
@@ -236,7 +247,7 @@ The bundled dashboard moves to [v0.14.10](https://github.com/GreptimeTeam/dashbo
 
 ## New Contributors
 
-* [@SleepyChaos](https://github.com/SleepyChaos) made their first contribution in [#11300](https://github.com/GreptimeTeam/greptimedb/pull/11300)
+* [@SleepyChaos](https://github.com/SleepyChaos) made their first contribution in [#11142](https://github.com/GreptimeTeam/greptimedb/pull/11142)
 * [@Huxley93](https://github.com/Huxley93) made their first contribution in [#10587](https://github.com/GreptimeTeam/greptimedb/pull/10587)
 * [@pkubaj](https://github.com/pkubaj) made their first contribution in [#11411](https://github.com/GreptimeTeam/greptimedb/pull/11411)
 * [@wildchaser1703](https://github.com/wildchaser1703) made their first contribution in [#11324](https://github.com/GreptimeTeam/greptimedb/pull/11324)
