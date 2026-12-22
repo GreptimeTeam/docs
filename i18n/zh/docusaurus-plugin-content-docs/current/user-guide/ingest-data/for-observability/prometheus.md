@@ -91,7 +91,7 @@ remote_write:
 
 首次写入时会创建 `sst_format = 'narthex'` 的物理表。如果目标是已有的 Parquet 物理表，请求会失败。自动创建的 Narthex 表只有一个浮点值列，不能再添加第二个值列来存储原生直方图。查询新库的示例见[原生 PromQL](/user-guide/query-data/promql.md#原生-promql)。
 
-Narthex 仅适用于 Metric Engine 的物理表，且物理表只能有一个值列，类型必须是可为空的 `DOUBLE` 或原生直方图；其他类型或 `NOT NULL` 的值列会导致建表失败。如需自定义表名或表选项，可在写入前用 SQL 创建物理表，再通过 [`physical_table` 参数](#通过使用-metric-engine-提高效率)指定。写入已有的 Narthex 物理表时不需要 `experimental_narthex=true`。
+如需自定义物理表，请先[选择存储格式](/user-guide/deployments-administration/manage-data/metric-engine.md#选择存储格式)，再提前创建物理表。写入已有的 Narthex 物理表时，在 URL 中指定 `physical_table` 即可，无需设置 `experimental_narthex=true`。
 
 ```sql
 CREATE TABLE narthex_demo.narthex_metrics (
@@ -106,9 +106,7 @@ remote_write:
   - url: "http://localhost:4000/v1/prometheus/write?db=narthex_demo&physical_table=narthex_metrics"
 ```
 
-Narthex 物理表上的逻辑表与其他指标表一样，支持 SQL `INSERT` 和查询。Narthex 格式仍处于实验阶段，不同版本之间可能出现不兼容的变更。早期版本写入的表可能需要导出后重新写入。
-
-如需将写入分散到多个 Region，请[为 Narthex 物理表分区](/user-guide/deployments-administration/manage-data/table-sharding.md#为-narthex-物理表分区)。Prometheus 标签不能用作该表的分区列。
+不同版本的 Narthex 格式可能不兼容。你可能需要导出旧版本写入的数据，再重新写入。
 
 ### Grafana Alloy 配置文件
 
@@ -156,100 +154,26 @@ remote_name="648f0c", url="http://localhost:4000/v1/prometheus/write"} 500
 | greptime_value     | 500                                         | Double             |
 | greptime_timestamp | The sample's unix timestamp                 | Timestamp          |
 
+## 通过使用 Metric Engine 提高效率
 
-## 通过使用 metric engine 提高效率
+Prometheus Remote Write 默认使用 [Metric Engine](/user-guide/deployments-administration/manage-data/metric-engine.md)。GreptimeDB 为每个指标创建一张逻辑表，并将数据存储在名为 `greptime_physical_table` 的共享物理表中。
 
-Prometheus Remote Write 写入数据的方式经常会创建大量的小表，这些表在 GreptimeDB 中被归类为逻辑表。
-然而，拥有大量的小表对于数据存储和查询性能来说是低效的。
-为了解决这个问题，GreptimeDB 引入了 [metric engine](/contributor-guide/datanode/metric-engine.md) 功能，将逻辑表表示的数据存储在单个物理表中。
-这种方法减少了存储开销并提高了列式压缩效率。
-
-GreptimeDB 默认启用 metric engine，你不需要指定任何额外的配置。
-默认情况下，使用的物理表为 `greptime_physical_table`。
-如果你想使用特定的物理表，可以在 Remote Write URL 中指定 `physical_table` 参数。
-如果指定的物理表不存在，它将被自动创建。
+如需将新指标写入其他物理表，请在 Remote Write URL 中设置 `physical_table`。如果指定的物理表不存在，GreptimeDB 会自动创建。
 
 ```yaml
 remote_write:
-- url: http://localhost:4000/v1/prometheus/write?db=public&physical_table=greptime_physical_table
+- url: http://localhost:4000/v1/prometheus/write?db=public&physical_table=prom_metrics
 ```
 
-虽然数据被存储在物理表中，但查询可以在逻辑表上执行以提供从指标角度的直观视角。
-例如，当成功写入数据时，你可以使用以下命令显示逻辑表：
-
-```sql
-show tables;
-```
-
-```sql
-+---------------------------------------------------------------+
-| Tables                                                        |
-+---------------------------------------------------------------+
-| prometheus_remote_storage_enqueue_retries_total               |
-| prometheus_remote_storage_exemplars_pending                   |
-| prometheus_remote_storage_read_request_duration_seconds_count |
-| prometheus_rule_group_duration_seconds                        |
-| ......                                                        |
-+---------------------------------------------------------------+
-```
-
-物理表本身也可以进行查询。
-它包含了所有逻辑表的列，方便进行多表连接分析和计算。
-
-要查看物理表的 schema，请使用 `DESC TABLE` 命令：
-
-```sql
-DESC TABLE greptime_physical_table;
-```
-
-物理表包含了所有逻辑表的列：
-
-```sql
-+--------------------+----------------------+------+------+---------+---------------+
-| Column             | Type                 | Key  | Null | Default | Semantic Type |
-+--------------------+----------------------+------+------+---------+---------------+
-| greptime_timestamp | TimestampMillisecond | PRI  | NO   |         | TIMESTAMP     |
-| greptime_value     | Float64              |      | YES  |         | FIELD         |
-| __table_id         | UInt32               | PRI  | NO   |         | TAG           |
-| __tsid             | UInt64               | PRI  | NO   |         | TAG           |
-| device             | String               | PRI  | YES  |         | TAG           |
-| instance           | String               | PRI  | YES  |         | TAG           |
-| job                | String               | PRI  | YES  |         | TAG           |
-| error              | String               | PRI  | YES  |         | TAG           |
-...
-```
-
-你可以使用 `SELECT` 语句根据需要从物理表中过滤数据。
-例如，根据逻辑表 A 的 `device` 条件和逻辑表 B 的 `job` 条件来过滤数据：
-
-```sql
-SELECT *
-FROM greptime_physical_table
-WHERE greptime_timestamp > '2024-08-07 03:27:26.964000'
-  AND device = 'device1'
-  AND job = 'job1';
-```
+首次写入后，使用 `SHOW TABLES` 查看表名，使用指标名查询对应的指标。要查看各指标共用的列，请执行 `DESC TABLE prom_metrics`。
 
 <AnchorAlias id="greptimedb-cluster-with-metric-engine" />
 
-### 在 GreptimeDB 集群上使用 metric engine
+### 在 GreptimeDB 集群上使用 Metric Engine
 
-在使用 Prometheus remote write 写入 GreptimeDB 集群时，用户可能注意到集群中只有
-一 个 datanode 承载写入压力，其他节点没有流量。这是由于在默认配置下，集群中只有
-一个 metric engine 物理表，且该表只有一个分区。承载此分区的节点将承担所有写入流
-量。
+默认情况下，一张物理表只有一个 Region，所有写入都由一个 Datanode 处理。要将写入负载分散到多个 Datanode，请在写入数据前[选择分区方式](/user-guide/deployments-administration/manage-data/metric-engine.md#为物理表分区)。
 
-为什么我们没有创建更多的分区呢？[GreptimeDB 的表分
-区](/user-guide/deployments-administration/manage-data/table-sharding.md)基于预
-定义的分区列。然而在 Prometheus 生态中并没有普遍存在的列（Prometheus 中的标签）
-适合作为默认分区列。
-
-因此，我们推荐用户基于自己的数据模型创建分区规则。例如，在监控 Kubernetes 集群的
-场景下，`namespace` 可能是一个比较好的分区键。这个分区键应当具备一定的基数用于区
-分数据。并且我们推荐用户在初始时创建 datanode 数量大约 2 倍至 3 倍的分区数量，为日后
-集群扩容负载均衡做准备。
-
-以下是一个分区的物理表例子：
+例如，如果写入负载在 Kubernetes 各个命名空间之间分布均匀，可以按 `namespace` 标签为 Parquet 物理表分区。请在首次向默认物理表写入数据前创建该表。
 
 ```sql
 CREATE TABLE greptime_physical_table (
@@ -270,8 +194,7 @@ with (
 );
 ```
 
-注意这里用户并不需要手动指定所有可能的主键（标签），metric engine 将会自动添加。
-只有涉及到分区规则的列需要进行提前指定。
+只需提前定义分区规则中用到的标签。Metric Engine 会自动添加其他标签。
 
 ## 特殊标签
 
@@ -279,29 +202,13 @@ with (
 该实验性功能可能存在非预期行为，未来功能也可能发生变化。
 :::
 
-一般来说，一次 Remote write 请求的全部数据会以同样的配置项被写入到数据库中，例如，开启 metric engine 后使用的同一个物理表配置。
-即使指标的数量在增长，所有的逻辑表（即指标们）都会保存到同一张物理表中。
-对于写入这可能是没问题的。但是对于需要查询一小部分指标的场景，这种设置可能会拖慢查询速度，因为所有的指标都聚集在一张物理表上，而数据库需要对全表的数据进行扫描。
+通过特殊标签，可以将同一个 Remote Write 请求中的不同指标写入不同的数据库或物理表。以下示例同时使用了两个特殊标签。
 
-如果你可以预见大量的数据写入和每次只需查询小部分指标的场景，那么可以在写入时对存储位置进行划分以减缓后续查询的压力。
-对于一个 Remote write 请求中的每个指标，这种精细的控制可以通过写入时的配置项来达成。
-
-GreptimeDB 支持特殊标签。
-这些标签及其值会在解析阶段被转换成写入时的配置项，使请求内的单个指标可以被更精细地控制。
-这些标签不是互斥的，它们可以通过组合的方式达成更多样化的控制选择。
-
-以下是指标特殊标签的一个示例，注意这不是实际的数据模型。
 | `__name__`         | `x_greptime_database`   | `x_greptime_physical_table`   | `pod_name_label`      | `__normal_label_with_underscore_prefix__`   | `timestamp`               | `value`   |
 |--------------------|-------------------------|-------------------------------|-----------------------|---------------------------------------------|---------------------------|-----------|
 | `some_metric_name` | `public`                | `p_1`                         | `random_k8s_pod_name` | `true`                                      | `2025-06-17 16:31:52.000` | `12.1`    |
 
-上述特殊标签只是在 Prometheus 中的普通有效标签。
-GreptimeDB 可以识别一些标签的名称，并将它们转换成写入时的配置项。
-就像自定义的 HTTP header 一样，你可以通过设定一些有效的 HTTP header 键值对来指示后续的操作，只是这些 header 键值对在特定的程序之外不起任何作用。
-
-以下是所有 GreptimeDB 支持的标签名称：
-- `x_greptime_database`
-- `x_greptime_physical_table`
+GreptimeDB 将 `x_greptime_database` 和 `x_greptime_physical_table` 识别为写入选项。
 
 ### 设置标签
 
@@ -325,14 +232,7 @@ GreptimeDB 可以识别一些标签的名称，并将它们转换成写入时的
 
 ### `x_greptime_physical_table`
 
-如果指标通过 metric engine 进行存储，那么每个指标的逻辑表背后是一张物理表。
-默认下，所有的指标都使用同一张物理表。
-随着指标数量的增长，这张物理表会变成一张超级宽表。如果指标的写入频率不同，那么物理表的数据将会是稀疏的。
-在全量指标数据集中查找一个特定的指标或者标签将会消耗大量时间，因为数据库需要扫描所有不相关的数据。
-
-这种场景下，将指标写入到不同的物理表可以减轻单一物理表的压力，这对通过写入频率来聚合指标的场景非常有用。
-
-注意，指标的逻辑表在创建时就与物理表一一关联。在同一数据库下为同一指标设定不同的物理表不会生效。
+使用此标签为新指标指定物理表。例如，可以将采集频率相同的指标写入同一张物理表。在同一个数据库中，修改此标签不会将已有指标迁移到另一张物理表。
 
 ## 在 Remote write 中使用 pipeline
 
@@ -438,7 +338,6 @@ with (
 );
 ```
 有关更多配置，请参阅 [create table](/reference/sql/create.md#create-table) 部分。
-
 
 ## VictoriaMetrics Remote Write
 

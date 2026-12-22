@@ -355,9 +355,8 @@ CREATE TABLE IF NOT EXISTS temperatures(
 
 #### Create a physical table with metric engine
 
-The Metric Engine stores many logical metric tables in shared physical wide tables. This design reuses columns and metadata across logical tables. See the [Metric Engine architecture](/contributor-guide/datanode/metric-engine.md) and [Table Engines](/reference/about-greptimedb-engines.md).
+Set `ENGINE = metric` and specify `physical_metric_table` to create a physical table. For an example of creating a logical table with `on_physical_table`, see [Metric Engine](/user-guide/deployments-administration/manage-data/metric-engine.md#create-and-query-metric-tables-with-sql).
 
-Create a physical table with the metric engine.
 ```sql
 CREATE TABLE greptime_physical_table (
     greptime_timestamp TIMESTAMP(3) NOT NULL,
