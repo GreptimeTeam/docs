@@ -48,6 +48,8 @@ distribution_source = "sketch"
 
 Run the following statement in the `public` database. The column hint selects `host` as the split column. The KLL index tracks the distribution of host names.
 
+This example assumes at least two active Datanodes. If your distributed test cluster has only one active Datanode, add `'repartition.partition.num.hint'='2'` to the `WITH` clause. Otherwise, the initial Region’s write load equals the target and cannot reach the default split threshold of 1.8 times the target.
+
 ```sql
 CREATE TABLE sensor_readings (
     host STRING KLL INDEX,
@@ -67,13 +69,15 @@ Write data for multiple hosts. Setting a hint does not trigger a split. Auto Rep
 Run this query before and after the workload to compare the [partition rules](/reference/sql/information-schema/partitions.md):
 
 ```sql
-SELECT partition_ordinal_position, partition_expression
+SELECT partition_ordinal_position, partition_expression, partition_description
 FROM information_schema.partitions
 WHERE table_schema = 'public' AND table_name = 'sensor_readings'
 ORDER BY partition_ordinal_position;
 ```
 
-After a split, you should see more partitions and new boundaries on `host`. To check who requested the split, check the last hour of [Region events](/user-guide/deployments-administration/monitoring/events/region-events.md). An automatic request has `reason` set to `auto_repartition` in the submitted event. A submission alone does not confirm completion.
+After a split, you should see more partitions. The `partition_description` column shows the new boundaries on `host`. To see who requested the split, query the last hour of [Region events](/user-guide/deployments-administration/monitoring/events/region-events.md). An automatic request has `reason` set to `auto_repartition` in the submitted event. A submission alone does not confirm completion.
+
+GreptimeDB creates `greptime_private.events` when it first writes an event. If the table is missing just after startup, wait for the first event to be recorded and retry.
 
 ```sql
 SELECT timestamp, procedure_id, json_get_string(event_context, 'reason') AS reason
