@@ -36,7 +36,7 @@ Autopilot is useful in the following scenarios:
 Different Autopilot strategies have their own limitations:
 
 - Region Balancer requires the number of schedulable Regions to be greater than the number of active Datanodes. Otherwise, moving Regions cannot make the load evenly distributed across Datanodes.
-- Auto Repartition works for partitioned tables and unpartitioned tables with `repartition.column.hint`. For unpartitioned tables, GreptimeDB Enterprise does not infer partition columns automatically. For more information about table partitioning and Repartition, see [Table Sharding](/user-guide/deployments-administration/manage-data/table-sharding.md) and [Repartition](/user-guide/deployments-administration/manage-data/repartition.md).
+- Auto Repartition requires a distributed cluster with shared object storage and GC enabled. See [Auto Repartition](./auto-repartition.md) to prepare your tables and verify a split.
 
 ## Configuration
 
@@ -69,6 +69,7 @@ write_window_stability_threshold = 2
 
 [[plugins]]
 [plugins.auto_repartition]
+distribution_source = "sketch"
 split_trigger_ratio = 1.8
 max_split_parts = 3
 table_repartition_cooldown_period = "60s"

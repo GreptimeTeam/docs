@@ -108,6 +108,8 @@ remote_write:
 
 Narthex 物理表上的逻辑表与其他指标表一样，支持 SQL `INSERT` 和查询。Narthex 格式仍处于实验阶段，不同版本之间可能出现不兼容的变更。早期版本写入的表可能需要导出后重新写入。
 
+如需将写入分散到多个 Region，请[为 Narthex 物理表分区](/user-guide/deployments-administration/manage-data/table-sharding.md#为-narthex-物理表分区)。Prometheus 标签不能用作该表的分区列。
+
 ### Grafana Alloy 配置文件
 
 如果你使用 Grafana Alloy，请在 Alloy 配置文件（`config.alloy`）中配置 Remote Write。有关更多信息，请参阅 [Alloy 文档](alloy.md#prometheus-remote-write)。

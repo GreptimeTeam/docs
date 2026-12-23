@@ -379,9 +379,29 @@ with (
 );
 ```
 
+使用实验性的 Narthex 格式时，设置 `sst_format = 'narthex'`，建表时不要指定 `PARTITION ON COLUMNS` 或 `repartition.column.hint`。如需在建表后分区，请参考[表分片](/user-guide/deployments-administration/manage-data/table-sharding.md#为-narthex-物理表分区)。
+
+创建 Narthex 或 Parquet 格式的 Metric Engine 物理表时，可以将 `metric_table_partitions` 设为 2 到 1024 之间的整数。该选项不能与 `PARTITION ON COLUMNS` 同时使用。
+
+以下示例创建 16 个哈希分区。同一张逻辑表的所有时间序列最初都写入同一个分区。
+
+```sql
+CREATE TABLE metrics_phy (
+    ts TIMESTAMP TIME INDEX,
+    val DOUBLE
+) ENGINE = metric
+WITH (
+    physical_metric_table = 'true',
+    sst_format = 'narthex',
+    metric_table_partitions = '16'
+);
+```
+
+只要分区规则仍与初始规则一致，`SHOW CREATE TABLE` 就会显示该选项。如需使用 [Auto Repartition](/enterprise/autopilot/auto-repartition.md)，请省略 `metric_table_partitions`，因为 Auto Repartition 无法拆分哈希分区。
+
 #### 创建一个带有跳数索引的物理表
 
-默认情况下，metric engine 不会为列创建索引。你可以通过设置 `index.type` 为 `skipping` 来设置索引类型。
+默认情况下，Metric Engine 不会为自动添加的标签列创建跳数索引。如需启用跳数索引，请将 `index.type` 设为 `skipping`。
 
 创建一个带有跳数索引的物理表。所有自动添加的列都将应用跳数索引。
 

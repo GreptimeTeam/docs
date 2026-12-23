@@ -342,15 +342,15 @@ ALTER DATABASE logs UNSET 'ingest_rows_rate_limit';
 该选项仅在 GreptimeDB Enterprise 中可用。详细说明请参考 [Auto Repartition](/enterprise/autopilot/auto-repartition.md)。
 :::
 
-在 GreptimeDB Enterprise 中，可以在 `CREATE TABLE ... WITH` 中指定 `repartition.column.hint` 和 `repartition.partition.num.hint`，也可以后续通过 `ALTER TABLE` 修改。
+可以在 `CREATE TABLE ... WITH` 中设置重分区 hint，也可以通过 `ALTER TABLE` 修改。hint 供后续调度使用，不会立即触发拆分。
 
-对于未分区表，可以设置 Auto Repartition 使用的候选列：
+对于未分区表，可以指定一个或多个重分区列：
 
 ```sql
 ALTER TABLE table_name SET 'repartition.column.hint'='column_name';
 ```
 
-使用 Auto Repartition 时，请只指定一列。GreptimeDB 允许在 SQL 中用逗号分隔多个不重复的列名，但企业版调度器会跳过指定了多列 hint 的未分区表。
+指定多列时，按拆分顺序列出不重复的列名，例如 `'host,instance'`。不能指定时间索引列。Parquet 物理表支持设置列 hint。Narthex 物理表使用内置分区列，不支持设置列 hint。
 
 你还可以设置后续 Auto Repartition 规划使用的目标分区数。该值必须是 `u32` 范围内的正整数：
 
@@ -365,8 +365,6 @@ ALTER TABLE table_name UNSET 'repartition.column.hint';
 ALTER TABLE table_name UNSET 'repartition.partition.num.hint';
 ```
 
-这些 hint 只会记录供后续 Auto Repartition 规划使用的元信息，不会立即触发重分区。
-
 使用 `ALTER TABLE` 时，可以同时设置或取消多个重分区 hint，但不能和其他 table options 一起修改。
 
 <AnchorAlias id="分区拆分与合并" />
@@ -375,6 +373,8 @@ ALTER TABLE table_name UNSET 'repartition.partition.num.hint';
 ### 重分区、拆分与合并
 
 GreptimeDB 按 [CREATE TABLE 的约束](/reference/sql/create.md#表约束)检查**目标**分区列。原来按字段列分区的去重表可改用主键列或时间索引列分区。如果拆分后仍保留不符合要求的分区列，操作会失败。
+
+对于 Narthex 物理表，目标分区列只能是 `(__table_id)` 或 `(__table_id, __tsid)`，且顺序不能颠倒。此限制也适用于追加模式。拆分分区时如果省略 `ON COLUMNS`，GreptimeDB 会检查沿用的分区列。例如，如果旧分区规则使用 `host`，沿用该列拆分会失败。
 
 使用 `PARTITION ON COLUMNS` 可以将未分区的表重分区为多个分区：
 

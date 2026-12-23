@@ -110,6 +110,8 @@ remote_write:
 
 Logical tables on a Narthex physical table support SQL `INSERT` and queries like other metric tables. The Narthex format is experimental and can change incompatibly between releases. You might need to export and reingest a table that an earlier build wrote.
 
+To distribute writes across Regions, [partition the Narthex physical table](/user-guide/deployments-administration/manage-data/table-sharding.md#partition-a-narthex-physical-table). Prometheus labels cannot serve as its partition columns.
+
 ### Grafana Alloy configuration file
 
 If you are using Grafana Alloy, configure the remote write endpoint in the Alloy configuration file (`config.alloy`). For more information, refer to the [Alloy documentation](alloy.md#prometheus-remote-write).
