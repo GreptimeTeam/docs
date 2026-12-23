@@ -48,6 +48,8 @@ distribution_source = "sketch"
 
 在 `public` 数据库中执行以下语句。列 hint 指定按 `host` 拆分，KLL 索引记录主机名的分布。
 
+此示例假设集群中至少有两个活跃的 Datanode。如果分布式测试集群中只有一个活跃的 Datanode，请在 `WITH` 子句中添加 `'repartition.partition.num.hint'='2'`。否则，初始 Region 的写入负载始终等于目标负载，无法达到默认的 1.8 倍拆分阈值。
+
 ```sql
 CREATE TABLE sensor_readings (
     host STRING KLL INDEX,
@@ -67,13 +69,15 @@ WITH (
 在写入前后分别执行以下查询，对比[分区规则](/reference/sql/information-schema/partitions.md)：
 
 ```sql
-SELECT partition_ordinal_position, partition_expression
+SELECT partition_ordinal_position, partition_expression, partition_description
 FROM information_schema.partitions
 WHERE table_schema = 'public' AND table_name = 'sensor_readings'
 ORDER BY partition_ordinal_position;
 ```
 
-拆分成功后，分区数会增加，并出现按 `host` 划分的新边界。如需确认拆分由谁发起，请查看最近一小时的 [Region 事件](/user-guide/deployments-administration/monitoring/events/region-events.md)。如果提交事件中 `reason` 为 `auto_repartition`，说明请求由 Auto Repartition 发起。提交请求并不代表拆分已完成。
+拆分成功后，分区数会增加。查看 `partition_description` 列，确认按 `host` 划分的新边界。如需确认拆分由谁发起，请查看最近一小时的 [Region 事件](/user-guide/deployments-administration/monitoring/events/region-events.md)。如果提交事件中 `reason` 为 `auto_repartition`，说明请求由 Auto Repartition 发起。提交请求并不代表拆分已完成。
+
+GreptimeDB 首次写入事件时才会创建 `greptime_private.events` 表。如果集群刚启动时提示表不存在，请等首次事件写入后再试。
 
 ```sql
 SELECT timestamp, procedure_id, json_get_string(event_context, 'reason') AS reason
