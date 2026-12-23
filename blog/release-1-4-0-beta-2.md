@@ -7,78 +7,76 @@ date: 2026-12-21
 
 Release date: December 21, 2026
 
-GreptimeDB v1.4.0-beta.2, the second preview of v1.4, extends the experimental native PromQL and Narthex paths, adds cross-metric Prometheus discovery, and reports export timings and import schema differences. Try it on non-production data and tell us what breaks.
+GreptimeDB v1.4.0-beta.2 speeds up metric exports and the experimental native PromQL engine, and fixes bugs that lost writes or returned incomplete query results. Try it on non-production data and report any problems you find.
 
 ### 👍 Highlights
 
-#### Narthex (experimental)
+#### Native PromQL engine (experimental)
 
-Narthex now ingests, flushes and compacts through its series indexes, writes new sample layouts without embedded sparse keys, and prunes discovery by per-series time bounds ([#11202](https://github.com/GreptimeTeam/greptimedb/pull/11202), [#11373](https://github.com/GreptimeTeam/greptimedb/pull/11373), [#11449](https://github.com/GreptimeTeam/greptimedb/pull/11449), [#11219](https://github.com/GreptimeTeam/greptimedb/pull/11219)). Create a physical table and a logical table that uses it:
+To try the engine, add `experimental_narthex=true` to the Prometheus Remote Write URL and to Prometheus query API requests, for example through the custom query parameters of a Grafana data source. Use a new database, even if you already tried the engine in beta.1:
 
-```sql
-CREATE TABLE narthex_physical (
-  ts TIMESTAMP TIME INDEX,
-  host STRING PRIMARY KEY,
-  cpu DOUBLE
-) ENGINE=metric WITH (physical_metric_table='true', sst_format='narthex');
-
-CREATE TABLE narthex_cpu (
-  ts TIMESTAMP TIME INDEX,
-  host STRING PRIMARY KEY,
-  cpu DOUBLE
-) ENGINE=metric WITH (on_physical_table='narthex_physical');
+```yaml
+remote_write:
+  - url: http://localhost:4000/v1/prometheus/write?db=narthex&experimental_narthex=true
 ```
 
-Write only to the logical table `narthex_cpu`, not to `narthex_physical`.
+The tables are created on the first write and use the `narthex` storage format. If you create tables with SQL, set `sst_format = 'narthex'` on the metric physical table.
 
-#### Native PromQL (experimental)
+Datanodes now compute partial results for aggregations such as `sum by (job) (rate(x[5m]))` instead of sending raw samples to the frontend. They do the same for each side of a ratio between two aggregations ([#11271](https://github.com/GreptimeTeam/greptimedb/pull/11271)). In a dashboard benchmark on one machine with two regions, p50 latency of 7-day panels fell from 92.6 ms to 58.3 ms and server CPU time fell by 31%. The p50 latency of 24-hour panels stayed at about 30 ms ([#11151](https://github.com/GreptimeTeam/greptimedb/pull/11151)).
 
-`SET query.experimental_native_promql = true;` (or the per-request `query.experimental_native_promql` option) runs compatible PromQL on the native engine, which now runs the partial stage of splittable aggregates on the regions ([#11151](https://github.com/GreptimeTeam/greptimedb/pull/11151)), with per-step quantile windows, nested evaluation grids and value-ordered instant `topk`/`bottomk` ([#11230](https://github.com/GreptimeTeam/greptimedb/pull/11230), [#11195](https://github.com/GreptimeTeam/greptimedb/pull/11195), [#11176](https://github.com/GreptimeTeam/greptimedb/pull/11176)). Off by default.
+With `experimental_narthex=true`, `/labels`, `/label/<name>/values`, and `/series` find series that fall between evaluation steps, and one `/series` request can match several metrics. Only metrics stored in the `narthex` format are listed ([#11275](https://github.com/GreptimeTeam/greptimedb/pull/11275), [#11204](https://github.com/GreptimeTeam/greptimedb/pull/11204)).
 
-#### Prometheus discovery and compatibility
+#### Faster metric exports
 
-With the native path on, `/v1/prometheus/api/v1/labels`, `/series` and `/label/<name>/values` use catalog lookups and grouped `DISTINCT` scans over authorized Narthex tables, selectable per request with `experimental_narthex` ([#11275](https://github.com/GreptimeTeam/greptimedb/pull/11275), [#11204](https://github.com/GreptimeTeam/greptimedb/pull/11204)). Tag matchers and time bounds still read samples. Native discovery returns only authorized Narthex metrics: Flat tables in the same database remain queryable with ordinary PromQL but do not appear in discovery, and `/series` requires `match[]`. The API also returns each series once, omits NULL tags, accepts POST requests with a non-form Content-Type, and rejects invalid `query_range` steps and ranges whose end precedes their start ([#11155](https://github.com/GreptimeTeam/greptimedb/pull/11155), [#11154](https://github.com/GreptimeTeam/greptimedb/pull/11154), [#11438](https://github.com/GreptimeTeam/greptimedb/pull/11438), [#11052](https://github.com/GreptimeTeam/greptimedb/pull/11052)).
+`export-v2 create --pack-metric-data` now reads all metric tables in one scan and encodes them in parallel. On a 16-vCPU AWS instance, exporting 7.25 billion rows in 739 tables (64 GiB) to local disk as a single stream took 84 s, compared with 1,539 s before these changes. The two results come from separate benchmark runs ([#11343](https://github.com/GreptimeTeam/greptimedb/pull/11343), [#11453](https://github.com/GreptimeTeam/greptimedb/pull/11453), [#11455](https://github.com/GreptimeTeam/greptimedb/pull/11455), [#11456](https://github.com/GreptimeTeam/greptimedb/pull/11456), [#11457](https://github.com/GreptimeTeam/greptimedb/pull/11457)).
 
-#### Aggregates from file metadata
+`import-v2 --dry-run` now warns when an existing target table differs from the snapshot, for example when it lacks a column whose data the import would drop ([#11324](https://github.com/GreptimeTeam/greptimedb/pull/11324)).
 
-By default, eligible ungrouped `COUNT(*)`, `COUNT(ts)`, `MIN(ts)` and `MAX(ts)` queries use SST metadata, where `ts` is the time index, combining proven file bounds with a residual scan for memtables and overlapping files ([#11037](https://github.com/GreptimeTeam/greptimedb/pull/11037), [#11038](https://github.com/GreptimeTeam/greptimedb/pull/11038), [#11036](https://github.com/GreptimeTeam/greptimedb/pull/11036)). Queries with `DISTINCT`, `FILTER`, `ORDER BY`, or `MIN`/`MAX` over another column do not qualify; each region scan fetches at most 128 footers missing from memory caches, and `region_engine.mito.experimental_metadata_aggr = false` scans instead.
+#### Fixes for lost writes and missing results
 
-#### Export and import v2
+* Concurrent updates to one row of a `last_non_null` table could leave an older value in place of the latest one. The fix writes each batch in order, which can slow down heavy concurrent writes to a single region ([#11463](https://github.com/GreptimeTeam/greptimedb/pull/11463)).
+* An Arrow Flight bulk write could report success after a batch failed, if the client was slow to read responses. It now returns an error ([#11428](https://github.com/GreptimeTeam/greptimedb/pull/11428)).
+* After a crash, logical tables on a metric physical table with `skip_wal` could fail all reads and writes with `RegionId ... not found`. The fix applies to physical tables created in this release or later; it doesn't repair existing ones ([#11307](https://github.com/GreptimeTeam/greptimedb/pull/11307)).
+* With `PENDING_ROWS_BATCH_SYNC=false`, a shutdown dropped rows that were acknowledged but still queued ([#11425](https://github.com/GreptimeTeam/greptimedb/pull/11425)).
+* In Loki pushes without a pipeline, a label named `line` replaced the log line ([#11425](https://github.com/GreptimeTeam/greptimedb/pull/11425)).
+* Queries on partitioned tables could miss rows if a subquery gave another column the name of a partition column ([#11294](https://github.com/GreptimeTeam/greptimedb/pull/11294)), or if the table was repartitioned after the query was planned ([#11209](https://github.com/GreptimeTeam/greptimedb/pull/11209)).
+* Garbage collection could delete a data file still in use if the table was repartitioned at the same time ([#11350](https://github.com/GreptimeTeam/greptimedb/pull/11350)).
+* In beta.1, a flush could block writes to a region until a background memtable merge finished ([#11147](https://github.com/GreptimeTeam/greptimedb/pull/11147)).
 
-The `export-v2` CLI logs per-chunk COPY wall and server time, rows, bytes and finalize time, plus the frontend host that ran each COPY ([#11213](https://github.com/GreptimeTeam/greptimedb/pull/11213), [#11248](https://github.com/GreptimeTeam/greptimedb/pull/11248)). The frontend logs per-job first-batch latency, scan wait and write time for `COPY DATABASE ... TO` ([#11212](https://github.com/GreptimeTeam/greptimedb/pull/11212)). `import-v2 --dry-run` warns about target schema differences in columns, types, keys and engines ([#11324](https://github.com/GreptimeTeam/greptimedb/pull/11324)). Exports assemble Parquet row groups and admit buffered batches when memory is free ([#11333](https://github.com/GreptimeTeam/greptimedb/pull/11333), [#11454](https://github.com/GreptimeTeam/greptimedb/pull/11454)).
+#### Faster `MIN` and `MAX` on the time index
 
-#### Write and cluster reliability
+`SELECT MIN(ts), MAX(ts) FROM t` now reads file metadata and scans only recent or overlapping data, where `ts` is the time index. `COUNT(*)` has worked this way since beta.1. The optimization is on by default and applies to queries without `GROUP BY` ([#11037](https://github.com/GreptimeTeam/greptimedb/pull/11037), [#11038](https://github.com/GreptimeTeam/greptimedb/pull/11038)). To turn it off for all three functions, set `region_engine.mito.experimental_metadata_aggr = false`.
 
-The optional table pending-rows worker no longer drops acknowledged rows on shutdown, concurrent updates to a row in a `last_non_null` table keep acknowledged values by applying each batch in sequence order, and Flight `DoPut` no longer loses errors when its response channel is full ([#11425](https://github.com/GreptimeTeam/greptimedb/pull/11425), [#11463](https://github.com/GreptimeTeam/greptimedb/pull/11463), [#11428](https://github.com/GreptimeTeam/greptimedb/pull/11428)). Ingestion fixes cover OTLP stale markers, Loki labels shadowing fixed log columns and `%26` in InfluxDB credentials ([#11425](https://github.com/GreptimeTeam/greptimedb/pull/11425)); new metric tables created with `skip_wal` keep a WAL for their metadata, and garbage collection no longer acknowledges skipped work or races with repartition ([#11307](https://github.com/GreptimeTeam/greptimedb/pull/11307), [#10602](https://github.com/GreptimeTeam/greptimedb/pull/10602), [#11350](https://github.com/GreptimeTeam/greptimedb/pull/11350)).
+#### Prometheus API compatibility
 
-#### Dashboard
+`/series` returns each series once and leaves out NULL labels. A request for 1,000 series over 24 hours returns 1,000 entries instead of 288,000 ([#11155](https://github.com/GreptimeTeam/greptimedb/pull/11155), [#11154](https://github.com/GreptimeTeam/greptimedb/pull/11154)). Query endpoints accept POST requests with a non-form `Content-Type`, and `query_range` rejects an invalid step or an end before the start ([#11438](https://github.com/GreptimeTeam/greptimedb/pull/11438), [#11052](https://github.com/GreptimeTeam/greptimedb/pull/11052)).
 
-The bundled dashboard moves to [v0.14.10](https://github.com/GreptimeTeam/dashboard/releases/tag/v0.14.10). Table Query, Logs Query and Traces Query now load more results as you scroll. Retrying a failed page preserves the rows already loaded ([#697](https://github.com/GreptimeTeam/dashboard/pull/697)), and Table Query result tabs can jump to their statement with Show in editor ([#695](https://github.com/GreptimeTeam/dashboard/pull/695)).
+#### Dashboard v0.14.10
+
+Table Query, Logs Query, and Traces Query load more results as you scroll, and retrying a failed page keeps the rows already loaded ([dashboard#697](https://github.com/GreptimeTeam/dashboard/pull/697)). In Table Query, **Show in editor** on a result tab jumps to the statement that produced the result ([dashboard#695](https://github.com/GreptimeTeam/dashboard/pull/695)).
 
 #### Other new features
 
-* `information_schema.session_variables` reports session state, MySQL compatibility constants and `query.*` options ([#10631](https://github.com/GreptimeTeam/greptimedb/pull/10631)).
-* Filter pushdown into MySQL external tables ([#11171](https://github.com/GreptimeTeam/greptimedb/pull/11171)).
-* The opt-in PromQL rollup cache now admits `increase`, `avg_over_time`, other window-local aggregations and multi-source expressions ([#10894](https://github.com/GreptimeTeam/greptimedb/pull/10894)).
-* `GREPTIME_PRELOAD_SST_ON_INGEST=false` skips preloading newly ingested SSTs ([#11297](https://github.com/GreptimeTeam/greptimedb/pull/11297)).
+* The opt-in PromQL rollup cache covers `increase`, `avg_over_time`, more aggregations, and expressions over several metrics ([#10894](https://github.com/GreptimeTeam/greptimedb/pull/10894)).
+* Supported filters on MySQL external tables run in MySQL, so GreptimeDB no longer reads every row ([#11171](https://github.com/GreptimeTeam/greptimedb/pull/11171)).
+* `information_schema.session_variables` shows session settings and `query.*` options ([#10631](https://github.com/GreptimeTeam/greptimedb/pull/10631)).
 
 ### Upgrade and compatibility notes
 
-**Breaking changes affect Narthex data, SQL results and mixed-version upgrades; compaction also fails on a missing input file by default.**
+**If you used the native PromQL engine in beta.1, re-ingest its data into a new database. For other deployments, check the changes to `count(DISTINCT 1)`, procedure status codes, and missing data files.**
 
-* **Breaking: Narthex identity and file layouts changed.** `__tsid` uses XXH3-128 instead of FxHash, series index files are version 2, and new sample layouts omit sparse keys ([#11119](https://github.com/GreptimeTeam/greptimedb/pull/11119), [#11219](https://github.com/GreptimeTeam/greptimedb/pull/11219), [#11373](https://github.com/GreptimeTeam/greptimedb/pull/11373)); existing rows are not migrated, exemplar identities change, older binaries reject the new sample layouts, and mixed-version Narthex writes are unsupported. **Action:** Back up existing Narthex tables and re-ingest their data into new tables to use a consistent series identity.
-* **Breaking: Narthex tables partition only on identity columns.** `CREATE TABLE` rejects explicit partition columns, `ALTER TABLE` accepts only `(__table_id)` or `(__table_id, __tsid)` in that order, and compacting an inherited file whose rule needs ordinary labels fails with `missing partition tag` ([#11466](https://github.com/GreptimeTeam/greptimedb/pull/11466), [#11441](https://github.com/GreptimeTeam/greptimedb/pull/11441)). Create Narthex tables without ordinary-label partition rules and recreate existing label-partitioned tables.
-* **Breaking: `count(DISTINCT 1)` returns 1 on non-empty input and 0 on empty input**, not the number of distinct timestamps; a view that stored `count(DISTINCT *)` as `count(DISTINCT 1)` must be recreated ([#11146](https://github.com/GreptimeTeam/greptimedb/pull/11146)).
-* **Breaking: an unknown procedure ID returns `404`/`1013`** (gRPC `NotFound`) instead of `400`/`1004`; an older frontend shows an internal error instead, and a missing state does not prove the procedure was never submitted ([#11184](https://github.com/GreptimeTeam/greptimedb/pull/11184)).
-* **Breaking: the region sketch RPC wire layout changed**; mixed-version peers do not interoperate, so pause sketch queries during a mixed-version upgrade ([#11198](https://github.com/GreptimeTeam/greptimedb/pull/11198)).
-* **Compaction fails on a missing input SST by default.** `GREPTIME_QUERY_IGNORE_FILE_NOT_FOUND=true` remains an emergency switch, but with it queries may return partial results and compaction may drop the missing file's rows; do not enable it unless you accept that data loss ([#11186](https://github.com/GreptimeTeam/greptimedb/pull/11186), [#11197](https://github.com/GreptimeTeam/greptimedb/pull/11197)).
-* **Metasrv legacy maintenance routes are available again by opt-in on the RPC port** for GreptimeDB Operator v0.4.3's `GET /admin/maintenance`: set `GREPTIME_METASRV_LEGACY_RPC_MAINTENANCE=true` and restart each metasrv ([#11226](https://github.com/GreptimeTeam/greptimedb/pull/11226)).
-* **`min_std_deviation` explicitly set below `1ms` fails metasrv startup** with `enable_region_failover = true`; the `100ms` default is unaffected ([#11144](https://github.com/GreptimeTeam/greptimedb/pull/11144)).
+* **Breaking: data written by the native PromQL engine in beta.1 is not migrated.** Series IDs changed, so writing to an existing database splits each series in two. Re-ingest the data into a new database. Don't run beta.1 and beta.2 nodes together for these writes: beta.1 can't read the new files ([#11119](https://github.com/GreptimeTeam/greptimedb/pull/11119), [#11373](https://github.com/GreptimeTeam/greptimedb/pull/11373)).
+* **Breaking: `narthex` tables can't be partitioned by ordinary labels.** `CREATE TABLE` rejects partition columns on these tables, and compaction can fail on existing ones partitioned by label. Recreate those tables without partition columns ([#11466](https://github.com/GreptimeTeam/greptimedb/pull/11466), [#11441](https://github.com/GreptimeTeam/greptimedb/pull/11441)).
+* **Breaking: exemplar series IDs changed.** Until old exemplars expire, a series can appear as two groups. If you join exemplars to samples on `__tsid` in SQL, join on the table ID and labels instead ([#11119](https://github.com/GreptimeTeam/greptimedb/pull/11119)).
+* **Breaking: `count(DISTINCT 1)` returns 1, or 0 for empty input.** It previously returned the number of distinct timestamps. Recreate views that use `count(DISTINCT *)`, because earlier versions stored it as `count(DISTINCT 1)` ([#11146](https://github.com/GreptimeTeam/greptimedb/pull/11146)).
+* **Breaking: looking up an unknown procedure ID returns HTTP `404` with code `1013`** (gRPC `NotFound`) instead of `400` with code `1004`. Update clients that check for the old codes ([#11184](https://github.com/GreptimeTeam/greptimedb/pull/11184)).
+* **Compaction fails when a data file is missing.** Previously, compaction dropped that file's rows without an error. `GREPTIME_QUERY_IGNORE_FILE_NOT_FOUND=true` skips missing files in queries and compaction, but queries can return partial results and compaction permanently drops the rows. Use it only in an emergency ([#11197](https://github.com/GreptimeTeam/greptimedb/pull/11197), [#11186](https://github.com/GreptimeTeam/greptimedb/pull/11186)).
+* **GreptimeDB Operator v0.4.3 needs an extra setting on metasrv.** The operator calls maintenance endpoints that beta.1 removed from the gRPC port. Set `GREPTIME_METASRV_LEGACY_RPC_MAINTENANCE=true` on each metasrv and restart it ([#11226](https://github.com/GreptimeTeam/greptimedb/pull/11226)).
+* **Metasrv refuses to start if region failover is on and `min_std_deviation` is below `1ms`.** The default, `100ms`, is unaffected ([#11144](https://github.com/GreptimeTeam/greptimedb/pull/11144)).
 
 ### Try it
 
-* Binaries: [GitHub release v1.4.0-beta.2](https://github.com/GreptimeTeam/greptimedb/releases/tag/v1.4.0-beta.2).
-* Docker: `docker pull greptime/greptimedb:v1.4.0-beta.2`.
+* Docker: `docker pull greptime/greptimedb:v1.4.0-beta.2`. Binaries are attached to the [GitHub release](https://github.com/GreptimeTeam/greptimedb/releases/tag/v1.4.0-beta.2).
 * Feedback: [GitHub issues](https://github.com/GreptimeTeam/greptimedb/issues) or [Slack](https://greptime.com/slack).
 * Defaults and behavior may change before v1.4.0.
 
