@@ -10,6 +10,19 @@ Connect using the [GreptimeDB plugin](#greptimedb-data-source-plugin), [Promethe
 or [MySQL](#mysql-data-source). To search for and view traces, use Grafana's
 [Jaeger data source](/user-guide/query-data/jaeger.md#configure-the-grafana-jaeger-plugin).
 
+:::tip Use a read-only user
+If authentication is enabled in GreptimeDB, connect Grafana with a read-only user.
+Grafana runs every query as the user configured in the data source, and does not block
+SQL statements that change or delete data. A GreptimeDB user without a
+[permission mode](/user-guide/deployments-administration/authentication/static.md#permission-modes)
+has read and write access. To create a read-only user, add `:ro` after the username in the
+user configuration file:
+
+```
+grafana:ro=<password>
+```
+:::
+
 ## GreptimeDB data source plugin
 
 The [GreptimeDB data source plugin](https://github.com/GreptimeTeam/greptimedb-grafana-datasource) is tailored for GreptimeDB: it provides better GreptimeDB SQL query support, plus Logs and Traces query types with OpenTelemetry presets and configurable column mappings. It is modified from the ClickHouse data source plugin.
