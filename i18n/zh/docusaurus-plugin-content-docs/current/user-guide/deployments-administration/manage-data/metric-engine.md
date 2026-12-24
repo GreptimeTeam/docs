@@ -19,48 +19,56 @@ description: 介绍如何在 GreptimeDB 中创建和查询指标表、选择存�
 CREATE TABLE metrics (
     ts TIMESTAMP TIME INDEX,
     host STRING PRIMARY KEY,
-    cpu DOUBLE
+    val DOUBLE
 ) ENGINE = metric
 WITH (physical_metric_table = 'true');
 ```
 
-接下来，为 CPU 使用率创建逻辑表。将 `on_physical_table` 设为上一步创建的物理表名。
+接下来，分别为 CPU 使用率和内存使用量创建逻辑表，并将两张表的 `on_physical_table` 都设为 `'metrics'`。逻辑表可以新增标签列，但值列必须与物理表中已有的值列同名且类型相同。因此，`cpu_usage` 和 `memory_usage` 都使用 `val DOUBLE`。
 
 ```sql
 CREATE TABLE cpu_usage (
     ts TIMESTAMP TIME INDEX,
     host STRING PRIMARY KEY,
-    cpu DOUBLE
+    val DOUBLE
+) ENGINE = metric
+WITH (on_physical_table = 'metrics');
+
+CREATE TABLE memory_usage (
+    ts TIMESTAMP TIME INDEX,
+    host STRING PRIMARY KEY,
+    val DOUBLE
 ) ENGINE = metric
 WITH (on_physical_table = 'metrics');
 ```
 
-使用逻辑表名写入和查询数据。
+向两张逻辑表写入数据，然后查询 `cpu_usage`，结果只包含 CPU 使用率。
 
 ```sql
-INSERT INTO cpu_usage (ts, host, cpu) VALUES (1000, 'a', 1.5), (2000, 'b', 2.5);
+INSERT INTO cpu_usage (ts, host, val) VALUES (1000, 'a', 1.5), (2000, 'b', 2.5);
+INSERT INTO memory_usage (ts, host, val) VALUES (1000, 'a', 4096);
 
-SELECT host, cpu FROM cpu_usage ORDER BY host;
+SELECT host, val FROM cpu_usage ORDER BY host;
 ```
 
 ```text
 +------+-----+
-| host | cpu |
+| host | val |
 +------+-----+
 | a    | 1.5 |
 | b    | 2.5 |
 +------+-----+
 ```
 
-也可以直接查询物理表。例如，执行 `SELECT host, cpu FROM metrics WHERE host = 'a';` 可以查询共用 `metrics` 的各张逻辑表中符合条件的记录。
+直接查询物理表会同时读到两个指标的数据。例如，执行 `SELECT host, val FROM metrics WHERE host = 'a' ORDER BY val;` 会返回主机 `a` 的两个值 `1.5` 和 `4096`。
 
-如果要将其他指标存储在同一张物理表中，创建逻辑表时同样指定 `on_physical_table = 'metrics'` 即可。逻辑表在创建时就与物理表绑定。修改 Remote Write URL 中的 `physical_table` 参数不会将已有指标迁移到另一张物理表。
+逻辑表在创建时就与物理表绑定。修改 Remote Write URL 中的 `physical_table` 参数不会将已有指标迁移到另一张物理表。
 
 ## 选择存储格式
 
 GreptimeDB 默认使用 Parquet 格式。如果需要在同一张物理表中存储浮点样本和原生直方图，或者按 Prometheus 标签分区，请使用 Parquet 格式。
 
-如需试用实验性的 Narthex 格式，创建物理表时请在 `WITH` 子句中添加 `sst_format = 'narthex'`。Narthex 物理表只能有一个值列，且该列必须允许空值，类型为 `DOUBLE` 或原生直方图。上例中的 `cpu` 列就符合这一要求。
+如需试用实验性的 Narthex 格式，创建物理表时请在 `WITH` 子句中添加 `sst_format = 'narthex'`。Narthex 物理表只能有一个值列，且该列必须允许空值，类型为 `DOUBLE` 或原生直方图。上例中的 `val` 列就符合这一要求。
 
 :::warning
 不同版本的 Narthex 格式可能不兼容。你可能需要导出旧版本写入的数据，再重新写入。
@@ -73,3 +81,5 @@ GreptimeDB 默认使用 Parquet 格式。如果需要在同一张物理表中存
 - 如果指标数量多，希望在建表时指定初始分区数，可以设置 [`metric_table_partitions`](/reference/sql/create.md#创建-metric-engine-的物理表)。同一指标的所有时间序列最初都会写入同一个分区。
 - 如果希望 GreptimeDB Enterprise 自动拆分热点 Region，请先创建未分区表，再配置 [Auto Repartition](/enterprise/autopilot/auto-repartition.md)。Auto Repartition 无法拆分通过 `metric_table_partitions` 创建的哈希分区。
 - 如果需要自定义分区范围，可以[按标签为 Parquet 物理表分区](/user-guide/ingest-data/for-observability/prometheus.md#在-greptimedb-集群上使用-metric-engine)。[Narthex 物理表](/user-guide/deployments-administration/manage-data/table-sharding.md#为-narthex-物理表分区)支持按逻辑表 ID 分区，也支持按逻辑表 ID 和时间序列 ID 的组合分区。
+
+如果集群使用共享存储，并且计划增加 Datanode，手动分区时可以将初始分区数设为当前 Datanode 数量的 2 到 3 倍。扩容时，可以将部分 [Region 迁移](/user-guide/deployments-administration/manage-data/region-migration.md)到新增的 Datanode。

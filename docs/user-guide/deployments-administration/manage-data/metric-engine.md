@@ -19,48 +19,56 @@ First, create a physical table named `metrics`. Set `ENGINE = metric` and specif
 CREATE TABLE metrics (
     ts TIMESTAMP TIME INDEX,
     host STRING PRIMARY KEY,
-    cpu DOUBLE
+    val DOUBLE
 ) ENGINE = metric
 WITH (physical_metric_table = 'true');
 ```
 
-Next, create a logical table for CPU usage. Set `on_physical_table` to the name of the physical table.
+Next, create a logical table for each metric. Set `on_physical_table` to `'metrics'` for both tables. A logical table can add tag columns, but its value column must match the name and data type of an existing value column in the physical table. Both `cpu_usage` and `memory_usage` use `val DOUBLE`.
 
 ```sql
 CREATE TABLE cpu_usage (
     ts TIMESTAMP TIME INDEX,
     host STRING PRIMARY KEY,
-    cpu DOUBLE
+    val DOUBLE
+) ENGINE = metric
+WITH (on_physical_table = 'metrics');
+
+CREATE TABLE memory_usage (
+    ts TIMESTAMP TIME INDEX,
+    host STRING PRIMARY KEY,
+    val DOUBLE
 ) ENGINE = metric
 WITH (on_physical_table = 'metrics');
 ```
 
-Write and query samples using the logical table name.
+Write samples to both tables, then query `cpu_usage` to retrieve only CPU samples.
 
 ```sql
-INSERT INTO cpu_usage (ts, host, cpu) VALUES (1000, 'a', 1.5), (2000, 'b', 2.5);
+INSERT INTO cpu_usage (ts, host, val) VALUES (1000, 'a', 1.5), (2000, 'b', 2.5);
+INSERT INTO memory_usage (ts, host, val) VALUES (1000, 'a', 4096);
 
-SELECT host, cpu FROM cpu_usage ORDER BY host;
+SELECT host, val FROM cpu_usage ORDER BY host;
 ```
 
 ```text
 +------+-----+
-| host | cpu |
+| host | val |
 +------+-----+
 | a    | 1.5 |
 | b    | 2.5 |
 +------+-----+
 ```
 
-You can also query the physical table directly. For example, `SELECT host, cpu FROM metrics WHERE host = 'a';` returns matching rows across the logical tables that share `metrics`.
+A query on the physical table includes samples from both metrics. For example, `SELECT host, val FROM metrics WHERE host = 'a' ORDER BY val;` returns both `1.5` and `4096` for host `a`.
 
-To store another metric in the same physical table, create another logical table with `on_physical_table = 'metrics'`. Each logical table is bound to its physical table when you create it. Changing the `physical_table` parameter in a Remote Write URL does not move an existing metric.
+Each logical table is bound to its physical table when you create it. Changing the `physical_table` parameter in a Remote Write URL does not move an existing metric.
 
 ## Choose a storage format
 
 GreptimeDB uses Parquet by default. Use Parquet if you need to store both floating-point samples and native histograms in the same physical table or partition the table by a Prometheus label.
 
-To try the experimental Narthex format, add `sst_format = 'narthex'` to the `WITH` clause when you create the physical table. A Narthex physical table must have exactly one value column, either a nullable `DOUBLE` or a nullable native histogram column. The `cpu` column in the example above meets this requirement.
+To try the experimental Narthex format, add `sst_format = 'narthex'` to the `WITH` clause when you create the physical table. A Narthex physical table must have exactly one value column, either a nullable `DOUBLE` or a nullable native histogram column. The `val` column in the example above meets this requirement.
 
 :::warning
 The Narthex format may change between releases. You may need to export and reingest data written by an earlier release.
@@ -73,3 +81,5 @@ In a cluster, partition the physical table to distribute writes across Datanodes
 - To distribute many metrics across a fixed number of initial partitions, set [`metric_table_partitions`](/reference/sql/create.md#create-a-physical-table-with-metric-engine) when you create the physical table. All time series of a single metric initially go to the same partition.
 - To split hot Regions automatically in GreptimeDB Enterprise, start with an unpartitioned table and configure [Auto Repartition](/enterprise/autopilot/auto-repartition.md). Auto Repartition cannot split hash partitions created with `metric_table_partitions`.
 - To define your own ranges, you can [partition a Parquet physical table by label](/user-guide/ingest-data/for-observability/prometheus.md#greptimedb-cluster-with-metric-engine). For [Narthex physical tables](/user-guide/deployments-administration/manage-data/table-sharding.md#partition-a-narthex-physical-table), use logical table IDs or a combination of logical table IDs and time series IDs.
+
+If you plan to add Datanodes and use shared storage, consider starting with two to three partitions per Datanode when you partition the table manually. As the cluster grows, you can [migrate Regions](/user-guide/deployments-administration/manage-data/region-migration.md) to the new Datanodes.
