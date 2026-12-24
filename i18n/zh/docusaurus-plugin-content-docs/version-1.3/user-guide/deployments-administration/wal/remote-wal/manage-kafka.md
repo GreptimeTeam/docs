@@ -12,4 +12,3 @@ description: 介绍 Kafka 集群在 GreptimeDB Remote WAL 中的作用，以及�
 - [部署 Kafka 集群](/user-guide/deployments-administration/deploy-on-kubernetes/deploy-kafka.md) —— 使用 Bitnami Kafka Helm chart 的安装、验证、监控和卸载步骤。
 - [Remote WAL 配置](/user-guide/deployments-administration/wal/remote-wal/configuration.md) —— Metasrv 和 Datanode 的 `[wal]` 配置项，以及 Kafka 集群必须满足的[注意事项与限制](/user-guide/deployments-administration/wal/remote-wal/configuration.md#注意事项与限制)。
 - [配置 Remote WAL](/user-guide/deployments-administration/deploy-on-kubernetes/configure-remote-wal.md) —— Kubernetes 上完整的 Helm chart 示例。
-- [使用 AutoMQ 作为 Remote WAL](/user-guide/deployments-administration/wal/remote-wal/automq.md) —— 用 AutoMQ 存储 WAL，它兼容 Kafka，数据存放在对象存储中。
