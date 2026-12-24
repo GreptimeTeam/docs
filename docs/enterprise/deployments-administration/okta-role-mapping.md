@@ -190,10 +190,10 @@ group_role_mapping_file = "/etc/greptimedb/sso/group-roles.json"
 
 `introspection_client_id_location = "query"` sends `client_id` in the URL query
 for Okta's public-client introspection. Omit `secret`, `public_key`, `jwks_url`,
-`audience`, `algorithm`, and other JWKS settings for remote OIDC. Leave
-`auto_provision` and its privilege and database lists unset: group mapping and
-automatic user provisioning exclude each other, and the Frontend fails to start
-when a configuration combines them.
+`audience`, `algorithm`, and other JWKS settings for remote OIDC. Omit
+`[plugins.jwt_auth.auto_provision]`: group mapping and automatic user
+provisioning exclude each other, and the Frontend fails to start when a
+configuration combines them.
 
 The Dashboard uses `scopes` in the OIDC authorization request. Include `openid`
 and `groups`, and keep `profile` for the default UserInfo display name,
