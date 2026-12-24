@@ -28,6 +28,13 @@ docker compose -f docker-compose.yaml up -d
 
 The file starts one AutoMQ broker and an S3-compatible object store. The broker address is `server1:9092`. You can reach this address only from the `automq_net` Docker network.
 
+Wait until the broker accepts connections. GreptimeDB exits if it cannot connect to the broker when it starts:
+
+```bash
+until docker exec automq-single-server /opt/automq/kafka/bin/kafka-topics.sh \
+  --bootstrap-server server1:9092 --list > /dev/null 2>&1; do sleep 2; done
+```
+
 ### Start GreptimeDB
 
 Save the following configuration as `greptimedb.toml`:
@@ -53,7 +60,13 @@ docker run -d --name greptime --network automq_net \
   --postgres-addr 0.0.0.0:4003
 ```
 
-On the first start, GreptimeDB creates 64 WAL topics in AutoMQ. Their names are `greptimedb_wal_topic_0` to `greptimedb_wal_topic_63`.
+On the first start, GreptimeDB creates 64 WAL topics in AutoMQ. Their names are `greptimedb_wal_topic_0` to `greptimedb_wal_topic_63`. GreptimeDB accepts requests only after the topics are ready. Wait until it does:
+
+```bash
+until curl -sf -o /dev/null http://127.0.0.1:4000/health; do sleep 1; done
+```
+
+If the command does not finish within a minute, check `docker logs greptime`.
 
 ### Check recovery
 
@@ -69,9 +82,10 @@ docker kill greptime
 docker start greptime
 ```
 
-Wait a few seconds for GreptimeDB to start, then query the table:
+Wait until GreptimeDB is ready again, then query the table:
 
 ```bash
+until curl -sf -o /dev/null http://127.0.0.1:4000/health; do sleep 1; done
 curl http://127.0.0.1:4000/v1/sql --data-urlencode "sql=SELECT * FROM monitor"
 ```
 
@@ -84,6 +98,8 @@ You can also run the query in the GreptimeDB dashboard at `http://127.0.0.1:4000
 AutoMQ keeps the WAL in the `automq-data` bucket. To see the objects, open the object store console at `http://127.0.0.1:9001` and log in with `minioadmin` as both the username and the password. The WAL objects are under `CFCD208495D565EF66E7DFF9F98764DA/_kafka_<cluster-id>/0/<epoch>/wal`:
 
 ![The object store console lists the WAL objects of AutoMQ in the automq-data bucket](/automq-remote-wal-objects.png)
+
+AutoMQ regularly moves WAL data to other objects in the same bucket, so your list can be shorter.
 
 ## Configure a cluster
 
@@ -121,7 +137,9 @@ Two Kafka settings need attention with AutoMQ:
 
 ### Check the topics before you create tables
 
-After Metasrv starts for the first time, search its log for `Activated topic pool`. If the message is missing, restart Metasrv and check again. Create tables only after the message appears.
+After Metasrv starts for the first time, search the log of the leader Metasrv for `Activated topic pool`. Followers do not log this message. To find the leader, call the [`/admin/leader` endpoint](/contributor-guide/metasrv/admin-api.md#leader-http-endpoint).
+
+If the message is missing, restart the leader. Another Metasrv can then become the leader, so find the leader again before you check the log. Create tables only after the message appears.
 
 :::warning
 A new AutoMQ topic can take a moment to accept writes. If Metasrv stops waiting too early, it logs `Failed to notify listener: WalProvider` and keeps running with incomplete topics. A Datanode crash can then lose the first write to each topic, and Metasrv does not prune the WAL. The risk is higher when `num_topics` is much smaller than the default of `64`.

@@ -28,6 +28,13 @@ docker compose -f docker-compose.yaml up -d
 
 这个文件会启动一个 AutoMQ broker 和一个 S3 兼容的对象存储。Broker 的地址是 `server1:9092`，只能在 Docker 网络 `automq_net` 内访问。
 
+等待 broker 可以连接。如果 GreptimeDB 启动时连不上 broker，就会直接退出：
+
+```bash
+until docker exec automq-single-server /opt/automq/kafka/bin/kafka-topics.sh \
+  --bootstrap-server server1:9092 --list > /dev/null 2>&1; do sleep 2; done
+```
+
 ### 启动 GreptimeDB
 
 将以下配置保存为 `greptimedb.toml`：
@@ -53,7 +60,13 @@ docker run -d --name greptime --network automq_net \
   --postgres-addr 0.0.0.0:4003
 ```
 
-首次启动时，GreptimeDB 会在 AutoMQ 中创建 64 个 WAL topic，名称为 `greptimedb_wal_topic_0` 到 `greptimedb_wal_topic_63`。
+首次启动时，GreptimeDB 会在 AutoMQ 中创建 64 个 WAL topic，名称为 `greptimedb_wal_topic_0` 到 `greptimedb_wal_topic_63`。这些 topic 就绪之后，GreptimeDB 才开始接受请求。等待它就绪：
+
+```bash
+until curl -sf -o /dev/null http://127.0.0.1:4000/health; do sleep 1; done
+```
+
+如果一分钟内没有完成，请查看 `docker logs greptime`。
 
 ### 验证数据恢复
 
@@ -69,9 +82,10 @@ docker kill greptime
 docker start greptime
 ```
 
-等待几秒，待 GreptimeDB 启动后查询这张表：
+等待 GreptimeDB 重新就绪，然后查询这张表：
 
 ```bash
+until curl -sf -o /dev/null http://127.0.0.1:4000/health; do sleep 1; done
 curl http://127.0.0.1:4000/v1/sql --data-urlencode "sql=SELECT * FROM monitor"
 ```
 
@@ -84,6 +98,8 @@ curl http://127.0.0.1:4000/v1/sql --data-urlencode "sql=SELECT * FROM monitor"
 AutoMQ 将 WAL 保存在 `automq-data` bucket 中。如需查看这些对象，请打开对象存储的控制台 `http://127.0.0.1:9001`，用户名和密码都是 `minioadmin`。WAL 对象位于 `CFCD208495D565EF66E7DFF9F98764DA/_kafka_<cluster-id>/0/<epoch>/wal` 目录下：
 
 ![对象存储控制台列出 automq-data bucket 中 AutoMQ 的 WAL 对象](/automq-remote-wal-objects.png)
+
+AutoMQ 会定期将 WAL 数据转存为同一 bucket 中的其他对象，因此你看到的对象可能更少。
 
 ## 配置集群
 
@@ -121,7 +137,9 @@ overwrite_entry_start_id = true
 
 ### 建表前检查 topic
 
-Metasrv 首次启动后，在日志中查找 `Activated topic pool`。如果没有这条日志，请重启 Metasrv 后再次检查。看到这条日志之后再建表。
+Metasrv 首次启动后，在 leader Metasrv 的日志中查找 `Activated topic pool`。Follower 不会打印这条日志。可以调用 [`/admin/leader` 接口](/contributor-guide/metasrv/admin-api.md#leader-http-端点)查询哪个节点是 leader。
+
+如果没有这条日志，请重启 leader。重启后 leader 可能换成另一个 Metasrv，所以请重新查询 leader，再检查它的日志。看到这条日志之后再建表。
 
 :::warning
 AutoMQ 新建的 topic 要稍等片刻才能写入。如果 Metasrv 过早停止等待，会打印 `Failed to notify listener: WalProvider`，并在 topic 初始化未完成的情况下继续运行。此时如果 Datanode 崩溃，每个 topic 的第一条写入可能丢失，Metasrv 也不会清理 WAL。`num_topics` 远小于默认值 `64` 时，风险更高。
