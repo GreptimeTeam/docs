@@ -374,7 +374,7 @@ To use the experimental Narthex format, set `sst_format = 'narthex'`. Omit `PART
 
 Set `metric_table_partitions` to an integer from 1 to 1024 when creating a Metric Engine physical table in Narthex or Parquet format. The value `1` creates an unpartitioned table. You cannot combine this option with `PARTITION ON COLUMNS`.
 
-The default is `16` in GreptimeDB open source and `1` in GreptimeDB Enterprise. It also applies to automatically created physical tables. It does not apply when the statement contains `PARTITION ON COLUMNS` or `repartition.column.hint`.
+The default is `16`. It also applies to automatically created physical tables. It does not apply when the statement contains `PARTITION ON COLUMNS` or `repartition.column.hint`.
 
 The following example creates 16 hash partitions based on the logical table ID (`__table_id`). All time series from the same logical table share one partition. Dividing a logical table further by time series ID (`__tsid`) requires GreptimeDB Enterprise.
 

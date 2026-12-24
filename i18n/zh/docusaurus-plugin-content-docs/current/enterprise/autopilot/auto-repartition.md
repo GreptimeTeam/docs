@@ -110,7 +110,7 @@ ALTER TABLE sensor_readings SET 'repartition.column.hint'='host';
 
 Narthex 是 Metric Engine 物理表的一种实验性存储格式。使用默认配置时，新建的 Narthex 物理表无需指定列 hint，也无需手动创建索引。
 
-如需使用 Auto Repartition，请创建未分区的 Narthex 物理表，或[按 `__table_id` 的取值范围分区](/user-guide/deployments-administration/manage-data/table-sharding.md#为-narthex-物理表分区)。
+物理表默认有 16 个哈希分区，自动创建的物理表也是如此。如需使用 Auto Repartition，请在创建 Narthex 物理表时设置 `metric_table_partitions = '1'`。建表后可以保持未分区，也可以[按 `__table_id` 的取值范围分区](/user-guide/deployments-administration/manage-data/table-sharding.md#为-narthex-物理表分区)。
 
 GreptimeDB Enterprise 先按逻辑表 ID（`__table_id`）拆分 Narthex 物理表。当分区规则将某个 Region 限定在一张逻辑表内，且分区列包含时间序列 ID（`__tsid`）时，Auto Repartition 可以继续按 `__tsid` 拆分该 Region。Narthex 物理表不支持设置 `repartition.column.hint`。升级前已设置的列 hint 会被忽略。仍可使用 `repartition.partition.num.hint` 调整每个 Region 的目标负载。
 

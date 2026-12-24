@@ -383,7 +383,7 @@ with (
 
 创建 Narthex 或 Parquet 格式的 Metric Engine 物理表时，可以将 `metric_table_partitions` 设为 1 到 1024 之间的整数。设为 `1` 时创建未分区表。该选项不能与 `PARTITION ON COLUMNS` 同时使用。
 
-GreptimeDB 开源版的默认值为 `16`，企业版的默认值为 `1`，自动创建的物理表也使用该默认值。建表语句包含 `PARTITION ON COLUMNS` 或 `repartition.column.hint` 时，默认值不生效。
+默认值为 `16`，自动创建的物理表也使用该默认值。建表语句包含 `PARTITION ON COLUMNS` 或 `repartition.column.hint` 时，默认值不生效。
 
 以下示例按逻辑表 ID（`__table_id`）创建 16 个哈希分区。同一张逻辑表的所有时间序列都写入同一个分区。按时间序列 ID（`__tsid`）进一步拆分单张逻辑表需要 GreptimeDB 企业版。
 
