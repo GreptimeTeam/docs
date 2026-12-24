@@ -338,6 +338,7 @@ const sidebars: SidebarsConfig = {
                   items: [
                     'user-guide/deployments-administration/wal/remote-wal/configuration',
                     'user-guide/deployments-administration/wal/remote-wal/manage-kafka',
+                    'user-guide/deployments-administration/wal/remote-wal/automq',
                   ]
                 },
                 'user-guide/deployments-administration/wal/object-store-wal',
