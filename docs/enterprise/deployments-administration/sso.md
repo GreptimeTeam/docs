@@ -91,9 +91,10 @@ issuer and client ID with your application values:
 user_provider = "greptime_ee_user_provider:"
 
 [[plugins]]
-jwt_auth.issuer = "https://your-org.okta.com"
-jwt_auth.client_id = "your-oidc-app-client-id"
-jwt_auth.introspection_client_id_location = "query"
+[plugins.jwt_auth]
+issuer = "https://your-org.okta.com"
+client_id = "your-oidc-app-client-id"
+introspection_client_id_location = "query"
 ```
 
 - Place the top-level `user_provider` before any TOML tables, such as `[http]`
@@ -118,17 +119,18 @@ It does not silently disable SSO and continue with password-only authentication.
 
 ### Optional Settings and Defaults
 
-Add optional settings to the same `[[plugins]]` entry:
+Add optional settings under `[plugins.jwt_auth]`, or add the
+`[plugins.jwt_auth.auto_provision]` sub-table to the same `[[plugins]]` entry:
 
 | Option | Default | Usage |
 | --- | --- | --- |
-| `jwt_auth.username_claim` | `"preferred_username"` | Top-level UserInfo field used as the database username. There is no fallback to `email` or `sub` if the selected field is missing or empty. |
-| `jwt_auth.scopes` | `["openid", "profile", "email"]` | Requested login scopes; must include `openid`. |
-| `jwt_auth.display_name` | `"SSO"` | Name displayed on the login button, for example `"Okta"`. |
-| `jwt_auth.introspection_client_id_location` | `"form"` | Where the introspection request carries the public client's `client_id`: the request body (`"form"`) or the URL query string (`"query"`). Okta's org authorization server requires `"query"` for public clients. See [Okta introspection requirements](https://developer.okta.com/docs/api/openapi/okta-oauth/oauth/orgas/introspect). |
-| `jwt_auth.auto_provision` | `false` | Create missing users on first SSO login. |
-| `jwt_auth.auto_provision_privileges` | `[]` | Initial privileges for new users; required when provisioning is enabled and must not include `Admin`. |
-| `jwt_auth.auto_provision_databases` | `[]` | Databases new users can access; required when provisioning is enabled. |
+| `username_claim` | `"preferred_username"` | Top-level UserInfo field used as the database username. There is no fallback to `email` or `sub` if the selected field is missing or empty. |
+| `scopes` | `["openid", "profile", "email"]` | Requested login scopes; must include `openid`. |
+| `display_name` | `"SSO"` | Name displayed on the login button, for example `"Okta"`. |
+| `introspection_client_id_location` | `"form"` | Where the introspection request carries the public client's `client_id`: the request body (`"form"`) or the URL query string (`"query"`). Okta's org authorization server requires `"query"` for public clients. See [Okta introspection requirements](https://developer.okta.com/docs/api/openapi/okta-oauth/oauth/orgas/introspect). |
+| `[plugins.jwt_auth.auto_provision]` | Omitted (disabled) | Optional sub-table that enables creating missing users on first SSO login. Omit the section to disable provisioning; do not set `auto_provision = false`. Requires at least one of `roles` or `acl_entries`, and cannot be combined with `role_mapping_file`. |
+| `auto_provision.roles` | `[]` | Role names in the default catalog (`greptime`) assigned to newly provisioned users (up to 64 unique names). Resolved at provision time; fails closed if any configured role is missing. |
+| `auto_provision.acl_entries` | `[]` | Direct entity-scoped ACL entries for newly provisioned users, matching the `/v1/users` and `/v1/roles` schema. |
 
 ## Database Users and Permissions
 
@@ -151,30 +153,105 @@ Existing integrations using an `admin` JWT must switch to another account.
 
 ### Automatic User Provisioning
 
-To create missing users on first login, add these settings to the same plugin:
+Automatic user provisioning is disabled by default. To create missing users on
+first login, add a `[plugins.jwt_auth.auto_provision]` sub-table to the same
+`[[plugins]]` entry after `[plugins.jwt_auth]`. Omit the section to leave
+automatic provisioning disabled.
+
+Do not set `auto_provision = false`, `auto_provision = true`, or legacy flat
+fields (`auto_provision_privileges`, `auto_provision_databases`): `jwt_auth`
+rejects unknown fields and invalid types at startup.
+
+Configure at least one non-empty `roles` or `acl_entries` list. Automatically
+provisioned users are never created as administrators.
+
+#### Assign Roles
+
+Bind newly provisioned users to pre-created roles in the default catalog
+(`greptime`):
 
 ```toml
-jwt_auth.auto_provision = true
-jwt_auth.auto_provision_privileges = ["SqlSelect"]
-jwt_auth.auto_provision_databases = ["public"]
+[[plugins]]
+[plugins.jwt_auth]
+issuer = "https://your-org.okta.com"
+client_id = "your-oidc-app-client-id"
+introspection_client_id_location = "query"
+
+[plugins.jwt_auth.auto_provision]
+roles = ["reader"]
 ```
 
-This grants new users read-only access to all tables in `public`. Both lists
-must be non-empty; `Admin` is not allowed. Database entries can be exact names
-or `~regex:<pattern>` selectors that match the entire database name.
+You can list up to 64 unique role names. GreptimeDB validates role-name syntax
+and uniqueness at startup, then resolves the role names in `greptime` at
+provision time. If any configured role does not exist when a new user first
+signs in, authentication fails closed and no account is created.
 
-In this remote OIDC mode, the configured issuer and client ID are the admission
-boundary. Anyone who can obtain a valid token for that issuer and client can be
-provisioned, so restrict the Okta application's assignments and access policies
-to the intended users.
+#### Grant Direct Entity ACLs
 
-Automatic provisioning creates users only in the default catalog, `greptime`.
-Existing users keep their current privileges and ACLs. An administrator can
-adjust permissions later through the Dashboard or user API.
+Grant direct entity-scoped ACLs with inline `acl_entries`, using the same
+structured schema as `/v1/users` and `/v1/roles`:
 
-To revoke access, remove the user's access in Okta. Deleting an automatically
-provisioned database user alone is insufficient: another valid login can
-recreate the account.
+```toml
+[plugins.jwt_auth.auto_provision]
+acl_entries = [
+  { entity = "database", target = { type = "exact", value = "public" }, ops = ["read"] },
+  { entity = "table", schema = { type = "exact", value = "public" }, table = { type = "all" }, ops = ["select"] },
+]
+```
+
+This example grants read-only access to the `public` database and all of its
+tables. Each entry uses tagged selectors and entity-specific operation names:
+
+- **Selectors**:
+  - `{ type = "all" }` matches every name (does not accept `value`).
+  - `{ type = "exact", value = "<name>" }` matches the exact literal name;
+    characters such as `*` or `~regex:...` are matched literally.
+  - `{ type = "regex", value = "<pattern>" }` matches a regular expression
+    against the entire name.
+- **Entities and `ops`**:
+  - `database` (`target`): `read`, `create`, `alter`, `drop`
+  - `table` (`schema`, `table`): `select`, `insert`, `delete`, `create`,
+    `alter`, `drop`
+  - `flow` (`target`): `read`, `create`, `comment`, `drop`
+  - `trigger` (`target`): `read`, `create`, `alter`, `drop`
+  - `pipeline` (`target`): `read`, `write`, `delete`
+  - `dashboard` (`target`): `read`, `write`, `delete`
+
+Duplicate entity targets in `acl_entries` and unknown fields are rejected at
+startup.
+
+#### Combine Roles and Entity ACLs
+
+You can specify both `roles` and `acl_entries` in the same
+`[plugins.jwt_auth.auto_provision]` section. Effective permissions are the
+additive union of the bound roles and the direct ACL entries:
+
+```toml
+[plugins.jwt_auth.auto_provision]
+roles = ["reader"]
+acl_entries = [
+  { entity = "table", schema = { type = "regex", value = "dev_.*" }, table = { type = "all" }, ops = ["select", "insert"] },
+]
+```
+
+#### Requirements and Boundaries
+
+- **Non-empty grants**: At least one of `roles` or `acl_entries` must be
+  non-empty. An empty `[plugins.jwt_auth.auto_provision]` section fails startup.
+- **Admission pins**: Remote OIDC requires both `issuer` and `client_id`;
+  explicit-key and JWKS JWT modes require both `issuer` and `audience`. Anyone
+  who can obtain a valid token satisfying those pins can be provisioned, so
+  restrict the Okta application's assignments and access policies to the
+  intended users.
+- **Mutual exclusion**: `[plugins.jwt_auth.auto_provision]` cannot be combined
+  with `role_mapping_file`. Startup fails if both are configured.
+- **Scope and updates**: Automatic provisioning creates users only in the
+  default catalog, `greptime`, and never grants `Admin`. Existing users keep
+  their current roles and ACLs. An administrator can adjust permissions later
+  through the Dashboard or user API.
+- **Revocation**: To revoke access, remove the user's access in Okta. Deleting
+  an automatically provisioned database user alone is insufficient: another
+  valid login can recreate the account.
 
 ## Sign In to the Dashboard
 
@@ -202,10 +279,10 @@ existing SQL connections may remain open after access is revoked in Okta.
 
 If users should stay signed in when their access token expires, enable the
 Okta app's **Refresh Token** grant and refresh token rotation, and add
-`offline_access` to the scopes in the same plugin:
+`offline_access` to `scopes` under `[plugins.jwt_auth]`:
 
 ```toml
-jwt_auth.scopes = ["openid", "profile", "email", "offline_access"]
+scopes = ["openid", "profile", "email", "offline_access"]
 ```
 
 Without a refresh token, or if renewal fails, users must sign in again.
@@ -222,8 +299,8 @@ Without a refresh token, or if renewal fails, users must sign in again.
 3. Run a permitted query, such as `SELECT 1`, and verify that an operation
    outside the user's privileges or database ACLs is denied.
 4. If automatic provisioning is enabled, use a new Okta user to confirm that
-   the created account has only the configured initial privileges and database
-   access. Also verify that an unassigned Okta user cannot sign in.
+   the created account has only the configured roles and ACL grants. Also
+   verify that an unassigned Okta user cannot sign in.
 
 Do not include access tokens in screenshots, logs, or support requests while
 performing these checks.
@@ -271,9 +348,9 @@ passwords, or client secrets in logs, screenshots, or support requests.
 | Only password login appears | Inspect the raw `auth/config` response directly and through dashboard-apiserver. Confirm that the Dashboard and GreptimeDB support SSO, the instance targets the correct Frontend, and every Frontend has restarted with the issuer and client ID configured. |
 | `auth/config` returns `404`, `401`/`403`, HTML, or an error | Any failed fetch — `404`, another error status, or a network failure — makes the Dashboard silently fall back to password login, so judge the configuration from the raw response instead of the login page. For `404`, check the GreptimeDB version and proxy route; an older server does not provide this endpoint. A gateway must not require authentication for this public endpoint. HTML usually indicates an incorrect proxy route or SPA fallback rather than a valid JSON response. |
 | `auth/config` returns only `password` | Check the effective configuration on every serving Frontend, including the actual mounted file and environment overrides. Confirm that `greptime_ee_user_provider`, one valid `jwt_auth` plugin, `issuer`, and `client_id` are loaded, and inspect startup logs for OIDC discovery failures. |
-| GreptimeDB fails to start after OIDC is configured | Check issuer discovery connectivity, the exact issuer match, same-origin endpoints, and TLS certificates. Remove JWT-only options such as `audience`, `algorithm`, and JWKS refresh settings from this remote configuration. |
+| GreptimeDB fails to start after OIDC is configured | Check issuer discovery connectivity, the exact issuer match, same-origin endpoints, and TLS certificates. Remove JWT-only options such as `audience`, `algorithm`, and JWKS refresh settings from this remote configuration. If automatic provisioning is configured, verify that `[plugins.jwt_auth.auto_provision]` has at least one of `roles` or `acl_entries`, uses no legacy `auto_provision*` fields, and is not combined with `role_mapping_file`. |
 | Okta redirects or authorization-code exchange fails | Check the SPA application type, Client authentication = None, Authorization Code + PKCE, user assignment, exact callback URI, Trusted Origins, and HTTPS certificates. Do not put a client secret in the browser. |
-| Okta login succeeds but GreptimeDB returns `401` | Confirm that the client sends the access token rather than the ID token and that proxies preserve the Bearer scheme. Check introspection and UserInfo connectivity, token issuer/client/scope/expiry, the selected UserInfo username field, and the matching database user or restricted automatic provisioning. |
+| Okta login succeeds but GreptimeDB returns `401` | Confirm that the client sends the access token rather than the ID token and that proxies preserve the Bearer scheme. Check introspection and UserInfo connectivity, token issuer/client/scope/expiry, the selected UserInfo username field, and the matching database user or restricted automatic provisioning (including that every role listed under `[plugins.jwt_auth.auto_provision]` exists in `greptime`). |
 | Login succeeds but queries are denied | Review the user's privileges and database/table ACLs. Existing users keep their permissions when automatic provisioning is enabled. Do not grant `Admin` merely to bypass an expected denial. |
 | Users must sign in again after token expiry | Enable the Refresh Token grant and rotation, request `offline_access`, and confirm that Okta actually returns a refresh token. |
 
