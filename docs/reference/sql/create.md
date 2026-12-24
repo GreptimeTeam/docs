@@ -372,9 +372,11 @@ with (
 
 To use the experimental Narthex format, set `sst_format = 'narthex'`. Omit `PARTITION ON COLUMNS` and `repartition.column.hint`. To partition the table later, see [Table Sharding](/user-guide/deployments-administration/manage-data/table-sharding.md#partition-a-narthex-physical-table).
 
-Set `metric_table_partitions` to an integer from 2 to 1024 when creating a Metric Engine physical table in Narthex or Parquet format. You cannot combine this option with `PARTITION ON COLUMNS`.
+Set `metric_table_partitions` to an integer from 1 to 1024 when creating a Metric Engine physical table in Narthex or Parquet format. The value `1` creates an unpartitioned table. You cannot combine this option with `PARTITION ON COLUMNS`.
 
-The following example creates 16 hash partitions. All time series from the same logical table initially share one partition.
+The default is `16` in GreptimeDB open source and `1` in GreptimeDB Enterprise. It also applies to automatically created physical tables. It does not apply when the statement contains `PARTITION ON COLUMNS` or `repartition.column.hint`.
+
+The following example creates 16 hash partitions based on the logical table ID (`__table_id`). All time series from the same logical table share one partition. Dividing a logical table further by time series ID (`__tsid`) requires GreptimeDB Enterprise.
 
 ```sql
 CREATE TABLE metrics_phy (

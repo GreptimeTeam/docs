@@ -381,9 +381,11 @@ with (
 
 使用实验性的 Narthex 格式时，设置 `sst_format = 'narthex'`，建表时不要指定 `PARTITION ON COLUMNS` 或 `repartition.column.hint`。如需在建表后分区，请参考[表分片](/user-guide/deployments-administration/manage-data/table-sharding.md#为-narthex-物理表分区)。
 
-创建 Narthex 或 Parquet 格式的 Metric Engine 物理表时，可以将 `metric_table_partitions` 设为 2 到 1024 之间的整数。该选项不能与 `PARTITION ON COLUMNS` 同时使用。
+创建 Narthex 或 Parquet 格式的 Metric Engine 物理表时，可以将 `metric_table_partitions` 设为 1 到 1024 之间的整数。设为 `1` 时创建未分区表。该选项不能与 `PARTITION ON COLUMNS` 同时使用。
 
-以下示例创建 16 个哈希分区。同一张逻辑表的所有时间序列最初都写入同一个分区。
+GreptimeDB 开源版的默认值为 `16`，企业版的默认值为 `1`，自动创建的物理表也使用该默认值。建表语句包含 `PARTITION ON COLUMNS` 或 `repartition.column.hint` 时，默认值不生效。
+
+以下示例按逻辑表 ID（`__table_id`）创建 16 个哈希分区。同一张逻辑表的所有时间序列都写入同一个分区。按时间序列 ID（`__tsid`）进一步拆分单张逻辑表需要 GreptimeDB 企业版。
 
 ```sql
 CREATE TABLE metrics_phy (

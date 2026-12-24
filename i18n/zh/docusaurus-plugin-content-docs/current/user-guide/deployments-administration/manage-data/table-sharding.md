@@ -163,22 +163,34 @@ ALTER TABLE sensor_readings PARTITION ON COLUMNS (device_id, area) (
 
 ### 为 Narthex 物理表分区
 
-创建物理表时，省略 `PARTITION ON COLUMNS` 子句。建表后，可以按逻辑表 ID（`__table_id`）分区，也可以依次按逻辑表 ID 和时间序列 ID（`__table_id, __tsid`）分区。以下示例在创建第一张逻辑表之前，先按逻辑表 ID 为物理表分区：
+GreptimeDB 开源版默认按逻辑表 ID（`__table_id`）创建 16 个哈希分区。如需调整数量，请在建表时设置 [`metric_table_partitions`](/reference/sql/create.md#创建-metric-engine-的物理表)。
+
+如需按 `__table_id` 的取值范围分区，请先创建只有一个分区的物理表，再为其分区。以下示例在创建第一张逻辑表之前为物理表分区：
 
 ```sql
 CREATE TABLE narthex_metrics (
     ts TIMESTAMP TIME INDEX,
     val DOUBLE
 ) ENGINE = metric
-WITH (physical_metric_table = 'true', sst_format = 'narthex');
+WITH (
+    physical_metric_table = 'true',
+    sst_format = 'narthex',
+    metric_table_partitions = '1'
+);
 
-ALTER TABLE narthex_metrics PARTITION ON COLUMNS (__table_id, __tsid) (
+ALTER TABLE narthex_metrics PARTITION ON COLUMNS (__table_id) (
     __table_id < 10000,
     __table_id >= 10000
 );
 ```
 
-请根据实际的逻辑表 ID 选择分区边界。示例中首次分区只使用 `__table_id`。将 `__tsid` 也列为分区列后，当分区规则将某个 Region 限定在一张逻辑表内时，[Auto Repartition](/enterprise/autopilot/auto-repartition.md) 就可以继续按时间序列 ID 拆分该 Region。
+请根据实际的逻辑表 ID 选择分区边界。
+
+Narthex 物理表的分区有以下限制：
+
+- 标签列不能作为分区列，因为 Narthex 的样本文件不存储标签。
+- 在 GreptimeDB 开源版中，只能指定 `__table_id` 作为分区列，同一张逻辑表的所有时间序列都存储在一个 Region 中。
+- 在 GreptimeDB 企业版中，还可以依次按逻辑表 ID 和时间序列 ID（`__table_id, __tsid`）分区。将 `__tsid` 列为分区列后，当分区规则将某个 Region 限定在一张逻辑表内时，[Auto Repartition](/enterprise/autopilot/auto-repartition.md) 可以按时间序列 ID 拆分该 Region。
 
 ## 调整分区规则
 
