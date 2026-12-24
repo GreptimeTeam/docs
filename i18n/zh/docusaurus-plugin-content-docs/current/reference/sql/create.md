@@ -364,9 +364,8 @@ CREATE TABLE IF NOT EXISTS temperatures(
 
 #### 创建 metric engine 的物理表
 
-Metric Engine 将多个逻辑指标表存储在共享的物理宽表中，在逻辑表之间复用列和元数据。详见 [Metric Engine 架构](/contributor-guide/datanode/metric-engine.md)和[表引擎](/reference/about-greptimedb-engines.md)。
+将表引擎设为 `ENGINE = metric`，并指定 `physical_metric_table` 选项来创建物理表。使用 `on_physical_table` 创建逻辑表的示例见 [Metric Engine](/user-guide/deployments-administration/manage-data/metric-engine.md#使用-sql-创建和查询指标表)。
 
-创建一个使用 metric engine 的物理表。
 ```sql
 CREATE TABLE greptime_physical_table (
     greptime_timestamp TIMESTAMP(3) NOT NULL,
