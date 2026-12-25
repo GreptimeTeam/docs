@@ -93,7 +93,7 @@ remote_write:
 
 The first write creates a physical table with `sst_format = 'narthex'`. The request fails if it targets an existing Parquet physical table. The automatically created Narthex table has a single float value field and cannot add a second field for native histograms. See [Native PromQL](/user-guide/query-data/promql.md#native-promql) to query the new database.
 
-Narthex is available only for Metric Engine physical tables, and a Narthex physical table has exactly one value field, which must be a nullable `DOUBLE` or native histogram column. `CREATE TABLE` fails for other types or a `NOT NULL` value field. To choose the table name or table options, create the physical table before ingestion and select it with the [`physical_table` parameter](#improve-efficiency-by-using-metric-engine). Writes to an existing Narthex physical table do not need `experimental_narthex=true`.
+To customize the physical table, [choose a storage format](/user-guide/deployments-administration/manage-data/metric-engine.md#choose-a-storage-format) and create the table before sending data. For an existing Narthex table, specify `physical_table` in the URL. You can omit `experimental_narthex=true`.
 
 ```sql
 CREATE TABLE narthex_demo.narthex_metrics (
@@ -108,9 +108,7 @@ remote_write:
   - url: "http://localhost:4000/v1/prometheus/write?db=narthex_demo&physical_table=narthex_metrics"
 ```
 
-Logical tables on a Narthex physical table support SQL `INSERT` and queries like other metric tables. The Narthex format is experimental and can change incompatibly between releases. You might need to export and reingest a table that an earlier build wrote.
-
-To distribute writes across Regions, [partition the Narthex physical table](/user-guide/deployments-administration/manage-data/table-sharding.md#partition-a-narthex-physical-table). Prometheus labels cannot serve as its partition columns.
+The experimental Narthex format may change between releases. You may need to export and reingest older data.
 
 ### Grafana Alloy configuration file
 
@@ -158,131 +156,42 @@ will be transformed as a row in the table `prometheus_remote_storage_samples_tot
 | greptime_value     | 500                                         | Double             |
 | greptime_timestamp | The sample's unix timestamp                 | Timestamp          |
 
+## Improve efficiency by using Metric Engine
 
-## Improve efficiency by using metric engine
+Prometheus Remote Write uses the [Metric Engine](/user-guide/deployments-administration/manage-data/metric-engine.md) by default. GreptimeDB creates a logical table for each metric and stores the data in a shared physical table named `greptime_physical_table`.
 
-The Prometheus remote writing always creates a large number of small tables.
-These tables are classified as logical tables in GreptimeDB.
-However, having a large number of small tables can be inefficient for both data storage and query performance.
-To address this, GreptimeDB introduces the [metric engine](/contributor-guide/datanode/metric-engine.md) feature,
-which stores the data represented by the logical tables in a single physical table.
-This approach reduces storage overhead and improves columnar compression efficiency.
-
-The metric engine is enabled by default in GreptimeDB,
-and you don't need to specify any additional configuration.
-By default, the physical table used is `greptime_physical_table`.
-If you want to use a specific physical table, you can specify the `physical_table` parameter in the remote write URL.
-If the specified physical table doesn't exist, it will be automatically created.
+To use a different physical table for new metrics, set `physical_table` in the Remote Write URL. GreptimeDB creates the table if it does not exist.
 
 ```yaml
 remote_write:
-- url: http://localhost:4000/v1/prometheus/write?db=public&physical_table=greptime_physical_table
+- url: http://localhost:4000/v1/prometheus/write?db=public&physical_table=prom_metrics
 ```
 
+After the first write, use `SHOW TABLES` to list the tables. Query a metric by its name. To inspect the columns shared by the metrics, run `DESC TABLE prom_metrics`.
 
-Data is stored in the physical table,
-while queries are performed on logical tables to provide an intuitive view from a metric perspective.
-For instance, when successfully writing data, you can use the following command to display the logical tables:
+### GreptimeDB cluster with Metric Engine
 
-```sql
-show tables;
-```
+By default, a physical table has one Region, so one Datanode handles all writes to that table. To distribute writes across Datanodes, [choose a partitioning strategy](/user-guide/deployments-administration/manage-data/metric-engine.md#partition-a-physical-table) before sending data.
 
-```sql
-+---------------------------------------------------------------+
-| Tables                                                        |
-+---------------------------------------------------------------+
-| prometheus_remote_storage_enqueue_retries_total               |
-| prometheus_remote_storage_exemplars_pending                   |
-| prometheus_remote_storage_read_request_duration_seconds_count |
-| prometheus_rule_group_duration_seconds                        |
-| ......                                                        |
-+---------------------------------------------------------------+
-```
-
-The physical table itself can also be queried.
-It contains columns from all the logical tables,
-making it convenient for multi-join analysis and computation.
-
-To view the schema of the physical table, use the `DESC TABLE` command:
+For example, if writes are distributed evenly across Kubernetes namespaces, you can partition a Parquet physical table by the `namespace` label. To use the URL above, create `prom_metrics` before the first write.
 
 ```sql
-DESC TABLE greptime_physical_table;
-```
-
-The physical table includes all the columns from the logical tables:
-
-```sql
-+--------------------+----------------------+------+------+---------+---------------+
-| Column             | Type                 | Key  | Null | Default | Semantic Type |
-+--------------------+----------------------+------+------+---------+---------------+
-| greptime_timestamp | TimestampMillisecond | PRI  | NO   |         | TIMESTAMP     |
-| greptime_value     | Float64              |      | YES  |         | FIELD         |
-| __table_id         | UInt32               | PRI  | NO   |         | TAG           |
-| __tsid             | UInt64               | PRI  | NO   |         | TAG           |
-| device             | String               | PRI  | YES  |         | TAG           |
-| instance           | String               | PRI  | YES  |         | TAG           |
-| job                | String               | PRI  | YES  |         | TAG           |
-| error              | String               | PRI  | YES  |         | TAG           |
-...
-```
-
-You can use the `SELECT` statement to filter data from the physical table as needed.
-For example, you can filter data based on the `device` condition from logical table A and the `job` condition from logical table B:
-
-```sql
-SELECT *
-FROM greptime_physical_table
-WHERE greptime_timestamp > '2024-08-07 03:27:26.964000'
-  AND device = 'device1'
-  AND job = 'job1';
-```
-
-### GreptimeDB cluster with metric engine
-
-If you are using GreptimeDB cluster for Prometheus remote write, you may notice
-that only 1 datanode taking all the workload and other datanodes receives no
-traffic. This is because with default settings, there is only 1 metric engine
-physical table, and only 1 partition(region) in that table. The datanode that
-serves the partition will take all the data ingestion.
-
-Why we are not creating more partitions by default? [GreptimeDB's table
-partition](/user-guide/deployments-administration/manage-data/table-sharding.md)
-is based pre-configured partition columns. However, in Prometheus ecosystem,
-there is no common column (label, as in Prometheus) that is suitable for good
-partition rules.
-
-To fix this, we recommend you to define your own partition rule based on your
-data model. For example, it can be `namespace` if your are monitoring a
-kubernetes cluster. The partition columns should have enough cardinality to
-divide data. Also we recommend you to create 2x-3x partitions on initial
-datanode count, so when you scaling more datanodes in your cluster, just migrate
-those partitions to new ones.
-
-An example DDL of partitioned physical table based on `namespace` label:
-
-```sql
-CREATE TABLE greptime_physical_table (
-    greptime_timestamp TIMESTAMP(3) NOT NULL,
-    greptime_value DOUBLE NULL,
-    namespace STRING PRIMARY KEY,
-    TIME INDEX (greptime_timestamp),
+CREATE TABLE prom_metrics (
+    greptime_timestamp TIMESTAMP(3) TIME INDEX,
+    greptime_value DOUBLE,
+    namespace STRING PRIMARY KEY
 )
 PARTITION ON COLUMNS (namespace) (
-  namespace <'g',
-  namespace >= 'g' AND namespace < 'n',
-  namespace >= 'n' AND namespace < 't',
-  namespace >= 't'
+    namespace < 'g',
+    namespace >= 'g' AND namespace < 'n',
+    namespace >= 'n' AND namespace < 't',
+    namespace >= 't'
 )
 ENGINE = metric
-with (
-    "physical_metric_table" = "",
-);
+WITH (physical_metric_table = 'true');
 ```
 
-Note that you won't have need add all possible *PRIMARY KEY* (label) here,
-metric engine will add them automatically. Only labels you use for partitioning
-are required to be defined ahead of time.
+You only need to declare labels used in the partition rules. The Metric Engine adds other labels automatically.
 
 ## Special labels for ingestion options
 
@@ -290,28 +199,13 @@ are required to be defined ahead of time.
 This experimental feature may contain unexpected behavior, have its functionality change in the future.
 :::
 
-Normally, the complete dataset of a remote write request is ingested into the database under the same option, for example, a default physical table with metric engine enabled.
-All the logical tables (i.e, the metrics) is backed with the same physical table, even when the number of metrics grows.
-It's probably fine for data ingestion. However, this set-up might slow down the query speed if you just want to query for a small group of metrics, but the database have to scan the complete dataset because they are all in the same physical table.
+Use special labels to route individual metrics in the same Remote Write request to different databases or physical tables. You can combine both labels, as in the following example.
 
-If you can foresee a large data volume and incremental queries upon a small group of metrics each time, then it might be useful to split the storage during the ingestion to reduce the query overhead later. This fine-grade level of control can be achieved using ingest options for each metric within a remote request.
-
-GreptimeDB supports special labels.
-These labels (along with their values) turn into ingest options during the parsing phase, allowing each individual metric within a request to be more precisely controlled.
-The labels are not mutually exclusive, so they can be combined together to produce more versatile controlling.
-
-Here is a representative diagram of special labels for a metric. Note this is not the actual data model of a metric.
 | `__name__`         | `x_greptime_database`   | `x_greptime_physical_table`   | `pod_name_label`      | `__normal_label_with_underscore_prefix__`   | `timestamp`               | `value`   |
 |--------------------|-------------------------|-------------------------------|-----------------------|---------------------------------------------|---------------------------|-----------|
 | `some_metric_name` | `public`                | `p_1`                         | `random_k8s_pod_name` | `true`                                      | `2025-06-17 16:31:52.000` | `12.1`    |
 
-The special labels you see above are just normal valid labels in Prometheus.
-GreptimeDB recognizes some of the label names and turns them into ingest options.
-It's much like the custom HTTP headers, where you just set a valid HTTP header and its value to indicate following operations, only the header pair means nothing outside your program.
-
-Here is a list of supported label names:
-- `x_greptime_database`
-- `x_greptime_physical_table`
+GreptimeDB interprets `x_greptime_database` and `x_greptime_physical_table` as ingestion options.
 
 ### Setting labels
 
@@ -333,17 +227,7 @@ In this case, you might want to store the metrics on different databases during 
 
 ### `x_greptime_physical_table`
 
-If the metric is storing using the metric engine, then there is a physical table behind each metric's logical table.
-By default, all metrics using the same physical table.
-With the number of the metrics growing, this physical table becomes a super wide table.
-If the metric frequency is different, then the table will be sparse.
-Finding a certain metric or a certain label in the complete metrics dataset would be very time-consuming since the database have to scan all the 'irrelevant' data.
-
-In this case, you might want to split the metrics into different physical tables to ease the pressure on a single physical table.
-It can also be helpful to group metrics by their frequency.
-
-Note, each metric's logical table is bound to a physical table upon creation.
-So setting different physical table for the same metric within the same database won't work.
+Use this label to select a physical table for a new metric. For example, you can group metrics by how often you collect them. Once a metric exists in a database, changing this label does not move it to another physical table.
 
 ## Using pipeline in remote write
 
@@ -401,13 +285,11 @@ For batching acknowledgment and HTTP timeout behavior, see [Server-side write ba
 
 ### Customized physical table
 
-By default, the metric engine will automatically create a physical table named `greptime_physical_table` if it does not already exist. For performance optimization, you may choose to create a physical table with customized configurations.
+Create the physical table before the first write to customize its settings. If `greptime_physical_table` already exists, use a new table name in the following examples and set `physical_table` in the Remote Write URL for new metrics.
 
 ### Byte-stream-split encoding for float fields
 
-Create this table before sending data to it. If the default physical table already exists, choose a new physical table name and route remote writes to it; this example does not change an existing table.
-
-If floating-point fields dominate the data you store, you can create a custom physical table with the [`experimental_sst_float_field_encoding`](/reference/sql/create.md#table-options) table option set to `byte_stream_split`:
+If most of your data consists of floating-point samples, try [byte-stream-split encoding](/reference/sql/create.md#create-a-table-with-byte-stream-split-float-encoding) to reduce storage and read I/O.
 
 ```sql
 CREATE TABLE greptime_physical_table (
@@ -422,29 +304,11 @@ WITH (
 );
 ```
 
-The encoding groups the bytes of each floating-point value by byte position before compression, which can reduce the size of the SST files that store metrics and the I/O needed to read float columns. It applies to every `FLOAT`/`DOUBLE` field column of the physical table, not only `greptime_value`, and never to tag or timestamp columns. It is a Mito table option, so it is not limited to the metric engine.
-
-The option is opt-in: `default` keeps the existing writer behavior, stored values and query results are unchanged, and SST files written with either encoding can be read. Whether it reduces storage and I/O depends on your data distribution and compression setup, and latency can change in either direction; data that already compresses well may not benefit, so benchmark your workload before enabling it in production. This experimental option is set only when the physical table is created: it cannot be switched back to `default` on that table because `ALTER TABLE` does not support it. To use the default encoding for newly created metrics, create another physical table without this option and point their Remote Write requests to it. Existing logical metric tables remain associated with their original physical table: changing the URL does not move their data or switch their encoding. SSTs written with either encoding remain readable. The `x-greptime-hints` remote-write header does not set this physical table option. If you use a different physical table name, pass it in the `physical_table` parameter of the remote write URL; the example above uses the default name, so no URL change is needed.
+This experimental option applies to all `FLOAT` and `DOUBLE` fields in the physical table. Benchmark it with your data before using it in production. You can set it only when you create the table. Neither `ALTER TABLE` nor the `x-greptime-hints` header can change it.
 
 ### Enable skipping index
 
-By default, the metric engine won't create indexes for columns. You can enable it by setting the `index.type` to `skipping`.
-
-Create a physical table with a skipping index; all automatically added columns will have this index applied.
-
-```sql
-CREATE TABLE greptime_physical_table (
-    greptime_timestamp TIMESTAMP(3) NOT NULL,
-    greptime_value DOUBLE NULL,
-    TIME INDEX (greptime_timestamp),
-)
-engine = metric
-with (
-    "physical_metric_table" = "",
-    "index.type" = "skipping"
-);
-```
-For more configurations, please refer to the [create table](/reference/sql/create.md#create-table) section.
+To create skipping indexes on tag columns added automatically during ingestion, set `index.type` to `skipping` when you [create the physical table](/reference/sql/create.md#create-a-physical-table-with-enable-skipping-index-for-columns).
 
 ## VictoriaMetrics remote write
 
@@ -462,7 +326,7 @@ vmagent -remoteWrite.url=http://localhost:4000/v1/prometheus/write
 ## Metric table timestamp precision
 
 Metric physical-table time indexes support `TIMESTAMP(0)`, `TIMESTAMP(3)`, `TIMESTAMP(6)`, and `TIMESTAMP(9)` for seconds, milliseconds, microseconds, and nanoseconds.
-Automatically created physical tables use millisecond precision. For another precision, create the physical table before ingestion and select it with `physical_table`:
+Automatically created physical tables use millisecond precision by default. To change the default for new tables, set [`auto_create_physical_table_timestamp_unit`](/user-guide/deployments-administration/configuration.md#protocol-options). To choose a precision for a single table, create it before ingestion and select it with `physical_table`.
 
 ```sql
 CREATE TABLE metrics_ns (

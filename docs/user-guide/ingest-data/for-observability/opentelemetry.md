@@ -204,7 +204,7 @@ OTel Arrow does not support exponential histograms because its wire format omits
 
 With the metric engine enabled, incoming timestamps are aligned to the destination
 table's time-index precision. New logical tables inherit the physical table's
-precision; automatically created physical tables use milliseconds. Without the
+precision; automatically created physical tables use milliseconds by default. Without the
 metric engine, OTLP metrics use millisecond timestamps.
 
 ### Delta Metric Compatibility

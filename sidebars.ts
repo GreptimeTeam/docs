@@ -404,6 +404,7 @@ const sidebars: SidebarsConfig = {
                   label: 'Overview',
                 },
                 'user-guide/deployments-administration/manage-data/basic-table-operations',
+                'user-guide/deployments-administration/manage-data/metric-engine',
                 'user-guide/deployments-administration/manage-data/table-sharding',
                 'user-guide/deployments-administration/manage-data/region-migration',
                 'user-guide/deployments-administration/manage-data/region-failover',

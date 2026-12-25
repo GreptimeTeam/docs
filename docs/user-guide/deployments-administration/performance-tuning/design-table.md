@@ -421,17 +421,9 @@ We recommend placing metrics collected simultaneously into a single table to imp
 
 ### Prometheus metrics and the metric engine
 
-For Prometheus-style metrics, GreptimeDB relies on the [Metric Engine](/contributor-guide/datanode/metric-engine.md).
-If you ingest data through the Prometheus remote write API, GreptimeDB routes it to the metric engine automatically: tables are created for you and no configuration is needed.
+Prometheus Remote Write uses the [Metric Engine](/user-guide/deployments-administration/manage-data/metric-engine.md) by default. Each metric has its own logical table, so you can query it by name even when several metrics share a physical table.
 
-Under the hood, the metric engine handles Prometheus's single-value model efficiently by storing many small metric tables on a shared physical wide table.
-Each metric stays its own logical table, while the shared storage improves read/write throughput and compression.
-
-When you scale out to a cluster, one detail matters: partitioning.
-By default, the metric engine uses a single physical table with **only one partition**, which is enough for most workloads.
-In a cluster, however, that means a single datanode handles all ingestion.
-To spread the load across nodes, create your own partitioned physical table on a suitable label such as `namespace`.
-See [GreptimeDB cluster with metric engine](/user-guide/ingest-data/for-observability/prometheus.md#greptimedb-cluster-with-metric-engine) for an example.
+In a cluster, [partition the physical table](/user-guide/deployments-administration/manage-data/metric-engine.md#partition-a-physical-table) to distribute writes across Datanodes. For example, if you use Parquet and most queries filter by Kubernetes namespace, consider [partitioning by the `namespace` label](/user-guide/ingest-data/for-observability/prometheus.md#greptimedb-cluster-with-metric-engine). Check that writes are distributed evenly across the ranges you choose.
 
 ### Multiple tables vs. multiple partitions
 

@@ -178,7 +178,8 @@ Auto Repartition 先按 `host` 拆分。假设某个 Region 的分区规则为 `
 | `sketch.history_windows` | `2` | 用于验证拆分点的连续历史窗口数。设为 0 可跳过历史验证。 |
 | `sketch.min_window_age` | `"5m"` | 从窗口结束到可以用它计算候选拆分点的最短时间。 |
 | `sketch.max_lookback` | `"24h"` | 验证窗口可覆盖的最长历史时段，即历史窗口数乘以每个窗口的宽度不能超过此值。 |
-| `sketch.max_read_bytes` | `"64MiB"` | 读取一个 Region 的一个窗口时，sketch 元数据和数据的累计读取预算，包括缓存命中。 |
+| `sketch.search_progress_ttl` | `"0s"` | 在多个列上查找拆分点时，搜索暂停后保留进度的时长。设为 `"0s"` 时，进度会一直保留到被缓存淘汰。 |
+| `sketch.search_timeout` | Datanode RPC 超时时间 | 每轮 Autopilot 在单张表的多个列上查找拆分点的最长时间。如需设置，时长必须大于零。 |
 | `sampling_budget` | `"10MB"` | 使用 SQL 采样为单个 Region 计算拆分点时最多采样的数据量。较大的采样量可能提升拆分点质量，但也会增加规划成本。 |
 | `split_segment_min_ratio` | `0.7` | 校验拆分建议时，允许的最小分段大小比例。 |
 | `split_segment_max_ratio` | `1.3` | 校验拆分建议时，允许的最大分段大小比例。 |

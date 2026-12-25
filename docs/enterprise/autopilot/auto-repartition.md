@@ -178,7 +178,8 @@ The following options usually do not need to be changed. Adjust them only when y
 | `sketch.history_windows` | `2` | Number of consecutive historical windows used to validate split points. Set to 0 to skip historical validation. |
 | `sketch.min_window_age` | `"5m"` | Minimum time since a window ended before it can be used to propose split points. |
 | `sketch.max_lookback` | `"24h"` | Maximum span of the historical validation windows. The number of historical windows multiplied by the window width must fit within this duration. |
-| `sketch.max_read_bytes` | `"64MiB"` | Read budget for sketch metadata and data per Region and window, including cache hits. |
+| `sketch.search_progress_ttl` | `"0s"` | How long to keep progress on an idle search for split points across multiple columns. With `"0s"`, progress is kept until the cache evicts it. |
+| `sketch.search_timeout` | Datanode RPC timeout | Time limit for searching for split points across multiple columns in one table during each Autopilot tick. If set, the duration must be positive. |
 | `sampling_budget` | `"10MB"` | For SQL sampling, the maximum amount of data sampled when computing split points for one Region. A larger budget may improve split-point quality but increases planning cost. |
 | `split_segment_min_ratio` | `0.7` | The minimum allowed segment-size ratio when validating a split recommendation. |
 | `split_segment_max_ratio` | `1.3` | The maximum allowed segment-size ratio when validating a split recommendation. |

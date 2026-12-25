@@ -410,17 +410,9 @@ GreptimeDB 中的索引十分灵活。
 
 ### Prometheus 指标和 Metric Engine
 
-对于 Prometheus 风格的指标，GreptimeDB 依赖 [Metric Engine](/contributor-guide/datanode/metric-engine.md)。
-如果通过 Prometheus remote write API 写入数据，GreptimeDB 会自动将其路由到 metric engine：表会自动创建，无需额外配置。
+Prometheus Remote Write 默认使用 [Metric Engine](/user-guide/deployments-administration/manage-data/metric-engine.md)。每个指标都有自己的逻辑表，即使多个指标共用一张物理表，也可以按指标名查询。
 
-在底层，metric engine 通过把许多小的指标表存储在共享的物理宽表上，高效处理 Prometheus 的单值模型。
-每个指标仍然是独立的逻辑表，而共享存储可以提高读写吞吐量和压缩效率。
-
-当扩展到集群时，需要特别关注分区。
-默认情况下，metric engine 使用一张只有**一个分区**的物理表，这足以满足大多数工作负载。
-但在集群中，这意味着所有写入都由单个 datanode 处理。
-为了将负载分散到多个节点，你可以基于合适的 label（例如 `namespace`）创建自己的分区物理表。
-示例见 [GreptimeDB cluster with metric engine](/user-guide/ingest-data/for-observability/prometheus.md#greptimedb-cluster-with-metric-engine)。
+在集群中，可以[为物理表分区](/user-guide/deployments-administration/manage-data/metric-engine.md#为物理表分区)，将写入负载分散到多个 Datanode。例如，如果使用 Parquet 格式，且大多数查询都按 Kubernetes 命名空间过滤，可以考虑[按 `namespace` 标签分区](/user-guide/ingest-data/for-observability/prometheus.md#在-greptimedb-集群上使用-metric-engine)。选择分区边界时，请检查写入负载在各个分区之间是否均衡。
 
 ### 多表 vs. 多分区
 
