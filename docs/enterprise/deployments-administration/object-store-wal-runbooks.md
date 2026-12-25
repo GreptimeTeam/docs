@@ -189,7 +189,7 @@ sum by (job, instance, stage) (rate(greptime_mito_write_stage_elapsed_sum{job="<
 
 As in the alert rules, keep the labels that identify the cluster in `by (...)`.
 
-Then check `greptime_mito_request_wait_time`, the time a request waits before its region worker takes it, by `worker`. A high value means that requests queue while the worker is busy, for example while it waits for a WAL that holds writes back. In `enqueued` mode, the worker then waits at once. In `durable` mode, the WAL still queues a limited number of request batches, and the worker waits only when that queue is full.
+Then check `greptime_mito_request_wait_time`, the time a request waits before its region worker takes it, by `worker`. A high value means that requests queue while the worker is busy, for example while it waits for a WAL that holds writes back. In `enqueued` mode, the worker then waits at once. In `durable` mode, the WAL queues up to 16 more request batches from all workers, and a worker that submits another one waits until the queue has room.
 
 Both metrics record a sample only when something ends:
 

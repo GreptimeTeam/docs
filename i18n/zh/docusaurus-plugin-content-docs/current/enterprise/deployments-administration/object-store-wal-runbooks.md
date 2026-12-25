@@ -189,7 +189,7 @@ sum by (job, instance, stage) (rate(greptime_mito_write_stage_elapsed_sum{job="<
 
 与告警规则一样，在 `by (...)` 中保留用于区分集群的标签。
 
-然后查看 `greptime_mito_request_wait_time`，即请求在被 Region worker 取走之前等待的时间，按 `worker` 区分。它很高说明请求在 worker 忙碌时排队，例如 WAL 正在暂缓写入，worker 在等待它。`enqueued` 模式下，worker 会立即开始等待。`durable` 模式下，WAL 还能让有限数量的请求批次排队，队列满了 worker 才开始等待。
+然后查看 `greptime_mito_request_wait_time`，即请求在被 Region worker 取走之前等待的时间，按 `worker` 区分。它很高说明请求在 worker 忙碌时排队，例如 WAL 正在暂缓写入，worker 在等待它。`enqueued` 模式下，worker 会立即开始等待。`durable` 模式下，所有 worker 合计还可以有最多 16 个请求批次排队等待 WAL；队列满后，再提交请求批次的 worker 要等到队列有空位。
 
 这两个指标都只在某件事结束时记录样本：
 
