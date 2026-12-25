@@ -211,9 +211,9 @@ In `durable` mode, a region worker submits a request batch to the WAL and handle
 - **Every earlier object.** The WAL acknowledges objects in order, so a slow upload also delays the objects after it.
 - **One upload.** The WAL uploads the object and waits until the object store confirms it.
 
-`greptime_logstore_object_store_wal_append_ack_seconds` shows this wait.
+`greptime_logstore_object_store_wal_append_ack_seconds` shows this wait. While the WAL holds writes back, it also includes the time before the WAL takes the request batch.
 
-If only a few clients write and each sends one small request at a time, this wait limits throughput, not the bandwidth of the object store, because each client waits for a response before it sends its next request. To let each wait cover more rows, send more concurrent requests or more rows in each request.
+If only a few clients write and each sends one small request at a time, this wait can limit throughput, not the bandwidth of the object store, because each client waits for a response before it sends its next request. To let each wait cover more rows, send more concurrent requests or more rows in each request.
 
 When the writes in the open batch of one Datanode reach `max_batch_bytes`, the WAL seals the batch without waiting for the timer. The Frontend splits each request by region, so this depends on how much data reaches each Datanode. For such writes, check object sizes and upload times in step 3.
 

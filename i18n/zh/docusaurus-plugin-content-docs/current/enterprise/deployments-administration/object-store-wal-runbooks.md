@@ -211,9 +211,9 @@ sum by (job, instance, stage) (rate(greptime_mito_write_stage_elapsed_sum{job="<
 - **所有更早的对象。** WAL 按顺序确认对象，因此一次较慢的上传也会推迟它之后的对象。
 - **一次上传。** WAL 上传该对象，并等待对象存储确认。
 
-`greptime_logstore_object_store_wal_append_ack_seconds` 显示这段等待。
+`greptime_logstore_object_store_wal_append_ack_seconds` 显示这段等待。WAL 暂缓写入时，它还包括 WAL 接收该请求批次之前的等待时间。
 
-如果只有少量客户端在写入，且每个客户端一次只发送一个较小的请求，吞吐量受这段等待限制，而不是受对象存储的带宽限制，因为每个客户端都要收到响应后才发送下一个请求。要让每次等待覆盖更多行，可以增加并发请求，或者让每个请求写入更多行。
+如果只有少量客户端在写入，且每个客户端一次只发送一个较小的请求，限制吞吐量的可能是这段等待，而不是对象存储的带宽，因为每个客户端都要收到响应后才发送下一个请求。要让每次等待覆盖更多行，可以增加并发请求，或者让每个请求写入更多行。
 
 当一个 Datanode 打开的批次中的写入达到 `max_batch_bytes` 时，WAL 会立即封口该批次，不等待定时器。Frontend 会按 Region 拆分每个请求，因此这取决于到达每个 Datanode 的数据量。对于这类写入，请在第 3 步中查看对象大小和上传耗时。
 
