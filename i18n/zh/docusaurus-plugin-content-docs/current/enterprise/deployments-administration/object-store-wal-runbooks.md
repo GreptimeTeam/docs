@@ -198,7 +198,7 @@ sum by (job, instance, stage) (rate(greptime_mito_write_stage_elapsed_sum{job="<
 
 如果现在有写入在等待，请检查上传是否在完成，参见第 3 步和[告警规则](#告警规则)。
 
-`durable` 模式下，`write_wal` 到 worker 开始把请求批次写入 memtable 时才结束，因此 WAL 确认之后等待 worker 的时间也算在内。请把它与 `greptime_logstore_object_store_wal_append_ack_seconds` 的平均值比较，后者到 WAL 确认时结束。如果后者低得多，说明 `write_wal` 的大部分时间是在等待 worker，而不是等待 WAL。
+`durable` 模式下，`write_wal` 到 worker 开始把请求批次写入 memtable 时才结束，因此 WAL 确认之后等待 worker 的时间也算在内。请把它与同一时段 `greptime_logstore_object_store_wal_append_ack_seconds` 的平均值比较，后者到 WAL 确认时结束。如果后者一直低得多，`write_wal` 的其余时间很可能是在等待 worker。
 
 这种情况下，或者测得的时间主要花在其他阶段时，请检查其他原因，例如 memtable、flush 和写入阻塞。`greptime_mito_write_stall_total` 统计被阻塞的写入请求数。本文不涉及这些原因。
 
@@ -206,7 +206,7 @@ sum by (job, instance, stage) (rate(greptime_mito_write_stage_elapsed_sum{job="<
 
 ### 2. 检查 `durable` 模式下的确认等待
 
-`durable` 模式下，WAL 确认了写入所在的请求批次之后，写入才会成功。等待确认期间，Region worker 会继续处理下一个请求批次。一个请求批次最多合并 `worker_request_batch_size` 个正在等待该 worker 的请求，默认 64 个。一次确认要等待三件事：
+`durable` 模式下，WAL 确认了写入所在的请求批次之后，写入才会成功。等待确认期间，Region worker 会继续处理下一个请求批次。一次确认要等待三件事：
 
 - **下一次封口。** WAL 每隔 `flush_interval` 把当前打开的批次封口成一个对象，默认 `100ms`。批次达到 `max_batch_bytes` 时会提前封口。
 - **所有更早的对象。** WAL 按顺序确认对象，因此一次较慢的上传也会推迟它之后的对象。
