@@ -135,16 +135,6 @@ Two Kafka settings need attention with AutoMQ:
 - Keep `replication_factor` at its default of `1`. AutoMQ relies on object storage for durability, and it creates every topic with one replica even if you set a higher value.
 - Check the retention period of the WAL topics. The AutoMQ default is 7 days. If you change it, follow the [retention requirements](/user-guide/deployments-administration/wal/remote-wal/configuration.md#required-settings-and-limitations). GreptimeDB cannot recover a WAL entry that AutoMQ deletes before the flush.
 
-### Check the topics before you create tables
-
-After Metasrv starts for the first time, search the log of the leader Metasrv for `Activated topic pool`. Followers do not log this message. To find the leader, call the [`/admin/leader` endpoint](/contributor-guide/metasrv/admin-api.md#leader-http-endpoint).
-
-If the message is missing, restart the leader. Another Metasrv can then become the leader, so find the leader again before you check the log. Create tables only after the message appears.
-
-:::warning
-A new AutoMQ topic can take a moment to accept writes. If Metasrv stops waiting too early, it logs `Failed to notify listener: WalProvider` and keeps running with incomplete topics. A Datanode crash can then lose the first write to each topic, and Metasrv does not prune the WAL. The risk is higher when `num_topics` is much smaller than the default of `64`.
-:::
-
 ## See also
 
 - [Remote WAL configuration](/user-guide/deployments-administration/wal/remote-wal/configuration.md) lists all the options, including SASL and TLS.

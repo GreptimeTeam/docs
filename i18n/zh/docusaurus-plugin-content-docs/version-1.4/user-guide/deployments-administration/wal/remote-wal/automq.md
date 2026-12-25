@@ -135,16 +135,6 @@ overwrite_entry_start_id = true
 - `replication_factor` 保持默认值 `1`。AutoMQ 依靠对象存储保证持久性，即使设置更大的值，创建出的 topic 也只有一个副本。
 - 检查 WAL topic 的保留时间。AutoMQ 默认保留 7 天。如需修改，请遵守[保留策略要求](/user-guide/deployments-administration/wal/remote-wal/configuration.md#注意事项与限制)。如果 AutoMQ 在 flush 之前删除了 WAL entry，GreptimeDB 就无法恢复这些数据。
 
-### 建表前检查 topic
-
-Metasrv 首次启动后，在 leader Metasrv 的日志中查找 `Activated topic pool`。Follower 不会打印这条日志。可以调用 [`/admin/leader` 接口](/contributor-guide/metasrv/admin-api.md#leader-http-端点)查询哪个节点是 leader。
-
-如果没有这条日志，请重启 leader。重启后 leader 可能换成另一个 Metasrv，所以请重新查询 leader，再检查它的日志。看到这条日志之后再建表。
-
-:::warning
-AutoMQ 新建的 topic 要稍等片刻才能写入。如果 Metasrv 过早停止等待，会打印 `Failed to notify listener: WalProvider`，并在 topic 初始化未完成的情况下继续运行。此时如果 Datanode 崩溃，每个 topic 的第一条写入可能丢失，Metasrv 也不会清理 WAL。`num_topics` 远小于默认值 `64` 时，风险更高。
-:::
-
 ## 相关文档
 
 - [Remote WAL 配置](/user-guide/deployments-administration/wal/remote-wal/configuration.md)：全部配置项，包括 SASL 和 TLS。
