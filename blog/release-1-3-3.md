@@ -11,9 +11,9 @@ GreptimeDB v1.3.3 fixes row duplication during strict-window compaction on table
 
 ### 👍 Highlights
 
-#### Strict-window compaction respects time index names
+#### Strict-window compaction no longer duplicates rows
 
-Strict-window compaction lowercased time index names such as `"EventTime"` when building window filters. If the name no longer matched the column, compaction skipped the filter and could copy rows from a file spanning multiple windows into each window. Compaction now preserves the exact column name ([#11090](https://github.com/GreptimeTeam/greptimedb/pull/11090)). Default TWCS compaction was unaffected, and upgrading does not rewrite files that already contain duplicate rows.
+Strict-window compaction (`ADMIN COMPACT_TABLE(..., 'strict_window')`) re-parsed the time index name as an unquoted SQL identifier, so a mixed-case name such as `"EventTime"` or a name containing a dot matched no column. The window filter was dropped, and every output window received all rows of an input file that spanned a window boundary ([#11090](https://github.com/GreptimeTeam/greptimedb/pull/11090)). Automatic compaction does not use strict windows and was unaffected. Append-mode tables return the extra copies in queries; other tables deduplicate them on read. Upgrading does not rewrite files written before the fix.
 
 #### Recovery from dropped Metasrv connections
 
@@ -21,7 +21,7 @@ If a metadata range or batch read encounters a retryable connection error and ti
 
 #### Garbage collection for small regions
 
-The region size estimate excludes files removed by compaction, so small regions could stay below `min_region_size_threshold` (default 100 MiB) even as obsolete files accumulated. Regions with pending file removals now qualify for automatic garbage collection regardless of size, subject to the existing cooldown, scoring, and per-table limits ([#11336](https://github.com/GreptimeTeam/greptimedb/pull/11336)).
+When automatic garbage collection is enabled (`[gc] enable = true` on Metasrv; off by default), the region size estimate excludes files removed by compaction, so small regions could stay below `min_region_size_threshold` (default 100 MiB) even as obsolete files accumulated. Regions with pending file removals now qualify regardless of size, subject to the existing cooldown, scoring, and per-table limits ([#11336](https://github.com/GreptimeTeam/greptimedb/pull/11336)).
 
 #### Per-region compaction options
 
