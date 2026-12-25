@@ -171,7 +171,7 @@ After the first write, use `SHOW TABLES` to list the tables. Query a metric by i
 
 ### GreptimeDB cluster with Metric Engine
 
-By default, a physical table has one Region, so one Datanode handles all writes to that table. To distribute writes across Datanodes, [choose a partitioning strategy](/user-guide/deployments-administration/manage-data/metric-engine.md#partition-a-physical-table) before sending data.
+By default, a physical table has 16 hash partitions, and all time series of a metric go to the same partition. To use a different layout, [choose a partitioning strategy](/user-guide/deployments-administration/manage-data/metric-engine.md#partition-a-physical-table) before sending data.
 
 For example, if writes are distributed evenly across Kubernetes namespaces, you can partition a Parquet physical table by the `namespace` label. To use the URL above, create `prom_metrics` before the first write.
 

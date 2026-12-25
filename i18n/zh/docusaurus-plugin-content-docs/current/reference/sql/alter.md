@@ -374,7 +374,7 @@ ALTER TABLE table_name UNSET 'repartition.partition.num.hint';
 
 GreptimeDB 按 [CREATE TABLE 的约束](/reference/sql/create.md#表约束)检查**目标**分区列。原来按字段列分区的去重表可改用主键列或时间索引列分区。如果拆分后仍保留不符合要求的分区列，操作会失败。
 
-对于 Narthex 物理表，目标分区列只能是 `(__table_id)` 或 `(__table_id, __tsid)`，且顺序不能颠倒。此限制也适用于追加模式。拆分分区时如果省略 `ON COLUMNS`，GreptimeDB 会检查沿用的分区列。例如，如果旧分区规则使用 `host`，沿用该列拆分会失败。
+对于 Narthex 物理表，目标分区列只能是 `(__table_id)` 或 `(__table_id, __tsid)`，且顺序不能颠倒。此限制也适用于追加模式。仅 GreptimeDB Enterprise 支持按 `__tsid` 为 Metric Engine 物理表分区。拆分分区时如果省略 `ON COLUMNS`，GreptimeDB 会检查沿用的分区列。例如，如果旧分区规则使用 `host`，沿用该列拆分会失败。
 
 使用 `PARTITION ON COLUMNS` 可以将未分区的表重分区为多个分区：
 

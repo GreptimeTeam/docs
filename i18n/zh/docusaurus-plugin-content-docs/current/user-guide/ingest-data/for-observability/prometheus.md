@@ -171,7 +171,7 @@ remote_write:
 
 ### 在 GreptimeDB 集群上使用 Metric Engine
 
-默认情况下，一张物理表只有一个 Region，所有写入都由一个 Datanode 处理。要将写入负载分散到多个 Datanode，请在写入数据前[选择分区方式](/user-guide/deployments-administration/manage-data/metric-engine.md#为物理表分区)。
+物理表默认有 16 个哈希分区，同一指标的所有时间序列都写入同一个分区。如需使用其他分区方式，请在写入数据前[选择分区方式](/user-guide/deployments-administration/manage-data/metric-engine.md#为物理表分区)。
 
 例如，如果写入负载在 Kubernetes 各个命名空间之间分布均匀，可以按 `namespace` 标签为 Parquet 物理表分区。如果使用上面的 URL，请在首次写入前创建 `prom_metrics`。
 

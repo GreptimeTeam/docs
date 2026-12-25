@@ -373,7 +373,7 @@ When using `ALTER TABLE`, repartition hints can be set or unset together, but se
 
 GreptimeDB checks the **target** partition columns against the [CREATE TABLE constraints](/reference/sql/create.md#table-constraints). A deduplicating table can move from a rule that uses a field column to a rule based on primary key columns or the time index. A split that retains an invalid column fails.
 
-For Narthex physical tables, the target partition columns must be `(__table_id)` or `(__table_id, __tsid)`, in that order. This restriction also applies in append mode. If you omit `ON COLUMNS` when splitting a partition, GreptimeDB checks the inherited columns. For example, a split that inherits `host` from a legacy partition rule fails.
+For Narthex physical tables, the target partition columns must be `(__table_id)` or `(__table_id, __tsid)`, in that order. This restriction also applies in append mode. Partitioning a Metric Engine physical table by `__tsid` requires GreptimeDB Enterprise. If you omit `ON COLUMNS` when splitting a partition, GreptimeDB checks the inherited columns. For example, a split that inherits `host` from a legacy partition rule fails.
 
 Use `PARTITION ON COLUMNS` to repartition an unpartitioned table into multiple partitions:
 

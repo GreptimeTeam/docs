@@ -104,13 +104,15 @@ To use shorter sketch windows, set `index.sketch.time_window` separately, for ex
 
 ### Metric Engine tables
 
-Configure the physical table shared by the metrics. For an unpartitioned Parquet physical table, follow the same steps as for an unpartitioned table above. Parquet physical tables do not get KLL indexes on the internal columns by default.
+Configure the physical table shared by the metrics. By default, GreptimeDB creates physical tables with 16 hash partitions, which Auto Repartition cannot split. To use Auto Repartition, set `metric_table_partitions = '1'` when you create the physical table.
+
+For an unpartitioned Parquet physical table, follow the same steps as for an unpartitioned table above. Parquet physical tables do not get KLL indexes on the internal columns by default.
 
 #### Auto Repartition for Narthex physical tables
 
 Narthex is an experimental storage format for Metric Engine physical tables. New Narthex tables need no column hint or additional index configuration with the default settings.
 
-To use Auto Repartition, create the Narthex physical table without partitions or [partition it by ranges of `__table_id`](/user-guide/deployments-administration/manage-data/table-sharding.md#partition-a-narthex-physical-table).
+After you create a Narthex physical table with `metric_table_partitions = '1'`, leave it unpartitioned or [partition it by ranges of `__table_id`](/user-guide/deployments-administration/manage-data/table-sharding.md#partition-a-narthex-physical-table).
 
 GreptimeDB Enterprise first splits a Narthex physical table by logical table ID (`__table_id`). Once a partition rule limits a Region to one logical table, Auto Repartition can split the Region by time series ID (`__tsid`) if the partition columns include `__tsid`. You cannot set `repartition.column.hint` on a Narthex physical table. Auto Repartition ignores any column hint set before the upgrade. You can still use `repartition.partition.num.hint` to adjust the target load per Region.
 
