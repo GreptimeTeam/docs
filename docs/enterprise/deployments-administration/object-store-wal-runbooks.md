@@ -41,7 +41,7 @@ This page lists the metrics to watch, example alert rules, what clients see duri
 | `greptime_mito_tail_replay_file_total` | Counter | SST files written by tail replays. |
 | `greptime_logstore_object_store_wal_read_seconds` | Histogram | Time to read the writes of one region from this Datanode's own WAL, for example when a region opens after a restart. Tail replays from other Datanodes are not included. |
 | `greptime_logstore_object_store_wal_io_permission_unavailable` | Gauge | 1 while the Datanode has no valid lease from Metasrv, including before the first grant. The WAL starts no new uploads or deletes; requests in flight may finish. |
-| `greptime_mito_write_stage_elapsed` | Histogram | Time a region worker spends on each stage of a batch of write requests, by `stage`: `prepare_ctx`, `write_wal` and `write_memtable`. |
+| `greptime_mito_write_stage_elapsed` | Histogram | Time each stage of a batch of write requests takes, by `stage`: `prepare_ctx`, `write_wal` and `write_memtable`. |
 | `greptime_mito_request_wait_time` | Histogram | Time a request waits before its region worker takes it, by `worker`. |
 | `greptime_mito_write_stall_total` | Counter | Write requests that a region worker stalled, for example because of write buffer pressure. |
 | `opendal_http_status_errors_total` | Counter | Object store requests that returned an HTTP error status, including requests that were retried. Labels include `operation`, `status_code`, `namespace` (the bucket or container) and `root`. |
@@ -189,11 +189,12 @@ sum by (job, instance, stage) (rate(greptime_mito_write_stage_elapsed_sum{job="<
 
 As in the alert rules, keep the labels that identify the cluster in `by (...)`.
 
-Then check `greptime_mito_request_wait_time`, the time a request waits before its region worker takes it, by `worker`. A high value means that requests queue while the worker is busy, for example while it waits for the WAL.
+Then check `greptime_mito_request_wait_time`, the time a request waits before its region worker takes it, by `worker`. A high value means that requests queue while the worker is busy, for example while it waits for a WAL that holds writes back. In `enqueued` mode, the worker then waits at once. In `durable` mode, the WAL still queues a limited number of request batches, and the worker waits only when that queue is full.
 
 Both metrics record a sample only when something ends:
 
 - A stage is timed when it ends. A `write_wal` stage that has not ended adds nothing to the average yet, and other workers can still report fast stages. The query above does not show workers.
+- In `durable` mode, the `write_wal` stage starts when the worker submits a request batch to the WAL and ends when the worker starts to apply it. If the worker is busy when the WAL acknowledges the batch, the stage also includes the wait for the worker. To see the WAL wait alone, check `greptime_logstore_object_store_wal_append_ack_seconds`.
 - `greptime_mito_request_wait_time` records the wait of a request when the worker takes it. For each `worker`, it shows a stall only after the worker resumes.
 
 If writes wait now, check whether uploads complete, as described in step 3 and in [Alert rules](#alert-rules).
@@ -204,7 +205,7 @@ Averages can hide single slow writes. To check for long WAL waits in the affecte
 
 ### 2. Check the acknowledgment wait in `durable` mode
 
-In `durable` mode, a region worker waits until the WAL acknowledges a request batch before it handles the next request batch. A request batch merges up to `worker_request_batch_size` requests that wait for the worker, 64 by default. An acknowledgment waits for three things:
+In `durable` mode, a region worker submits a request batch to the WAL and handles the next one without waiting for the acknowledgment. After the WAL acknowledges a request batch, the worker applies it to the memtables, in the order it submitted the batches. Only then do the writes in the batch succeed. A request batch merges up to `worker_request_batch_size` requests that wait for the worker, 64 by default. An acknowledgment waits for three things:
 
 - **The next seal.** The WAL seals its open batch into an object every `flush_interval`, `100ms` by default. It seals the batch earlier when the batch reaches `max_batch_bytes`.
 - **Every earlier object.** The WAL acknowledges objects in order, so a slow upload also delays the objects after it.
@@ -212,7 +213,7 @@ In `durable` mode, a region worker waits until the WAL acknowledges a request ba
 
 `greptime_logstore_object_store_wal_append_ack_seconds` shows this wait.
 
-If clients send few concurrent requests and each request is small, each worker handles small request batches one after another. This wait then limits throughput, not the bandwidth of the object store. To let each wait cover more rows, send more concurrent requests or more rows in each request.
+If only a few clients write and each sends one small request at a time, this wait limits throughput, not the bandwidth of the object store, because each client waits for a response before it sends its next request. To let each wait cover more rows, send more concurrent requests or more rows in each request.
 
 When the writes in the open batch of one Datanode reach `max_batch_bytes`, the WAL seals the batch without waiting for the timer. The Frontend splits each request by region, so this depends on how much data reaches each Datanode. For such writes, check object sizes and upload times in step 3.
 

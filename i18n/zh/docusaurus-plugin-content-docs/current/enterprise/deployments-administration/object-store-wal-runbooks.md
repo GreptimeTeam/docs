@@ -189,11 +189,12 @@ sum by (job, instance, stage) (rate(greptime_mito_write_stage_elapsed_sum{job="<
 
 与告警规则一样，在 `by (...)` 中保留用于区分集群的标签。
 
-然后查看 `greptime_mito_request_wait_time`，即请求在被 Region worker 取走之前等待的时间，按 `worker` 区分。它很高说明请求在 worker 忙碌时排队，例如 worker 在等待 WAL。
+然后查看 `greptime_mito_request_wait_time`，即请求在被 Region worker 取走之前等待的时间，按 `worker` 区分。它很高说明请求在 worker 忙碌时排队，例如 WAL 正在暂缓写入，worker 在等待它。`enqueued` 模式下，worker 会立即开始等待。`durable` 模式下，WAL 还能让有限数量的请求批次排队，队列满了 worker 才开始等待。
 
 这两个指标都只在某件事结束时记录样本：
 
 - 每个阶段在结束时计时。尚未结束的 `write_wal` 阶段还没有计入平均值，其他 worker 仍可能报告较快的阶段。上面的查询不区分 worker。
+- `durable` 模式下，`write_wal` 阶段从 worker 把请求批次提交给 WAL 时开始，到 worker 开始把该批次写入 memtable 时结束。如果 WAL 确认该批次时 worker 正忙，这个阶段还包括等待 worker 的时间。要单独查看 WAL 的等待时间，请查看 `greptime_logstore_object_store_wal_append_ack_seconds`。
 - `greptime_mito_request_wait_time` 在 worker 取走请求时记录它的等待时间。按 `worker` 查看时，要等 worker 恢复之后才能看到停顿。
 
 如果现在有写入在等待，请检查上传是否在完成，参见第 3 步和[告警规则](#告警规则)。
@@ -204,7 +205,7 @@ sum by (job, instance, stage) (rate(greptime_mito_write_stage_elapsed_sum{job="<
 
 ### 2. 检查 `durable` 模式下的确认等待
 
-`durable` 模式下，Region worker 要等 WAL 确认一个请求批次之后，才处理下一个请求批次。一个请求批次最多合并 `worker_request_batch_size` 个正在等待该 worker 的请求，默认 64 个。一次确认要等待三件事：
+`durable` 模式下，Region worker 把一个请求批次提交给 WAL 后，不等确认就处理下一个请求批次。WAL 确认一个请求批次后，worker 按提交顺序把它写入 memtable，之后该批次中的写入才会成功。一个请求批次最多合并 `worker_request_batch_size` 个正在等待该 worker 的请求，默认 64 个。一次确认要等待三件事：
 
 - **下一次封口。** WAL 每隔 `flush_interval` 把当前打开的批次封口成一个对象，默认 `100ms`。批次达到 `max_batch_bytes` 时会提前封口。
 - **所有更早的对象。** WAL 按顺序确认对象，因此一次较慢的上传也会推迟它之后的对象。
@@ -212,7 +213,7 @@ sum by (job, instance, stage) (rate(greptime_mito_write_stage_elapsed_sum{job="<
 
 `greptime_logstore_object_store_wal_append_ack_seconds` 显示这段等待。
 
-如果客户端并发请求较少，且每个请求较小，每个 worker 会依次处理很小的请求批次。此时吞吐量受这段等待限制，而不是受对象存储的带宽限制。要让每次等待覆盖更多行，可以增加并发请求，或者让每个请求写入更多行。
+如果只有少量客户端在写入，且每个客户端一次只发送一个较小的请求，吞吐量受这段等待限制，而不是受对象存储的带宽限制，因为每个客户端都要收到响应后才发送下一个请求。要让每次等待覆盖更多行，可以增加并发请求，或者让每个请求写入更多行。
 
 当一个 Datanode 打开的批次中的写入达到 `max_batch_bytes` 时，WAL 会立即封口该批次，不等待定时器。Frontend 会按 Region 拆分每个请求，因此这取决于到达每个 Datanode 的数据量。对于这类写入，请在第 3 步中查看对象大小和上传耗时。
 
