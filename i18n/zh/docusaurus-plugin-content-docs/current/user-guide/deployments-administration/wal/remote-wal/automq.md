@@ -1,0 +1,149 @@
+---
+keywords: [AutoMQ, Kafka, Remote WAL, 对象存储, S3, GreptimeDB]
+description: 介绍如何使用基于对象存储、兼容 Kafka 的流平台 AutoMQ 作为 GreptimeDB 的 Remote WAL：先用 Docker 在本地试用，再配置集群。
+---
+
+# 使用 AutoMQ 作为 Remote WAL
+
+[AutoMQ](https://www.automq.com) 是一个兼容 Kafka 的流平台，数据存储在 S3 等对象存储中。GreptimeDB 通过标准的 `kafka` WAL provider 连接 AutoMQ，不需要任何 AutoMQ 特有的配置项。
+
+AutoMQ 将数据持久化之后，GreptimeDB 才会确认写入。开源版 AutoMQ 把数据持久化到对象存储，需要[数百毫秒](https://docs.automq.com/automq/architecture/s3stream-shared-streaming-storage/wal-storage)。建议批量写入，避免逐行写入。
+
+下图展示了 GreptimeDB 如何将 WAL 写入 AutoMQ，以及崩溃后如何回放：
+
+![GreptimeDB 通过 Kafka 协议将每次写入追加到 AutoMQ，然后才确认写入。AutoMQ 将 WAL 持久化到对象存储。GreptimeDB 将数据 flush 到本地磁盘或对象存储上的数据文件，崩溃后从 AutoMQ 回放 WAL。](/automq-remote-wal.zh.svg)
+
+## 在本地试用
+
+本节使用 Docker 运行 AutoMQ 和单机版 GreptimeDB，然后强制终止 GreptimeDB，验证它能从 AutoMQ 恢复数据。这套环境仅用于测试。
+
+### 启动 AutoMQ
+
+下载 AutoMQ 提供的 Docker Compose 文件并启动：
+
+```bash
+curl -O https://raw.githubusercontent.com/AutoMQ/automq/refs/tags/1.7.5/docker/docker-compose.yaml
+docker compose -f docker-compose.yaml up -d
+```
+
+这个文件会启动一个 AutoMQ broker 和一个 S3 兼容的对象存储。Broker 的地址是 `server1:9092`，只能在 Docker 网络 `automq_net` 内访问。
+
+等待 broker 就绪。GreptimeDB 启动时如果连不上 broker 会直接退出：
+
+```bash
+until docker exec automq-single-server /opt/automq/kafka/bin/kafka-topics.sh \
+  --bootstrap-server server1:9092 --list > /dev/null 2>&1; do sleep 2; done
+```
+
+### 启动 GreptimeDB
+
+将以下配置保存为 `greptimedb.toml`：
+
+```toml
+[wal]
+provider = "kafka"
+broker_endpoints = ["server1:9092"]
+```
+
+在 `automq_net` 网络中启动 GreptimeDB：
+
+```bash
+docker run -d --name greptime --network automq_net \
+  -p 127.0.0.1:4000-4003:4000-4003 \
+  -v "$(pwd)/greptimedb_data:/greptimedb_data" \
+  -v "$(pwd)/greptimedb.toml:/etc/greptimedb.toml" \
+  greptime/greptimedb:VAR::greptimedbVersion standalone start \
+  -c /etc/greptimedb.toml \
+  --http-addr 0.0.0.0:4000 \
+  --grpc-bind-addr 0.0.0.0:4001 \
+  --mysql-addr 0.0.0.0:4002 \
+  --postgres-addr 0.0.0.0:4003
+```
+
+首次启动时，GreptimeDB 会在 AutoMQ 中创建 64 个 WAL topic，名称为 `greptimedb_wal_topic_0` 到 `greptimedb_wal_topic_63`。这些 topic 就绪之后，GreptimeDB 才开始接受请求。等待它就绪：
+
+```bash
+until curl -sf -o /dev/null http://127.0.0.1:4000/health; do sleep 1; done
+```
+
+如果一分钟内没有完成，请查看 `docker logs greptime`。
+
+### 验证数据恢复
+
+写入一行数据，趁数据尚未 flush，强制终止 GreptimeDB：
+
+```bash
+curl http://127.0.0.1:4000/v1/sql --data-urlencode \
+  "sql=CREATE TABLE monitor (host STRING, ts TIMESTAMP TIME INDEX, cpu DOUBLE, PRIMARY KEY(host))"
+curl http://127.0.0.1:4000/v1/sql --data-urlencode \
+  "sql=INSERT INTO monitor VALUES ('host1', now(), 0.1)"
+
+docker kill greptime
+docker start greptime
+```
+
+等待 GreptimeDB 重新就绪，然后查询这张表：
+
+```bash
+until curl -sf -o /dev/null http://127.0.0.1:4000/health; do sleep 1; done
+curl http://127.0.0.1:4000/v1/sql --data-urlencode "sql=SELECT * FROM monitor"
+```
+
+结果中包含 `host1`，说明 GreptimeDB 已从 AutoMQ 回放 WAL 并恢复数据。
+
+也可以打开 GreptimeDB 的 Dashboard（`http://127.0.0.1:4000/dashboard`）执行这条查询：
+
+![GreptimeDB Dashboard 中 SELECT * FROM monitor 的结果包含 host1 这一行](/automq-remote-wal-dashboard.png)
+
+### 清理环境
+
+删除容器、对象存储中的 WAL 和 GreptimeDB 的数据目录：
+
+```bash
+docker rm -f greptime
+docker compose -f docker-compose.yaml down -v
+rm -rf greptimedb_data
+```
+
+在 Linux 上，`greptimedb_data` 中的文件属于 root 用户。如果 `rm` 提示 `Permission denied`，请执行 `sudo rm -rf greptimedb_data`。
+
+## 配置集群
+
+开始之前，请先部署一个 AutoMQ 集群，并确保 Metasrv 和 Datanode 节点都能访问它。部署方法请参考 AutoMQ 文档：[在 Kubernetes 上部署集群](https://docs.automq.com/automq/deployment/deploy-multi-nodes-cluster-on-kubernetes)。
+
+:::warning
+AutoMQ 只能用于新建的 GreptimeDB 集群。如果要更换已有集群的 WAL 存储，必须[删除整个集群并重新部署](/user-guide/deployments-administration/deploy-on-kubernetes/configure-remote-wal.md#最佳实践)。
+:::
+
+### 配置 WAL
+
+请将下面两份配置中的 `<automq-broker>:9092` 替换为你的 AutoMQ broker 地址。
+
+在 Metasrv 的配置文件中加入：
+
+```toml
+[wal]
+provider = "kafka"
+broker_endpoints = ["<automq-broker>:9092"]
+```
+
+在 Datanode 的配置文件中加入：
+
+```toml
+[wal]
+provider = "kafka"
+broker_endpoints = ["<automq-broker>:9092"]
+overwrite_entry_start_id = true
+```
+
+使用 AutoMQ 时，请检查以下 Kafka 设置：
+
+- `replication_factor` 保持默认值 `1`。AutoMQ 依靠对象存储保证持久性，即使设置更大的值，创建出的 topic 也只有一个副本。
+- 检查 WAL topic 的保留时间。AutoMQ 默认保留 7 天。如需修改，请遵守[保留策略要求](/user-guide/deployments-administration/wal/remote-wal/configuration.md#注意事项与限制)。如果 AutoMQ 在 flush 之前删除了 WAL entry，GreptimeDB 就无法恢复这些数据。
+
+## 相关文档
+
+- [Remote WAL 配置](/user-guide/deployments-administration/wal/remote-wal/configuration.md)：全部配置项，包括 SASL 和 TLS。
+- [部署启用 Remote WAL 的 GreptimeDB 集群](/user-guide/deployments-administration/deploy-on-kubernetes/configure-remote-wal.md)：完整的 Helm chart 示例。
+- [存储选项](/user-guide/deployments-administration/configuration.md#存储选项)：如何把数据文件也存放到对象存储。
+- [AutoMQ 的 GreptimeDB 集成指南](https://docs.automq.com/automq/integrations/observability/greptimedb)：如何把 AutoMQ 的监控指标存入 GreptimeDB。
