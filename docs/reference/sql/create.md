@@ -371,11 +371,13 @@ with (
 
 To use the experimental Narthex format, set `sst_format = 'narthex'`. Omit `PARTITION ON COLUMNS` and `repartition.column.hint`. To partition the table later, see [Table Sharding](/user-guide/deployments-administration/manage-data/table-sharding.md#partition-a-narthex-physical-table).
 
-Set `metric_table_partitions` to an integer from 1 to 1024 when creating a Metric Engine physical table in Narthex or Parquet format. The value `1` creates an unpartitioned table. You cannot combine this option with `PARTITION ON COLUMNS`.
+The `metric_table_partitions` option sets the number of hash partitions of a physical table in Narthex or Parquet format. GreptimeDB assigns each logical table to a partition by its table ID (`__table_id`), so all time series of a logical table share one partition. Partitioning by time series ID (`__tsid`) requires GreptimeDB Enterprise.
 
-The default is `16`. It also applies to automatically created physical tables. It does not apply when the statement contains `PARTITION ON COLUMNS` or `repartition.column.hint`.
+- The value is an integer from 1 to 1024. The value `1` creates an unpartitioned table.
+- The default is `16`, including for physical tables that GreptimeDB creates automatically. If the statement contains `PARTITION ON COLUMNS` or `repartition.column.hint`, the default does not apply.
+- You cannot combine this option with `PARTITION ON COLUMNS`.
 
-The following example creates 16 hash partitions based on the logical table ID (`__table_id`). All time series from the same logical table share one partition. Dividing a logical table further by time series ID (`__tsid`) requires GreptimeDB Enterprise.
+The following example sets the number of partitions to 32:
 
 ```sql
 CREATE TABLE metrics_phy (
@@ -385,11 +387,11 @@ CREATE TABLE metrics_phy (
 WITH (
     physical_metric_table = 'true',
     sst_format = 'narthex',
-    metric_table_partitions = '16'
+    metric_table_partitions = '32'
 );
 ```
 
-`SHOW CREATE TABLE` displays the option while the partition rules match the original ranges. Omit `metric_table_partitions` if you plan to use [Auto Repartition](/enterprise/autopilot/auto-repartition.md), which cannot split hash partitions.
+`SHOW CREATE TABLE` displays the option while the partition rules match the original ranges. To use [Auto Repartition](/enterprise/autopilot/auto-repartition.md), which cannot split hash partitions, set `metric_table_partitions = '1'`.
 
 #### Create a physical table with enable skipping index for columns
 

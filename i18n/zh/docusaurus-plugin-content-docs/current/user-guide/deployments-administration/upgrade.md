@@ -71,6 +71,7 @@ description: 介绍如何将 GreptimeDB 升级到最新版本，包括一些不�
 ### v1.4.0-beta.1 之后的未发布变更
 
 - 查询合法但没有状态记录的 Procedure ID 时，错误码由 `1004` 改为 `1013`（`ResourceNotFound`）。Metasrv 的 `GET /admin/procedure/status` 返回 HTTP `404`，gRPC 返回 `NotFound`，PostgreSQL 客户端收到 SQLSTATE `42704`，MySQL 客户端收到 `ER_UNKNOWN_ERROR`。格式不合法的 ID 仍返回 `1004`。请更新依赖 `1004` 判断的客户端。滚动升级期间，在旧版本 Frontend 上执行 `ADMIN procedure_state` 遇到这种情况会显示 `Internal error: 1003`。
+- 新建的 Metric Engine 物理表默认有 16 个哈希分区，包括 GreptimeDB 自动创建的物理表。已有表的分区保持不变。如需创建未分区表，请设置 [`metric_table_partitions = '1'`](/reference/sql/create.md#创建-metric-engine-的物理表)。如果已保存的 `CREATE TABLE` 语句需要继续创建未分区表（包括使用 [Auto Repartition](/enterprise/autopilot/auto-repartition.md) 的表），请在语句中添加该选项。包含 `PARTITION ON COLUMNS` 或 `repartition.column.hint` 的语句不受影响。
 
 <AnchorAlias id="尚未发布的-nightly-变更" />
 

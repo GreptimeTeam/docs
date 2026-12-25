@@ -161,9 +161,9 @@ Partitioning an existing table is a repartitioning operation. It is only support
 
 ### Partition a Narthex physical table
 
-GreptimeDB creates 16 hash partitions by logical table ID (`__table_id`) by default. To change the number, set [`metric_table_partitions`](/reference/sql/create.md#create-a-physical-table-with-metric-engine) when creating the table.
+By default, GreptimeDB creates a physical table with 16 hash partitions based on the logical table ID (`__table_id`). To change the number of partitions, set [`metric_table_partitions`](/reference/sql/create.md#create-a-physical-table-with-metric-engine) when you create the table.
 
-To define `__table_id` ranges instead, create the table with one partition and then partition it. For example, the following statements partition the table before the first logical table is created:
+To partition by ranges of `__table_id` instead, create an unpartitioned table with `metric_table_partitions = '1'`, and then define the ranges. Run the following statements before you create the first logical table:
 
 ```sql
 CREATE TABLE narthex_metrics (
@@ -182,13 +182,15 @@ ALTER TABLE narthex_metrics PARTITION ON COLUMNS (__table_id) (
 );
 ```
 
-Choose a boundary based on the IDs of your logical tables.
+Choose boundaries based on the IDs of your logical tables.
 
-Narthex physical tables have the following partitioning limits:
+The partition columns of a Narthex physical table have the following limits:
 
-- Tag columns cannot be partition columns, because Narthex sample files do not store tags.
-- In GreptimeDB open source, `__table_id` is the only partition column you can specify. All time series of a logical table are stored in one Region.
-- In GreptimeDB Enterprise, you can also partition by logical table ID and time series ID (`__table_id, __tsid`), in that order. Including `__tsid` in the partition columns lets [Auto Repartition](/enterprise/autopilot/auto-repartition.md) split a Region by time series ID once its partition rule restricts it to a single logical table. Auto Repartition does not split hash partitions. To use it, create the physical table with `metric_table_partitions = '1'`.
+- Tag columns cannot be partition columns.
+- In open-source GreptimeDB, `__table_id` is the only supported partition column. All time series of a logical table are stored in one Region.
+- In GreptimeDB Enterprise, the partition columns can be `(__table_id)` or `(__table_id, __tsid)`, in that order. `__tsid` is the time series ID.
+
+In GreptimeDB Enterprise, [Auto Repartition](/enterprise/autopilot/auto-repartition.md) can split a Region by `__tsid` if the partition columns include `__tsid` and the partition rule limits the Region to one logical table. Auto Repartition cannot split hash partitions, so the physical table must be created with `metric_table_partitions = '1'`.
 
 ## Adjust partition rules
 

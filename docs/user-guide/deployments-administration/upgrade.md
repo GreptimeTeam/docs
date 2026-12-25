@@ -76,6 +76,7 @@ If you are running a version earlier than v0.16, you must first upgrade to v0.16
 ### Unreleased changes after v1.4.0-beta.1
 
 - Looking up a valid procedure ID with no recorded state returns code `1013` (`ResourceNotFound`) instead of `1004`. Metasrv `GET /admin/procedure/status` returns HTTP `404`, gRPC returns `NotFound`, PostgreSQL clients receive SQLSTATE `42704`, and MySQL clients receive `ER_UNKNOWN_ERROR`. A malformed ID still returns `1004`. Update clients that check for `1004`. During a rolling upgrade, `ADMIN procedure_state` on an older Frontend shows `Internal error: 1003` for this case.
+- Metric Engine physical tables are created with 16 hash partitions by default, including tables that GreptimeDB creates automatically. Existing tables keep their partitions. To create an unpartitioned table, set [`metric_table_partitions = '1'`](/reference/sql/create.md#create-a-physical-table-with-metric-engine). Add this option to saved `CREATE TABLE` statements that must stay unpartitioned, including those for tables that use [Auto Repartition](/enterprise/autopilot/auto-repartition.md). Statements with `PARTITION ON COLUMNS` or `repartition.column.hint` are not affected.
 
 <AnchorAlias id="unreleased-nightly-changes" />
 
