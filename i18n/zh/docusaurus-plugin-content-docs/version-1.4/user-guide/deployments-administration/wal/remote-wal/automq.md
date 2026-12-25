@@ -7,7 +7,7 @@ description: 介绍如何使用基于对象存储、兼容 Kafka 的流平台 Au
 
 [AutoMQ](https://www.automq.com) 是一个兼容 Kafka 的流平台，数据存储在 S3 等对象存储中。GreptimeDB 通过标准的 `kafka` WAL provider 连接 AutoMQ，不需要任何 AutoMQ 特有的配置项。
 
-AutoMQ 将数据持久化之后，GreptimeDB 才会确认写入。开源版 AutoMQ 把数据持久化到对象存储，需要[数百毫秒](https://docs.automq.com/automq/architecture/s3stream-shared-streaming-storage/wal-storage)。请攒批写入，不要逐行写入。
+AutoMQ 将数据持久化之后，GreptimeDB 才会确认写入。开源版 AutoMQ 把数据持久化到对象存储，需要[数百毫秒](https://docs.automq.com/automq/architecture/s3stream-shared-streaming-storage/wal-storage)。建议批量写入，避免逐行写入。
 
 下图展示了 GreptimeDB 如何将 WAL 写入 AutoMQ，以及崩溃后如何回放：
 
@@ -28,7 +28,7 @@ docker compose -f docker-compose.yaml up -d
 
 这个文件会启动一个 AutoMQ broker 和一个 S3 兼容的对象存储。Broker 的地址是 `server1:9092`，只能在 Docker 网络 `automq_net` 内访问。
 
-等待 broker 可以连接。如果 GreptimeDB 启动时连不上 broker，就会直接退出：
+等待 broker 就绪。GreptimeDB 启动时如果连不上 broker 会直接退出：
 
 ```bash
 until docker exec automq-single-server /opt/automq/kafka/bin/kafka-topics.sh \
@@ -70,7 +70,7 @@ until curl -sf -o /dev/null http://127.0.0.1:4000/health; do sleep 1; done
 
 ### 验证数据恢复
 
-写入一行数据，在 GreptimeDB 把它 flush 到数据文件之前强制终止进程：
+写入一行数据，趁数据尚未 flush，强制终止 GreptimeDB：
 
 ```bash
 curl http://127.0.0.1:4000/v1/sql --data-urlencode \
@@ -89,17 +89,23 @@ until curl -sf -o /dev/null http://127.0.0.1:4000/health; do sleep 1; done
 curl http://127.0.0.1:4000/v1/sql --data-urlencode "sql=SELECT * FROM monitor"
 ```
 
-结果中包含 `host1` 这一行，它是 GreptimeDB 从 AutoMQ 回放出来的。
+结果中包含 `host1`，说明 GreptimeDB 已从 AutoMQ 回放 WAL 并恢复数据。
 
 也可以打开 GreptimeDB 的 Dashboard（`http://127.0.0.1:4000/dashboard`）执行这条查询：
 
 ![GreptimeDB Dashboard 中 SELECT * FROM monitor 的结果包含 host1 这一行](/automq-remote-wal-dashboard.png)
 
-AutoMQ 将 WAL 保存在 `automq-data` bucket 中。如需查看这些对象，请打开对象存储的控制台 `http://127.0.0.1:9001`，用户名和密码都是 `minioadmin`。WAL 对象位于 `CFCD208495D565EF66E7DFF9F98764DA/_kafka_<cluster-id>/0/<epoch>/wal` 目录下：
+### 清理环境
 
-![对象存储控制台列出 automq-data bucket 中 AutoMQ 的 WAL 对象](/automq-remote-wal-objects.png)
+删除容器、对象存储中的 WAL 和 GreptimeDB 的数据目录：
 
-AutoMQ 会定期将 WAL 数据转存为同一 bucket 中的其他对象，因此你看到的对象可能更少。
+```bash
+docker rm -f greptime
+docker compose -f docker-compose.yaml down -v
+rm -rf greptimedb_data
+```
+
+在 Linux 上，`greptimedb_data` 中的文件属于 root 用户。如果 `rm` 提示 `Permission denied`，请执行 `sudo rm -rf greptimedb_data`。
 
 ## 配置集群
 
@@ -109,7 +115,7 @@ AutoMQ 会定期将 WAL 数据转存为同一 bucket 中的其他对象，因此
 AutoMQ 只能用于新建的 GreptimeDB 集群。如果要更换已有集群的 WAL 存储，必须[删除整个集群并重新部署](/user-guide/deployments-administration/deploy-on-kubernetes/configure-remote-wal.md#最佳实践)。
 :::
 
-### 设置 WAL 配置项
+### 配置 WAL
 
 请将下面两份配置中的 `<automq-broker>:9092` 替换为你的 AutoMQ broker 地址。
 
@@ -130,7 +136,7 @@ broker_endpoints = ["<automq-broker>:9092"]
 overwrite_entry_start_id = true
 ```
 
-使用 AutoMQ 时，需要留意两项 Kafka 设置：
+使用 AutoMQ 时，请检查以下 Kafka 设置：
 
 - `replication_factor` 保持默认值 `1`。AutoMQ 依靠对象存储保证持久性，即使设置更大的值，创建出的 topic 也只有一个副本。
 - 检查 WAL topic 的保留时间。AutoMQ 默认保留 7 天。如需修改，请遵守[保留策略要求](/user-guide/deployments-administration/wal/remote-wal/configuration.md#注意事项与限制)。如果 AutoMQ 在 flush 之前删除了 WAL entry，GreptimeDB 就无法恢复这些数据。

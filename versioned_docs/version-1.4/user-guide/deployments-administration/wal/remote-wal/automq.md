@@ -95,11 +95,17 @@ You can also run the query in the GreptimeDB dashboard at `http://127.0.0.1:4000
 
 ![The GreptimeDB dashboard shows the host1 row in the result of SELECT * FROM monitor](/automq-remote-wal-dashboard.png)
 
-AutoMQ keeps the WAL in the `automq-data` bucket. To see the objects, open the object store console at `http://127.0.0.1:9001` and log in with `minioadmin` as both the username and the password. The WAL objects are under `CFCD208495D565EF66E7DFF9F98764DA/_kafka_<cluster-id>/0/<epoch>/wal`:
+### Clean up
 
-![The object store console lists the WAL objects of AutoMQ in the automq-data bucket](/automq-remote-wal-objects.png)
+Remove the containers, the WAL in the object store, and the GreptimeDB data directory:
 
-AutoMQ regularly moves WAL data to other objects in the same bucket, so your list can be shorter.
+```bash
+docker rm -f greptime
+docker compose -f docker-compose.yaml down -v
+rm -rf greptimedb_data
+```
+
+On Linux, the files in `greptimedb_data` belong to root. If `rm` reports `Permission denied`, run `sudo rm -rf greptimedb_data`.
 
 ## Configure a cluster
 
@@ -130,7 +136,7 @@ broker_endpoints = ["<automq-broker>:9092"]
 overwrite_entry_start_id = true
 ```
 
-Two Kafka settings need attention with AutoMQ:
+Check these Kafka settings:
 
 - Keep `replication_factor` at its default of `1`. AutoMQ relies on object storage for durability, and it creates every topic with one replica even if you set a higher value.
 - Check the retention period of the WAL topics. The AutoMQ default is 7 days. If you change it, follow the [retention requirements](/user-guide/deployments-administration/wal/remote-wal/configuration.md#required-settings-and-limitations). GreptimeDB cannot recover a WAL entry that AutoMQ deletes before the flush.
