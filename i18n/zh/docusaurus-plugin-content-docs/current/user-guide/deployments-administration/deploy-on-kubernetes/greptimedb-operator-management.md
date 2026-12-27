@@ -47,7 +47,7 @@ GreptimeDB Operator 包括但不限于以下功能：
 
 我们总是将最新版本的 GreptimeDB Operator 作为 Helm chart 发布在我们的[官方 Helm 仓库](https://github.com/GreptimeTeam/helm-charts/tree/main)。
 
-当最新版本的 GreptimeDB Operator 发布时，您可以通过运行以下命令来升级 GreptimeDB Operator。
+当最新版本的 GreptimeDB Operator 发布时，你可以通过运行以下命令来升级 GreptimeDB Operator。
 
 #### 更新 Helm 仓库
 
@@ -157,7 +157,7 @@ greptimedbstandalones.greptime.io   2026-04-26T12:43:58Z
 
 ### 配置
 
-GreptimeDB Operator chart 提供了一组配置选项，允许您自行配置，您可以参考 [GreptimeDB Operator Helm Chart](https://github.com/GreptimeTeam/helm-charts/blob/main/charts/greptimedb-operator/README.md) 来获取更多详细信息。
+GreptimeDB Operator chart 提供了一组配置选项，允许你自行配置，你可以参考 [GreptimeDB Operator Helm Chart](https://github.com/GreptimeTeam/helm-charts/blob/main/charts/greptimedb-operator/README.md) 来获取更多详细信息。
 
 你可以创建一个 `values.yaml` 来配置 GreptimeDB Operator chart (完整的 `values.yaml` 配置可以参考 [chart](https://github.com/GreptimeTeam/helm-charts/blob/main/charts/greptimedb-operator/values.yaml))，例如：
 

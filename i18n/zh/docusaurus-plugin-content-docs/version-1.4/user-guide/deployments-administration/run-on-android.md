@@ -9,7 +9,7 @@ description: 在安卓平台运行 GreptimeDB 的指南，包括安装终端模�
 
 ## 安装终端模拟器
 
-您可以从 [GitHub release 页面](https://github.com/termux/termux-app/releases/latest) 下载 [Termux 终端模拟器](https://termux.dev/) 来运行 GreptimeDB.
+你可以从 [GitHub release 页面](https://github.com/termux/termux-app/releases/latest) 下载 [Termux 终端模拟器](https://termux.dev/) 来运行 GreptimeDB.
 
 
 
@@ -32,7 +32,7 @@ tar zxvf ./greptime-android-arm64-${VERSION}.tar.gz
 
 ## 创建 GreptimeDB 的配置文件
 
-您可以通过以下命令来创建一个最小化的配置文件以允许从局域网访问 GreptimeDB：
+你可以通过以下命令来创建一个最小化的配置文件以允许从局域网访问 GreptimeDB：
 
 ```bash
 DATA_DIR="$(pwd)/greptimedb-data"
@@ -56,7 +56,7 @@ EOF
 
 ## 从命令行启动 GreptimeDB
 
-上述配置允许局域网内的设备连接，因此需要创建用户文件来启用鉴权。请将 `<password>` 替换为您自己的密码：
+上述配置允许局域网内的设备连接，因此需要创建用户文件来启用鉴权。请将 `<password>` 替换为你自己的密码：
 
 ```bash
 echo 'greptime_user=<password>' > ./users
@@ -70,15 +70,15 @@ echo 'greptime_user=<password>' > ./users
 
 ## 从局域网连接运行在安卓设备上的 GreptimeDB
 
-> 您可以通过`ifconfig`来获取您所使用的安卓设备的网络地址。
+> 你可以通过`ifconfig`来获取你所使用的安卓设备的网络地址。
 
-在启动 GreptimeDB 后，您可以从局域网内安装了 MySQL 客户端的设备上通过 MySQL 协议访问 GreptimeDB。
+在启动 GreptimeDB 后，你可以从局域网内安装了 MySQL 客户端的设备上通过 MySQL 协议访问 GreptimeDB。
 
 ```bash
 mysql -h <ANDROID_DEVICE_IP_ADDR> -P 4002 -u greptime_user -p
 ```
 
-连接成功后，您可以像在任何其他平台一样使用运行在安卓设备上的 GreptimeDB！
+连接成功后，你可以像在任何其他平台一样使用运行在安卓设备上的 GreptimeDB！
 
 ```
 Welcome to the MySQL monitor.  Commands end with ; or \g.

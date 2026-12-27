@@ -74,7 +74,7 @@ greptime cli data export \
 ```
 
 ### 仅导出表结构
-仅导出表结构而不包含数据。此操作将 `CREATE TABLE` 语句导出到 SQL 文件中，允许您备份表结构而不包含实际数据。
+仅导出表结构而不包含数据。此操作将 `CREATE TABLE` 语句导出到 SQL 文件中，允许你备份表结构而不包含实际数据。
 ```bash
 # 仅导出表结构
 greptime cli data export \
@@ -127,7 +127,7 @@ greptime cli data import \
 ```
 
 ### 仅导入表结构
-仅导入表结构而不包含数据。此操作将 `CREATE TABLE` 语句从 SQL 文件中导入，允许您恢复表结构而不包含实际数据。
+仅导入表结构而不包含数据。此操作将 `CREATE TABLE` 语句从 SQL 文件中导入，允许你恢复表结构而不包含实际数据。
 ```bash
 # 仅导入表结构
 greptime cli data import \

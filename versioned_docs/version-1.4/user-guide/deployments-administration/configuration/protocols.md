@@ -18,7 +18,7 @@ The HTTP protocol configuration is available for all GreptimeDB components: `fro
 Below is an example configuration with default values.
 You can change the values or disable certain protocols in your configuration file.
 For example, to disable OpenTSDB protocol support, set the `enable` parameter to `false`.
-Note that HTTP and gRPC protocols cannot be disabled for the database to function correctly.
+HTTP and gRPC are always enabled.
 
 ```toml
 [http]
