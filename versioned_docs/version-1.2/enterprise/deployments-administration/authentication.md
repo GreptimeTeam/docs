@@ -24,9 +24,8 @@ Here's the configuration file example for the "simple bind" mode in GreptimeDB's
 server = "127.0.0.1"
 # Port number on LDAP server to connect to.
 port = 636
-# Set to "ldap" to use LDAP, "ldaps" to use LDAPS.
-# The connection between GreptimeDB and the LDAP server starts as an initially unencrypted one,
-# then upgrades to TLS as the first action against the server, per the LDAPv3 standard ("StartTLS").
+# "ldaps": use TLS from the start of the connection, typically on port 636.
+# "ldap": connect without encryption, and upgrade to TLS with StartTLS before authentication, typically on port 389.
 scheme = "ldaps"
 
 # The authentication mode to the LDAP server, either `bind = "simple"` or `bind = "search"`.
