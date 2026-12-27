@@ -23,7 +23,7 @@ To restore from a backup:
 
 1. Use the CLI tool to restore the metadata, follows the import metadata steps in [Backup and Restore](/user-guide/deployments-administration/disaster-recovery/back-up-&-restore-meta-data.md) guide.
 2. Restart the GreptimeDB cluster to apply the restored metadata.
-3. Follow [Set next table ID](/user-guide/deployments-administration/maintenance/sequence-management.md#set-next-table-id) to set the next table ID to the original cluster's value. Do not create tables or resume writes before this step is complete.
+3. Follow [Determine whether to set the next table ID](/user-guide/deployments-administration/maintenance/sequence-management.md#determine-whether-to-set-the-next-table-id) and make sure the next table ID is greater than every table ID the original cluster assigned. Do not create tables or resume writes before this step is complete.
 4. Call the [Table Reconciliation](/user-guide/deployments-administration/maintenance/table-reconciliation.md) function to repair the table metadata inconsistency.
 
 ## Migrate
