@@ -99,8 +99,63 @@ In the above configuration:
 - `registry`, `repository`, and `tag` under `image` are used to specify the GreptimeDB Enterprise Edition image
 - Therefore, `customImageRegistry.secretName` and `image.pullSecrets` must match to ensure correct authentication when pulling the image
 
-Please contact Greptime staff to obtain the specific values for the above configuration items.
-When Greptime staff first deliver the GreptimeDB Enterprise Edition to you, they will inform you of the image registry address, username, and password via email or other means. Please keep this information safe and do not share it with external parties!
+Contact Greptime for the values of these options. Greptime sends the registry address, username, and password when it delivers GreptimeDB Enterprise. Keep the credentials confidential.
+
+### Configure the license
+
+Greptime provides the license as a text file. Metasrv reads it; Frontend, Datanode, and Flownode need no license configuration.
+
+1. Store the license in a Secret. The key must be `current`, which is the file name that the chart mounts by default:
+
+   ```bash
+   kubectl create namespace greptimedb
+   kubectl -n greptimedb create secret generic greptimedb-license \
+     --from-file=current=./license.txt
+   ```
+
+2. Reference the Secret in `greptimedb-cluster-values.yaml`, and pass the mounted file to Metasrv and to the standalone instance that stores monitoring data. The latter runs the same image as the cluster by default:
+
+   ```yaml
+   license:
+     enabled: true
+     existingSecretName: greptimedb-license
+
+   meta:
+     podTemplate:
+       main:
+         extraArgs:
+           - "--license-file=/greptime/license/current"
+
+   monitoring:
+     standalone:
+       base:
+         main:
+           extraArgs:
+             - "--license-file=/greptime/license/current"
+   ```
+
+   `license.enabled` mounts the Secret, and `--license-file` loads it. Set both. Mounting the license in the monitoring instance requires `greptimedb-cluster` chart 1.3.9 or later.
+
+Without `--license-file`, GreptimeDB Enterprise runs as a 15-day trial that starts at the first launch. When the trial ends, the process exits. To continue, configure the license and restart.
+
+A license can specify the latest version it covers, a CPU limit, and the Kubernetes cluster, namespace, and Helm release it is issued for. Confirm these terms with Greptime before you scale out, move the deployment, or upgrade.
+
+#### Renew the license
+
+Update the Secret with the new file:
+
+```bash
+kubectl -n greptimedb create secret generic greptimedb-license \
+  --from-file=current=./license.txt --dry-run=client -o yaml | kubectl apply -f -
+```
+
+Metasrv reloads the license after Kubernetes updates the mounted file, without a restart. The Metasrv log contains `Reloaded license file` on success and `Failed to reload license` if the new file is rejected, in which case the previous license stays in effect. Restart the monitoring instance to load the new license:
+
+```bash
+kubectl -n greptimedb delete pod greptimedb-monitor-standalone-0
+```
+
+After the expiration date, Metasrv logs [a warning](/enterprise/deployments-administration/monitoring/key-logs.md#license-expiration-logs) every minute and continues to run during the grace period of the license. After the grace period, it exits. Renew the license before then.
 
 ### Configuration Management
 
@@ -125,6 +180,11 @@ image:
   tag: <tag>
   pullSecrets:
     - greptimedb-custom-image-pull-secret
+
+# License Secret. Remove this section and the `extraArgs` below to run a trial.
+license:
+  enabled: true
+  existingSecretName: greptimedb-license
 
 additionalLabels: {}
 
@@ -176,6 +236,8 @@ meta:
       create: true
     
     main:
+      extraArgs:
+        - "--license-file=/greptime/license/current"
       # Meta resource configuration
       resources:
         requests:
@@ -295,6 +357,8 @@ monitoring:
       imagePullSecrets: 
         - name: "greptimedb-custom-image-pull-secret"
       main:
+        extraArgs:
+          - "--license-file=/greptime/license/current"
         # Self-monitoring resource configuration
         resources:
           requests:

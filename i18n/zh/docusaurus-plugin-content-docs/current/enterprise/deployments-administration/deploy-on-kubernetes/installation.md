@@ -99,8 +99,63 @@ image:
 `image` 中的 `registry`、`repository` 和 `tag` 用于指定 GreptimeDB 企业版镜像，
 因此 `customImageRegistry.secretName` 和 `image.pullSecrets` 需要保持一致以保证拉取镜像时能够找到正确的认证信息。
 
-请联系 Greptime 工作人员获取上述配置项的具体值。
-Greptime 工作人员在首次交付给你 GreptimeDB 企业版时，会通过邮件或其他方式告知你镜像仓库地址和用户名密码。请妥善保存，并切勿分享给外部人员！
+请联系 Greptime 获取上述配置项的值。Greptime 交付企业版时会提供镜像仓库地址、用户名和密码，请妥善保管，不要外传。
+
+### 配置许可证
+
+Greptime 以文本文件形式提供许可证。许可证由 Metasrv 读取，Frontend、Datanode 和 Flownode 无需配置。
+
+1. 将许可证存入 Secret。键名必须是 `current`，即 chart 默认挂载的文件名：
+
+   ```bash
+   kubectl create namespace greptimedb
+   kubectl -n greptimedb create secret generic greptimedb-license \
+     --from-file=current=./license.txt
+   ```
+
+2. 在 `greptimedb-cluster-values.yaml` 中引用该 Secret，并将挂载后的文件路径传给 Metasrv 和存储监控数据的单机版实例。后者默认使用与集群相同的镜像：
+
+   ```yaml
+   license:
+     enabled: true
+     existingSecretName: greptimedb-license
+
+   meta:
+     podTemplate:
+       main:
+         extraArgs:
+           - "--license-file=/greptime/license/current"
+
+   monitoring:
+     standalone:
+       base:
+         main:
+           extraArgs:
+             - "--license-file=/greptime/license/current"
+   ```
+
+   `license.enabled` 负责挂载 Secret，`--license-file` 负责加载许可证，两者都要设置。为监控实例挂载许可证需要 `greptimedb-cluster` chart 1.3.9 或更高版本。
+
+未设置 `--license-file` 时，GreptimeDB 企业版以试用模式运行，试用期为首次启动后的 15 天。试用期结束后进程退出，配置许可证并重启后恢复运行。
+
+许可证可以限定适用的最高版本、CPU 上限，以及所属的 Kubernetes 集群、命名空间和 Helm release。扩容、迁移部署或升级之前，请与 Greptime 确认许可证的适用范围。
+
+#### 更新许可证
+
+用新的许可证文件更新 Secret：
+
+```bash
+kubectl -n greptimedb create secret generic greptimedb-license \
+  --from-file=current=./license.txt --dry-run=client -o yaml | kubectl apply -f -
+```
+
+Kubernetes 更新挂载的文件后，Metasrv 自动重新加载许可证，无需重启。加载成功时，Metasrv 日志中出现 `Reloaded license file`；新许可证未通过校验时出现 `Failed to reload license`，原许可证继续生效。监控实例需要重启才能加载新许可证：
+
+```bash
+kubectl -n greptimedb delete pod greptimedb-monitor-standalone-0
+```
+
+许可证到期后，Metasrv 每分钟输出一条[警告日志](/enterprise/deployments-administration/monitoring/key-logs.md#license-过期)，并在许可证的宽限期内继续运行。宽限期结束后 Metasrv 退出，请在此之前更新许可证。
 
 ### 配置管理
 
@@ -125,6 +180,11 @@ image:
   tag: <tag>
   pullSecrets:
     - greptimedb-custom-image-pull-secret
+
+# 许可证 Secret。如需试用，删除本节和下文的 `extraArgs`
+license:
+  enabled: true
+  existingSecretName: greptimedb-license
 
 additionalLabels: {}
 
@@ -176,6 +236,8 @@ meta:
       create: true
       
     main:
+      extraArgs:
+        - "--license-file=/greptime/license/current"
       # Meta 资源配置
       resources:
         requests:
@@ -295,6 +357,8 @@ monitoring:
       imagePullSecrets: 
         - name: "greptimedb-custom-image-pull-secret"
       main:
+        extraArgs:
+          - "--license-file=/greptime/license/current"
         # 自监控资源配置
         resources:
           requests:

@@ -19,7 +19,7 @@ enable = true
 
 ## Install the Compactors
 
-In `workers.yaml`, configure the Compactor image and use the same object storage endpoint, bucket or container, and root path as the Datanodes. The example below mounts `greptimedb-license`, the Secret referenced in the [Enterprise Dashboard configuration example](./installation.md#deploy-enterprise-dashboard). Use the Secret name in the Compactors’ namespace and replace `<license-key>` with the key containing the license.
+In `workers.yaml`, configure the Compactor image and use the same object storage endpoint, bucket or container, and root path as the Datanodes. The example below mounts `greptimedb-license`, the Secret created in the [license configuration](./installation.md#configure-the-license). The Secret must exist in the namespace of the Compactors. If it stores the license under a key other than `current`, change `key`.
 
 ```yaml
 compactor:
@@ -29,7 +29,7 @@ compactor:
       secret:
         secretName: greptimedb-license
         items:
-          - key: <license-key>
+          - key: current
             path: current
   volumeMounts:
     - name: license

@@ -15,10 +15,9 @@ Refer to the [important logs](/user-guide/deployments-administration/monitoring/
 ## License Expiration Logs
 
 For the Enterprise Edition of GreptimeDB,
-it is crucial to monitor license expiration logs to ensure uninterrupted access to enterprise features.
-When the license expires,
-the metasrv component will generate the following warning log.
-Promptly contact GreptimeDB to renew your license:
+monitor the license expiration log.
+After the license expires, Metasrv logs the following warning every minute until the grace period ends.
+[Renew the license](/enterprise/deployments-administration/deploy-on-kubernetes/installation.md#renew-the-license) before then, because Metasrv exits when the grace period ends:
 
 ```bash
 License is expired at xxx, please contact your GreptimeDB vendor to renew it
