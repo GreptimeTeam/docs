@@ -263,8 +263,8 @@ The `TO` keyword specifies the origin time point to which the range query is ali
 `TO` option along with `RANGE` option and `ALIGN INTERVAL` determine the time range windows.
 Please refer to [Time Range Window](/user-guide/query-data/sql.md#time-range-window) for details.
 
-Omitting `TO` aligns windows to `1970-01-01 00:00:00` UTC in every session time zone.
-To align windows to midnight in another time zone, specify a timestamp with an offset, such as `TO '2023-01-01T00:00:00+08:00'`.
+In a UTC session, omitting `TO` aligns windows to `1970-01-01 00:00:00` UTC.
+In a session with another time zone, the default origin differs from local midnight. To align windows to local midnight, specify a timestamp with an offset, such as `TO '2023-01-01T00:00:00+08:00'`.
 Other valid `TO` options are:
 
 |     TO      |                                     DESCRIPTION                                      |
@@ -323,7 +323,7 @@ SELECT @@time_zone;
 
 ```sql
 -- If we do not specify the `TO` keyword,
--- alignment starts at 1970-01-01 00:00:00 UTC.
+-- a UTC session aligns windows to 1970-01-01 00:00:00 UTC.
 SELECT ts, host, min(val) RANGE '1d' FROM host_val ALIGN '1d';
 ```
 
