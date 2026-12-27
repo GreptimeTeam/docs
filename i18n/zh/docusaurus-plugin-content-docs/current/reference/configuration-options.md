@@ -5,7 +5,7 @@ description: GreptimeDB 单机版、Frontend、Metasrv、Datanode 和 Flownode �
 
 # 配置项参考
 
-本页列出 GreptimeDB `v1.4.0-nightly-20261130` 各组件的配置项，由[示例配置文件](https://github.com/GreptimeTeam/greptimedb/tree/v1.4.0-nightly-20261130/config)生成，说明一栏保留配置文件中的英文注释。
+本页列出 GreptimeDB `v1.4.0-nightly-20261223` 各组件的配置项，由[示例配置文件](https://github.com/GreptimeTeam/greptimedb/tree/v1.4.0-nightly-20261223/config)生成，说明一栏保留配置文件中的英文注释。
 
 配置项按 TOML 表分组：`http` 一节的 `addr` 即 `[http]` 表中的 `addr` 键。如何通过配置文件、环境变量或 Helm 设置配置项，以及常用配置项的使用说明，参见[配置 GreptimeDB](/user-guide/deployments-administration/configuration.md)。
 
@@ -46,7 +46,6 @@ Experimental weighted, work-conserving query/write task scheduler.
 | `enable` | Bool | `false` | Enable when concurrent queries and writes interfere with each other—for example, when long-running queries increase ingestion latency.<br/>The weights set their relative runtime shares while both are backlogged. Disabled by default. |
 | `query_weight` | Integer | `2` | Relative query share while both query and write workloads are backlogged. |
 | `write_weight` | Integer | `8` | Relative write share while both query and write workloads are backlogged. |
-| `sample_every_polls` | Integer | `16` | Number of polls between scheduler fairness samples. Must be greater than zero. |
 
 ### `http` {#standalone-http}
 
@@ -61,6 +60,16 @@ The HTTP server options.
 | `cors_allowed_origins` | Array | Unset | Customize allowed origins for HTTP CORS. |
 | `enable_api_server` | Bool | `false` | Whether to start the dedicated public HTTP **API** server. This server serves<br/>only the `v1` interfaces plus the dashboard, and shares every other `[http]`<br/>option with the main server. It is disabled by default; set to `true` to enable. |
 | `api_server_addr` | String | `127.0.0.1:4006` | The address to bind the dedicated HTTP API server, in the same form as `addr`.<br/>Defaults to `127.0.0.1:4006`. |
+
+### `http.tls` {#standalone-http-tls}
+
+HTTP server TLS options, using the same mode semantics as gRPC.<br/>Both http.addr and the optional http.api_server_addr use these settings.<br/>Use HTTPS for /health and /metrics on the main listener when TLS is required.<br/>The --tls-* CLI flags do not configure HTTP TLS.
+
+| 配置项 | 类型 | 默认值 | 说明 |
+| --- | --- | --- | --- |
+| `mode` | String | `disable` | TLS mode. `disable` and `prefer` serve plaintext; `require`, `verify_ca`, and<br/>`verify_full` serve HTTPS only. As with gRPC, ca_cert_path is unused and client certificates are not verified. |
+| `cert_path` | String | Unset | Certificate file path. |
+| `key_path` | String | Unset | Private key file path. |
 
 ### `grpc` {#standalone-grpc}
 
@@ -93,7 +102,6 @@ MySQL server options.
 | --- | --- | --- | --- |
 | `enable` | Bool | `true` | Whether to enable. |
 | `addr` | String | `127.0.0.1:4002` | The addr to bind the MySQL server. |
-| `runtime_size` | Integer | `2` | The number of server worker threads. |
 | `keep_alive` | String | `0s` | Server-side keep-alive time.<br/>Set to 0 (default) to disable. |
 | `prepared_stmt_cache_size` | Integer | `10000` | Maximum entries in the MySQL prepared statement cache; default is 10,000. |
 
@@ -114,8 +122,8 @@ PostgresSQL server options.
 | --- | --- | --- | --- |
 | `enable` | Bool | `true` | Whether to enable |
 | `addr` | String | `127.0.0.1:4003` | The addr to bind the PostgresSQL server. |
-| `runtime_size` | Integer | `2` | The number of server worker threads. |
 | `keep_alive` | String | `0s` | Server-side keep-alive time.<br/>Set to 0 (default) to disable. |
+| `max_copy_in_payload` | String | `64MB` | Maximum size of a table-less `COPY ... FROM STDIN` payload: the influxdb line protocol, OTLP and Prometheus Remote Write formats, which buffer the whole payload until the copy completes, like an HTTP request body.<br/>Table-bound formats (csv, jsonl, arrow) stream and are not bound by it.<br/>The following units are supported: `B`, `KB`, `KiB`, `MB`, `MiB`, `GB`, `GiB`, `TB`, `TiB`, `PB`, `PiB`.<br/>Set to 0 to disable the limit; nonzero sizes must be at least one byte. |
 
 ### `postgres.tls` {#standalone-postgres-tls}
 
@@ -189,6 +197,7 @@ OpenTelemetry protocol options.
 | `trace_ingest_chunk_size` | Integer | `512` | Maximum spans per trace ingest chunk. Set to 0 to disable splitting. |
 | `trace_aux_cache_size` | String | Auto | Estimated memory budget for cached trace service/operation keys per frontend,<br/>shared across all catalogs, schemas, and trace tables. Set to 0 to disable caching.<br/>Defaults to 1/128 of the host or pod memory limit, with a minimum of 32MiB.<br/>Uses 32MiB if memory detection is unavailable.<br/>Excludes cache and allocator overhead; shared table names are charged per entry. |
 | `experimental_enable_resource_info` | Bool | `false` | Whether to synthesize the `greptime_otel_resource_info` table from OTLP metric<br/>resource attributes, so metrics-only services reach the semantic graph. |
+| `store_exemplars` | Bool | `false` | Whether to store exemplars received via OTLP metrics ingestion (HTTP and PostgreSQL COPY).<br/>Exemplar persistence also requires metric-engine ingestion (`prom_store.with_metric_engine = true`).<br/>OTel-Arrow gRPC currently ingests without metric-engine mode (`with_metric_engine = false`) and always drops exemplars.<br/>When disabled, incoming exemplars are skipped and counted in `greptime_servers_exemplars_dropped_total{protocol="otlp"}`,<br/>while previously stored exemplars remain queryable via `query_exemplars`. |
 
 ### `prom_store` {#standalone-prom-store}
 
@@ -199,6 +208,7 @@ Prometheus remote storage options
 | `enable` | Bool | `true` | Whether to enable Prometheus remote write and read in HTTP API. |
 | `with_metric_engine` | Bool | `true` | Whether to store the data from Prometheus remote write in metric engine. |
 | `prom_validation_mode` | String | `strict` | Whether to enable validation for Prometheus remote write requests.<br/>Available options:<br/>- strict: deny invalid UTF-8 strings (default).<br/>- lossy: allow invalid UTF-8 strings, replace invalid characters with REPLACEMENT_CHARACTER(U+FFFD).<br/>- unchecked: same as `lossy`. Kept for compatibility. |
+| `store_exemplars` | Bool | `false` | Whether to store exemplars received via Prometheus Remote Write (v1 and v2, over HTTP and PostgreSQL COPY).<br/>Exemplar persistence also requires metric-engine ingestion (`with_metric_engine = true`).<br/>When disabled, Remote Write skips incoming exemplars without parsing their contents and<br/>counts them in `greptime_servers_exemplars_dropped_total`.<br/>Remote Write v2 HTTP success responses report the request's discarded exemplar count in<br/>`X-Prometheus-Remote-Write-Exemplars-Written`, so Prometheus treats those exemplars<br/>as acknowledged.<br/>Previously stored exemplars remain queryable via `query_exemplars`. |
 
 ### `wal` {#standalone-wal}
 
@@ -232,7 +242,7 @@ The WAL options.
 | `storage_provider` | String | `""` | The name of the storage provider that holds the WAL objects, an empty name selects the default object store.<br/>**It's only used when the provider is `experimental_object_store`**. |
 | `prefix` | String | `wal` | The path prefix of the WAL objects inside the storage provider.<br/>The objects are written under `<prefix>/datanodes/<node_id>/epochs/<generation>`, which is derived from this prefix.<br/>**It's only used when the provider is `experimental_object_store`**. |
 | `flush_interval` | String | `100ms` | The interval of flushing buffered entries to the object store, at least `10ms`, defaults to `100ms`.<br/>Each non-empty timer-triggered flush creates one object, and a batch that reaches `max_batch_bytes` is flushed immediately, so the batch seals on size only when the admitted bytes reach `max_batch_bytes` before the next timer tick; otherwise it seals on the timer, whatever the load.<br/>When writes are sparse, a shorter interval lowers the acknowledgement latency of `durable` appends and raises the number of object requests: timer-triggered sealing creates at most one object per interval per node, and in `enqueued` mode the backlog thresholds can seal earlier. An `enqueued` append does not wait for its batch to seal once it is admitted, but the backlog thresholds can delay admission.<br/>**It's only used when the provider is `experimental_object_store`**. |
-| `ack_mode` | String | `durable` | When an append to the object store WAL returns.<br/>- `durable`: an append returns after the object holding its entries is durable (the default).<br/>- `enqueued`: an append returns once its entries are admitted and their ids are assigned, and the object is created in the background. A crash loses the unpersisted backlog.<br/>**It's only used when the provider is `experimental_object_store`**. |
+| `ack_mode` | String | `durable` | When an append to the object store WAL returns.<br/>- `durable`: an append returns after the object holding its entries is durable (the default).<br/>- `enqueued`: an append returns once its entries are admitted and their ids are assigned, and the object is created in the background. A crash loses the unpersisted backlog. `CREATE`, `ALTER` and `DROP` of a metric engine logical table wait until the metadata they write to the WAL is durable.<br/>**It's only used when the provider is `experimental_object_store`**. |
 | `max_unpersisted_bytes` | String | `64MB` | The size of the unpersisted backlog at which new appends stall until an upload completes, in `enqueued` mode.<br/>Nothing is dropped and nothing is rejected; the threshold does not bound what a crash during an outage can lose.<br/>**It's only used when the provider is `experimental_object_store` and `ack_mode` is `enqueued`**. |
 | `max_unpersisted_age` | String | `8s` | The age of the oldest unpersisted entry at which new appends stall until an upload completes, in `enqueued` mode.<br/>**It's only used when the provider is `experimental_object_store` and `ack_mode` is `enqueued`**. |
 | `on_corrupted_segment` | String | `skip` | What a read does with a segment that still does not decode after a second fetch, because its checksum does not match or its content disagrees with its footer entry.<br/>- `skip`: the segment is skipped and recorded as a WAL hole of its region, a metric is incremented and a warning is logged; the other regions of the object are unaffected (the default).<br/>- `fail`: the read fails, so the region does not open.<br/>**It's only used when the provider is `experimental_object_store`**. |
@@ -265,7 +275,6 @@ The query engine options.
 | 配置项 | 类型 | 默认值 | 说明 |
 | --- | --- | --- | --- |
 | `experimental_native_promql` | Bool | `false` | Enable experimental native PromQL execution for compatible queries.<br/>This is the engine-wide default: a session<br/>SET query.experimental_native_promql = true or a per-request<br/>query.experimental_native_promql option overrides it, in that order.<br/>Default: false |
-| `experimental_enable_factorized_join_agg` | Bool | `false` | Experimental opt-in for shape-based AVG/SUM join aggregation; default false. |
 | `parallelism` | Integer | `0` | Parallelism of the query engine.<br/>Default to 0, which means the number of CPU cores. |
 | `memory_pool_size` | String | 0 | Memory pool size for query execution operators (aggregation, sorting, join,<br/>and internal series merges during table scans).<br/>Supports absolute size (e.g., "2GB", "4GB") or percentage of system memory (e.g., "20%").<br/>Setting it to 0 disables the limit. Defaults to 0 (unlimited); this example sets it to `50%`.<br/>When this limit is reached, queries will fail with ResourceExhausted error.<br/>Projected Parquet row groups and streamed scan batches use scan_memory_limit separately. |
 | `experimental_memory_pool_policy` | String | `greedy` | Experimental memory pool allocation policy:<br/>- "greedy" (default): first-come-first-served allocation; preserves current behavior.<br/>- "fair": divides available memory among spillable operators and may spill earlier.<br/>Only effective when `memory_pool_size` is bounded (>0). |
@@ -273,6 +282,9 @@ The query engine options.
 | `experimental_spill_path` | String | Unset | Spill directory path. Ignored unless mode is "custom". |
 | `experimental_spill_max_temp_directory_size` | String | `1GiB` | Maximum total size of spill directory (default: "1GiB").<br/>Ignored unless mode is "custom". |
 | `experimental_spill_compression` | String | `uncompressed` | Compression for spilled data files: "uncompressed" (default), "lz4_frame", "zstd".<br/>Ignored unless mode is "custom". |
+| `experimental_slice_agg_cache` | Bool | `false` | Cache partial aggregation states per time slice, so aggregations repeated<br/>over sliding time windows, such as dashboards, scan only changed slices.<br/>A per-request query.experimental_slice_agg_cache option overrides it. |
+| `experimental_slice_agg_cache_size` | String | Auto | Memory capacity of the slice aggregate cache.<br/>If not set, it's default to 1/16 of OS memory with a max limitation of 512MB. |
+| `experimental_slice_agg_cache_slice_width` | String | Auto | Slice width for every cached aggregation.<br/>If not set, the width follows the window span: 5 minutes from 1 hour, 15 minutes from<br/>6 hours and 30 minutes from 3 days; windows shorter than 1 hour are not cached. |
 | `remote_allowed_hosts` | Array | Unset | Hosts that object storage in SQL statements may connect to: `COPY`, `COPY DATABASE`,<br/>`EXPORT/IMPORT DATABASE`, and external tables. Frontends check statements; datanodes check<br/>external table scans. Unset or empty means no restriction.<br/>Entries: `host`, `host:port`, `*.domain` (subdomains only), `*.domain:port`, or `[::1]:9000`.<br/>An entry without a port matches any port.<br/>Every request is checked, including credential requests, and redirects aren't followed.<br/>GCS service account keys also need `oauth2.googleapis.com`; OSS needs `*.oss-<region>.aliyuncs.com`.<br/>Credentials from instance metadata are unavailable while the list is set.<br/>Don't list metadata services, such as `169.254.169.254`, or internal services: request paths<br/>aren't restricted. |
 | `allow_server_credentials` | Bool | `true` | Whether object storage in SQL statements may use the server's own credentials (environment<br/>variables, credential files, or instance metadata) when no credentials are given. When false,<br/>statements must provide credentials or use OSS `allow_anonymous`. |
 
@@ -326,16 +338,12 @@ The Mito engine options.
 | `worker_request_batch_size` | Integer | `64` | Max batch size for a worker to handle requests. |
 | `manifest_checkpoint_distance` | Integer | `10` | Number of meta action updated to trigger a new checkpoint for the manifest. |
 | `compress_manifest` | Bool | `false` | Whether to compress manifest and checkpoint file by gzip (default false). |
-| `experimental_enable_series_index` | Bool | `false` | Build certified series indexes for Narthex regions. |
-| `experimental_series_index_maintenance_interval` | String | `5m` | Interval between series-index maintenance runs. Zero uses the default of 5 min. |
-| `experimental_series_index_bucket_width` | String | `5days` | Series-index window width (default: 5 days). Native series indexes persist the<br/>width on first build. |
-| `experimental_series_index_min_files` | Integer | `4` | Minimum uncovered live sample SSTs per native series index window. Zero uses the default of 4. |
+| `experimental_series_index_maintenance_interval` | String | `30m` | Interval for periodic series-index maintenance. Zero uses the default of 30 minutes. |
 | `max_background_flushes` | Integer | Auto | Max number of running background flush jobs (default: 1/2 of cpu cores). |
 | `max_background_compactions` | Integer | Auto | Max number of running background compaction jobs (default: 1/4 of cpu cores).<br/>The same limit bounds engine-wide admission of local compaction units and<br/>the merge-output budget of each automatic per-region pick. Outputs sharing<br/>inputs form one unit. Expired SSTs may add one expiration-only unit outside<br/>the merge-output budget; it still consumes a slot in the same admission limit.<br/>Manual compaction keeps using the request's parallelism. |
 | `max_background_purges` | Integer | Auto | Max number of running background purge jobs (default: number of cpu cores). |
 | `experimental_compaction_memory_limit` | String | 0 | Memory budget for compaction tasks.<br/>Supports absolute size (e.g., "2GiB", "512MB") or percentage of system memory (e.g., "50%").<br/>Setting it to 0 or "unlimited" disables the limit. |
 | `experimental_compaction_on_exhausted` | String | wait | Behavior when compaction cannot acquire memory from the budget.<br/>Options: "wait" (default, 10s), "wait(\<duration>)", "fail" |
-| `experimental_compaction_output_parallelism` | Integer | 1 | Default per-output parallelism for input decoding and SST column encoding.<br/>Each stage is bounded independently; this is not a global thread limit.<br/>Values below 2 disable parallel decoding/encoding, but not the merge pipeline.<br/>Tables can override it with 'compaction.experimental_output_parallelism' (positive integer). |
 | `auto_flush_interval` | String | `10m` | Interval to auto flush a region if it has not flushed yet. |
 | `global_write_buffer_size` | String | Auto | Global write buffer size for all regions. If not set, it's default to 1/8 of OS memory with a max limitation of 1GB. |
 | `global_write_buffer_reject_size` | String | Auto | Global write buffer size threshold to reject write requests. If not set, it's default to 2 times of `global_write_buffer_size`. |
@@ -348,21 +356,24 @@ The Mito engine options.
 | `prefilter_result_cache_size` | String | Auto | Cache size for prefilter results. Setting it to 0 to disable the cache.<br/>If not set, it's default to 1/32 of OS memory with a max limitation of 128MB. |
 | `enable_write_cache` | Bool | `false` | Whether to enable the write cache, it's enabled by default when using object storage. It is recommended to enable it when using object storage for better performance. |
 | `write_cache_path` | String | `""` | File system path for write cache, defaults to `{data_home}`. |
-| `write_cache_size` | String | `5GiB` | Capacity for write cache. If your disk space is sufficient, it is recommended to set it larger. |
-| `write_cache_ttl` | String | Unset | TTL for write cache. |
+| `write_cache_size` | String | `5GiB` | Capacity for the local write cache. Parquet files and index files share it according to<br/>index_cache_percent; least-recently-used entries are evicted when it is full, including files<br/>preloaded for ingested edits. Setting it to 0 disables caching. |
+| `write_cache_ttl` | String | Unset | Idle time to live for write cache entries. None disables expiry. |
 | `preload_index_cache` | Bool | `true` | Preload index (puffin) files into cache on region open (default: true).<br/>When enabled, index files are loaded into the write cache during region initialization,<br/>which can improve query performance at the cost of longer startup times. |
 | `index_cache_percent` | Integer | `20` | Percentage of write cache capacity allocated for index (puffin) files (default: 20).<br/>The remaining capacity is used for data (parquet) files.<br/>Must be between 0 and 100 (exclusive). For example, with a 5GiB write cache and 20% allocation,<br/>1GiB is reserved for index files and 4GiB for data files. |
 | `enable_refill_cache_on_read` | Bool | `true` | Enable refilling cache on read operations (default: true).<br/>When disabled, cache refilling on read won't happen. |
+| `ingested_file_preload_concurrency` | Integer | `16` | Max number of ingested files a region edit preloads into the write cache at the same time<br/>(default: 16). Each added logical SST file (a Parquet file with its index, or one Narthex file<br/>with all its parts) is queued after the manifest edit succeeds; this bounds how many download<br/>at once. The queue holds up to eight times this many files; when it is full, the least recent<br/>data is evicted from the region with the most queued files, or the new file is dropped.<br/>Setting it to 0 disables the preload of ingested files. |
+| `ingested_file_preload_max_bandwidth` | String | `0B` | Max network bandwidth the preload of ingested files may use per second (default: unlimited).<br/>Setting it to 0 disables the limit. Accepts a size, e.g. "100MiB".<br/>The limit accounts for the bytes each preload read requests from the object store; bytes an<br/>object store client retries after a failed request are not counted separately. |
 | `manifest_cache_size` | String | `256MB` | Capacity for manifest cache (default: 256MB). |
 | `sst_write_buffer_size` | String | `8MB` | Buffer size for SST writing. |
 | `max_concurrent_scan_files` | Integer | `384` | Maximum number of SST files to scan concurrently when the memory limit is disabled<br/>or a scan includes extension sources not covered by row-group accounting. |
 | `allow_stale_entries` | Bool | `false` | Whether to allow stale WAL entries read during replay. |
-| `scan_memory_limit` | String | `25%` | Memory limit for table scans across all queries and regions.<br/>Defaults to 25% of cgroup memory, or host memory when no cgroup limit is available.<br/>Supports absolute size (e.g., "2GB") or percentage of system memory (e.g., "20%").<br/>Setting it to 0 or "unlimited" disables the limit and restores file-count checks. |
+| `scan_memory_limit` | String | `30%` | Memory limit for table scans across all queries and regions.<br/>Defaults to 30% of cgroup memory, or host memory when no cgroup limit is available.<br/>15% of the limit is set aside for reading row groups ahead of scans.<br/>Supports absolute size (e.g., "2GB") or percentage of system memory (e.g., "20%").<br/>Setting it to 0 or "unlimited" disables the limit and restores file-count checks. |
 | `scan_memory_mode` | String | `basic` | Memory accounting mode: "basic" (default) counts projected Parquet columns'<br/>uncompressed row-group sizes while decoding, including files from older versions.<br/>"extended" also counts cumulative streamed batches until stream drop.<br/>Limited reservations round up to KB; unlimited accounting is byte-exact.<br/>Internal series merges use query.memory_pool_size in both modes, sharing capacity<br/>with other query operators on the executing node. Neither budget measures total process memory. |
 | `scan_memory_on_exhausted` | String | `fail` | Scan memory exhaustion always fails immediately.<br/>Legacy "wait" / "wait(\<duration>)" settings are deprecated. They are accepted<br/>for upgrade compatibility, but startup logs a warning and treats them as "fail".<br/>Change existing wait settings to "fail"; scans no longer wait for quota to free up.<br/>This policy applies only to scan reservations. Series merges use the query pool<br/>and fail immediately when that pool is exhausted. |
 | `min_compaction_interval` | String | `0m` | Minimum time interval between two compactions.<br/>To align with the old behavior, the default value is 0 (no restrictions). |
 | `schedule_compaction_after_edit` | Bool | `true` | Whether to allow to schedule a compaction after a successful region edit.<br/><br/>Setting this to "true" is a necessary but not sufficient condition for scheduling compaction after a region edit.<br/>Other constraints, such as "min_compaction_interval", may still prevent compaction from being scheduled.<br/>Setting this to "false", however, guarantees that compaction will not be scheduled after a region edit. |
 | `default_flat_format` | Bool | `true` | Whether to enable flat format as the default SST format. |
+| `experimental_metadata_aggr` | Bool | `true` | Uses SST metadata by default for eligible ungrouped `COUNT`, `MIN(ts)`, and `MAX(ts)`<br/>queries, where `ts` is the time index. Parquet footers can verify file bounds<br/>and manifest row counts. Non-append files also require proof of uniqueness<br/>and the absence of deletes.<br/>During planning, each region scan can fetch up to 128 footers missing from both in-memory metadata caches.<br/>The SST metadata cache (`region_engine.mito.sst_meta_cache_size`) is accounted separately from<br/>`region_engine.mito.scan_memory_limit` and `query.memory_pool_size`.<br/>Partial aggregates use captured source containers without a single-instant snapshot across partitions.<br/>Only sequential scans can combine metadata and scanned rows. |
 
 ### `region_engine.mito.index` {#standalone-region-engine-mito-index}
 
@@ -494,6 +505,17 @@ The memory options.
 | --- | --- | --- | --- |
 | `enable_heap_profiling` | Bool | `true` | Whether to enable heap profiling activation during startup.<br/>When enabled, heap profiling will be activated if the `MALLOC_CONF` environment variable<br/>is set to "prof:true,prof_active:false". The official image adds this env variable.<br/>Default is true. |
 
+### `promql_rollup_cache` {#standalone-promql-rollup-cache}
+
+The frontend-local cache of PromQL range-query results. It is disabled by default; enabling it does not change instant queries or expressions outside the window allowlist.
+
+| 配置项 | 类型 | 默认值 | 说明 |
+| --- | --- | --- | --- |
+| `enable` | Bool | `false` | Whether range queries may be served from the cache. |
+| `max_bytes` | String | Auto | The total memory budget for the cached spans.<br/>Defaults to 1/128 of the host or pod memory limit, with a minimum of 32MiB and a maximum of 8GiB.<br/>Uses 32MiB if memory detection is unavailable. |
+| `tail` | String | `5m` | Output points this close to wall-clock now may still be receiving data, so they are executed directly and never cached.<br/>Default is `5m`: the cutoff is wall-clock relative, so points at or after `now - 5m` are read from storage directly, wherever the query window ends. |
+| `ttl` | String | `30m` | How long a cached span is served, counted from the read that produced it. Nothing probes<br/>the source, so this age is the cache's whole freshness rule: a write reaches a served span<br/>within it, and a late write can stay invisible for that long.<br/>Default is `30m`, which bounds how long a cached span is served, and therefore how stale a served answer may be. |
+
 ## Frontend
 
 | 配置项 | 类型 | 默认值 | 说明 |
@@ -529,6 +551,16 @@ The HTTP server options.
 | `cors_allowed_origins` | Array | Unset | Customize allowed origins for HTTP CORS. |
 | `enable_api_server` | Bool | `false` | Whether to start the dedicated public HTTP **API** server. This server serves<br/>only the `v1` interfaces plus the dashboard, and shares every other `[http]`<br/>option with the main server. It is disabled by default; set to `true` to enable. |
 | `api_server_addr` | String | `127.0.0.1:4006` | The address to bind the dedicated HTTP API server, in the same form as `addr`.<br/>Defaults to `127.0.0.1:4006`. |
+
+### `http.tls` {#frontend-http-tls}
+
+HTTP server TLS options, using the same mode semantics as gRPC.<br/>Both http.addr and the optional http.api_server_addr use these settings.<br/>Use HTTPS for /health and /metrics on the main listener when TLS is required.<br/>The --tls-* CLI flags do not configure HTTP TLS.
+
+| 配置项 | 类型 | 默认值 | 说明 |
+| --- | --- | --- | --- |
+| `mode` | String | `disable` | TLS mode. `disable` and `prefer` serve plaintext; `require`, `verify_ca`, and<br/>`verify_full` serve HTTPS only. As with gRPC, ca_cert_path is unused and client certificates are not verified. |
+| `cert_path` | String | Unset | Certificate file path. |
+| `key_path` | String | Unset | Private key file path. |
 
 ### `grpc` {#frontend-grpc}
 
@@ -585,7 +617,6 @@ MySQL server options.
 | --- | --- | --- | --- |
 | `enable` | Bool | `true` | Whether to enable. |
 | `addr` | String | `127.0.0.1:4002` | The addr to bind the MySQL server. |
-| `runtime_size` | Integer | `2` | The number of server worker threads. |
 | `keep_alive` | String | `0s` | Server-side keep-alive time.<br/>Set to 0 (default) to disable. |
 | `prepared_stmt_cache_size` | Integer | `10000` | Maximum entries in the MySQL prepared statement cache; default is 10,000. |
 
@@ -606,8 +637,8 @@ PostgresSQL server options.
 | --- | --- | --- | --- |
 | `enable` | Bool | `true` | Whether to enable |
 | `addr` | String | `127.0.0.1:4003` | The addr to bind the PostgresSQL server. |
-| `runtime_size` | Integer | `2` | The number of server worker threads. |
 | `keep_alive` | String | `0s` | Server-side keep-alive time.<br/>Set to 0 (default) to disable. |
+| `max_copy_in_payload` | String | `64MB` | Maximum size of a table-less `COPY ... FROM STDIN` payload: the influxdb line protocol, OTLP and Prometheus Remote Write formats, which buffer the whole payload until the copy completes, like an HTTP request body.<br/>Table-bound formats (csv, jsonl, arrow) stream and are not bound by it.<br/>The following units are supported: `B`, `KB`, `KiB`, `MB`, `MiB`, `GB`, `GiB`, `TB`, `TiB`, `PB`, `PiB`.<br/>Set to 0 to disable the limit; nonzero sizes must be at least one byte. |
 
 ### `postgres.tls` {#frontend-postgres-tls}
 
@@ -681,6 +712,7 @@ OpenTelemetry protocol options.
 | `trace_ingest_chunk_size` | Integer | `512` | Maximum spans per trace ingest chunk. Set to 0 to disable splitting. |
 | `trace_aux_cache_size` | String | Auto | Estimated memory budget for cached trace service/operation keys per frontend,<br/>shared across all catalogs, schemas, and trace tables. Set to 0 to disable caching.<br/>Defaults to 1/128 of the host or pod memory limit, with a minimum of 32MiB.<br/>Uses 32MiB if memory detection is unavailable.<br/>Excludes cache and allocator overhead; shared table names are charged per entry. |
 | `experimental_enable_resource_info` | Bool | `false` | Whether to synthesize the `greptime_otel_resource_info` table from OTLP metric<br/>resource attributes, so metrics-only services reach the semantic graph. |
+| `store_exemplars` | Bool | `false` | Whether to store exemplars received via OTLP metrics ingestion (HTTP and PostgreSQL COPY).<br/>Exemplar persistence also requires metric-engine ingestion (`prom_store.with_metric_engine = true`).<br/>OTel-Arrow gRPC currently ingests without metric-engine mode (`with_metric_engine = false`) and always drops exemplars.<br/>When disabled, incoming exemplars are skipped and counted in `greptime_servers_exemplars_dropped_total{protocol="otlp"}`,<br/>while previously stored exemplars remain queryable via `query_exemplars`. |
 
 ### `prom_store` {#frontend-prom-store}
 
@@ -691,6 +723,7 @@ Prometheus remote storage options
 | `enable` | Bool | `true` | Whether to enable Prometheus remote write and read in HTTP API. |
 | `with_metric_engine` | Bool | `true` | Whether to store the data from Prometheus remote write in metric engine. |
 | `prom_validation_mode` | String | `strict` | Whether to enable validation for Prometheus remote write requests.<br/>Available options:<br/>- strict: deny invalid UTF-8 strings (default).<br/>- lossy: allow invalid UTF-8 strings, replace invalid characters with REPLACEMENT_CHARACTER(U+FFFD).<br/>- unchecked: same as `lossy`. Kept for compatibility. |
+| `store_exemplars` | Bool | `false` | Whether to store exemplars received via Prometheus Remote Write (v1 and v2, over HTTP and PostgreSQL COPY).<br/>Exemplar persistence also requires metric-engine ingestion (`with_metric_engine = true`).<br/>When disabled, Remote Write skips incoming exemplars without parsing their contents and<br/>counts them in `greptime_servers_exemplars_dropped_total`.<br/>Remote Write v2 HTTP success responses report the request's discarded exemplar count in<br/>`X-Prometheus-Remote-Write-Exemplars-Written`, so Prometheus treats those exemplars<br/>as acknowledged.<br/>Previously stored exemplars remain queryable via `query_exemplars`. |
 
 ### `meta_client` {#frontend-meta-client}
 
@@ -713,8 +746,7 @@ The query engine options.
 
 | 配置项 | 类型 | 默认值 | 说明 |
 | --- | --- | --- | --- |
-| `experimental_native_promql` | Bool | `false` | Enable experimental native PromQL execution for compatible standalone queries.<br/>Requires in-process region transport. This is the engine-wide default: a<br/>session SET query.experimental_native_promql = true or a per-request<br/>query.experimental_native_promql option overrides it, in that order.<br/>Default: false |
-| `experimental_enable_factorized_join_agg` | Bool | `false` | Experimental opt-in for shape-based AVG/SUM join aggregation; default false. |
+| `experimental_native_promql` | Bool | `false` | Enable experimental native PromQL execution for compatible queries.<br/>This is the engine-wide default: a session<br/>SET query.experimental_native_promql = true or a per-request<br/>query.experimental_native_promql option overrides it, in that order.<br/>Default: false |
 | `parallelism` | Integer | `0` | Parallelism of the query engine.<br/>Default to 0, which means the number of CPU cores. |
 | `allow_query_fallback` | Bool | `false` | Whether to allow query fallback when push down optimize fails.<br/>Default to false, meaning when push down optimize failed, return error msg |
 | `memory_pool_size` | String | 0 | Memory pool size for query execution operators (aggregation, sorting, join).<br/>Supports absolute size (e.g., "4GB", "8GB") or percentage of system memory (e.g., "30%").<br/>Setting it to 0 disables the limit. Defaults to 0 (unlimited); this example sets it to `50%`.<br/>When this limit is reached, queries will fail with ResourceExhausted error.<br/>This pool applies to operators on this frontend. Datanodes use their own query<br/>pools for local operators and internal series merges during table scans. |
@@ -822,10 +854,22 @@ Configuration options for the event recorder.
 | `ttl` | String | `90d` | TTL for the events table that will be used to store the events. Default is `90d`. |
 | `event_types` | Array | All | Event types to record. Current available event type: `admin_function`.<br/>When omitted, all current and future event types are recorded.<br/>Set to an empty array to disable event recording. |
 
+### `promql_rollup_cache` {#frontend-promql-rollup-cache}
+
+The frontend-local cache of PromQL range-query results. It is disabled by default; enabling it does not change instant queries or expressions outside the window allowlist.
+
+| 配置项 | 类型 | 默认值 | 说明 |
+| --- | --- | --- | --- |
+| `enable` | Bool | `false` | Whether range queries may be served from the cache. |
+| `max_bytes` | String | Auto | The total memory budget for the cached spans.<br/>Defaults to 1/128 of the host or pod memory limit, with a minimum of 32MiB and a maximum of 8GiB.<br/>Uses 32MiB if memory detection is unavailable. |
+| `tail` | String | `5m` | Output points this close to wall-clock now may still be receiving data, so they are executed directly and never cached.<br/>Default is `5m`: the cutoff is wall-clock relative, so points at or after `now - 5m` are read from storage directly, wherever the query window ends. |
+| `ttl` | String | `30m` | How long a cached span is served, counted from the read that produced it. Nothing probes<br/>the source, so this age is the cache's whole freshness rule: a write reaches a served span<br/>within it, and a late write can stay invisible for that long.<br/>Default is `30m`, which bounds how long a cached span is served, and therefore how stale a served answer may be. |
+
 ## Metasrv
 
 | 配置项 | 类型 | 默认值 | 说明 |
 | --- | --- | --- | --- |
+| `user_provider` | String | Unset | User provider for admin authentication. Unset preserves anonymous admin access.<br/>When set, all `/admin/*` requests on the HTTP listener require<br/>valid credentials and permission for admin operations, including `/admin/health`.<br/>Static and watched-file providers allow default, rw, and wo users; ro users are denied.<br/>On the HTTP listener, /debug/* requires access to the selected database.<br/>Example: "static_user_provider:cmd:operator:rw=CHANGE_ME"<br/>Inline credentials are redacted in logs and serialized configuration.<br/>Existing anonymous scripts/probes must send credentials after enabling a provider.<br/>Protect admin credentials with TLS termination. |
 | `data_home` | String | `./greptimedb_data` | The working home directory. |
 | `store_addrs` | Array | -- | Store server address(es). The format depends on the selected backend.<br/><br/>For etcd: a list of "host:port" endpoints.<br/>e.g. ["192.168.1.1:2379", "192.168.1.2:2379"]<br/><br/>For PostgreSQL: a connection string in libpq format or URI.<br/>e.g.<br/>- "host=localhost port=5432 user=postgres password=\<PASSWORD> dbname=postgres"<br/>- "postgresql://user:password@localhost:5432/mydb?connect_timeout=10"<br/>The detail see: https://docs.rs/tokio-postgres/latest/tokio_postgres/config/struct.Config.html<br/><br/>For mysql store, the format is a MySQL connection URL.<br/>e.g. "mysql://user:password@localhost:3306/greptime_meta?ssl-mode=VERIFY_CA&ssl-ca=/path/to/ca.pem" |
 | `store_key_prefix` | String | `""` | If it's not empty, the metasrv will store all data with this key prefix. |
@@ -873,6 +917,30 @@ The backend client options.<br/>Currently, only applicable when using etcd as th
 | `keep_alive_interval` | String | `10s` | The keep alive interval for backend client. |
 | `connect_timeout` | String | `3s` | The connect timeout for backend client. |
 
+### `mysql_pool` {#metasrv-mysql-pool}
+
+Connection pool options for the MySQL metadata backend.<br/>Metasrv opens one pool for metadata and one for leader election, and both use these options,<br/>so a metasrv holds up to twice `max_connections`.<br/>Configuring this section with any other `backend` is rejected at startup.
+
+| 配置项 | 类型 | 默认值 | 说明 |
+| --- | --- | --- | --- |
+| `max_connections` | Integer | `10` | The maximum number of connections in each pool. At most 65535. |
+| `min_connections` | Integer | `0` | The minimum number of connections each pool keeps open.<br/>It must not exceed `max_connections`. |
+| `acquire_timeout` | String | `30s` | The maximum time to wait for a connection from the pool.<br/>`0s` is rejected: sqlx has no unlimited acquire, and a zero budget fails the first connection. |
+| `idle_timeout` | String | `10m` | The maximum time an idle connection stays in the pool before it is closed.<br/>Set to `0s` to keep idle connections until `max_lifetime` retires them. |
+| `max_lifetime` | String | `30m` | The maximum lifetime of a connection. An expired connection is closed when it returns to the pool.<br/>Set to `0s` to keep connections until `idle_timeout` closes them. |
+| `test_before_acquire` | Bool | `true` | Whether to ping a connection before the pool hands it out. |
+
+### `postgres_pool` {#metasrv-postgres-pool}
+
+Connection pool options for the PostgreSQL metadata backend.<br/>Metasrv opens one pool for metadata and one for leader election, and both use these options,<br/>so a metasrv holds up to twice `max_size`.<br/>Configuring this section with any other `backend` is rejected at startup.
+
+| 配置项 | 类型 | 默认值 | 说明 |
+| --- | --- | --- | --- |
+| `max_size` | Integer | Auto | The maximum number of connections in each pool. At most 65535.<br/>Defaults to the number of physical CPU cores × 4. |
+| `wait_timeout` | String | `0s` | The maximum time to wait for a free slot in the pool.<br/>Checking or creating the connection afterwards is bounded by `recycle_timeout` and `create_timeout`.<br/>Set to `0s` for no timeout. |
+| `create_timeout` | String | `0s` | The maximum time to create a new connection.<br/>Set to `0s` for no timeout. |
+| `recycle_timeout` | String | `0s` | The maximum time to check a connection before the pool hands it out.<br/>Set to `0s` for no timeout. |
+
 ### `grpc` {#metasrv-grpc}
 
 The gRPC server options.
@@ -897,6 +965,16 @@ The HTTP server options.
 | `timeout` | String | `0s` | HTTP request timeout. Set to 0 to disable timeout. |
 | `body_limit` | String | `64MB` | HTTP request body limit.<br/>The following units are supported: `B`, `KB`, `KiB`, `MB`, `MiB`, `GB`, `GiB`, `TB`, `TiB`, `PB`, `PiB`.<br/>Set to 0 to disable limit. |
 
+### `http.tls` {#metasrv-http-tls}
+
+HTTP server TLS options, using the same mode semantics as gRPC.
+
+| 配置项 | 类型 | 默认值 | 说明 |
+| --- | --- | --- | --- |
+| `mode` | String | `disable` | TLS mode. `disable` and `prefer` serve plaintext; `require`, `verify_ca`, and<br/>`verify_full` serve HTTPS only. As with gRPC, ca_cert_path is unused and client certificates are not verified. |
+| `cert_path` | String | Unset | Certificate file path. |
+| `key_path` | String | Unset | Private key file path. |
+
 ### `procedure` {#metasrv-procedure}
 
 Procedure storage options.
@@ -913,7 +991,7 @@ Procedure storage options.
 | 配置项 | 类型 | 默认值 | 说明 |
 | --- | --- | --- | --- |
 | `threshold` | Float | `8.0` | Maximum acceptable φ before the peer is treated as failed.<br/>Lower values react faster but yield more false positives. |
-| `min_std_deviation` | String | `100ms` | The minimum standard deviation of the heartbeat intervals.<br/>So tiny variations don’t make φ explode. Prevents hypersensitivity when heartbeat intervals barely vary. |
+| `min_std_deviation` | String | `100ms` | The minimum standard deviation of the heartbeat intervals.<br/>So tiny variations don’t make φ explode. Prevents hypersensitivity when heartbeat intervals barely vary.<br/>Must be at least `1ms` when `enable_region_failover` is enabled. |
 | `acceptable_heartbeat_pause` | String | `10000ms` | The acceptable pause duration between heartbeats.<br/>Additional extra grace period to the learned mean interval before φ rises, absorbing temporary network hiccups or GC pauses. |
 
 ### `datanode.client` {#metasrv-datanode-client}
@@ -1040,6 +1118,16 @@ The HTTP server options.
 | `timeout` | String | `0s` | HTTP request timeout. Set to 0 to disable timeout. |
 | `body_limit` | String | `64MB` | HTTP request body limit.<br/>The following units are supported: `B`, `KB`, `KiB`, `MB`, `MiB`, `GB`, `GiB`, `TB`, `TiB`, `PB`, `PiB`.<br/>Set to 0 to disable limit. |
 
+### `http.tls` {#datanode-http-tls}
+
+HTTP server TLS options, using the same mode semantics as gRPC.
+
+| 配置项 | 类型 | 默认值 | 说明 |
+| --- | --- | --- | --- |
+| `mode` | String | `disable` | TLS mode. `disable` and `prefer` serve plaintext; `require`, `verify_ca`, and<br/>`verify_full` serve HTTPS only. As with gRPC, ca_cert_path is unused and client certificates are not verified. |
+| `cert_path` | String | Unset | Certificate file path. |
+| `key_path` | String | Unset | Private key file path. |
+
 ### `grpc` {#datanode-grpc}
 
 The gRPC server options.
@@ -1085,7 +1173,6 @@ Experimental weighted, work-conserving query/write task scheduler.
 | `enable` | Bool | `false` | Enable when concurrent queries and writes interfere with each other—for example, when long-running queries increase ingestion latency.<br/>The weights set their relative runtime shares while both are backlogged. Disabled by default. |
 | `query_weight` | Integer | `2` | Relative query share while both query and write workloads are backlogged. |
 | `write_weight` | Integer | `8` | Relative write share while both query and write workloads are backlogged. |
-| `sample_every_polls` | Integer | `16` | Number of polls between scheduler fairness samples. Must be greater than zero. |
 
 ### `meta_client` {#datanode-meta-client}
 
@@ -1128,7 +1215,7 @@ The WAL options.
 | `storage_provider` | String | `""` | The name of the storage provider that holds the WAL objects, an empty name selects the default object store.<br/>**It's only used when the provider is `experimental_object_store`**. |
 | `prefix` | String | `wal` | The path prefix of the WAL objects inside the storage provider.<br/>In distributed mode, metasrv and all datanodes must use the same public root prefix and shared object storage.<br/>A mismatched prefix prevents regions from opening; do not configure per-node root prefixes.<br/>The objects are written under `<prefix>/datanodes/<node_id>/epochs/<generation>`, which is derived from this prefix.<br/>**It's only used when the provider is `experimental_object_store`**. |
 | `flush_interval` | String | `100ms` | The interval of flushing buffered entries to the object store, at least `10ms`, defaults to `100ms`.<br/>Each non-empty timer-triggered flush creates one object, and a batch that reaches `max_batch_bytes` is flushed immediately, so the batch seals on size only when the admitted bytes reach `max_batch_bytes` before the next timer tick; otherwise it seals on the timer, whatever the load.<br/>When writes are sparse, a shorter interval lowers the acknowledgement latency of `durable` appends and raises the number of object requests: timer-triggered sealing creates at most one object per interval per node, and in `enqueued` mode the backlog thresholds can seal earlier. An `enqueued` append does not wait for its batch to seal once it is admitted, but the backlog thresholds can delay admission.<br/>**It's only used when the provider is `experimental_object_store`**. |
-| `ack_mode` | String | `durable` | When an append to the object store WAL returns.<br/>- `durable`: an append returns after the object holding its entries is durable (the default).<br/>- `enqueued`: an append returns once its entries are admitted and their ids are assigned, and the object is created in the background. A crash loses the unpersisted backlog.<br/>**It's only used when the provider is `experimental_object_store`**. |
+| `ack_mode` | String | `durable` | When an append to the object store WAL returns.<br/>- `durable`: an append returns after the object holding its entries is durable (the default).<br/>- `enqueued`: an append returns once its entries are admitted and their ids are assigned, and the object is created in the background. A crash loses the unpersisted backlog. `CREATE`, `ALTER` and `DROP` of a metric engine logical table wait until the metadata they write to the WAL is durable.<br/>**It's only used when the provider is `experimental_object_store`**. |
 | `max_unpersisted_bytes` | String | `64MB` | The size of the unpersisted backlog at which new appends stall until an upload completes, in `enqueued` mode.<br/>Nothing is dropped and nothing is rejected; the threshold does not bound what a crash during an outage can lose.<br/>**It's only used when the provider is `experimental_object_store` and `ack_mode` is `enqueued`**. |
 | `max_unpersisted_age` | String | `8s` | The age of the oldest unpersisted entry at which new appends stall until an upload completes, in `enqueued` mode.<br/>**It's only used when the provider is `experimental_object_store` and `ack_mode` is `enqueued`**. |
 | `on_corrupted_segment` | String | `skip` | What a read does with a segment that still does not decode after a second fetch, because its checksum does not match or its content disagrees with its footer entry.<br/>- `skip`: the segment is skipped and recorded as a WAL hole of its region, a metric is incremented and a warning is logged; the other regions of the object are unaffected (the default).<br/>- `fail`: the read fails, so the region does not open.<br/>**It's only used when the provider is `experimental_object_store`**. |
@@ -1140,7 +1227,6 @@ The query engine options.
 
 | 配置项 | 类型 | 默认值 | 说明 |
 | --- | --- | --- | --- |
-| `experimental_enable_factorized_join_agg` | Bool | `false` | Experimental opt-in for shape-based AVG/SUM join aggregation; default false. |
 | `parallelism` | Integer | `0` | Parallelism of the query engine.<br/>Default to 0, which means the number of CPU cores. |
 | `memory_pool_size` | String | 0 | Memory pool size for query execution operators (aggregation, sorting, join,<br/>and internal series merges during table scans).<br/>Supports absolute size (e.g., "2GB", "4GB") or percentage of system memory (e.g., "20%").<br/>Setting it to 0 disables the limit. Defaults to 0 (unlimited); this example sets it to `50%`.<br/>When this limit is reached, queries will fail with ResourceExhausted error.<br/>Projected Parquet row groups and streamed scan batches use scan_memory_limit separately. |
 | `experimental_memory_pool_policy` | String | `greedy` | Experimental memory pool allocation policy:<br/>- "greedy" (default): first-come-first-served allocation; preserves current behavior.<br/>- "fair": divides available memory among spillable operators and may spill earlier.<br/>Only effective when `memory_pool_size` is bounded (>0). |
@@ -1148,6 +1234,9 @@ The query engine options.
 | `experimental_spill_path` | String | Unset | Spill directory path. Ignored unless mode is "custom". |
 | `experimental_spill_max_temp_directory_size` | String | `1GiB` | Maximum total size of spill directory (default: "1GiB").<br/>Ignored unless mode is "custom". |
 | `experimental_spill_compression` | String | `uncompressed` | Compression for spilled data files: "uncompressed" (default), "lz4_frame", "zstd".<br/>Ignored unless mode is "custom". |
+| `experimental_slice_agg_cache` | Bool | `false` | Cache partial aggregation states per time slice, so aggregations repeated<br/>over sliding time windows, such as dashboards, scan only changed slices.<br/>A per-request query.experimental_slice_agg_cache option overrides it. |
+| `experimental_slice_agg_cache_size` | String | Auto | Memory capacity of the slice aggregate cache.<br/>If not set, it's default to 1/16 of OS memory with a max limitation of 512MB. |
+| `experimental_slice_agg_cache_slice_width` | String | Auto | Slice width for every cached aggregation.<br/>If not set, the width follows the window span: 5 minutes from 1 hour, 15 minutes from<br/>6 hours and 30 minutes from 3 days; windows shorter than 1 hour are not cached. |
 | `remote_allowed_hosts` | Array | Unset | Hosts that object storage in SQL statements may connect to: `COPY`, `COPY DATABASE`,<br/>`EXPORT/IMPORT DATABASE`, and external tables. Frontends check statements; datanodes check<br/>external table scans. Unset or empty means no restriction.<br/>Entries: `host`, `host:port`, `*.domain` (subdomains only), `*.domain:port`, or `[::1]:9000`.<br/>An entry without a port matches any port.<br/>Every request is checked, including credential requests, and redirects aren't followed.<br/>GCS service account keys also need `oauth2.googleapis.com`; OSS needs `*.oss-<region>.aliyuncs.com`.<br/>Credentials from instance metadata are unavailable while the list is set.<br/>Don't list metadata services, such as `169.254.169.254`, or internal services: request paths<br/>aren't restricted. |
 | `allow_server_credentials` | Bool | `true` | Whether object storage in SQL statements may use the server's own credentials (environment<br/>variables, credential files, or instance metadata) when no credentials are given. When false,<br/>statements must provide credentials or use OSS `allow_anonymous`. |
 
@@ -1199,19 +1288,13 @@ The Mito engine options.
 | `worker_channel_size` | Integer | `128` | Request channel size of each worker. |
 | `worker_request_batch_size` | Integer | `64` | Max batch size for a worker to handle requests. |
 | `manifest_checkpoint_distance` | Integer | `10` | Number of meta action updated to trigger a new checkpoint for the manifest. |
-| `experimental_manifest_keep_removed_file_count` | Integer | `256` | Number of removed files to keep in manifest's `removed_files` field before also<br/>remove them from `removed_files`. Mostly for debugging purpose.<br/>If set to 0, it will only use `keep_removed_file_ttl` to decide when to remove files<br/>from `removed_files` field. |
-| `experimental_manifest_keep_removed_file_ttl` | String | `1h` | How long to keep removed files in the `removed_files` field of manifest<br/>after they are removed from manifest.<br/>files will only be removed from `removed_files` field<br/>if both `keep_removed_file_count` and `keep_removed_file_ttl` is reached. |
 | `compress_manifest` | Bool | `false` | Whether to compress manifest and checkpoint file by gzip (default false). |
-| `experimental_enable_series_index` | Bool | `false` | Build certified series indexes for Narthex regions. |
-| `experimental_series_index_maintenance_interval` | String | `5m` | Interval between series-index maintenance runs. Zero uses the default of 5 min. |
-| `experimental_series_index_bucket_width` | String | `5days` | Series-index window width (default: 5 days). Native series indexes persist the<br/>width on first build. |
-| `experimental_series_index_min_files` | Integer | `4` | Minimum uncovered live sample SSTs per native series index window. Zero uses the default of 4. |
+| `experimental_series_index_maintenance_interval` | String | `30m` | Interval for periodic series-index maintenance. Zero uses the default of 30 minutes. |
 | `max_background_flushes` | Integer | Auto | Max number of running background flush jobs (default: 1/2 of cpu cores). |
 | `max_background_compactions` | Integer | Auto | Max number of running background compaction jobs (default: 1/4 of cpu cores).<br/>The same limit bounds engine-wide admission of local compaction units and<br/>the merge-output budget of each automatic per-region pick. Outputs sharing<br/>inputs form one unit. Expired SSTs may add one expiration-only unit outside<br/>the merge-output budget; it still consumes a slot in the same admission limit.<br/>Manual compaction keeps using the request's parallelism. |
 | `max_background_purges` | Integer | Auto | Max number of running background purge jobs (default: number of cpu cores). |
 | `experimental_compaction_memory_limit` | String | 0 | Memory budget for compaction tasks.<br/>Supports absolute size (e.g., "2GiB", "512MB") or percentage of system memory (e.g., "50%").<br/>Setting it to 0 or "unlimited" disables the limit. |
 | `experimental_compaction_on_exhausted` | String | wait | Behavior when compaction cannot acquire memory from the budget.<br/>Options: "wait" (default, 10s), "wait(\<duration>)", "fail" |
-| `experimental_compaction_output_parallelism` | Integer | 1 | Default per-output parallelism for input decoding and SST column encoding.<br/>Each stage is bounded independently; this is not a global thread limit.<br/>Values below 2 disable parallel decoding/encoding, but not the merge pipeline.<br/>Tables can override it with 'compaction.experimental_output_parallelism' (positive integer). |
 | `auto_flush_interval` | String | `10m` | Interval to auto flush a region if it has not flushed yet. |
 | `global_write_buffer_size` | String | Auto | Global write buffer size for all regions. If not set, it's default to 1/8 of OS memory with a max limitation of 1GB. |
 | `global_write_buffer_reject_size` | String | Auto | Global write buffer size threshold to reject write requests. If not set, it's default to 2 times of `global_write_buffer_size` |
@@ -1224,21 +1307,24 @@ The Mito engine options.
 | `prefilter_result_cache_size` | String | Auto | Cache size for prefilter results. Setting it to 0 to disable the cache.<br/>If not set, it's default to 1/32 of OS memory with a max limitation of 128MB. |
 | `enable_write_cache` | Bool | `false` | Whether to enable the write cache, it's enabled by default when using object storage. It is recommended to enable it when using object storage for better performance. |
 | `write_cache_path` | String | `""` | File system path for write cache, defaults to `{data_home}`. |
-| `write_cache_size` | String | `5GiB` | Capacity for write cache. If your disk space is sufficient, it is recommended to set it larger. |
-| `write_cache_ttl` | String | Unset | TTL for write cache. |
+| `write_cache_size` | String | `5GiB` | Capacity for the local write cache. Parquet files and index files share it according to<br/>index_cache_percent; least-recently-used entries are evicted when it is full, including files<br/>preloaded for ingested edits. Setting it to 0 disables caching. |
+| `write_cache_ttl` | String | Unset | Idle time to live for write cache entries. None disables expiry. |
 | `preload_index_cache` | Bool | `true` | Preload index (puffin) files into cache on region open (default: true).<br/>When enabled, index files are loaded into the write cache during region initialization,<br/>which can improve query performance at the cost of longer startup times. |
 | `index_cache_percent` | Integer | `20` | Percentage of write cache capacity allocated for index (puffin) files (default: 20).<br/>The remaining capacity is used for data (parquet) files.<br/>Must be between 0 and 100 (exclusive). For example, with a 5GiB write cache and 20% allocation,<br/>1GiB is reserved for index files and 4GiB for data files. |
 | `enable_refill_cache_on_read` | Bool | `true` | Enable refilling cache on read operations (default: true).<br/>When disabled, cache refilling on read won't happen. |
+| `ingested_file_preload_concurrency` | Integer | `16` | Max number of ingested files a region edit preloads into the write cache at the same time<br/>(default: 16). Each added logical SST file (a Parquet file with its index, or one Narthex file<br/>with all its parts) is queued after the manifest edit succeeds; this bounds how many download<br/>at once. The queue holds up to eight times this many files; when it is full, the least recent<br/>data is evicted from the region with the most queued files, or the new file is dropped.<br/>Setting it to 0 disables the preload of ingested files. |
+| `ingested_file_preload_max_bandwidth` | String | `0B` | Max network bandwidth the preload of ingested files may use per second (default: unlimited).<br/>Setting it to 0 disables the limit. Accepts a size, e.g. "100MiB".<br/>The limit accounts for the bytes each preload read requests from the object store; bytes an<br/>object store client retries after a failed request are not counted separately. |
 | `manifest_cache_size` | String | `256MB` | Capacity for manifest cache (default: 256MB). |
 | `sst_write_buffer_size` | String | `8MB` | Buffer size for SST writing. |
 | `max_concurrent_scan_files` | Integer | `384` | Maximum number of SST files to scan concurrently when the memory limit is disabled<br/>or a scan includes extension sources not covered by row-group accounting. |
 | `allow_stale_entries` | Bool | `false` | Whether to allow stale WAL entries read during replay. |
-| `scan_memory_limit` | String | `25%` | Memory limit for table scans across all queries and regions.<br/>Defaults to 25% of cgroup memory, or host memory when no cgroup limit is available.<br/>Supports absolute size (e.g., "2GB") or percentage of system memory (e.g., "20%").<br/>Setting it to 0 or "unlimited" disables the limit and restores file-count checks. |
+| `scan_memory_limit` | String | `30%` | Memory limit for table scans across all queries and regions.<br/>Defaults to 30% of cgroup memory, or host memory when no cgroup limit is available.<br/>15% of the limit is set aside for reading row groups ahead of scans.<br/>Supports absolute size (e.g., "2GB") or percentage of system memory (e.g., "20%").<br/>Setting it to 0 or "unlimited" disables the limit and restores file-count checks. |
 | `scan_memory_mode` | String | `basic` | Memory accounting mode: "basic" (default) counts projected Parquet columns'<br/>uncompressed row-group sizes while decoding, including files from older versions.<br/>"extended" also counts cumulative streamed batches until stream drop.<br/>Limited reservations round up to KB; unlimited accounting is byte-exact.<br/>Internal series merges use query.memory_pool_size in both modes, sharing capacity<br/>with other query operators on the executing node. Neither budget measures total process memory. |
 | `scan_memory_on_exhausted` | String | `fail` | Scan memory exhaustion always fails immediately.<br/>Legacy "wait" / "wait(\<duration>)" settings are deprecated. They are accepted<br/>for upgrade compatibility, but startup logs a warning and treats them as "fail".<br/>Change existing wait settings to "fail"; scans no longer wait for quota to free up.<br/>This policy applies only to scan reservations. Series merges use the query pool<br/>and fail immediately when that pool is exhausted. |
 | `min_compaction_interval` | String | `0m` | Minimum time interval between two compactions.<br/>To align with the old behavior, the default value is 0 (no restrictions). |
 | `schedule_compaction_after_edit` | Bool | `true` | Whether to allow to schedule a compaction after a successful region edit.<br/><br/>Setting this to "true" is a necessary but not sufficient condition for scheduling compaction after a region edit.<br/>Other constraints, such as "min_compaction_interval", may still prevent compaction from being scheduled.<br/>Setting this to "false", however, guarantees that compaction will not be scheduled after a region edit. |
 | `default_flat_format` | Bool | `true` | Whether to enable flat format as the default SST format. |
+| `experimental_metadata_aggr` | Bool | `true` | Uses SST metadata by default for eligible ungrouped `COUNT`, `MIN(ts)`, and `MAX(ts)`<br/>queries, where `ts` is the time index. Parquet footers can verify file bounds<br/>and manifest row counts. Non-append files also require proof of uniqueness<br/>and the absence of deletes.<br/>During planning, each region scan can fetch up to 128 footers missing from both in-memory metadata caches.<br/>The SST metadata cache (`region_engine.mito.sst_meta_cache_size`) is accounted separately from<br/>`region_engine.mito.scan_memory_limit` and `query.memory_pool_size`.<br/>Partial aggregates use captured source containers without a single-instant snapshot across partitions.<br/>Only sequential scans can combine metadata and scanned rows. |
 
 ### `region_engine.mito.index` {#datanode-region-engine-mito-index}
 
@@ -1358,12 +1444,7 @@ The memory options.
 | --- | --- | --- | --- |
 | `query_timeout` | String | `600s` | The default batching engine query timeout is 10 minutes. |
 | `slow_query_threshold` | String | `60s` | will output a warn log for any query that runs for more that this threshold |
-| `experimental_min_refresh_duration` | String | `5s` | The minimum duration between two queries execution by batching mode task |
 | `grpc_conn_timeout` | String | `5s` | The gRPC connection timeout |
-| `experimental_grpc_max_retries` | Integer | `3` | The gRPC max retry number |
-| `experimental_frontend_scan_timeout` | String | `30s` | Flow wait for available frontend timeout,<br/>if failed to find available frontend after frontend_scan_timeout elapsed, return error<br/>which prevent flownode from starting |
-| `experimental_max_filter_num_per_query` | Integer | `20` | Maximum number of filters allowed in a single query |
-| `experimental_time_window_merge_threshold` | Integer | `3` | Time window merge distance |
 | `experimental_enable_incremental_read` | Bool | `false` | Whether to enable experimental flow incremental source reads.<br/>When disabled, batching flows always execute full-snapshot queries.<br/>Can be overridden per flow with WITH (experimental_enable_incremental_read = 'true'). |
 | `read_preference` | String | `Leader` | Read preference of the Frontend client. |
 
@@ -1397,6 +1478,16 @@ The HTTP server options.
 | `addr` | String | `127.0.0.1:4000` | The address to bind the HTTP server. |
 | `timeout` | String | `0s` | HTTP request timeout. Set to 0 to disable timeout. |
 | `body_limit` | String | `64MB` | HTTP request body limit.<br/>The following units are supported: `B`, `KB`, `KiB`, `MB`, `MiB`, `GB`, `GiB`, `TB`, `TiB`, `PB`, `PiB`.<br/>Set to 0 to disable limit. |
+
+### `http.tls` {#flownode-http-tls}
+
+HTTP server TLS options, using the same mode semantics as gRPC.
+
+| 配置项 | 类型 | 默认值 | 说明 |
+| --- | --- | --- | --- |
+| `mode` | String | `disable` | TLS mode. `disable` and `prefer` serve plaintext; `require`, `verify_ca`, and<br/>`verify_full` serve HTTPS only. As with gRPC, ca_cert_path is unused and client certificates are not verified. |
+| `cert_path` | String | Unset | Certificate file path. |
+| `key_path` | String | Unset | Private key file path. |
 
 ### `meta_client` {#flownode-meta-client}
 
@@ -1451,7 +1542,6 @@ The tracing options. Only effect when compiled with `tokio-console` feature.
 
 | 配置项 | 类型 | 默认值 | 说明 |
 | --- | --- | --- | --- |
-| `experimental_enable_factorized_join_agg` | Bool | `false` | Experimental opt-in for shape-based AVG/SUM join aggregation; default false. |
 | `parallelism` | Integer | `1` | Parallelism of the query engine for query sent by flownode.<br/>Default to 1, so it won't use too much cpu or memory |
 | `memory_pool_size` | String | 0 | Memory pool size for query execution operators (aggregation, sorting, join).<br/>Supports absolute size (e.g., "1GB", "2GB") or percentage of system memory (e.g., "20%").<br/>Setting it to 0 disables the limit. Defaults to 0 (unlimited); this example sets it to `50%`.<br/>When this limit is reached, queries will fail with ResourceExhausted error.<br/>NOTE: This does NOT limit memory used by table scans. |
 | `experimental_memory_pool_policy` | String | `greedy` | Experimental memory pool allocation policy:<br/>- "greedy" (default): first-come-first-served allocation; preserves current behavior.<br/>- "fair": divides available memory among spillable operators and may spill earlier.<br/>Only effective when `memory_pool_size` is bounded (>0). |

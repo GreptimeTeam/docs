@@ -92,9 +92,9 @@ The chart does not create a persistent volume. Define the managed instances in `
 
 Before you start an earlier version on the same data, confirm with Greptime that the version pair supports a downgrade. Otherwise, restore the backup taken before the upgrade.
 
-Frontends and Flownodes must return to the earlier version before Datanodes. The Operator always updates Datanodes first, so roll back in two steps:
+Frontends and Flownodes must return to the earlier version before Datanodes. The Operator always updates Datanodes first, so roll back in two steps. Take the earlier images from `values-before-upgrade.yaml`.
 
-1. Keep `image.tag` at the new version, set the earlier image for Frontend and Flownode, and apply the values:
+1. Keep all other components at the new version, set the earlier image for Frontend and Flownode, and apply the values:
 
    ```yaml
    image:
@@ -109,6 +109,8 @@ Frontends and Flownodes must return to the earlier version before Datanodes. The
          image: <registry>/<repository>:<previous-tag>
    ```
 
-2. When the Frontends and Flownodes are ready, set `image.tag` to the earlier version, remove the two overrides, and apply the values again.
+2. When the Frontends and Flownodes are ready, restore the earlier `image.tag` and every component and Datanode group `image` that you changed for the upgrade. Remove the Frontend and Flownode overrides if you added them only for the rollback, and apply the values again.
+
+Run the `cluster_info` query, and check that every node reports the earlier version.
 
 If the cluster does not start on the earlier version, follow [Roll back a cluster](/user-guide/deployments-administration/upgrade-procedure.md#cluster) to restore the metadata or the data backup.
