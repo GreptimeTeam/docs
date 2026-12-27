@@ -10,7 +10,7 @@ GreptimeDB Enterprise includes everything in the [open-source database](/user-gu
 ## Deployment options
 
 - **Bring Your Own Cloud (BYOC)**: GreptimeDB runs in your cloud account, managed by the Greptime team.
-- **Fully managed dedicated cloud**: the Greptime team runs a dedicated environment for you.
+- **Fully managed dedicated cloud**: the Greptime team sets up and runs a dedicated environment for you. To request one, [contact us](https://greptime.com/contactus).
 - **[Edge-cloud integration](https://greptime.com/product/carcloud)**: GreptimeDB Edge stores and queries data on devices such as vehicles and synchronizes it to the cloud.
 
 For licensing and support, see [Pricing](https://greptime.com/pricing) or [contact us](https://greptime.com/contactus).
@@ -32,7 +32,7 @@ For licensing and support, see [Pricing](https://greptime.com/pricing) or [conta
 | Audit and protection | [Slow query log](/user-guide/deployments-administration/monitoring/slow-query.md) | [Audit logging](./deployments-administration/monitoring/audit-logging.md), [Query Guard](./deployments-administration/query-guard.md) against destructive statements, and [soft-drop tables](./soft-drop.md) (experimental) that can be restored |
 | Alerting | [vmalert](/user-guide/integrations/vmalert.md) and [Grafana](/user-guide/integrations/grafana.md) | [Triggers](./trigger.md), which evaluate SQL rules in the database and send Alertmanager-compatible webhooks |
 | Console | [Dashboard](/getting-started/installation/greptimedb-dashboard.md) for queries and data | [Management Console](./console-ui.md) with cluster and Region management, [continuous profiling](./console-ui/continuous-profiling.md), and [resource alerts](./console-ui/webhook-triggers.md) |
-| Open table formats | [Parquet export](/reference/sql/copy.md) and [external tables](/user-guide/query-data/query-external-data.md) | [Iceberg REST catalog](./iceberg.md), so that Spark, Trino, DuckDB, and pyiceberg read GreptimeDB tables from object storage |
+| Open table formats | [Parquet export](/reference/sql/copy.md) and [external tables](/user-guide/query-data/query-external-data.md) | [Iceberg REST catalog](./iceberg.md) (early preview), so that Spark, Trino, DuckDB, and pyiceberg read GreptimeDB tables from object storage |
 
 ## Release Notes
 

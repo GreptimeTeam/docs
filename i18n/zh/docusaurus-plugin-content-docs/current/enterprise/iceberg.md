@@ -5,6 +5,10 @@ description: 通过 Apache Iceberg REST catalog 使用 pyiceberg、Spark、Trino
 
 # Iceberg 导出
 
+:::note 早期预览
+Iceberg 导出是 GreptimeDB 企业版的早期预览功能。
+:::
+
 GreptimeDB Enterprise 可以通过 [Apache Iceberg](https://iceberg.apache.org/) REST catalog 暴露其表，使得外部查询引擎——pyiceberg、Spark、Trino、DuckDB 以及任何兼容 Iceberg 的客户端——都能使用标准的 Iceberg API 直接从对象存储读取 GreptimeDB 数据。
 
 这是一种**只读导出**，既不是数据拷贝，也不是双写。GreptimeDB 仍按原有方式写入数据；Iceberg 集成只是发布元数据，让其他引擎能够找到并解读这些相同的文件。
