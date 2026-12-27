@@ -88,7 +88,7 @@ GreptimeDB 默认使用 `flat` 格式将数据存储在 SST 文件中。它适�
 
 ```sql
 CREATE TABLE logs(
-  message STRING,
+  `message` STRING,
   ts TIMESTAMP TIME INDEX
 ) WITH (skip_wal = 'true');
 ```

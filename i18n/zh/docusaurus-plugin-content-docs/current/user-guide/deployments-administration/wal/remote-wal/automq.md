@@ -133,7 +133,7 @@ broker_endpoints = ["<automq-broker>:9092"]
 [wal]
 provider = "kafka"
 broker_endpoints = ["<automq-broker>:9092"]
-overwrite_entry_start_id = true
+overwrite_entry_start_id = false
 ```
 
 使用 AutoMQ 时，请检查以下 Kafka 设置：

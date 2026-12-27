@@ -15,7 +15,7 @@ GreptimeDB components default to outputting INFO level logs to the following loc
 - Standard output
 - `greptimedb_data/logs` directory under GreptimeDB's current working directory
 
-The log output directory can also be modified through the `[logging]` section in the configuration file or the `--log_dir` startup parameter:
+The log output directory can also be modified through the `[logging]` section in the configuration file or the `--log-dir` startup parameter:
 
 ```toml
 [logging]
@@ -159,8 +159,8 @@ Detects region failures on datanode:
 // A region migration failed
 Failed to wait region migration procedure
 
-// Info level, when maintenance mode is enabled, failover procedure will be skipped
-Maintenance mode is enabled, skip failover
+// Warning level, when maintenance mode is enabled, failover procedure will be skipped. The affected regions will be printed after the colon
+Skipping failover since maintenance mode is enabled. Detected region failures:
 ```
 
 #### Region Migration
@@ -186,7 +186,7 @@ Failed to execute procedure
 When flow creation fails, the failure reason can usually be seen in procedure error logs. Logs may contain the following keywords:
 
 ```bash
-Failed to execute procedure metasrv-procedure:: CreateFlow
+Failed to execute procedure metasrv-procedure::CreateFlow
 ```
 
 ### Datanode

@@ -56,8 +56,16 @@ EOF
 
 ## 从命令行启动 GreptimeDB
 
+上述配置允许局域网内的设备连接，因此需要创建用户文件来启用鉴权。请将 `<password>` 替换为您自己的密码：
+
 ```bash
-./greptime --log-dir=$(pwd)/logs standalone start -c ./config.toml
+echo 'greptime_user=<password>' > ./users
+```
+
+使用该用户文件启动 GreptimeDB：
+
+```bash
+./greptime --log-dir=$(pwd)/logs standalone start -c ./config.toml --user-provider=static_user_provider:file:./users
 ```
 
 ## 从局域网连接运行在安卓设备上的 GreptimeDB
@@ -67,7 +75,7 @@ EOF
 在启动 GreptimeDB 后，您可以从局域网内安装了 MySQL 客户端的设备上通过 MySQL 协议访问 GreptimeDB。
 
 ```bash
-mysql -h <ANDROID_DEVICE_IP_ADDR> -P 4002
+mysql -h <ANDROID_DEVICE_IP_ADDR> -P 4002 -u greptime_user -p
 ```
 
 连接成功后，您可以像在任何其他平台一样使用运行在安卓设备上的 GreptimeDB！

@@ -21,10 +21,10 @@ The two nodes operate independently:
 
 - A write is committed on the receiving node and then replicated to the peer. The client does not wait for the peer to acknowledge the write.
 - A query runs on the node that receives it. GreptimeDB does not merge query results from both nodes.
-- Continuous network connectivity between the nodes is not required. When a peer or the network is unavailable, pending changes are retained locally and sent after connectivity is restored, provided that the source node's storage remains available and has sufficient capacity.
+- Continuous network connectivity between the nodes is not required. When a peer or the network is unavailable, pending changes are retained on the source node's local storage and sent after connectivity is restored. Size this storage for the longest expected outage.
 - Replicated changes are not sent back to their source, preventing circular replication.
 
-Because replication is asynchronous, the peer can temporarily return stale data. Applications that require read-after-write consistency should keep related reads on the node that accepted the write, or wait for replication to catch up before switching nodes.
+Replication is asynchronous, so writes complete without a round trip to the peer. For read-after-write consistency, send related reads to the node that accepted the write, or wait for replication to catch up before switching nodes.
 
 ## Capabilities and Boundaries
 
@@ -36,16 +36,16 @@ Because replication is asynchronous, the peer can temporarily return stale data.
 | Network interruption | A healthy node continues serving, and pending changes are replicated after the peer recovers. |
 | Traffic failover | An external load balancer, client driver, or service-discovery system switches endpoints. |
 | Consistency | Data on the two nodes is eventually consistent. |
-| Scale-out | This topology provides two-node redundancy; it is not a replacement for a distributed cluster. |
+| Scale | Two nodes, each with a complete data copy. To scale out, use a distributed cluster. |
 
-The following limitations affect DR planning:
+Plan DR around the following behavior:
 
-- A successful write does not guarantee that the peer has already received it.
-- If a node and its local storage are permanently lost before pending changes reach the peer, those changes may be unavailable on the peer.
-- Schema changes made while the peer is unavailable may require verification or manual reconciliation after recovery.
-- The topology does not elect a traffic primary or automatically switch client connections.
+- A write is acknowledged when the receiving node commits it, and reaches the peer afterwards. Monitor the replication delay: it determines how many acknowledged writes are still pending.
+- Pending changes are stored on the source node until the peer receives them. If a node and its local storage are permanently lost, replay the writes that were still pending from the upstream source, such as a message queue. Retain upstream data for longer than the longest expected peer outage.
+- After a peer outage, compare the schemas that changed during the outage on both nodes, and reconcile any difference before restoring traffic.
+- An external traffic layer chooses the active node and switches client connections.
 
-If the deployment requires synchronous replication, strict zero RPO after the complete loss of one site's local storage, or horizontal scale-out, use a distributed DR architecture based on Remote WAL and cross-region object storage instead.
+For synchronous replication, zero RPO after the complete loss of one site's local storage, or horizontal scale-out, use a [distributed DR architecture](/user-guide/deployments-administration/disaster-recovery/dr-solution-based-on-cross-region-deployment-in-single-cluster.md) based on Remote WAL and cross-region object storage.
 
 ## Plan the Deployment
 
@@ -80,7 +80,7 @@ end = 1000000
 
 Configure node B with node A's endpoints and a different `table_id_range`. Each `sync_nodes.name` must be unique and may contain only ASCII letters, digits, `_`, or `-`.
 
-The exact endpoints and table ID ranges depend on the deployment. Contact Greptime for a reviewed production configuration.
+Replace the endpoints and table ID ranges with the values for your deployment. Contact Greptime for a reviewed production configuration.
 
 ## Failure and Recovery Behavior
 
@@ -89,8 +89,8 @@ The exact endpoints and table ID ranges depend on the deployment. Contact Grepti
 | Peer or inter-site network is unavailable | The healthy node continues serving. Pending changes wait for the peer to recover. | Keep traffic on the healthy node and monitor replication health and local storage capacity. |
 | One node is unavailable | Traffic sent to that node fails until the external failover mechanism redirects it. | Confirm the surviving node is healthy, then switch or drain traffic. |
 | The unavailable node returns | Pending changes are replicated automatically. The nodes may differ until catch-up completes. | Keep traffic stable and verify data and schema before restoring normal routing. |
-| The source node's local storage is full or unavailable | New writes may be rejected to preserve recoverability. | Restore local storage capacity and retry failed writes according to application semantics. |
-| A node and its storage are permanently lost | Changes not yet replicated may be missing from the surviving node. | Recover from another data copy if available and assess the actual RPO. |
+| The source node's local storage is full or unavailable | The node can reject new writes to keep existing data recoverable. | Restore local storage capacity and retry failed writes according to application semantics. |
+| A node and its storage are permanently lost | The surviving node serves all replicated data. Changes still pending on the lost node are not on it. | Replay the pending period from the upstream source or restore it from a backup. |
 
 ### Fail over traffic
 
@@ -102,7 +102,7 @@ When a node or site fails:
 4. Verify application error rates, write success, and critical query results.
 5. Keep routing stable until the failed node has recovered and caught up.
 
-Avoid repeatedly switching write traffic while the nodes cannot communicate. Although both nodes accept writes, independent writes on disconnected nodes increase the amount of state that must converge and complicate recovery verification.
+While the nodes cannot communicate, keep write traffic on one node. The other node then has fewer changes to catch up on, and recovery is faster to verify.
 
 ### Recover a node
 
@@ -115,7 +115,7 @@ After the failed node or network returns:
 5. Run application-level read and write probes against the recovered node.
 6. Gradually restore traffic and continue monitoring both nodes.
 
-Treat schema changes made during the outage as a separate verification item. Do not restore production traffic to the recovered node until critical schemas match.
+Restore production traffic to the recovered node after the critical schemas match, including any schema changed during the outage.
 
 ## RPO and RTO
 
@@ -124,13 +124,13 @@ Treat schema changes made during the outage as a separate verification item. Do 
 RPO depends on the failure mode and the amount of data waiting to be replicated:
 
 - If only the peer or network fails and the source node's storage remains intact, pending changes can be sent after recovery.
-- If the source node and its storage are lost before replication completes, the surviving node may not contain the pending changes.
+- If the source node and its storage are lost before replication completes, the RPO equals the replication delay at that moment. Replay the writes of that period from the upstream source.
 
-The topology does not provide a synchronous replication mode. Measure replication health under representative load and include the observed delay in the DR plan.
+Replication is always asynchronous in this topology. Measure the replication delay at your peak write load and use it as the RPO in the DR plan.
 
 ### RTO
 
-RTO includes failure detection, endpoint switching, connection retry, and application recovery time. GreptimeDB does not perform traffic failover inside this two-node topology, so the external traffic layer and its configuration determine most of the RTO.
+RTO includes failure detection, endpoint switching, connection retry, and application recovery time. The external traffic layer performs the failover, so its configuration determines most of the RTO.
 
 Test both planned and unplanned failover regularly. The test should cover active connections, connection pools, in-flight writes, and the time required to validate the alternate node.
 
@@ -142,7 +142,7 @@ Test both planned and unplanned failover regularly. The test should cover active
 
   <img src="/DR-LoadBalancer.png" alt="Failover through a load balancer" width="600"/>
 
-- **Client driver.** Some MySQL and PostgreSQL drivers accept multiple hosts and retry another endpoint. For example, see [MySQL Connector/J failover](https://dev.mysql.com/doc/connector-j/en/connector-j-config-failover.html) and [PostgreSQL JDBC connection failover](https://jdbc.postgresql.org/documentation/use/#connection-fail-over). Connection failover does not make retrying a non-idempotent write safe.
+- **Client driver.** Some MySQL and PostgreSQL drivers accept multiple hosts and retry another endpoint. For example, see [MySQL Connector/J failover](https://dev.mysql.com/doc/connector-j/en/connector-j-config-failover.html) and [PostgreSQL JDBC connection failover](https://jdbc.postgresql.org/documentation/use/#connection-fail-over). Use idempotent writes so that the application can safely retry after a connection failover.
 
   <img src="/DR-SDK.png" alt="Failover through a client driver" width="600"/>
 

@@ -190,10 +190,10 @@ For example, with a frontend listening on the default HTTP port `4000`, the cata
 ## Make a table readable
 
 GreptimeDB publishes Iceberg metadata on flush, so the export of recently written data appears after the next flush
-(or compaction). To expose freshly-ingested rows immediately, flush the table manually:
+(or compaction). To expose freshly-ingested rows immediately, flush the table manually
+over the MySQL or PostgreSQL protocol:
 
 ```sql
--- via the MySQL or PostgreSQL protocol
 admin flush_table('your_table');
 ```
 
@@ -308,8 +308,11 @@ INSERT INTO demo VALUES
   ('2024-01-01 00:00:00', 'h1', 'us', 12.5, 4096.0, 200),
   ('2024-01-01 01:00:00', 'h1', 'us', 88.8, 7000.5, 200),
   ('2024-01-01 02:00:00', 'h2', 'eu', 55.0, 5500.0, 503);
+```
 
--- Publish Iceberg metadata for the rows just written.
+Flush the table to publish Iceberg metadata for these rows:
+
+```sql
 admin flush_table('demo');
 ```
 
@@ -360,7 +363,7 @@ date, timestamp). A few things to be aware of, especially in Spark:
   unit without rewriting, and new writes can use the finer precision:
 
   ```sql
-  ALTER TABLE demo MODIFY COLUMN ts TIMESTAMP_US;
+  ALTER TABLE my_table MODIFY COLUMN ts TIMESTAMP_US;
   ```
 
   Narrowing the unit back (for example, microseconds to milliseconds) is not allowed, and widening is not

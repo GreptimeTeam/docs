@@ -52,7 +52,7 @@ At the same time, the WAL component is pluggable, e.g. using Kafka as the WAL se
 
 ![BR-explain](/BR-explain.png)
 
-The Backup & Restore (BR) tool can perform a full snapshot backup of databases or tables at a specific time and supports incremental backup.
+The Backup & Restore (BR) tool backs up databases in full or for a specified time range.
 When a cluster encounters a disaster, you can restore the cluster from backup data. Generally speaking, BR is the last resort for disaster recovery.
 
 ## Solutions introduction
@@ -97,7 +97,6 @@ For more information about this solution, see [DR solution based on Active-Activ
 ![Cross-region-single-cluster](/Cross-region-single-cluster.png)
 
 For medium-to-large scale scenarios requiring zero RPO, this solution is highly recommended. In this deployment architecture, the entire cluster spans across three regions, with each region capable of handling both read and write requests. Data replication is achieved using remote WAL and object storage, both of which must have cross-region DR enabled.
-If Region 1 becomes completely unavailable due to a disaster, the table regions within it will be opened and recovered in the other regions.
 In the event that Region 1 becomes completely unavailable due to a disaster, the table regions within it will be opened and recovered in the other regions. Region 3 serves as a replica to adhere to the majority protocol of Metasrv.
 
 This solution targets region-level fault tolerance, scalable write capability, zero RPO, and a minute-level RTO or lower. Reaching those numbers depends on the whole dependency chain, not on the cluster layout alone:
@@ -128,7 +127,7 @@ By comparing these DR solutions, you can decide on the final option based on the
 |  DR solution for Standalone| Single-Region | Backup Interval | Minute or Hour level | Low | Low requirements for availability and reliability in small scenarios |  Optional | |
 |  DR solution based on Active-Active Failover | Cross-Region | Depends on pending changes and the failure mode | Depends on external failover | Low | High requirements for availability and reliability in small-to-medium scenarios |  Optional | Commercial feature |
 |  DR solution based on cross-region deployment in a single cluster| Multi-Regions | 0 | Minute level | High | High requirements for availability and reliability in medium-to-large scenarios |  Required | |
-|  DR solution based on BR | Single-Region | Backup Interval | Minute or Hour level | Low | Acceptable requirements for availability and reliability | Optional | |
+|  DR solution based on BR | Cross-Region when backups are stored in another region | Backup Interval | Minute or Hour level | Low | Acceptable requirements for availability and reliability | Optional | |
 
 
 ## References

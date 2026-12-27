@@ -28,7 +28,7 @@ which are described in detail in the documentation in this section:
   - Advanced Prometheus Remote Write and OpenTelemetry OTLP ingestion
   - [Ingestion Rate Limit](./ingestion-rate-limit.md): Configure per-database ingestion rates in rows per second for standalone and distributed deployments.
   - [Triggers](./trigger.md): Periodically evaluate your rules and trigger external
-    webhook. Compatible with Prometheus AlterManager.
+    webhook. Compatible with Prometheus Alertmanager.
   - [Automatic region load balance](./autopilot/region-balancer.md): Auto balance
     datanodes workload by moving regions between them.
   - [Scheduled Compaction](./deployments-administration/scheduled-compaction.md): Periodically submit regular compaction requests for all physical Regions, with HTTP endpoints for manual triggers and job queries.

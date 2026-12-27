@@ -49,7 +49,7 @@ Datanode 负责实际删除，同时保护仍在使用中的文件。
 [region_engine.mito]
 [region_engine.mito.gc]
 enable = true                   # 开启 datanode GC worker；必须与 meta 一致。
-lingering_time = "10m"           # 已移除文件在活跃查询期间保留时长。
+lingering_time = "1h"           # 已移除文件在活跃查询期间保留时长。
 unknown_file_lingering_time = "1d" # 未记录 expel time 的文件保留时长；罕见保护。
 ```
 

@@ -47,6 +47,14 @@ greptime cli data export \
     --s3-endpoint <YOUR_S3_ENDPOINT>
 ```
 
+To restore this backup, see [Restore from an S3 export](#restore-from-an-s3-export).
+
+:::warning
+Each exported `copy_from.sql` contains the S3 access key ID and secret access key in plain text. Use dedicated credentials that can access only the backup location, and restrict read access to the backup.
+
+To keep the SQL files out of the bucket, add `--ddl-local-dir <LOCAL_DIR>` to the export command. The CLI then writes all SQL files, including `copy_from.sql`, to that directory.
+:::
+
 ### Export with Basic Authentication
 If the GreptimeDB instance has authentication enabled, pass the credentials with `--auth-basic`:
 ```bash
@@ -67,12 +75,15 @@ greptime cli data export \
 ```
 
 ### Time-Range Based Backup
+Use a time range to archive or migrate the data of a specific period. The start time is inclusive, and the end time is exclusive.
+
+Rows are selected by their time index. For disaster recovery, take full backups: a full backup also captures late-arriving rows, updates, and deletions outside the range.
 ```bash
 # Export data within specific time range
 greptime cli data export --addr localhost:4000 \
     --output-dir /tmp/backup/timerange \
     --start-time "2024-01-01 00:00:00" \
-    --end-time "2024-01-31 23:59:59"
+    --end-time "2024-02-01 00:00:00"
 ```
 
 ### Specific Database Backup
@@ -123,6 +134,37 @@ greptime cli data import \
     --database '{my_database_name}'
 ```
 
+### Restore from an S3 export
+
+`greptime cli data import` reads SQL files from a local directory. To restore an S3 export, import the schemas with the CLI, and then let the server load the data files from S3:
+
+1. Download the SQL files. If you exported with `--ddl-local-dir`, skip this step and use that directory in the following steps.
+
+   ```bash
+   aws s3 cp --recursive s3://<YOUR_S3_BUCKET>/<YOUR_S3_ROOT>/ ./backup-sql/ \
+       --exclude "*" --include "*.sql"
+   ```
+
+2. Import the schemas:
+
+   ```bash
+   greptime cli data import \
+       --addr localhost:4000 \
+       --input-dir ./backup-sql \
+       --target schema
+   ```
+
+3. For each database, load the data files. The first line of `copy_from.sql` is a commented-out `COPY DATABASE ... FROM 's3://...'` statement that contains the S3 path and credentials. Remove the leading `-- ` and run the statement with a SQL client, for example:
+
+   ```bash
+   sed -n '1s/^-- //p' ./backup-sql/greptime/<database>/copy_from.sql \
+       | mysql -h 127.0.0.1 -P 4002
+   ```
+
+   If you moved the backup or rotated the credentials, update the path and the `CONNECTION` options before you run the statement.
+
+4. Query the restored tables to check the data, and delete the downloaded SQL files, which contain the credentials.
+
 ## Best Practices
 
 1. **Parallelism Configuration**
@@ -131,11 +173,11 @@ greptime cli data import \
    - Monitor system performance during operations
 
 2. **Backup Strategy**
-   - Incremental data backups using time ranges
-   - Periodic backups for disaster recovery
+   - Take full backups on a regular schedule for disaster recovery
+   - Use time ranges to archive or migrate the data of a specific period
 
 3. **Error Handling**
-   - Use `--max-retry` for handling transient failures
+   - Check the `Success N/M jobs` lines in the command output. The exit code is `0` even when some jobs fail, so a backup or restore is complete only when `N` equals `M`
    - Keep logs for troubleshooting
 
 ## Performance Tips

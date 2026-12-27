@@ -98,7 +98,11 @@ The legacy `strict` option is not supported. Configurations that still specify `
 
 ## Kubernetes example
 
-The following Helm values show a cluster deployed across two availability zones. Frontends and datanodes report `REGION` and `AZ` through heartbeat extensions, and Metasrv enables env affinity placement.
+The following Helm values show a cluster deployed across two availability zones, `az-a` and `az-b`. Frontends and datanodes report `REGION` and `AZ` through heartbeat extensions, and Metasrv enables env affinity placement. A node selector pins each [datanode group](/enterprise/deployments-administration/deploy-on-kubernetes/configure-datanode-groups.md) to its zone.
+
+Replace `az-a` and `az-b` with the `topology.kubernetes.io/zone` label values of your nodes. The frontends read `AZ` from this label, so the datanode groups must use the same values.
+
+Frontend Pods get the label from [Pod topology labels](https://kubernetes.io/docs/concepts/scheduling-eviction/assign-pod-node/#pod-topology-labels), which Kubernetes 1.35 and later enables by default. On Kubernetes 1.33 and 1.34, enable the `PodTopologyLabelsAdmission` feature gate. On earlier versions, or if you cannot enable the feature gate, [deploy one frontend group per zone](#deploy-one-frontend-group-per-zone). If the label is missing, `AZ` is empty on the frontends and matches no datanode, so table creation fails with `fallback_selector = "error"`.
 
 ```yaml
 frontend:
@@ -115,12 +119,17 @@ frontend:
             fieldRef:
               fieldPath: metadata.labels['topology.kubernetes.io/zone']
 
+datanode:
+  enabled: false
+
 datanodeGroups:
   - name: az-a
     replicas: 3
     config: |
       heartbeat_env_vars = ["REGION", "AZ"]
     template:
+      nodeSelector:
+        topology.kubernetes.io/zone: az-a
       main:
         env:
           - name: REGION
@@ -132,6 +141,8 @@ datanodeGroups:
     config: |
       heartbeat_env_vars = ["REGION", "AZ"]
     template:
+      nodeSelector:
+        topology.kubernetes.io/zone: az-b
       main:
         env:
           - name: REGION
@@ -149,6 +160,47 @@ meta:
     affinity_keys = ["REGION", "AZ"]
     fallback_selector = "error"
 ```
+
+### Deploy one frontend group per zone
+
+[Frontend groups](/user-guide/deployments-administration/deploy-on-kubernetes/configure-frontend-groups.md) set `AZ` explicitly and do not depend on Pod topology labels. Replace the `frontend` section in the preceding example with the following values:
+
+```yaml
+frontend:
+  enabled: false
+
+frontendGroups:
+  - name: az-a
+    replicas: 1
+    config: |
+      heartbeat_env_vars = ["REGION", "AZ"]
+    template:
+      nodeSelector:
+        topology.kubernetes.io/zone: az-a
+      main:
+        env:
+          - name: REGION
+            value: us-east
+          - name: AZ
+            value: az-a
+  - name: az-b
+    replicas: 1
+    config: |
+      heartbeat_env_vars = ["REGION", "AZ"]
+    template:
+      nodeSelector:
+        topology.kubernetes.io/zone: az-b
+      main:
+        env:
+          - name: REGION
+            value: us-east
+          - name: AZ
+            value: az-b
+```
+
+Each frontend group has its own Service. Connect the clients in each zone to the Service of the frontend group in that zone.
+
+### Verify region placement
 
 After applying the configuration, create a table through a frontend in each environment and use `SHOW REGION` to verify where the new regions are placed. For more information, see [SHOW statement extensions](/reference/sql/show.md#extensions-to-show-statements).
 

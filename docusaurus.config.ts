@@ -65,7 +65,7 @@ const linkCheckVersions = [
 const metaMap = {
   'en': [
     { name: 'keywords', content: 'time series database, open source time series database, time series data, observability database, open source observability database, observability tools, cloud native database, data observability, observability platform, edge database, IoT edge computing, edge cloud computing, log management, log aggregation, high cardinality, sql query examples, opentelemetry collector, GreptimeDB, opentelemetry, Greptime, open source database, log storage, traces storage, metrics, rust database, OpenTelemetry database' },
-    { name: 'description', content: 'GreptimeDB is a cloud-native, real-time observability database for metrics, logs, and traces. Learn how to gain fast, cost-efficient insights at any scale from edge to cloud with GreptimeDB and GreptimeCloud.' },
+    { name: 'description', content: 'GreptimeDB is a cloud-native, real-time observability database for metrics, logs, and traces. Query them with SQL and PromQL, from edge devices to cloud clusters.' },
     { property: 'og:type', content: 'website' },
     { property: 'og:image', content: 'https://greptime.com/resource/greptime_home_thumbnail.png' },
     { property: 'og:title', content: 'GreptimeDB Documentation | Unified observability database' },
@@ -76,7 +76,7 @@ const metaMap = {
   ],
   'zh': [
     { name: 'keywords', content: '时序数据库, 开源时序数据库, 时序数据, 可观测数据，可观测性数据库，可观测性工具, 云原生数据库, 数据可观测性, 可观测性平台, 边缘数据库, 物联网边缘计算, 边缘云计算, 日志管理, 日志聚合, 日志存储, 链路存储, PromQL 存储, 高基数, SQL查询示例, OpenTelemetry, OpenTelemetry 收集器, GreptimeDB, Greptime, Rust 数据库, 开源数据库, OpenTelemetry 数据库' },
-    { name: 'description', content: 'GreptimeDB 是一款云原生的实时可观测性数据库，统一处理指标、日志和链路追踪数据。通过 GreptimeDB 和 GreptimeCloud，您可以在从边缘到云的任意规模下，实现快速且高性价比的数据洞察。' },
+    { name: 'description', content: 'GreptimeDB 是一款云原生的实时可观测性数据库，统一处理指标、日志和链路追踪数据，支持 SQL 和 PromQL 查询，可部署在边缘设备和云上集群。' },
     { property: 'og:type', content: 'website' },
     // og:url and twitter:url are intentionally omitted so Docusaurus
     // infers the correct per-page absolute URL from siteConfig.url

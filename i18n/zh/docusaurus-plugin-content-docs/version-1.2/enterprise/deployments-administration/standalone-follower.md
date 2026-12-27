@@ -149,7 +149,7 @@ Follower 查询读取的是已发布到共享存储的数据，**不会**获取 
 ```sql
 CREATE TABLE follower_demo (
     ts TIMESTAMP TIME INDEX,
-    value DOUBLE
+    val DOUBLE
 );
 INSERT INTO follower_demo VALUES ('2026-01-01 00:00:00', 1.0);
 ADMIN FLUSH_TABLE('follower_demo');

@@ -132,7 +132,7 @@ It can also serve as a baseline.
 ```sql
 CREATE TABLE http_logs (
   access_time TIMESTAMP TIME INDEX,
-  application STRING,
+  app_name STRING,
   remote_addr STRING,
   http_status STRING,
   http_method STRING,
@@ -157,19 +157,19 @@ You can use primary key when there are suitable columns and one of the following
 - Most queries can benefit from the ordering.
 - You need to deduplicate (including delete) rows by the primary key and time index.
 
-For example, if you always only query logs of a specific application, you may set the `application` column as primary key (tag).
+For example, if you always only query logs of a specific application, you may set the `app_name` column as primary key (tag).
 
 ```sql
-SELECT message FROM http_logs WHERE application = 'greptimedb' AND access_time > now() - '5 minute'::INTERVAL;
+SELECT request FROM http_logs WHERE app_name = 'greptimedb' AND access_time > now() - '5 minute'::INTERVAL;
 ```
 
-The number of applications is usually limited. Table `http_logs_v2` uses `application` as the primary key.
+The number of applications is usually limited. Table `http_logs_v2` uses `app_name` as the primary key.
 It sorts logs by application so querying logs under the same application is faster as it only has to scan a small number of rows. Setting tags may also reduce disk space usage as it improves the locality of data.
 
 ```sql
 CREATE TABLE http_logs_v2 (
   access_time TIMESTAMP TIME INDEX,
-  application STRING,
+  app_name STRING,
   remote_addr STRING,
   http_status STRING,
   http_method STRING,
@@ -177,7 +177,7 @@ CREATE TABLE http_logs_v2 (
   user_agent STRING,
   request_id STRING,
   request STRING,
-  PRIMARY KEY(application),
+  PRIMARY KEY(app_name),
 ) with ('append_mode'='true');
 ```
 
@@ -291,7 +291,7 @@ A primary key and an index are complementary, not alternatives:
 - The **primary key** gives every table one physical ordering. It helps range scans and locality, and is required for deduplication and deletion.
 - An **index** is auxiliary and can be added to any column, whether a tag or a field. It targets selective filters (for example a point lookup on a high cardinality column) that ordering alone can't accelerate.
 
-A single query can use both at once. For example, with a primary key on `application` and a [skipping index](#skipping-index) on `request_id`, GreptimeDB uses the time range and the `application` ordering to read a small slice of data, then uses the index on `request_id` to pinpoint the matching rows.
+A single query can use both at once. For example, with a primary key on `app_name` and a [skipping index](#skipping-index) on `request_id`, GreptimeDB uses the time range and the `app_name` ordering to read a small slice of data, then uses the index on `request_id` to pinpoint the matching rows.
 
 ### Inverted Index
 
@@ -302,7 +302,7 @@ For example, `http_logs_v3` adds an inverted index for the `http_method` column.
 ```sql
 CREATE TABLE http_logs_v3 (
   access_time TIMESTAMP TIME INDEX,
-  application STRING,
+  app_name STRING,
   remote_addr STRING,
   http_status STRING,
   http_method STRING INVERTED INDEX,
@@ -310,14 +310,14 @@ CREATE TABLE http_logs_v3 (
   user_agent STRING,
   request_id STRING,
   request STRING,
-  PRIMARY KEY(application),
+  PRIMARY KEY(app_name),
 ) with ('append_mode'='true');
 ```
 
 The following query can use the inverted index on the `http_method` column.
 
 ```sql
-SELECT message FROM http_logs_v3 WHERE application = 'greptimedb' AND http_method = `GET` AND access_time > now() - '5 minute'::INTERVAL;
+SELECT request FROM http_logs_v3 WHERE app_name = 'greptimedb' AND http_method = 'GET' AND access_time > now() - '5 minute'::INTERVAL;
 ```
 
 Inverted index supports the following operators:
@@ -341,7 +341,7 @@ Example:
 ```sql
 CREATE TABLE http_logs_v4 (
   access_time TIMESTAMP TIME INDEX,
-  application STRING,
+  app_name STRING,
   remote_addr STRING,
   http_status STRING,
   http_method STRING INVERTED INDEX,
@@ -349,14 +349,14 @@ CREATE TABLE http_logs_v4 (
   user_agent STRING,
   request_id STRING SKIPPING INDEX,
   request STRING,
-  PRIMARY KEY(application),
+  PRIMARY KEY(app_name),
 ) with ('append_mode'='true');
 ```
 
 The following query can use the skipping index to filter the `request_id` column.
 
 ```sql
-SELECT message FROM http_logs_v4 WHERE application = 'greptimedb' AND request_id = `25b6f398-41cf-4965-aa19-e1c63a88a7a9` AND access_time > now() - '5 minute'::INTERVAL;
+SELECT request FROM http_logs_v4 WHERE app_name = 'greptimedb' AND request_id = '25b6f398-41cf-4965-aa19-e1c63a88a7a9' AND access_time > now() - '5 minute'::INTERVAL;
 ```
 
 However, note that the query capabilities of the skipping index are generally inferior to those of the inverted index.
@@ -371,7 +371,7 @@ For example, the `raw_logs` table stores unstructured logs in the `message` fiel
 
 ```sql
 CREATE TABLE IF NOT EXISTS `raw_logs` (
-  message STRING NULL FULLTEXT INDEX WITH(analyzer = 'English', case_sensitive = 'false'),
+  `message` STRING NULL FULLTEXT INDEX WITH(analyzer = 'English', case_sensitive = 'false'),
   ts TIMESTAMP(9) NOT NULL,
   TIME INDEX (ts),
 ) with ('append_mode'='true');

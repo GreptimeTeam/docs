@@ -163,10 +163,9 @@ http://<frontend-http-host>:<port>/v1/iceberg
 
 ## 让表可被读取
 
-GreptimeDB 在 flush 时发布 Iceberg 元数据，因此新写入的数据会在下一次 flush（或 compaction）后才出现在导出中。若要立即暴露新写入的行，可手动 flush 表：
+GreptimeDB 在 flush 时发布 Iceberg 元数据，因此新写入的数据会在下一次 flush（或 compaction）后才出现在导出中。若要立即暴露新写入的行，可通过 MySQL 或 PostgreSQL 协议手动 flush 表：
 
 ```sql
--- 通过 MySQL 或 PostgreSQL 协议执行
 admin flush_table('your_table');
 ```
 
@@ -270,8 +269,11 @@ INSERT INTO demo VALUES
   ('2024-01-01 00:00:00', 'h1', 'us', 12.5, 4096.0, 200),
   ('2024-01-01 01:00:00', 'h1', 'us', 88.8, 7000.5, 200),
   ('2024-01-01 02:00:00', 'h2', 'eu', 55.0, 5500.0, 503);
+```
 
--- 为刚写入的行发布 Iceberg 元数据。
+Flush 该表，为这些行发布 Iceberg 元数据：
+
+```sql
 admin flush_table('demo');
 ```
 
@@ -309,7 +311,7 @@ ORDER BY host;
   已存在的表无需为此重新创建：以秒或毫秒精度声明的时间索引可以通过 `ALTER TABLE` 原地拓宽。该变更是无损的——现有数据会以新单位读取，无需重写，新写入也可以使用更细的精度：
 
   ```sql
-  ALTER TABLE demo MODIFY COLUMN ts TIMESTAMP_US;
+  ALTER TABLE my_table MODIFY COLUMN ts TIMESTAMP_US;
   ```
 
   不允许反向缩窄单位（例如从微秒回到毫秒），且 metric 引擎的表不支持拓宽。详见 [ALTER TABLE](/reference/sql/alter.md)。

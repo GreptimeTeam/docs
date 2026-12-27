@@ -22,7 +22,10 @@ import * as path from 'path';
 import type { LoadContext, Plugin } from '@docusaurus/types';
 import { onboardingPrompt } from '../components/AgentOnboarding/prompt';
 
-const DESCRIPTION = 'GreptimeDB is an open-source observability database for metrics, logs, traces, and wide events. Drop-in replacement for Prometheus, Loki & Elasticsearch, or the single backend for OpenTelemetry.';
+const DESCRIPTION = 'One database for metrics, logs, and traces. Works with your existing Prometheus, OpenTelemetry, Loki, and Elasticsearch collectors; query with SQL and PromQL.';
+
+/** GreptimeCloud is offline. Its pages stay unlisted, so keep them out of llms.txt too. */
+export const UNLINKED_DOCS = ['greptimecloud/**'];
 
 function walkIndexHtml(dir: string, results: string[] = []): string[] {
   if (!fs.existsSync(dir)) return results;
@@ -268,6 +271,7 @@ export default function llmsTxtGenerator(
       const createPlugin = typeof mod === 'function' ? mod : mod.default;
       const llmsPlugin = createPlugin(context, {
         ...llmsOptions,
+        ignoreFiles: [...(llmsOptions.ignoreFiles ?? []), ...UNLINKED_DOCS],
         generateLLMsTxt: true,
         generateLLMsFullTxt: true,
         generateMarkdownFiles: true,

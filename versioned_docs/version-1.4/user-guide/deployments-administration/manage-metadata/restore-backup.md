@@ -25,7 +25,7 @@ To restore from a backup:
 
 1. Use the CLI tool to restore the metadata, follows the import metadata steps in [Backup and Restore](/user-guide/deployments-administration/disaster-recovery/back-up-&-restore-meta-data.md) guide.
 2. Restart the GreptimeDB cluster to apply the restored metadata.
-3. Set the [Next Table ID](/user-guide/deployments-administration/maintenance/sequence-management.md) to the original cluster's next table ID.
+3. Follow [Determine whether to set the next table ID](/user-guide/deployments-administration/maintenance/sequence-management.md#determine-whether-to-set-the-next-table-id) and make sure the next table ID is greater than every table ID the original cluster assigned. Do not create tables or resume writes before this step is complete.
 4. Call the [Table Reconciliation](/user-guide/deployments-administration/maintenance/table-reconciliation.md) function to repair the table metadata inconsistency.
 
 ## Migrate
@@ -36,7 +36,10 @@ If the cluster uses the object store WAL, read [Restore a metadata snapshot](/en
 
 Migrate metadata from one metadata storage to another.
 
-1. Backup the metadata from the source storage.
-2. Restore the metadata to the target storage.
-3. Restart the whole GreptimeDB cluster(all components) to apply the restored metadata.
+1. [Pause metadata changes](/user-guide/deployments-administration/maintenance/prevent-metadata-changes.md) and wait for running procedures to finish.
+2. Backup the metadata from the source storage.
+3. Restore the metadata to the target storage.
+4. Point Metasrv at the target storage. Change `backend` and `store_addrs` in the [Metasrv configuration](/user-guide/deployments-administration/manage-metadata/configuration.md), or `meta.backendStorage` in the [Helm chart values](/user-guide/deployments-administration/deploy-on-kubernetes/common-helm-chart-configurations.md#configuring-metasrv-backend-storage).
+5. Restart the whole GreptimeDB cluster(all components) to apply the restored metadata.
+6. Resume metadata changes.
 

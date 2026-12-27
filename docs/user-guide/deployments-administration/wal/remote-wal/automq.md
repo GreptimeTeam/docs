@@ -133,7 +133,7 @@ Add the following section to the Datanode configuration:
 [wal]
 provider = "kafka"
 broker_endpoints = ["<automq-broker>:9092"]
-overwrite_entry_start_id = true
+overwrite_entry_start_id = false
 ```
 
 Check these Kafka settings:

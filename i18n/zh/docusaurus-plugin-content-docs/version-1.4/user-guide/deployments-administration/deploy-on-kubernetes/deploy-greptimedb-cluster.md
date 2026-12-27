@@ -41,8 +41,8 @@ TEST SUITE: None
 NOTES:
 ***********************************************************************
  Welcome to use greptimedb-operator
- Chart version: 0.5.9
- GreptimeDB Operator version: 0.5.5
+ Chart version: <chart-version>
+ GreptimeDB Operator version: <operator-version>
 ***********************************************************************
 
 Installed components:
@@ -120,7 +120,7 @@ helm install etcd \
   --version VAR::etcdChartVersion \
   --set replicaCount=3 \
   --set auth.rbac.create=false \
-  --set auth.rbac.token.enabled=false \
+  --set auth.token.enabled=false \
   --create-namespace \
   --set global.security.allowInsecureImages=true \
   --set image.registry=docker.io \
@@ -204,7 +204,7 @@ helm install etcd \
   --set image.tag=VAR::etcdImageVersion \
   --set replicaCount=3 \
   --set auth.rbac.create=false \
-  --set auth.rbac.token.enabled=false \
+  --set auth.token.enabled=false \
   --create-namespace \
   -n etcd-cluster
 ```
@@ -302,8 +302,8 @@ TEST SUITE: None
 NOTES:
 ***********************************************************************
  Welcome to use greptimedb-cluster
- Chart version: 0.8.3
- GreptimeDB Cluster version: 1.0.1
+ Chart version: <chart-version>
+ GreptimeDB Cluster version: <greptimedb-version>
 ***********************************************************************
 
 Installed components:
@@ -326,7 +326,7 @@ kubectl -n default get greptimedbclusters.greptime.io mycluster
   <summary>预期输出</summary>
 ```bash
 NAME        FRONTEND   DATANODE   META   FLOWNODE   PHASE     VERSION   AGE
-mycluster   1          1          1      1          Running   v1.0.1    111s
+mycluster   1          1          1      1          Running   VAR::greptimedbVersion   111s
 ```
 </details>
 
@@ -382,13 +382,9 @@ kubectl -n ${namespace} port-forward svc/${cluster}-frontend 4000:4000 4001:4001
 ```
 
 :::warning
-如果你想将服务暴露给公网访问，可以使用带有 `--address` 选项的 `kubectl port-forward` 命令：
+`kubectl port-forward` 默认只监听 `localhost`。本示例没有启用鉴权，不要用 `--address 0.0.0.0` 将集群暴露到外部网络。
 
-```bash
-kubectl -n default port-forward --address 0.0.0.0 svc/mycluster-frontend 4000:4000 4001:4001 4002:4002 4003:4003
-```
-
-在将服务暴露给公网访问之前，请确保你已经配置了适当的安全设置。
+如果需要从 Kubernetes 集群外访问，请先启用[鉴权](/user-guide/deployments-administration/deploy-on-kubernetes/common-helm-chart-configurations.md#鉴权配置)和 TLS，再使用 LoadBalancer 类型的 Service 暴露 frontend。
 :::
 
 打开浏览器并访问 `http://localhost:4000/dashboard` 来访问 [GreptimeDB Dashboard](https://github.com/GrepTimeTeam/dashboard)。
@@ -408,7 +404,7 @@ kubectl -n default port-forward --address 0.0.0.0 svc/mycluster-frontend 4000:40
 可以使用以下命令停止 GreptimeDB 集群的端口转发：
 
 ```bash
-pkill -f kubectl port-forward
+pkill -f "port-forward svc/mycluster-frontend"
 ```
 
 ### 卸载 GreptimeDB 集群
@@ -429,10 +425,13 @@ kubectl -n default delete pvc -l app.greptime.io/component=mycluster-datanode
 
 ### 清理 etcd 数据
 
-你可以使用以下命令清理 etcd 集群：
+如果该 etcd 集群还存有其他 GreptimeDB 集群或应用的数据，请跳过这一步。
+
+如果 etcd 仅为本教程安装，可以将其卸载并删除 PVC：
 
 ```bash
-kubectl -n etcd-cluster exec etcd-0 -- etcdctl del "" --from-key=true
+helm -n etcd-cluster uninstall etcd
+kubectl -n etcd-cluster delete pvc -l app.kubernetes.io/instance=etcd
 ```
 
 ### 删除 Kubernetes 集群
