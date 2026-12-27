@@ -21,6 +21,8 @@ GreptimeDB 通过其 CLI 工具提供元数据备份和恢复功能。该功能�
 
 如果集群使用对象存储 WAL，请先阅读[恢复元数据快照](/enterprise/deployments-administration/object-store-wal.md#恢复元数据快照)。Region 可能无法打开，尚未 flush 的写入可能丢失。
 
+以下步骤说明操作顺序。包含命令、验证和回滚的完整流程参见[从元数据快照恢复集群](/user-guide/deployments-administration/manage-metadata/restore-cluster-from-metadata.md)。
+
 从备份恢复的步骤：
 
 1. 使用 CLI 工具恢复元数据，按照[备份和恢复](/user-guide/deployments-administration/disaster-recovery/back-up-&-restore-meta-data.md)指南中的导入元数据步骤操作

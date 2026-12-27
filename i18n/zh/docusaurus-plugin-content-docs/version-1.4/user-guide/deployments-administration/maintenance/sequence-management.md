@@ -7,6 +7,8 @@ description: 介绍如何维护和更新 GreptimeDB 集群中的资源标识（I
 
 资源标识（ID）管理主要用于在从[元数据备份](/user-guide/deployments-administration/manage-metadata/restore-backup.md)恢复集群时，手动设置资源标识（如表 ID）。这是因为备份文件可能未包含最新的`待分配表 ID`值，如果不及时重置，可能会导致资源冲突或数据不一致。
 
+本文介绍恢复流程中的一个步骤，完整流程参见[从元数据快照恢复集群](/user-guide/deployments-administration/manage-metadata/restore-cluster-from-metadata.md)。
+
 ### 理解表 ID 及 待分配表 ID 的关系
 
 在 GreptimeDB 中：
