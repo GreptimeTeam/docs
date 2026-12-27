@@ -13,7 +13,7 @@ The `COMMENT` statement is used to add or remove comments on tables, columns, an
 
 ### Syntax
 
-```sql
+```sql no-run
 COMMENT ON TABLE table_name IS { 'comment' | NULL }
 ```
 
@@ -49,7 +49,7 @@ The comment can also be viewed through the `INFORMATION_SCHEMA.TABLES` table by 
 
 ### Syntax
 
-```sql
+```sql no-run
 COMMENT ON COLUMN table_name.column_name IS { 'comment' | NULL }
 ```
 
@@ -93,7 +93,7 @@ Column comments can also be queried from the `INFORMATION_SCHEMA.COLUMNS` table 
 
 ### Syntax
 
-```sql
+```sql no-run
 COMMENT ON FLOW flow_name IS { 'comment' | NULL }
 ```
 

@@ -13,7 +13,7 @@ description: CREATE 用于创建新的数据库或表，支持指定列、主键
 
 创建新数据库：
 
-```sql
+```sql no-run
 CREATE DATABASE [IF NOT EXISTS] db_name [WITH <options>]
 ```
 
@@ -53,7 +53,7 @@ CREATE DATABASE [IF NOT EXISTS] db_name [WITH <options>]
 CREATE DATABASE test;
 ```
 
-```sql
+```text
 Query OK, 1 row affected (0.05 sec)
 ```
 
@@ -117,7 +117,7 @@ CREATE DATABASE logs WITH ('ingest_rows_rate_limit' = '10000');
 
 在 `db` 或当前数据库中创建新表：
 
-```sql
+```sql no-run
 CREATE TABLE [IF NOT EXISTS] [db.]table_name
 (
     column1 type1 [NULL | NOT NULL] [DEFAULT expr1] [TIME INDEX] [PRIMARY KEY] [indexes] [COMPRESSION WITH (options)] [COMMENT comment1],
@@ -208,9 +208,9 @@ CREATE TABLE float_metrics (
 WITH ('experimental_sst_float_field_encoding' = 'byte_stream_split');
 ```
 
-省略该选项或设置为 `default` 时保持当前 Parquet 写入行为，该选项属于实验性功能。它只改变数据的存储编码，不改变存储的值和查询结果，两种编码写出的 SST 文件都可以读取。byte-stream-split 不使用字典编码，因此受影响的浮点字段列不会采用字典编码。
+该选项是实验性功能，用于设置 SST 文件中浮点值的编码方式。存储的值和查询结果不变，两种编码写出的 SST 文件都可以读取。默认值 `default` 使用标准的 Parquet 写入编码。设置为 `byte_stream_split` 时，对应的浮点字段列不使用字典编码。
 
-该编码能否减少存储占用和 I/O 取决于数据分布和压缩算法，读写延迟的表现也因工作负载而异；原本压缩效果已经很好的数据（例如字典编码更有效的场景）可能并不会受益。请先在自己的工作负载上进行基准测试，再决定是否在生产环境启用。metric engine 物理表的配置示例请参考 [Prometheus Remote Write 的 byte-stream-split 编码](/user-guide/ingest-data/for-observability/prometheus.md#byte-stream-split-encoding-for-float-fields)。该选项需要在建表时设置，`ALTER TABLE` 不支持修改。
+byte-stream-split 适合取值分散的浮点列。重复值较多的列请保留 `default`，使用字典编码。metric engine 物理表的配置示例请参考 [Prometheus Remote Write 的 byte-stream-split 编码](/user-guide/ingest-data/for-observability/prometheus.md#byte-stream-split-encoding-for-float-fields)。该选项需要在建表时设置，`ALTER TABLE` 不支持修改。
 
 #### 创建自定义 row group 大小的表
 
@@ -242,7 +242,7 @@ CREATE TABLE IF NOT EXISTS temperatures(
 如果一张表有自己的 TTL 策略，那么它将使用该 TTL 策略。否则，数据库的 TTL 策略将被应用到表上。
 
 比如说，如果表的 TTL 设置为 `forever`，那么无论数据库的 TTL 是什么，数据都不会被删除。但是如果你取消表的 TTL 设置：
-```sql
+```sql no-run
 ALTER TABLE <table-name> UNSET 'ttl';
 ```
 那么数据库的 TTL 将会被应用到表上。
@@ -256,7 +256,7 @@ ALTER TABLE <table-name> UNSET 'ttl';
 CREATE TABLE IF NOT EXISTS temperatures(
   ts TIMESTAMP TIME INDEX,
   temperature DOUBLE DEFAULT 10,
-) with(ttl='7d', storage="Gcs");
+) with(ttl='7d', storage='Gcs');
 ```
 
 #### 创建自定义 compaction 参数的表
@@ -311,7 +311,9 @@ INSERT INTO metrics VALUES ('host1', 0, 0, NULL), ('host2', 1, NULL, 1);
 INSERT INTO metrics VALUES ('host1', 0, NULL, 10), ('host2', 1, 11, NULL);
 
 SELECT * from metrics ORDER BY host, ts;
+```
 
+```text
 +-------+-------------------------+------+--------+
 | host  | ts                      | cpu  | memory |
 +-------+-------------------------+------+--------+
@@ -342,7 +344,9 @@ INSERT INTO metrics VALUES ('host1', 0, 0, NULL), ('host2', 1, NULL, 1);
 INSERT INTO metrics VALUES ('host1', 0, NULL, 10), ('host2', 1, 11, NULL);
 
 SELECT * from metrics ORDER BY host, ts;
+```
 
+```text
 +-------+-------------------------+------+--------+
 | host  | ts                      | cpu  | memory |
 +-------+-------------------------+------+--------+
@@ -393,8 +397,8 @@ CREATE TABLE greptime_physical_table (
 ) 
 engine = metric
 with (
-    "physical_metric_table" = "",
-    "index.type" = "skipping",
+    'physical_metric_table' = '',
+    'index.type' = 'skipping',
 );
 ```
 
@@ -434,7 +438,7 @@ GreptimeDB 支持以下列选项：
 
 表约束 `TIME INDEX` 和 `PRIMARY KEY` 也可以通过列选项设置，但是它们只能在列定义中指定一次，在多个列选项中指定 `PRIMARY KEY` 会报错：
 
-```sql
+```sql expect-error
 CREATE TABLE system_metrics (
     host STRING PRIMARY KEY,
     idc STRING PRIMARY KEY,
@@ -448,7 +452,7 @@ CREATE TABLE system_metrics (
 
 会得到报错：
 
-```sql
+```text
  Illegal primary keys definition: not allowed to inline multiple primary keys in columns options
 ```
 
@@ -466,7 +470,7 @@ CREATE TABLE system_metrics (
 );
 ```
 
-```sql
+```text
 Query OK, 0 rows affected (0.01 sec)
 ```
 
@@ -522,7 +526,7 @@ SHOW CREATE TABLE spans;
 
 在 `db` 或当前数据库中创建新的文件外部表：
 
-```sql
+```sql no-run
 CREATE EXTERNAL TABLE [IF NOT EXISTS] [db.]table_name
 [
  (
@@ -550,9 +554,9 @@ CREATE EXTERNAL TABLE [IF NOT EXISTS] [db.]table_name
 
 | 选项       | 描述                                                               | 是否必需 |
 | ---------- | ------------------------------------------------------------------ | -------- |
-| `LOCATION` | 外部表的位置，例如 `s3://<bucket>[<path>]`, `/<path>/[<filename>]` | **是**   |
+| `LOCATION` | 外部表的位置，例如 `s3://<bucket>[<path>]`、`[<path>/]<filename>`。单机部署可以使用本地文件，路径以 `storage.copy_root` 为基准，详情请参阅[迁移本地 SQL 文件访问](/user-guide/deployments-administration/migrate-local-sql-file-access.md)。 | **是**   |
 | `FORMAT`   | 目标文件的格式，例如 JSON，CSV，Parquet, ORC                       | **是**   |
-| `PATTERN`  | 使用正则来匹配文件，例如 `*_today.parquet`                         | 可选     |
+| `PATTERN`  | 按文件名筛选文件的正则表达式，例如 `.*_today\.parquet`                         | 可选     |
 
 #### S3
 
@@ -575,8 +579,8 @@ CREATE EXTERNAL TABLE [IF NOT EXISTS] [db.]table_name
 
 你可以在创建外部表时不带有列定义，列定义将会被自动推断：
 
-```sql
-CREATE EXTERNAL TABLE IF NOT EXISTS city WITH (location='/var/data/city.csv',format='csv');
+```sql no-run
+CREATE EXTERNAL TABLE IF NOT EXISTS city WITH (location='city.csv',format='csv');
 ```
 
 在这个例子中，我们没有明确定义表的列，为满足外边表必须指定**时间索引列**的要求，`CREATE EXTERNAL TABLE` 语句会依据下述规则推断出时间索引列：
@@ -587,7 +591,7 @@ CREATE EXTERNAL TABLE IF NOT EXISTS city WITH (location='/var/data/city.csv',for
 
 或者带有列定义：
 
-```sql
+```sql no-run
 CREATE EXTERNAL TABLE city (
             host string,
             ts timestamp,
@@ -595,7 +599,7 @@ CREATE EXTERNAL TABLE city (
             memory float64,
             TIME INDEX (ts),
             PRIMARY KEY(host)
-) WITH (location='/var/data/city.csv', format='csv');
+) WITH (location='city.csv', format='csv');
 ```
 
 在这个例子中，我们明确定义了 `ts` 列作为时间索引列。如果在文件中没有适合的时间索引列，你也可以创建一个占位符列，并添加 `DEFAULT expr` 约束。
@@ -604,7 +608,7 @@ CREATE EXTERNAL TABLE city (
 
 使用 `ENGINE=relational` 可以创建映射到 MySQL 表的只读外部表。GreptimeDB 在建表时读取远端表结构，查询时从 MySQL 读取数据。
 
-```sql
+```sql no-run
 CREATE EXTERNAL TABLE products_ext
 ENGINE=relational
 WITH (
@@ -622,7 +626,7 @@ WITH (
 
 ## 创建 Flow
 
-```sql
+```sql no-run
 CREATE [OR REPLACE] FLOW [ IF NOT EXISTS ] <flow-name>
 SINK TO <sink-table-name>
 [ EXPIRE AFTER <expr> ]
@@ -664,7 +668,7 @@ SELECT * FROM rate_data;
 
 ## 创建 View
 
-```sql
+```sql no-run
 CREATE [OR REPLACE] VIEW [ IF NOT EXISTS ] <view-name>
 AS select_statement
 ```

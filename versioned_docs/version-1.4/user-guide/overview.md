@@ -58,7 +58,7 @@ Logs and traces have their own guides, covering storage and querying beyond the 
 ## Deploy and Operate
 
 - [Deploy & Operate](./deployments-administration/overview.md) — Kubernetes and bare-metal deployment, capacity planning, WAL modes, monitoring, disaster recovery, and Region operations.
-- [Migrate to GreptimeDB](./migrate-to-greptimedb/overview.md) — protocol, query, dashboard, and historical-data changes when moving from Prometheus, InfluxDB, Loki, Elasticsearch, or MySQL.
+- [Migrate to GreptimeDB](./migrate-to-greptimedb/overview.md) — protocol, query, dashboard, and historical-data changes when moving from Prometheus, Loki, Elasticsearch, InfluxDB, ClickHouse, MySQL, or PostgreSQL.
 
 ## Connect Other Tools
 

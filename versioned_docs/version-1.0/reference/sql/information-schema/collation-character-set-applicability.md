@@ -8,7 +8,7 @@ description: Describes the applicability of collation character sets within the 
 The `COLLATION_CHARACTER_SET_APPLICABILITY` table indicates what character set is applicable for what collation.
 
 ```sql
-USE INFORMATION_SCHEMA;
+USE information_schema;
 
 SELECT * FROM COLLATION_CHARACTER_SET_APPLICABILITY;
 ```

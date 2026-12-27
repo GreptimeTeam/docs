@@ -58,7 +58,7 @@ description: GreptimeDB 使用指南的入口，覆盖数据写入、查询、�
 ## 部署与运维
 
 - [部署与运维](./deployments-administration/overview.md)——Kubernetes 和裸机部署、容量规划、WAL 模式、监控、容灾和 Region 运维。
-- [迁移到 GreptimeDB](./migrate-to-greptimedb/overview.md)——从 Prometheus、InfluxDB、Loki、Elasticsearch 或 MySQL 迁移时，协议、查询、仪表盘和历史数据的改动范围。
+- [迁移到 GreptimeDB](./migrate-to-greptimedb/overview.md)——从 Prometheus、Loki、Elasticsearch、InfluxDB、ClickHouse、MySQL 或 PostgreSQL 迁移时，协议、查询、仪表盘和历史数据的改动范围。
 
 ## 连接其他工具
 

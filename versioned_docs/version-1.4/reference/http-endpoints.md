@@ -37,7 +37,7 @@ The following sections describe the commonly used HTTP paths:
 Unversioned endpoints outside `/v1`, used for health checks, status, metrics, and other administrative operations.
 
 :::note
-Admin API endpoints are available **only** on the main HTTP server (default port `4000`). They are not exposed by the dedicated public API server even when `http.enable_api_server` is enabled.
+Admin API endpoints are available **only** on the main HTTP server (default port `4000`). They are not exposed by the dedicated public API server even when `http.enable_api_server` is enabled. The exceptions in this section are [`/v1/auth/config`](#authentication-configuration) and [`/dashboard`](#dashboard), which both servers expose.
 :::
 
 When `user_provider` is configured on Frontend or Standalone, send credentials with `/debug/*` requests. For example, add `--user USERNAME` to the profiling and tracing commands below.

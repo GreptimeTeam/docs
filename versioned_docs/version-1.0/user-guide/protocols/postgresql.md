@@ -122,7 +122,7 @@ CREATE TABLE app_logs (
   host STRING,
   api_path STRING FULLTEXT INDEX,
   log_level STRING,
-  log STRING FULLTEXT INDEX,
+  log_msg STRING FULLTEXT INDEX,
   PRIMARY KEY (host, log_level)
 ) with('append_mode'='true');
 ```
@@ -145,7 +145,7 @@ CREATE FOREIGN TABLE ft_app_logs (
   host VARCHAR,
   api_path VARCHAR,
   log_level VARCHAR,
-  log VARCHAR
+  log_msg VARCHAR
 )
 SERVER greptimedb
 OPTIONS (table_name 'app_logs');

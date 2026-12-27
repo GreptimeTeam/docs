@@ -38,7 +38,7 @@ For details on the data model transformation from Prometheus to GreptimeDB, refe
 
 ## OpenTelemetry
 
-GreptimeDB can also be configured as OpenTelemetry collector.
+Alloy sends OpenTelemetry data to GreptimeDB over OTLP/HTTP with the `otelcol.exporter.otlphttp` component.
 
 ### Metrics
 
@@ -192,8 +192,7 @@ This configuration tails `/tmp/foo.txt`, adds two static labels, and sends the l
 `otelcol.exporter.otlphttp` does not enable batching by default.
 When Alloy reads a burst of logs, such as a large backlog from files or Docker containers, the exporter queue can fill before enough records are grouped together, which leads to errors like `sending queue is full`.
 
-Based on the behavior reported in production testing, enabling the exporter's internal `sending_queue.batch` block alone may still be insufficient for bursty log workloads.
-Putting `otelcol.processor.batch` in front of the exporter is a more reliable pattern for logs because the exporter receives larger bundled batches instead of many individual log records.
+For bursty log workloads, put `otelcol.processor.batch` in front of the exporter. The exporter then receives large batches instead of many individual log records, in addition to any batching configured in its internal `sending_queue.batch` block.
 
 If you use OTLP/HTTP for logs, we recommend this order:
 

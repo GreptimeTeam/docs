@@ -54,7 +54,7 @@ VALUES ("127.0.0.1", "2024-07-11 20:00:00", 0.8, 0.1);
 SELECT * FROM monitor;
 ```
 
-```sql
+```text
 +-----------+---------------------+------+--------+
 | host      | ts                  | cpu  | memory |
 +-----------+---------------------+------+--------+
@@ -77,7 +77,7 @@ VALUES ("127.0.0.1", "2024-07-11 20:00:00", 0.5, 0.1);
 SELECT * FROM monitor;
 ```
 
-```sql
+```text
 +-----------+---------------------+------+--------+
 | host      | ts                  | cpu  | memory |
 +-----------+---------------------+------+--------+
@@ -103,7 +103,7 @@ VALUES ("127.0.0.1", "2024-07-11 20:00:00", 0.5);
 SELECT * FROM monitor;
 ```
 
-```sql
+```text
 +-----------+---------------------+------+--------+
 | host      | ts                  | cpu  | memory |
 +-----------+---------------------+------+--------+
@@ -145,7 +145,7 @@ VALUES ("127.0.0.1", "2024-07-11 20:00:00", 0.5);
 这将更新 `cpu` 字段，同时保持 `memory` 字段不变。
 结果将为：
 
-```sql
+```text
 +-----------+---------------------+------+--------+
 | host      | ts                  | cpu  | memory |
 +-----------+---------------------+------+--------+
@@ -169,7 +169,7 @@ VALUES ("127.0.0.1", "2024-07-11 20:00:01", NULL);
 
 不会更新任何内容：
 
-```sql
+```text
 +-----------+---------------------+------+--------+
 | host      | ts                  | cpu  | memory |
 +-----------+---------------------+------+--------+
@@ -184,13 +184,20 @@ VALUES ("127.0.0.1", "2024-07-11 20:00:01", NULL);
 在创建表时，GreptimeDB 支持 `append_mode` 选项，该选项始终将新数据插入表中。
 当你想要保留所有历史数据（例如日志）时十分有用。
 
-你只能使用 SQL 创建带有 `append_mode` 选项的表。
-成功创建表后，所有[写入数据的协议](/user-guide/ingest-data/overview.md)都将在表中始终插入新数据。
+可以用以下方式设置 `append_mode`：
+
+- 在 `CREATE TABLE` 语句中指定该选项。
+- 由写入协议自动建表时，在写入请求中携带 HTTP header `x-greptime-hints: append_mode=true`，参见 [Hints](/user-guide/protocols/http.md#hints)。
+- 用 `ALTER TABLE <table> SET 'append_mode'='true'` 修改已有的表。设置后不能改回 `false`。
+
+GreptimeDB 为 OpenTelemetry 日志和链路追踪自动创建的表默认为 append-only 表。
+
+设置该选项后，所有[写入数据的协议](/user-guide/ingest-data/overview.md)都将在表中始终插入新数据。
 
 例如，你可以创建一个带有 `append_mode` 选项的 `app_logs` 表，如下所示。
 `host` 和 `log_level` 列表示 tag，`ts` 列表示 time index。
 
-```sql
+```sql only=http,mysql
 CREATE TABLE app_logs (
     ts TIMESTAMP TIME INDEX,
     host STRING,
@@ -203,7 +210,7 @@ CREATE TABLE app_logs (
 
 向 `app_logs` 表中插入一行新数据：
 
-```sql
+```sql only=http,mysql
 INSERT INTO app_logs (ts, host, api_path, log_level, `log`)
 VALUES ('2024-07-11 20:00:10', 'host1', '/api/v1/resource', 'ERROR', 'Connection timeout');
 ```
@@ -216,7 +223,7 @@ SELECT * FROM app_logs;
 
 输出将为：
 
-```sql
+```text
 +---------------------+-------+------------------+-----------+--------------------+
 | ts                  | host  | api_path         | log_level | log                |
 +---------------------+-------+------------------+-----------+--------------------+
@@ -227,7 +234,7 @@ SELECT * FROM app_logs;
 
 你可以插入具有相同 tag 和 time index 的新数据：
 
-```sql
+```sql only=http,mysql
 INSERT INTO app_logs (ts, host, api_path, log_level, `log`)
 -- 与现有数据相同的标签 `host1` 和 `ERROR`，相同的时间索引 2024-07-11 20:00:10
 VALUES ('2024-07-11 20:00:10', 'host1', '/api/v1/resource', 'ERROR', 'Connection reset');
@@ -239,7 +246,7 @@ VALUES ('2024-07-11 20:00:10', 'host1', '/api/v1/resource', 'ERROR', 'Connection
 SELECT * FROM app_logs;
 ```
 
-```sql
+```text
 +---------------------+-------+------------------+-----------+--------------------+
 | ts                  | host  | api_path         | log_level | log                |
 +---------------------+-------+------------------+-----------+--------------------+
@@ -259,7 +266,8 @@ SELECT * FROM app_logs;
 过多的删除可能会对查询性能产生负面影响。
 :::
 
-只能使用 SQL 删除数据。
+启用了 `append_mode` 的表不支持 `DELETE`，可以用 [TTL 策略](#使用-ttl-策略保留数据)清理过期数据。
+
 例如，要从 `monitor` 表中删除具有 tag `host` 和 time index `ts` 的行：
 
 ```sql
@@ -268,7 +276,7 @@ DELETE FROM monitor WHERE host='127.0.0.2' AND ts=1667446798450;
 
 输出将为：
 
-```sql
+```text
 Query OK, 1 row affected (0.00 sec)
 ```
 

@@ -12,7 +12,6 @@ GreptimeDB 提供了 HTTP API 用于与数据库进行交互。如需查看完�
 API 的 Base URL 是 `http(s)://<host>:<port>/`。
 
 - 对于在本地机器上运行的 GreptimeDB 实例，Base URL 是 `http://localhost:4000/`，默认端口配置为 `4000`。你可以在[配置文件](/user-guide/deployments-administration/configuration.md#protocol-options)中更改服务的 host 和 port。
-- 对于 GreptimeCloud，Base URL 是 `https://<host>/`。你可以在 GreptimeCloud 控制台的 "Connection Information" 中找到 host。
 
 在以下内容中，我们使用 `http://<API-host>/` 作为 Base URL 来演示 API。
 
@@ -99,17 +98,12 @@ x-greptime-hint-key2: value2
 curl -X POST \
 -H 'Authorization: Basic <base64-encoded-credentials>' \
 -H 'x-greptime-hints: ttl=7d, append_mode=true' \
--H 'Content-Type: application/x-www-form-urlencoded' \
--d 'sql=INSERT INTO my_table VALUES (...)' \
-http://localhost:4000/v1/sql
+--data-binary 'my_table,host=host1 cpu=1.2' \
+'http://localhost:4000/v1/influxdb/write?db=public'
 ```
 
 
 ## Admin APIs
-
-:::tip 注意
-这些 API 在 GreptimeCloud 中无法使用。
-:::
 
 请参考 [Admin APIs 接口](/reference/http-endpoints.md#管理-api)文档以获取更多信息。
 
@@ -143,7 +137,7 @@ curl -X POST \
   - `influxdb_v1`: [influxdb 查询
     API](https://docs.influxdata.com/influxdb/v1/tools/api/#query-http-endpoint)
     兼容格式。附加参数：
-    - `epoch`: `[ns,u,µ,ms,s,m,h]`，返回指定精度的时间戳
+    - `epoch`: `[ns,u,µ,ms,s]`，返回指定精度的时间戳
   - `csv`: 以逗号分隔值格式输出
   - `csvWithNames`: 以逗号分隔值格式输出，包含列名标题
   - `csvWithNamesAndTypes`: 以逗号分隔值格式输出，包含列名和数据类型标题
@@ -177,7 +171,7 @@ curl -X POST \
   -H 'Authorization: Basic <base64-encoded-credentials>' \
   -H 'Content-Type: application/x-www-form-urlencoded' \
   -d 'sql=INSERT INTO monitor VALUES ("127.0.0.1", 1667446797450, 0.1, 0.4), ("127.0.0.2", 1667446798450, 0.2, 0.3), ("127.0.0.1", 1667446798450, 0.5, 0.2)' \
-  http://localhost:4000/v1/sql?db=public
+  'http://localhost:4000/v1/sql?db=public'
 ```
 
 Response 包含受影响的行数：
@@ -195,7 +189,7 @@ curl -X POST \
   -H 'Authorization: Basic <base64-encoded-credentials>' \
   -H 'Content-Type: application/x-www-form-urlencoded' \
   -d "sql=SELECT * FROM monitor" \
-  http://localhost:4000/v1/sql?db=public
+  'http://localhost:4000/v1/sql?db=public'
 ```
 
 Response 包含 JSON 格式的查询数据：
@@ -303,7 +297,7 @@ curl -X POST \
   -H 'Authorization: Basic <base64-encoded-credentials>' \
   -H 'Content-Type: application/x-www-form-urlencoded' \
   -d "sql=SELECT * FROM monitor" \
-  http://localhost:4000/v1/sql?db=public&format=table
+  'http://localhost:4000/v1/sql?db=public&format=table'
 ```
 
 输出
@@ -324,7 +318,7 @@ curl -X POST \
   -H 'Authorization: Basic <base64-encoded-credentials>' \
   -H 'Content-Type: application/x-www-form-urlencoded' \
   -d "sql=SELECT * FROM monitor" \
-  http://localhost:4000/v1/sql?db=public&format=csvWithNames
+  'http://localhost:4000/v1/sql?db=public&format=csvWithNames'
 ```
 
 输出：
@@ -341,7 +335,7 @@ curl -X POST \
   -H 'Authorization: Basic <base64-encoded-credentials>' \
   -H 'Content-Type: application/x-www-form-urlencoded' \
   -d "sql=SELECT * FROM monitor" \
-  http://localhost:4000/v1/sql?db=public&format=csvWithNamesAndTypes
+  'http://localhost:4000/v1/sql?db=public&format=csvWithNamesAndTypes'
 ```
 
 输出：
@@ -362,7 +356,7 @@ curl -X POST \
   -H 'Authorization: Basic <base64-encoded-credentials>' \
   -H 'Content-Type: application/x-www-form-urlencoded' \
   -d "sql=SELECT * FROM monitor" \
-  http://localhost:4000/v1/sql?db=public&format=influxdb_v1&epoch=ms
+  'http://localhost:4000/v1/sql?db=public&format=influxdb_v1&epoch=ms'
 ```
 
 ```json
@@ -611,7 +605,7 @@ curl -X GET \
   - `influxdb_v1`: [influxdb 查询
     API](https://docs.influxdata.com/influxdb/v1/tools/api/#query-http-endpoint)
     兼容格式。附加参数：
-    - `epoch`: `[ns,u,µ,ms,s,m,h]`，返回指定精度的时间戳
+    - `epoch`: `[ns,u,µ,ms,s]`，返回指定精度的时间戳
   - `csv`: 以逗号分隔值格式输出
   - `csvWithNames`: 以逗号分隔值格式输出，包含列名标题
   - `csvWithNamesAndTypes`: 以逗号分隔值格式输出，包含列名和数据类型标题

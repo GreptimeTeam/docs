@@ -11,7 +11,7 @@ description: 介绍了 `LIMIT` 子句的用法，通过示例展示了如何限�
 
 `LIMIT` 的基本语法如下：
 
-```sql
+```sql no-run
 SELECT column1, column2, ...
 FROM table_name
 LIMIT number_of_rows;
@@ -23,7 +23,7 @@ LIMIT number_of_rows;
 
 假如我们有一个名为 `system_metrics` 的表：
 
-```sql
+```text
 +-------+-------+----------+-------------+-----------+---------------------+
 | host  | idc   | cpu_util | memory_util | disk_util | ts                  |
 +-------+-------+----------+-------------+-----------+---------------------+
@@ -46,7 +46,7 @@ LIMIT 3;
 
 结果为：
 
-```sql
+```text
 +-------+-------+-------------+
 | host  | idc   | memory_util |
 +-------+-------+-------------+
@@ -56,7 +56,7 @@ LIMIT 3;
 +-------+-------+-------------+
 ```
 
-`LIMIT n, m` 允许在跳过前 n 行后从结果中选择 m 行，等价于`LIMIT m OFFSET n` 语法。
+`LIMIT m OFFSET n` 跳过前 n 行，返回随后的 m 行。
 
 ```sql
 SELECT host, idc, memory_util
@@ -65,9 +65,9 @@ ORDER BY memory_util DESC
 LIMIT 2 OFFSET 1;
 ```
 
-或
+使用 MySQL 协议时，也可以写成 `LIMIT n, m`：
 
-```sql
+```sql only=mysql
 SELECT host, idc, memory_util
 FROM system_metrics
 ORDER BY memory_util DESC
@@ -76,7 +76,7 @@ LIMIT 1, 2;
 
 结果如下：
 
-```sql
+```text
 +-------+-------+-------------+
 | host  | idc   | memory_util |
 +-------+-------+-------------+

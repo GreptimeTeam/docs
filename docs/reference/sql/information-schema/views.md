@@ -11,7 +11,7 @@ The `VIEWS` table provides a list of views that the current user has visibility 
 DESC TABLE INFORMATION_SCHEMA.VIEWS;
 ```
 
-```sql
+```text
 +----------------------+---------+------+------+---------+---------------+
 | Column               | Type    | Key  | Null | Default | Semantic Type |
 +----------------------+---------+------+------+---------+---------------+

@@ -17,7 +17,7 @@ GreptimeDB 的 Loki 兼容端点用于日志写入。
 
 * 梳理所有向 Loki 写入日志的组件，例如 Grafana Alloy、OpenTelemetry Collector、Promtail、Fluent Bit、Vector 或自定义客户端。
 * 规划目标 GreptimeDB 数据库和表名。如果没有提供表名 Header，GreptimeDB 会将 Loki 日志写入 `loki_logs`。
-* 检查 Loki stream labels。GreptimeDB 会将 labels 存储为标签列，因此应避免使用 request ID、user ID、trace ID 等高基数字段作为 label。
+* 检查 Loki stream labels。GreptimeDB 会将 labels 存储为标签列。request ID、user ID、trace ID 等标识建议作为 structured metadata 发送，GreptimeDB 会将其存储在 field 列中。
 * 确认是否只需要保存原始日志行，还是需要使用 GreptimeDB Pipeline 将日志行解析为结构化列。
 * 规划历史数据迁移。GreptimeDB 不会直接导入 Loki chunk 或 index 文件；请通过原始日志源、归档文件或导出的记录，将历史日志重放到 GreptimeDB 的日志写入 API。
 
@@ -164,7 +164,7 @@ FROM information_schema.table_semantics
 WHERE table_name = 'loki_app_logs';
 ```
 
-也可以打开 `http://<host>:4000/dashboard` 访问 [GreptimeDB Dashboard](/getting-started/installation/greptimedb-dashboard.md)，并使用 Log View 查询写入的日志。
+也可以打开 `http://<host>:4000/dashboard` 访问 [GreptimeDB Dashboard](/getting-started/installation/greptimedb-dashboard.md)，并使用 **Logs Query** 查询写入的日志。
 
 ### 使用 Pipeline 解析 Loki 日志行
 

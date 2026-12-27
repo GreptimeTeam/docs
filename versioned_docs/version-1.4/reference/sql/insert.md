@@ -13,7 +13,7 @@ The `INSERT` statement is used to insert one or more records into a table in the
 
 The syntax for the INSERT INTO statement is as follows:
 
-```sql
+```sql no-run
 INSERT INTO table_name (column1, column2, column3, ...)
 VALUES (value1, value2, value3, ...);
 ```
@@ -44,7 +44,7 @@ Here is an example of an `INSERT INTO` statement that inserts a record into a ta
 ```sql
 INSERT INTO system_metrics (host, idc, cpu_util, memory_util, disk_util, ts)
 VALUES
-    ("host1", "idc_b", 50.0, 66.7, 40.6, 1667446797462);
+    ('host1', 'idc_b', 50.0, 66.7, 40.6, 1667446797462);
 ```
 
 This statement inserts a record with the host "host1", idc "idc_b", cpu_util 50.0, memory_util 66.7,
@@ -56,9 +56,9 @@ Here is an example of an `INSERT INTO` statement that inserts multiple records i
 ```sql
 INSERT INTO system_metrics (host, idc, cpu_util, memory_util, disk_util, ts)
 VALUES
-    ("host1", "idc_a", 11.8, 10.3, 10.3, 1667446797460),
-    ("host2", "idc_a", 80.1, 70.3, 90.0, 1667446797461),
-    ("host1", "idc_c", 50.1, 66.8, 40.8, 1667446797463);
+    ('host1', 'idc_a', 11.8, 10.3, 10.3, 1667446797460),
+    ('host2', 'idc_a', 80.1, 70.3, 90.0, 1667446797461),
+    ('host1', 'idc_c', 50.1, 66.8, 40.8, 1667446797463);
 ```
 
 This statement inserts three records into the `system_metrics` table with the specified values for each column.
@@ -69,7 +69,7 @@ The following sql statement use `DEFAULT` keyword to insert the default value fo
 
 ```sql
 INSERT INTO system_metrics (host, idc, cpu_util, memory_util, disk_util, ts)
-VALUES ("host1", "idc_a", DEFAULT, 10.3, 10.3, 1667446797460);
+VALUES ('host1', 'idc_a', DEFAULT, 10.3, 10.3, 1667446797460);
 ```
 
 #### Insert Binary Data
@@ -105,7 +105,7 @@ Use `{Value}::{Type}` to cast `Infinity`, `-Infinity`, and `NaN` into the desire
 
 ```sql
 INSERT INTO system_metrics (host, idc, cpu_util, memory_util, disk_util, ts)
-VALUES ("host1", "idc_a", 66.6, 'NaN'::double, 'Infinity'::double, 1667446797460);
+VALUES ('host1', 'idc_a', 66.6, 'NaN'::double, 'Infinity'::double, 1667446797460);
 ```
 
 ## `INSERT INTO SELECT` Statement
@@ -116,7 +116,7 @@ The statement copies data from one table and inserts it into another table.
 
 The syntax for the `INSERT INTO SELECT` statement is as follows:
 
-```sql
+```sql no-run
 INSERT INTO table2 (column1, column2, ...)
 SELECT column1, column2, ...
 FROM table1;

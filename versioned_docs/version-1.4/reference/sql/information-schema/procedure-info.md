@@ -9,7 +9,7 @@ The `PROCEDURE_INFO` table provides detailed information about various procedure
 DESC TABLE INFORMATION_SCHEMA.PROCEDURE_INFO;
 ```
 
-```sql
+```text
 +----------------+----------------------+------+------+---------+---------------+
 | Column         | Type                 | Key  | Null | Default | Semantic Type |
 +----------------+----------------------+------+------+---------+---------------+

@@ -451,7 +451,7 @@ The API returns the following output in JSON format:
 }
 ```
 After formatting the `sql` field in the response, you can see the inferred table schema:
-```SQL
+```sql only=http,mysql
 CREATE TABLE IF NOT EXISTS `test_table` (
   `timestamp` TIMESTAMP(9) NOT NULL,
   `ip_address` STRING NULL SKIPPING INDEX WITH(false_positive_rate = '0.01', granularity = '10240', type = 'BLOOM'),

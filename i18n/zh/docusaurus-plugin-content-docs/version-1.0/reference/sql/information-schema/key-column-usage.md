@@ -8,7 +8,7 @@ description: KEY_COLUMN_USAGE 表描述列的键约束，例如时间索引键�
 `KEY_COLUMN_USAGE` 表描述列的键约束，例如时间索引键的约束。
 
 ```sql
-USE INFORMATION_SCHEMA;
+USE information_schema;
 DESC KEY_COLUMN_USAGE;
 ```
 

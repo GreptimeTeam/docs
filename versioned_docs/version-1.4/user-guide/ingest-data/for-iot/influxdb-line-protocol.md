@@ -47,14 +47,14 @@ The InfluxDB-compatible write APIs support the following query parameters:
 
 * `bucket`: Specifies the database to write to when using the InfluxDB line protocol V2 API. The default value is `public`.
 * `db`: Specifies the database to write to. This is the standard parameter for the InfluxDB line protocol V1 API. The V2 API also accepts `db` as a GreptimeDB compatibility alias, but `bucket` is recommended for V2.
-* `precision`: Defines the precision of the timestamp provided in the request body.  Accepted values are `ns` (nanoseconds), `us` (microseconds), `ms` (milliseconds), and `s` (seconds). The data type of timestamps written by this API is `TimestampNanosecond`, so the default precision is `ns` (nanoseconds). If you use timestamps with other precisions in the request body, you need to specify the precision using this parameter. This parameter ensures that timestamp values are accurately interpreted and stored with nanosecond precision.
+* `precision`: Defines the precision of the timestamp provided in the request body.  Accepted values are `ns` or `n` (nanoseconds), `us` or `u` (microseconds), `ms` (milliseconds), `s` (seconds), `m` (minutes), and `h` (hours). The data type of timestamps written by this API is `TimestampNanosecond`, so the default precision is `ns` (nanoseconds). If you use timestamps with other precisions in the request body, you need to specify the precision using this parameter. This parameter ensures that timestamp values are accurately interpreted and stored with nanosecond precision.
 
 You can pass HTTP hints to set options on auto-created tables.
 For example, set the `append_mode` hint to `true` to create an append-only table:
 
 ```shell
 curl -i -XPOST "http://localhost:4000/v1/influxdb/write?db=public&precision=ms&u=<greptime_user>&p=<greptimedb_password>" \
-  -H 'x-greptime-hint-append_mode: true' \
+  -H 'x-greptime-hints: append_mode=true' \
   --data-binary \
   'monitor,host=127.0.0.1 cpu=0.1,memory=0.4 1667446797450'
 ```
@@ -206,7 +206,7 @@ census,location=portland,scientist=mullen ants=32 1566086760000000000
 
 In the GreptimeDB data model, the data is represented as follows in the `census` table:
 
-```sql
+```text
 +---------------------+----------+-----------+------+------+
 | greptime_timestamp  | location | scientist | bees | ants |
 +---------------------+----------+-----------+------+------+
@@ -219,7 +219,7 @@ In the GreptimeDB data model, the data is represented as follows in the `census`
 
 The schema of the `census` table is as follows:
 
-```sql
+```text
 +--------------------+----------------------+------+------+---------+---------------+
 | Column             | Type                 | Key  | Null | Default | Semantic Type |
 +--------------------+----------------------+------+------+---------+---------------+

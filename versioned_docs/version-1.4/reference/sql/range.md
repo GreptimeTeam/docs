@@ -11,7 +11,7 @@ A Range query divides time-series data into time windows and evaluates aggregate
 
 Range query uses `Time Index` column as the timeline basis for aggregation. A legal Range query syntax structure is as follows:
 
-```sql
+```sql no-run
 SELECT
   AGGR_FUNCTION(column1, column2,..) RANGE INTERVAL [FILL FILL_OPTION],
   ...
@@ -86,7 +86,7 @@ INSERT INTO host_val VALUES
     ('1970-01-01 00:00:15', 'host2', 12);
 ```
 
-```sql
+```text
 +---------------------+-------+------+
 | ts                  | host  | val  |
 +---------------------+-------+------+
@@ -107,7 +107,7 @@ The result of each `FILL` option is as follows:
 SELECT ts, host, min(val) RANGE '5s' FROM host_val ALIGN '5s';
 ```
 
-```sql
+```text
 +---------------------+-------+----------------------------+
 | ts                  | host  | min(host_val.val) RANGE 5s |
 +---------------------+-------+----------------------------+
@@ -126,7 +126,7 @@ SELECT ts, host, min(val) RANGE '5s' FROM host_val ALIGN '5s';
 SELECT ts, host, min(val) RANGE '5s' FILL NULL FROM host_val ALIGN '5s';
 ```
 
-```sql
+```text
 +---------------------+-------+--------------------------------------+
 | ts                  | host  | min(host_val.val) RANGE 5s FILL NULL |
 +---------------------+-------+--------------------------------------+
@@ -150,7 +150,7 @@ SELECT ts, host, min(val) RANGE '5s' FILL NULL FROM host_val ALIGN '5s';
 SELECT ts, host, min(val) RANGE '5s' FILL PREV FROM host_val ALIGN '5s';
 ```
 
-```sql
+```text
 +---------------------+-------+--------------------------------------+
 | ts                  | host  | min(host_val.val) RANGE 5s FILL PREV |
 +---------------------+-------+--------------------------------------+
@@ -173,7 +173,7 @@ SELECT ts, host, min(val) RANGE '5s' FILL PREV FROM host_val ALIGN '5s';
 SELECT ts, host, min(val) RANGE '5s' FILL LINEAR FROM host_val ALIGN '5s';
 ```
 
-```sql
+```text
 +---------------------+-------+----------------------------------------+
 | ts                  | host  | min(host_val.val) RANGE 5s FILL LINEAR |
 +---------------------+-------+----------------------------------------+
@@ -196,7 +196,7 @@ SELECT ts, host, min(val) RANGE '5s' FILL LINEAR FROM host_val ALIGN '5s';
 SELECT ts, host, min(val) RANGE '5s' FILL 6 FROM host_val ALIGN '5s';
 ```
 
-```sql
+```text
 +---------------------+-------+-----------------------------------+
 | ts                  | host  | min(host_val.val) RANGE 5s FILL 6 |
 +---------------------+-------+-----------------------------------+
@@ -240,7 +240,7 @@ ALIGN '5s';
 
 The result of the above SQL is as follows:
 
-```sql
+```text
 +---------------------+-------+---------------------------------------+-----------------------------------------+
 | ts                  | host  | min(host_val.val) RANGE 10s FILL NULL | max(host_val.val) RANGE 10s FILL LINEAR |
 +---------------------+-------+---------------------------------------+-----------------------------------------+
@@ -291,7 +291,7 @@ INSERT INTO host_val VALUES
     ('2023-01-02 01:00:00', 'host2', 3);
 ```
 
-```sql
+```text
 +---------------------+-------+------+
 | ts                  | host  | val  |
 +---------------------+-------+------+
@@ -308,12 +308,12 @@ The query results by each `TO` options shown below:
 
 <TabItem value="Default to timezone" label="Default to timezone">
 
-```sql
+```sql only=mysql
 -- Querying the database timezone using the MySQL protocol, currently in the UTC timezone
 SELECT @@time_zone;
 ```
 
-```sql
+```text
 +-------------+
 | @@time_zone |
 +-------------+
@@ -327,7 +327,7 @@ SELECT @@time_zone;
 SELECT ts, host, min(val) RANGE '1d' FROM host_val ALIGN '1d';
 ```
 
-```sql
+```text
 +---------------------+-------+----------------------------+
 | ts                  | host  | min(host_val.val) RANGE 1d |
 +---------------------+-------+----------------------------+
@@ -349,7 +349,7 @@ SELECT ts, host, min(val) RANGE '1d' FROM host_val ALIGN '1d';
 SELECT ts, host, min(val) RANGE '1d' FROM host_val ALIGN '1d' TO NOW;
 ```
 
-```sql
+```text
 +----------------------------+-------+----------------------------+
 | ts                         | host  | min(host_val.val) RANGE 1d |
 +----------------------------+-------+----------------------------+
@@ -370,7 +370,7 @@ SELECT ts, host, min(val) RANGE '1d' FROM host_val ALIGN '1d' TO NOW;
 SELECT ts, host, min(val) RANGE '1d' FROM host_val ALIGN '1d' TO '2023-01-01T00:00:00+08:00';
 ```
 
-```sql
+```text
 +---------------------+-------+----------------------------+
 | ts                  | host  | min(host_val.val) RANGE 1d |
 +---------------------+-------+----------------------------+
@@ -392,7 +392,7 @@ you can use `2023-01-01T00:45:00` as the `TO` option along with a `6h` range.
 SELECT ts, host, min(val) RANGE '6h' FROM host_val ALIGN '1d' TO '2023-01-01T00:45:00';
 ```
 
-```sql
+```text
 +---------------------+-------+----------------------------+
 | ts                  | host  | min(host_val.val) RANGE 6h |
 +---------------------+-------+----------------------------+
@@ -423,7 +423,7 @@ INSERT INTO host_val VALUES
     ('2023-01-02 01:00:00', 'host2', 3);
 ```
 
-```sql
+```text
 +---------------------+-------+------+
 | ts                  | host  | val  |
 +---------------------+-------+------+
@@ -444,7 +444,7 @@ SELECT
 FROM host_val ALIGN '5s' BY (host);
 ```
 
-```sql
+```text
 +---------------------+-------+-----------------------------+
 | ts                  | host  | min(host_val.val) RANGE 10s |
 +---------------------+-------+-----------------------------+
@@ -472,7 +472,7 @@ FROM host_val ALIGN '5s' BY (length(host));
 
 Get after running
 
-```sql
+```text
 +---------------------+---------------------------------+-----------------------------+
 | ts                  | character_length(host_val.host) | min(host_val.val) RANGE 10s |
 +---------------------+---------------------------------+-----------------------------+
@@ -496,7 +496,7 @@ FROM host_val ALIGN '5s' BY ();
 
 Get after running
 
-```sql
+```text
 +---------------------+-----------------------------+
 | ts                  | min(host_val.val) RANGE 10s |
 +---------------------+-----------------------------+
@@ -529,7 +529,7 @@ INSERT INTO host_val VALUES
     ('1970-01-01 00:00:02', 'host1', 2, 1);
 ```
 
-```sql
+```text
 +---------------------+-------+------+-------+
 | ts                  | host  | val  | addon |
 +---------------------+-------+------+-------+
@@ -551,7 +551,7 @@ SELECT ts, first_value(val order by ts ASC) RANGE '5s', last_value(val order by 
 
 Get after query
 
-```sql
+```text
 +---------------------+------------------------------------+-----------------------------------+
 | ts                  | first_value(host_val.val) RANGE 5s | last_value(host_val.val) RANGE 5s |
 +---------------------+------------------------------------+-----------------------------------+
@@ -567,7 +567,7 @@ SELECT ts, first_value(val ORDER BY addon ASC) RANGE '5s', last_value(val ORDER 
 
 Get after query
 
-```sql
+```text
 +---------------------+-----------------------------------------------------------------------------+----------------------------------------------------------------------------+
 | ts                  | first_value(host_val.val) ORDER BY [host_val.addon ASC NULLS LAST] RANGE 5s | last_value(host_val.val) ORDER BY [host_val.addon ASC NULLS LAST] RANGE 5s |
 +---------------------+-----------------------------------------------------------------------------+----------------------------------------------------------------------------+
@@ -597,7 +597,7 @@ INSERT INTO host_val VALUES
     ('2023-01-01 08:00:05', 'host2', 4.4);
 ```
 
-```sql
+```text
 +---------------------+-------+------+
 | ts                  | host  | val  |
 +---------------------+-------+------+
@@ -616,7 +616,7 @@ SELECT ts, host, 2.0 * min(val * 2.0) RANGE '10s' FROM host_val ALIGN '5s';
 
 Get after running
 
-```sql
+```text
 +---------------------+-------+-------------------------------------------------------+
 | ts                  | host  | Float64(2) * min(host_val.val * Float64(2)) RANGE 10s |
 +---------------------+-------+-------------------------------------------------------+
@@ -639,7 +639,7 @@ SELECT ts, host, min(round(val)) RANGE '10s' FROM host_val ALIGN '5s';
 ```
 Get after running
 
-```sql
+```text
 +---------------------+-------+------------------------------------+
 | ts                  | host  | min(round(host_val.val)) RANGE 10s |
 +---------------------+-------+------------------------------------+
@@ -659,7 +659,7 @@ SELECT ts, host, round(min(val) RANGE '10s') FROM host_val ALIGN '5s';
 
 Get after running
 
-```sql
+```text
 +---------------------+-------+------------------------------------+
 | ts                  | host  | round(min(host_val.val) RANGE 10s) |
 +---------------------+-------+------------------------------------+
@@ -684,7 +684,7 @@ SELECT ts, host, (max(val) - min(val)) RANGE '10s' FROM host_val ALIGN '5s';
 
 Get after running
 
-```sql
+```text
 +---------------------+-------+-----------------------------------------------------------+
 | ts                  | host  | max(host_val.val) RANGE 10s - min(host_val.val) RANGE 10s |
 +---------------------+-------+-----------------------------------------------------------+
@@ -699,11 +699,11 @@ Get after running
 
 But note that the `RANGE` keyword apply to the expression before the `RANGE` keyword. The following Range query is illegal because the `RANGE` keyword apply to the expression `2.0`, not the expression `min(val * 2.0) * 2.0`
 
-```sql
+```sql expect-error
 SELECT ts, host, min(val * 2.0) * 2.0 RANGE '10s' FROM host_val ALIGN '5s';
 ```
 
-```sql
+```text
 ERROR 1815 (HY000): sql parser error: Can't use the RANGE keyword in Expr 2.0 without function
 ```
 
@@ -715,7 +715,7 @@ SELECT ts, host, (min(val * 2.0) * 2.0) RANGE '10s' FROM host_val ALIGN '5s';
 
 After running, we get:
 
-```sql
+```text
 +---------------------+-------+-------------------------------------------------------+
 | ts                  | host  | min(host_val.val * Float64(2)) RANGE 10s * Float64(2) |
 +---------------------+-------+-------------------------------------------------------+
@@ -730,10 +730,10 @@ After running, we get:
 
 Nesting of Range expressions is not allowed. Nested Range queries are illegal:
 
-```sql
+```sql expect-error
 SELECT ts, host, max(min(val) RANGE '10s') RANGE '10s' FROM host_val ALIGN '5s';
 ```
 
-```sql
+```text
 ERROR 1815 (HY000): Range Query: Nest Range Query is not allowed
 ```

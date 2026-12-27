@@ -7,7 +7,8 @@ description: Guide on using the Java ingester SDK for GreptimeDB, including inst
 
 GreptimeDB offers ingester libraries for high-throughput data writing.
 It utilizes the gRPC protocol,
-which supports schemaless writing and eliminates the need to create tables before writing data.
+which supports schemaless writing: regular and streaming writes create tables automatically.
+[Bulk Write](#bulk-write) requires an existing table.
 For more information, refer to [Automatic Schema Generation](/user-guide/ingest-data/overview.md#automatic-schema-generation).
 
 The Java ingester SDK provided by GreptimeDB is a lightweight, high-performance client designed for efficient time-series data ingestion. It leverages the gRPC protocol to provide a non-blocking, purely asynchronous API that delivers exceptional throughput while maintaining seamless integration with your applications.
@@ -306,7 +307,7 @@ Here's a typical pattern for using the Bulk Write API:
 
 ```java
 // Create a BulkStreamWriter with the table schema
-try (BulkStreamWriter writer = greptimeDB.bulkStreamWriter(schema)) {
+try (BulkStreamWriter writer = client.bulkStreamWriter(schema)) {
     // Write multiple batches
     for (int batch = 0; batch < batchCount; batch++) {
         // Get a TableBufferRoot for this batch
@@ -349,7 +350,7 @@ BulkWrite.Config cfg = BulkWrite.Config.newBuilder()
 // Enable Zstd compression
 Context ctx = Context.newDefault().withCompression(Compression.Zstd);
 
-BulkStreamWriter writer = greptimeDB.bulkStreamWriter(schema, cfg, ctx);
+BulkStreamWriter writer = client.bulkStreamWriter(schema, cfg, ctx);
 ```
 
 ### Resource Management

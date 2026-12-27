@@ -87,7 +87,7 @@ The output format is compatible with the Prometheus API:
 
 ## SQL
 
-GreptimeDB also extends SQL grammar to support PromQL. You can start with the `TQL` (Time-series Query Language) keyword to write parameters and queries. The grammar looks like this:
+GreptimeDB also extends SQL grammar to support PromQL. You can start with the [`TQL`](/reference/sql/tql.md) (Telemetry Query Language) keyword to write parameters and queries. The grammar looks like this:
 
 ```sql
 TQL [EVAL|EVALUATE] (<START>, <END>, <STEP>) <QUERY>

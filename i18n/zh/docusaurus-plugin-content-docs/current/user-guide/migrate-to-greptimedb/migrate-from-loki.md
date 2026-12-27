@@ -164,7 +164,7 @@ FROM information_schema.table_semantics
 WHERE table_name = 'loki_app_logs';
 ```
 
-也可以打开 `http://<host>:4000/dashboard` 访问 [GreptimeDB Dashboard](/getting-started/installation/greptimedb-dashboard.md)，并使用 Log View 查询写入的日志。
+也可以打开 `http://<host>:4000/dashboard` 访问 [GreptimeDB Dashboard](/getting-started/installation/greptimedb-dashboard.md)，并使用 **Logs Query** 查询写入的日志。
 
 ### 使用 Pipeline 解析 Loki 日志行
 

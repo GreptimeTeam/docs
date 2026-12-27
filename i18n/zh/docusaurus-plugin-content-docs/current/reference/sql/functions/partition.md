@@ -34,7 +34,7 @@ SQL 函数与分区规则规划器共用同一实现，因此 `SELECT iceberg_ha
 SELECT iceberg_hash('iceberg'), iceberg_hash(34), iceberg_hash(NULL);
 ```
 
-```sql
+```text
 +-------------------------------+-------------------------+--------------------+
 | iceberg_hash(Utf8("iceberg")) | iceberg_hash(Int64(34)) | iceberg_hash(NULL) |
 +-------------------------------+-------------------------+--------------------+
@@ -54,7 +54,7 @@ SELECT iceberg_hash('iceberg'), iceberg_hash(34), iceberg_hash(NULL);
 SELECT iceberg_hash_bounds(2), iceberg_hash_bounds(4);
 ```
 
-```sql
+```text
 +-------------------------------+-------------------------------+
 | iceberg_hash_bounds(Int64(2)) | iceberg_hash_bounds(Int64(4)) |
 +-------------------------------+-------------------------------+
@@ -74,7 +74,7 @@ SELECT iceberg_hash_bounds(2), iceberg_hash_bounds(4);
 SELECT iceberg_hash_breakpoints('iceberg', 'a', 'iceberg');
 ```
 
-```sql
+```text
 +---------------------------------------------------------------------+
 | iceberg_hash_breakpoints(Utf8("iceberg"),Utf8("a"),Utf8("iceberg")) |
 +---------------------------------------------------------------------+
@@ -94,7 +94,7 @@ SELECT iceberg_hash_breakpoints('iceberg', 'a', 'iceberg');
 SELECT iceberg_hash_ranges_sql('host-name', 4);
 ```
 
-```sql
+```text
 +-----------------------------------------------------------------------------+
 | iceberg_hash_ranges_sql(Utf8("host-name"),Int64(4))                         |
 +-----------------------------------------------------------------------------+
@@ -113,7 +113,7 @@ SELECT iceberg_hash_ranges_sql('host-name', 4);
 SELECT iceberg_hash_ranges_sql('host', 4);
 ```
 
-```sql
+```sql no-run
 iceberg_hash("host") < -1073741824,
 iceberg_hash("host") >= -1073741824 AND iceberg_hash("host") < 0,
 iceberg_hash("host") >= 0 AND iceberg_hash("host") < 1073741824,
@@ -136,7 +136,7 @@ PARTITION ON COLUMNS (host) (
 
 如果希望围绕特定值而不是等宽来划分桶，可以用 `iceberg_hash_breakpoints(...)` 计算这些值的哈希，再把每个返回的哈希值依次作为上界，并补充最后一条不设上界的规则。例如，上面输出的两个断点可以生成以下三条规则：
 
-```sql
+```sql no-run
 iceberg_hash(host) < 1009084850,
 iceberg_hash(host) >= 1009084850 AND iceberg_hash(host) < 1210000089,
 iceberg_hash(host) >= 1210000089

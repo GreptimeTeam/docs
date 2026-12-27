@@ -19,7 +19,7 @@ GreptimeDB MCP Server 目前处于实验阶段并在积极开发中。API 和功
 
 ## 工具
 
-该 server（v0.5.0）提供以下工具。
+server 提供以下工具。
 
 ### 查询与检查
 
@@ -56,8 +56,10 @@ server 还内置了一批 Jinja prompt 模板，覆盖常见任务（metrics 分
 ## 安装
 
 ```bash
-pip install greptimedb-mcp-server
+pip install 'greptimedb-mcp-server>=0.6.2'
 ```
+
+v0.6.2 修复了写语句可绕过只读校验的安全漏洞。已安装旧版本时，执行同一条命令即可升级。详见[发布说明](https://github.com/GreptimeTeam/greptimedb-mcp-server/releases/tag/v0.6.2)。
 
 直接运行（默认连接 `localhost:4002`）：
 
@@ -73,14 +75,14 @@ server 通过环境变量或命令行参数配置。下表列出最常用的选�
 | --- | --- | --- | --- |
 | `GREPTIMEDB_HOST` | `--host` | `localhost` | 数据库主机。 |
 | `GREPTIMEDB_PORT` | `--port` | `4002` | MySQL 协议端口。 |
-| `GREPTIMEDB_USER` | `--user` | `root` | 数据库用户。 |
+| `GREPTIMEDB_USER` | `--user` | 空 | 数据库用户。 |
 | `GREPTIMEDB_PASSWORD` | `--password` | — | 数据库密码。 |
 | `GREPTIMEDB_DATABASE` | `--database` | `public` | 数据库名称。 |
-| `GREPTIMEDB_TIMEZONE` | `--timezone` | `UTC` | 会话时区。 |
+| `GREPTIMEDB_TIMEZONE` | `--timezone` | 空 | 会话时区。 |
 | `GREPTIMEDB_HTTP_PORT` | `--http-port` | `4000` | HTTP API 端口（用于 pipeline/仪表盘工具）。 |
 | `GREPTIMEDB_MASK_ENABLED` | `--mask-enabled` | `true` | 脱敏敏感列。 |
 | `GREPTIMEDB_AUDIT_ENABLED` | `--audit-enabled` | `true` | 记录每次工具调用。 |
-| `GREPTIMEDB_ALLOW_WRITE` | `--allow-write` | `false` | 允许通过 `execute_sql` 执行写/DDL，见下文[写模式](#写模式)。 |
+| `GREPTIMEDB_ALLOW_WRITE` | `--allow-write` | `false` | 允许通过 `execute_sql` 执行 DDL/DML，并启用 pipeline 和仪表盘的写操作工具，见下文[写模式](#写模式)。 |
 | `GREPTIMEDB_TRANSPORT` | `--transport` | `stdio` | 传输方式：`stdio`、`sse` 或 `streamable-http`。 |
 
 ### Claude Desktop 集成
@@ -108,22 +110,26 @@ server 通过环境变量或命令行参数配置。下表列出最常用的选�
 对于容器化或 Kubernetes 部署，可以用 HTTP 而非 stdio 运行 server（需要 `mcp>=1.8.0`）：
 
 ```bash
-# Streamable HTTP（生产推荐）
-greptimedb-mcp-server --transport streamable-http --listen-port 8080
+# Streamable HTTP（推荐）
+greptimedb-mcp-server --transport streamable-http --listen-host 127.0.0.1 --listen-port 8080
 
 # SSE 模式（旧版）
-greptimedb-mcp-server --transport sse --listen-port 3000
+greptimedb-mcp-server --transport sse --listen-host 127.0.0.1 --listen-port 3000
 ```
+
+:::warning 注意
+HTTP 传输方式不验证客户端身份。能访问该端口的任何人，都可以按 server 所配置数据库用户的权限查询数据。未指定 `--listen-host` 时，server 监听所有网络接口（`0.0.0.0`）。
+
+需要远程访问时，请在 server 前部署带身份认证的反向代理，并用只读数据库用户连接 GreptimeDB。在 Kubernetes 中，可以将代理与 server 部署在同一个 Pod，保留 `--listen-host 127.0.0.1`。如果代理部署在其他位置，请将 `--listen-host` 设为代理可访问的地址，并只允许代理访问该端口。
+:::
 
 为了兼容代理和 Kubernetes service，DNS rebinding 保护默认关闭。需要时用 `--allowed-hosts` 开启。
 
 ## 安全
 
-`execute_sql` **默认只读**，server 还提供多重保护。
+server **默认只读**。未开启写模式时，`execute_sql` 会拒绝被安全校验拦截的语句；`create_pipeline`、`delete_pipeline`、`create_dashboard` 和 `delete_dashboard` 直接返回错误，不会访问 GreptimeDB。`list_pipelines`、`dryrun_pipeline` 和 `list_dashboards` 仍可使用。
 
-只读保证仅覆盖 `execute_sql`。pipeline 和 dashboard 工具（`create_pipeline`、`delete_pipeline`、`create_dashboard`、`delete_dashboard`）经由 HTTP API 访问 GreptimeDB，无论是否开启 `--allow-write` 都能修改这些资源。若要确保助手无法做出任何改动，请在数据库层面收紧权限，不要依赖这个开关。
-
-- **安全校验**：拦截 `DROP`、`DELETE`、`TRUNCATE`、`UPDATE`、`INSERT`、`ALTER`、`CREATE`、`GRANT`、`REVOKE` 以及编码绕过尝试；放行 `SELECT`、`SHOW`、`DESCRIBE`、`TQL`、`EXPLAIN`、`UNION`。
+- **安全校验**：只接受以 `SELECT`、`WITH`、`SHOW`、`DESC`、`DESCRIBE`、`EXPLAIN` 或 `TQL` 开头的语句；一次提交多条语句时逐条检查。SQL 语句中含有 `INSERT`、`UPDATE`、`DELETE`、`MERGE` 或 `INTO` 子句时同样会被拒绝，例如 `WITH ... INSERT` 和 `SELECT ... INTO`。
 - **数据脱敏**：列名匹配 `password`、`token`、`api_key`、`ssn`、`credit_card` 等模式的列会被脱敏为 `******`。用 `--mask-patterns` 增加模式。
 - **审计日志**：记录每次工具调用。用 `--audit-enabled false` 关闭。
 
@@ -131,13 +137,13 @@ greptimedb-mcp-server --transport sse --listen-port 3000
 
 ### 写模式
 
-在本地开发或测试时，可以允许通过 `execute_sql` 执行写/DDL 语句（`CREATE`、`DROP`、`ALTER`、`INSERT`、`UPDATE`、`DELETE`）：
+在本地开发或测试时，可以开启写模式：
 
 ```bash
 greptimedb-mcp-server --allow-write true
 ```
 
-开启后，`execute_sql` 的安全校验会被跳过，server 启动时会打印警告。
+写模式会跳过安全校验，允许通过 `execute_sql` 执行 DDL/DML 语句（`CREATE`、`DROP`、`ALTER`、`INSERT`、`UPDATE`、`DELETE`），并启用 `create_pipeline`、`delete_pipeline`、`create_dashboard` 和 `delete_dashboard`。server 启动时会打印警告。
 
 :::danger
 写模式会让 AI 助手对你的数据库执行破坏性语句。切勿在生产数据上开启。

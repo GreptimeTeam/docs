@@ -422,14 +422,13 @@ curl -X POST \
   -H 'authorization: Basic {{authorization if exists}}' \
   -H 'Content-Type: application/x-www-form-urlencoded' \
   -d 'sql=select * from monitor' \
-http://localhost:4000/v1/sql?db=public
+'http://localhost:4000/v1/sql?db=public'
 ```
 
 结果如下：
 
 ```json
 {
-  "code": 0,
   "output": [
     {
       "records": {

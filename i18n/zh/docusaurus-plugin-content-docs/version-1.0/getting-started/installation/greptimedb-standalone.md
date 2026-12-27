@@ -38,7 +38,7 @@ curl -fsSL \
 
 若您的 Windows 系统已开启 WSL([Windows Subsystem for Linux](https://learn.microsoft.com/en-us/windows/wsl/about))，您可以直接打开一个最新的 Ubuntu 接着如上所示运行 GreptimeDB！
 
-否则请到我们的[官网](https://greptime.com/resources)下载并解压最新的 GreptimeDB for Windows 安装包。
+否则请从[下载页面](https://greptime.cn/download)下载 GreptimeDB 的 Windows 安装包并解压。
 
 在单机模式下运行 GreptimeDB，您可以在 GreptimeDB 二进制所在的文件夹下打开一个终端（比如 Powershell），执行：
 
@@ -78,7 +78,7 @@ docker run -p 127.0.0.1:4000-4003:4000-4003 \
 1. 设置 `--security-opt seccomp=unconfined`：
 
   ```shell
-   docker run --security-opt seccomp=unconfined -p 4000-4003:4000-4003 \
+   docker run --security-opt seccomp=unconfined -p 127.0.0.1:4000-4003:4000-4003 \
      -v "$(pwd)/greptimedb_data:/greptimedb_data" \
      --name greptime --rm \
      greptime-registry.cn-hangzhou.cr.aliyuncs.com/greptime/greptimedb:VAR::greptimedbVersion standalone start \

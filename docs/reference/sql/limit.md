@@ -11,7 +11,7 @@ The `LIMIT` clause sets the maximum number of rows returned by a query. It can i
 
 The basic syntax of the `LIMIT` clause is as follows:
 
-```sql
+```sql no-run
 SELECT column1, column2, ...
 FROM table_name
 LIMIT number_of_rows;
@@ -23,7 +23,7 @@ LIMIT number_of_rows;
 
 Consider the following table named "system_metrics":
 
-```sql
+```text
 +-------+-------+----------+-------------+-----------+---------------------+
 | host  | idc   | cpu_util | memory_util | disk_util | ts                  |
 +-------+-------+----------+-------------+-----------+---------------------+
@@ -46,7 +46,7 @@ LIMIT 3;
 
 The result of the above query would be:
 
-```sql
+```text
 +-------+-------+-------------+
 | host  | idc   | memory_util |
 +-------+-------+-------------+
@@ -56,8 +56,7 @@ The result of the above query would be:
 +-------+-------+-------------+
 ```
 
-`LIMIT n, m` allows to select the m rows from the result after skipping the first n rows. The `LIMIT m OFFSET n` syntax
-is equivalent.
+`LIMIT m OFFSET n` skips the first n rows and returns the next m rows.
 
 ```sql
 SELECT host, idc, memory_util
@@ -66,9 +65,9 @@ ORDER BY memory_util DESC
 LIMIT 2 OFFSET 1;
 ```
 
-OR
+Over the MySQL protocol, `LIMIT n, m` is equivalent:
 
-```sql
+```sql only=mysql
 SELECT host, idc, memory_util
 FROM system_metrics
 ORDER BY memory_util DESC
@@ -77,7 +76,7 @@ LIMIT 1, 2;
 
 The result of the above query would be:
 
-```sql
+```text
 +-------+-------+-------------+
 | host  | idc   | memory_util |
 +-------+-------+-------------+

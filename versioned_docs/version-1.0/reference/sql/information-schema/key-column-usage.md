@@ -8,7 +8,7 @@ description: Describes the key constraints of the columns, such as the time inde
 The `KEY_COLUMN_USAGE` table describes the key constraints of the columns, such as the time index key constraint.
 
 ```sql
-USE INFORMATION_SCHEMA;
+USE information_schema;
 DESC KEY_COLUMN_USAGE;
 ```
 

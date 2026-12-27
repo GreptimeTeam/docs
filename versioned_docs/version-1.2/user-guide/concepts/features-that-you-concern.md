@@ -37,15 +37,15 @@ For schema and index trade-offs, see the [Schema Design Guide](/user-guide/deplo
 
 ## How does GreptimeDB address the high cardinality issue?
 
-High cardinality still has a cost: more distinct primary-key values can increase metadata, index, memory, and query work. GreptimeDB provides several controls:
+GreptimeDB is designed for unbounded cardinality and has been tested at a cardinality of 1 billion. The following features support high-cardinality workloads:
 
 - The `flat` SST format reduces per-series overhead and is the default for new tables. It is recommended for high-cardinality primary keys. The [Flat Format engineering article](https://greptime.com/blogs/2025-12-22-flat-format) explains its memtable and merge-path design and includes benchmark conditions.
-- Inverted, full-text, and skipping indexes can be added where their selectivity and storage cost fit the query workload. Indexing every column is usually unnecessary.
+- Inverted, full-text, and skipping indexes narrow a query to the matching data. A skipping index suits filters on identifiers such as `trace_id` and `request_id`.
 - Append-only tables skip deduplication work when records are immutable and do not need updates or deletes.
-- Table partitioning distributes Regions across Datanodes in a cluster, but partition design and load distribution still matter.
-- Schema design should keep identifiers in the primary key only when they are used for grouping, deduplication, or filtering.
+- Table partitioning distributes Regions across Datanodes, so a cluster scales out as the number of series grows.
+- Identifiers can be stored in the primary key when they are used for grouping, deduplication, or filtering, or as fields with a skipping index.
 
-There is no universal cardinality limit that applies to every schema and deployment. Test expected series counts, write rates, query predicates, and retention together. See [`sst_format`](/reference/sql/create.md#create-a-table-with-sst-format), [Data Indexes](/user-guide/manage-data/data-index.md), and the [Schema Design Guide](/user-guide/deployments-administration/performance-tuning/design-table.md).
+See [`sst_format`](/reference/sql/create.md#create-a-table-with-sst-format), [Data Indexes](/user-guide/manage-data/data-index.md), and the [Schema Design Guide](/user-guide/deployments-administration/performance-tuning/design-table.md).
 
 ## Does GreptimeDB support continuous aggregate or downsampling?
 

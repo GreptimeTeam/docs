@@ -45,7 +45,7 @@ sink 表必须与 flow 查询结果兼容，即：
 
 - **列的顺序和类型**：对于预先创建的 SQL sink，列的顺序和类型应与查询输出匹配。
 - **时间索引**：为 sink 表指定 `TIME INDEX`，通常使用时间窗口函数生成的时间列。
-- **更新时间**：自动创建的 batching SQL sink 会添加 `update_at` 列来记录更新时间。TQL sink 遵循查询输出，不会自动添加 `update_at`。预先创建的 SQL sink 可以与查询输出列数一致，也可以在末尾额外包含一个用于更新时间的时间戳列。
+- **更新时间**：自动创建的 batching SQL sink 会添加 `update_at` 列来记录更新时间。TQL sink 遵循查询输出，不会自动添加 `update_at`。预先创建的 SQL sink 可以与查询输出列数一致，也可以在末尾额外包含一个用于更新时间的时间戳列。如果查询输出中没有可用作时间索引的时间戳列，将 `__ts_placeholder TIMESTAMP TIME INDEX` 作为 sink 表的最后一列，更新时间列可以放在它之前。
 - **Tag**：使用 `PRIMARY KEY` 指定 Tag，与 time index 一起作为行数据的唯一标识，并优化查询性能。
 
 例如：
@@ -89,7 +89,7 @@ sink 表包含列 `sensor_id`、`loc`、`max_temp`、`time_window` 和 `update_a
 
 创建 flow 的语法是：
 
-```sql
+```sql no-run
 CREATE [ OR REPLACE ] FLOW [ IF NOT EXISTS ] <flow-name>
 SINK TO <sink-table-name>
 [ EXPIRE AFTER <expr> ]
@@ -164,7 +164,7 @@ GROUP BY time_window;
 可以在不失败的情况下持久化一个 pending Flow；当 source 仍未解析时，该 Flow 不会被调度。即使这些表后来创建，
 该 Flow 也不会自动激活。`CREATE OR REPLACE` 无法激活 pending Flow。
 
-```sql
+```sql no-run
 CREATE FLOW pending_flow
 SINK TO pending_sink
 WITH (defer_on_missing_source = 'true')
@@ -174,7 +174,7 @@ SELECT * FROM source_created_later;
 
 所有 source 表创建完成后，先删除再重新创建 Flow 来激活它。
 
-```sql
+```sql no-run
 DROP FLOW pending_flow;
 CREATE FLOW pending_flow
 SINK TO pending_sink
@@ -192,7 +192,7 @@ SELECT * FROM source_created_later;
 对于 source 表为 append-only 表的 batching SQL flow，可以启用增量 source 读取：
 
 ```sql
-CREATE TABLE temp_sensor_data (
+CREATE TABLE temp_sensor_data_append (
   sensor_id INT,
   loc STRING,
   temperature DOUBLE,
@@ -200,8 +200,8 @@ CREATE TABLE temp_sensor_data (
   PRIMARY KEY(sensor_id, loc)
 ) WITH ('append_mode' = 'true');
 
-CREATE FLOW temp_monitoring
-SINK TO temp_alerts
+CREATE FLOW temp_monitoring_incremental
+SINK TO temp_max_by_window
 WITH (experimental_enable_incremental_read = 'true')
 AS
 SELECT
@@ -209,7 +209,7 @@ SELECT
   loc,
   max(temperature) AS max_temp,
   date_bin('10 seconds'::INTERVAL, ts) AS time_window
-FROM temp_sensor_data
+FROM temp_sensor_data_append
 GROUP BY
   sensor_id,
   loc,
@@ -229,7 +229,7 @@ GROUP BY
 
 `AS` 后的 SQL 会作为标准 SQL 查询进行规划。典型的 batching 时间窗口聚合可以使用以下形式：
 
-```sql
+```sql no-run
 SELECT AGGR_FUNCTION(column1, column2,..) [, TIME_WINDOW_FUNCTION() as time_window]
 FROM <source_table>
 GROUP BY {time_window | column1, column2,.. };
@@ -291,7 +291,7 @@ GROUP BY time_window;
 当 source 表中有新数据到达时，flow 引擎会在短时间内（比如数秒）自动处理聚合操作。
 但你依然可以使用 `ADMIN FLUSH_FLOW` 命令手动触发 flow 引擎立即执行聚合操作。
 
-```sql
+```sql no-run
 ADMIN FLUSH_FLOW('<flow-name>')
 ```
 
@@ -299,7 +299,7 @@ ADMIN FLUSH_FLOW('<flow-name>')
 
 请使用以下 `DROP FLOW` 子句删除 flow：
 
-```sql
+```sql no-run
 DROP FLOW [IF EXISTS] <name>
 ```
 

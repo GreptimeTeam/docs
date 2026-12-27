@@ -11,13 +11,13 @@ CTE 与 [视图](./view.md) 类似，它们帮助您简化查询的复杂性，�
 
 ## 什么是公共表表达式（CTE）？
 
-公共表表达式 (CTE) 是可以在 `SELECT`、`INSERT`、`UPDATE` 或 `DELETE` 语句中引用的临时结果集。CTE 有助于将复杂的查询分解成更可读的部分，并且可以在同一个查询中多次引用。
+公共表表达式 (CTE) 是可以在 `SELECT`、`INSERT` 或 `DELETE` 语句中引用的临时结果集。CTE 有助于将复杂的查询分解成更可读的部分，并且可以在同一个查询中多次引用。
 
 ## CTE 的基本语法
 
 CTE 通常使用 `WITH` 关键字定义。基本语法如下：
 
-```sql
+```sql no-run
 WITH cte_name [(column1, column2, ...)] AS (
     QUERY
 )
@@ -36,7 +36,7 @@ FROM cte_name;
 - `grpc_latencies`：包含 gRPC 请求延迟数据。
 - `app_logs`：包含应用程序日志信息。
 
-```sql
+```sql only=http,mysql
 CREATE TABLE grpc_latencies (
     ts TIMESTAMP TIME INDEX,
     host VARCHAR(255),
@@ -103,7 +103,7 @@ ORDER BY
 
 输出：
 
-```sql
+```text
 +---------------------+-------+-------------+------------+
 | ts                  | host  | p95_latency | num_errors |
 +---------------------+-------+-------------+------------+
@@ -117,7 +117,7 @@ ORDER BY
 
 1. **定义 CTEs**：
   - `metrics`:
-      ```sql
+      ```sql no-run
     metrics AS (
         SELECT
             ts,
@@ -131,7 +131,7 @@ ORDER BY
      这里我们使用[范围查询](/user-guide/query-data/sql.md#按时间窗口聚合数据)计算每个 `host` 在每个 5 秒时间窗口内的第 95 百分位延迟。
 
   - `logs`:
-      ```sql
+      ```sql no-run
       logs AS (
         SELECT
           ts,
@@ -168,7 +168,7 @@ GreptimeDB 支持在 CTE 中使用 [TQL](/reference/sql/tql.md)（Telemetry 查�
 
 ### 基本语法
 
-```sql
+```sql no-run
 WITH cte_name AS (
     TQL EVAL (start, end, step) promql_expression AS value_alias
 )
@@ -196,7 +196,7 @@ SELECT * FROM cte_name;
 
 此示例使用 PromQL 计算每个 Pod 的 CPU 使用率，然后使用 SQL 过滤和排序结果：
 
-```sql
+```sql no-run
 WITH cpu_usage AS (
     TQL EVAL (now() - interval '1' hour, now(), '5m')
     sum by (namespace, pod) (rate(container_cpu_usage_seconds_total{container!=""}[5m]))
@@ -216,7 +216,7 @@ ORDER BY cpu_cores DESC;
 
 此示例展示了 PromQL 单独无法实现的能力：关联不同指标进行分析。它将 CPU 使用率与请求速率关联，以分析资源效率：
 
-```sql
+```sql no-run
 WITH
     cpu_data AS (
         TQL EVAL (now() - interval '1' hour, now(), '5m')

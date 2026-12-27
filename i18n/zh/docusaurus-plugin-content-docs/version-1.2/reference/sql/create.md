@@ -211,7 +211,7 @@ ALTER TABLE <table-name> UNSET 'ttl';
 CREATE TABLE IF NOT EXISTS temperatures(
   ts TIMESTAMP TIME INDEX,
   temperature DOUBLE DEFAULT 10,
-) with(ttl='7d', storage="Gcs");
+) with(ttl='7d', storage='Gcs');
 ```
 
 #### 创建自定义 compaction 参数的表
@@ -348,8 +348,8 @@ CREATE TABLE greptime_physical_table (
 ) 
 engine = metric
 with (
-    "physical_metric_table" = "",
-    "index.type" = "skipping",
+    'physical_metric_table' = '',
+    'index.type' = 'skipping',
 );
 ```
 
@@ -468,9 +468,9 @@ CREATE EXTERNAL TABLE [IF NOT EXISTS] [db.]table_name
 
 | 选项       | 描述                                                               | 是否必需 |
 | ---------- | ------------------------------------------------------------------ | -------- |
-| `LOCATION` | 外部表的位置，例如 `s3://<bucket>[<path>]`, `/<path>/[<filename>]` | **是**   |
+| `LOCATION` | 外部表的位置，例如 `s3://<bucket>[<path>]`、`[<path>/]<filename>`。单机部署可以使用本地文件，路径以 `storage.copy_root` 为基准，详情请参阅[迁移本地 SQL 文件访问](/user-guide/deployments-administration/migrate-local-sql-file-access.md)。 | **是**   |
 | `FORMAT`   | 目标文件的格式，例如 JSON，CSV，Parquet, ORC                       | **是**   |
-| `PATTERN`  | 使用正则来匹配文件，例如 `*_today.parquet`                         | 可选     |
+| `PATTERN`  | 按文件名筛选文件的正则表达式，例如 `.*_today\.parquet`                         | 可选     |
 
 #### S3
 
@@ -494,7 +494,7 @@ CREATE EXTERNAL TABLE [IF NOT EXISTS] [db.]table_name
 你可以在创建外部表时不带有列定义，列定义将会被自动推断：
 
 ```sql
-CREATE EXTERNAL TABLE IF NOT EXISTS city WITH (location='/var/data/city.csv',format='csv');
+CREATE EXTERNAL TABLE IF NOT EXISTS city WITH (location='city.csv',format='csv');
 ```
 
 在这个例子中，我们没有明确定义表的列，为满足外边表必须指定**时间索引列**的要求，`CREATE EXTERNAL TABLE` 语句会依据下述规则推断出时间索引列：
@@ -513,7 +513,7 @@ CREATE EXTERNAL TABLE city (
             memory float64,
             TIME INDEX (ts),
             PRIMARY KEY(host)
-) WITH (location='/var/data/city.csv', format='csv');
+) WITH (location='city.csv', format='csv');
 ```
 
 在这个例子中，我们明确定义了 `ts` 列作为时间索引列。如果在文件中没有适合的时间索引列，你也可以创建一个占位符列，并添加 `DEFAULT expr` 约束。

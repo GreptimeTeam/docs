@@ -27,8 +27,10 @@ GreptimeDB MCP Server 目前处于实验阶段并在积极开发中。API 和功
 使用 pip 安装 GreptimeDB MCP Server：
 
 ```bash
-pip install greptimedb-mcp-server
+pip install 'greptimedb-mcp-server>=0.6.2'
 ```
+
+v0.6.2 修复了写语句可绕过只读校验的安全漏洞。已安装旧版本时，执行同一条命令即可升级。详见[发布说明](https://github.com/GreptimeTeam/greptimedb-mcp-server/releases/tag/v0.6.2)。
 
 ## 配置
 
@@ -46,12 +48,11 @@ MCP 服务器可以通过环境变量或命令行参数进行配置。主要配�
 {
   "mcpServers": {
     "greptimedb": {
-      "command": "python",
-      "args": ["-m", "greptimedb_mcp_server"],
+      "command": "greptimedb-mcp-server",
       "env": {
         "GREPTIMEDB_HOST": "localhost",
         "GREPTIMEDB_PORT": "4002",
-        "GREPTIMEDB_USERNAME": "your_username",
+        "GREPTIMEDB_USER": "your_username",
         "GREPTIMEDB_PASSWORD": "your_password",
         "GREPTIMEDB_DATABASE": "your_database"
       }

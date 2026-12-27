@@ -20,7 +20,9 @@ Conversion between JSON and other types.
 
 ```sql
 SELECT json_to_string(parse_json('{"a": 1, "b": 2}'));
+```
 
+```text
 +----------------------------------------------------------+
 | json_to_string(parse_json(Utf8("{\"a\": 1, \"b\": 2}"))) |
 +----------------------------------------------------------+
@@ -45,10 +47,10 @@ Extracts values with specific types from JSON values through specific paths.
 * `json_get_float(json, path)` to extract a float value from a JSON value by the path, while integer and boolean values will be converted to floats.
 * `json_get_string(json, path)` to extract a string value from a JSON value by the path. All valid JSON values will be converted to strings, including null values, objects and arrays.
 * `json_get_object(json, path)` to extract an object value from a JSON value by the path. Returns NULL if the path does not point to an object.
-* `json_get(json, path)` to extract a value as a string. Cast the function result to extract a scalar with another SQL type, for example `json_get(value, 'a')::INT`.
+* `json_get(json, path)` to extract a value as a string. To extract another type, cast the result to `BIGINT`, `DOUBLE`, or `BOOLEAN`, for example `json_get(value, 'a')::BIGINT`.
 * `json_object_keys(json)` to return the outermost keys of a JSON object as a string list. Returns `[]` for an empty object and `NULL` for non-object JSON values or `NULL` input.
 
-The `path` argument to `json_get` must be a string literal. The return value is NULL when the path does not select a value or the selected value cannot be converted to the requested type.
+The `json` argument to `json_get` must be a column, and the `path` argument must be a string literal. The return value is NULL when the path does not select a value or the selected value cannot be converted to the requested type.
 
 `json_to_string`, `json_get`, `json_get_string`, `json_get_int`,
 `json_get_float`, and `json_get_bool` also accept
@@ -74,33 +76,47 @@ If the path is invalid, the function returns an error. If the path is valid but 
 
 ```sql
 SELECT json_get_int(parse_json('{"a": {"c": 3}, "b": 2}'), 'a.c');
+```
 
+```text
 +-----------------------------------------------------------------------+
 | json_get_int(parse_json(Utf8("{"a": {"c": 3}, "b": 2}")),Utf8("a.c")) |
 +-----------------------------------------------------------------------+
 |                                                                     3 |
 +-----------------------------------------------------------------------+
+```
 
-SELECT json_get(parse_json('{"a": 3}'), 'a')::INT;
+```sql
+SELECT json_get(doc, 'a')::BIGINT FROM (SELECT parse_json('{"a": 3}') AS doc) AS t;
 
 SELECT json_to_string(json_get_object(parse_json('{"a": {"b": {"c": {"d": 42}}}}'), 'a.b.c'));
+```
 
+```text
 +---------------------------------------------------------------------------------------------------+
 | json_to_string(json_get_object(parse_json(Utf8("{"a": {"b": {"c": {"d": 42}}}}")),Utf8("a.b.c"))) |
 +---------------------------------------------------------------------------------------------------+
 | {"d":42}                                                                                          |
 +---------------------------------------------------------------------------------------------------+
+```
 
+```sql
 SELECT json_object_keys(parse_json('{"a": 1, "b": {"c": 2}}'));
+```
 
+```text
 +---------------------------------------------------------------+
 | json_object_keys(parse_json(Utf8("{"a": 1, "b": {"c": 2}}"))) |
 +---------------------------------------------------------------+
 | [a, b]                                                        |
 +---------------------------------------------------------------+
+```
 
+```sql
 SELECT json_object_keys(parse_json('{}'));
+```
 
+```text
 +------------------------------------------+
 | json_object_keys(parse_json(Utf8("{}"))) |
 +------------------------------------------+
@@ -122,15 +138,21 @@ Check the type of a JSON value.
 
 ```sql
 SELECT json_is_array(parse_json('[1, 2, 3]'));
+```
 
+```text
 +----------------------------------------------+
 | json_is_array(parse_json(Utf8("[1, 2, 3]"))) |
 +----------------------------------------------+
 |                                            1 |
 +----------------------------------------------+
+```
 
+```sql
 SELECT json_is_object(parse_json('1'));
+```
 
+```text
 +---------------------------------------+
 | json_is_object(parse_json(Utf8("1"))) |
 +---------------------------------------+
@@ -146,23 +168,33 @@ If the path or the JSON value is `NULL`, the function will return a `NULL` value
 
 ```sql
 SELECT json_path_exists(parse_json('{"a": 1, "b": 2}'), 'a');
+```
 
+```text
 +------------------------------------------------------------------+
 | json_path_exists(parse_json(Utf8("{"a": 1, "b": 2}")),Utf8("a")) |
 +------------------------------------------------------------------+
 |                                                                1 |
 +------------------------------------------------------------------+
+```
 
+```sql
 SELECT json_path_exists(parse_json('{"a": 1, "b": 2}'), 'c.d');
+```
 
+```text
 +--------------------------------------------------------------------+
 | json_path_exists(parse_json(Utf8("{"a": 1, "b": 2}")),Utf8("c.d")) |
 +--------------------------------------------------------------------+
 |                                                                  0 |
 +--------------------------------------------------------------------+
+```
 
+```sql
 SELECT json_path_exists(parse_json('{"a": 1, "b": 2}'), NULL);
+```
 
+```text
 +-------------------------------------------------------------+
 | json_path_exists(parse_json(Utf8("{"a": 1, "b": 2}")),NULL) |
 +-------------------------------------------------------------+
@@ -178,23 +210,33 @@ If the JSON value is `NULL`, the function will return a `NULL` value.
 
 ```sql
 SELECT json_path_match(parse_json('{"a": 1, "b": 2}'), '$.a == 1');
+```
 
+```text
 +------------------------------------------------------------------------+
 | json_path_match(parse_json(Utf8("{"a": 1, "b": 2}")),Utf8("$.a == 1")) |
 +------------------------------------------------------------------------+
 |                                                                      1 |
 +------------------------------------------------------------------------+
+```
 
+```sql
 SELECT json_path_match(parse_json('{"a":1,"b":[1,2,3]}'), '$.b[1 to last] >= 2');
+```
 
+```text
 +--------------------------------------------------------------------------------------+
 | json_path_match(parse_json(Utf8("{"a":1,"b":[1,2,3]}")),Utf8("$.b[1 to last] >= 2")) |
 +--------------------------------------------------------------------------------------+
 |                                                                                    1 |
 +--------------------------------------------------------------------------------------+
+```
 
+```sql
 SELECT json_path_match(parse_json('{"a":1,"b":[1,2,3]}'), '$.b[0] > 1');
+```
 
+```text
 +-----------------------------------------------------------------------------+
 | json_path_match(parse_json(Utf8("{"a":1,"b":[1,2,3]}")),Utf8("$.b[0] > 1")) |
 +-----------------------------------------------------------------------------+

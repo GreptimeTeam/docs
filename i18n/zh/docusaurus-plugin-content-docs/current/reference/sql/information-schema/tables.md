@@ -14,7 +14,7 @@ DESC TABLES;
 
 结果如下：
 
-```sql
+```text
 +------------------+----------+------+------+---------+---------------+
 | Column           | Type     | Key  | Null | Default | Semantic Type |
 +------------------+----------+------+------+---------+---------------+
@@ -45,11 +45,11 @@ DESC TABLES;
 +------------------+----------+------+------+---------+---------------+
 ```
 
-```sql
+```sql only=mysql
 SELECT * FROM tables WHERE table_schema='public' AND table_name='monitor'\G
 ```
 
-```sql
+```text
 *************************** 1. row ***************************
    table_catalog: greptime
     table_schema: public
@@ -83,12 +83,9 @@ max_index_length: 0
 
 ```sql
 SELECT table_name FROM INFORMATION_SCHEMA.TABLES
-  WHERE table_schema = '<db_name>'
-  [AND table_name LIKE 'monitor']
+  WHERE table_schema = 'public' AND table_name LIKE 'monitor';
 
-SHOW TABLES
-  FROM db_name
-  [LIKE 'monitor']
+SHOW TABLES FROM public LIKE 'monitor';
 ```
 
 `TABLES` 表的字段描述如下：

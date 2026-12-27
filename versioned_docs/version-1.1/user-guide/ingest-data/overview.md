@@ -14,7 +14,7 @@ GreptimeDB supports schemaless writing, automatically creating tables and adding
 This capability ensures that you do not need to manually define schemas beforehand, making it easier to manage and integrate diverse data sources seamlessly.
 <!-- TODO: add links to protocols and integrations -->
 This feature is supported for all protocols and integrations, except
-[SQL](./for-iot/sql.md), [Apache Flink](/user-guide/integrations/flink.md), and
+[SQL](./for-iot/sql.md), gRPC Bulk Write, [Apache Flink](/user-guide/integrations/flink.md), and
 [Apache Spark](/user-guide/integrations/spark.md).
 
 ## Recommended Data Ingestion Methods

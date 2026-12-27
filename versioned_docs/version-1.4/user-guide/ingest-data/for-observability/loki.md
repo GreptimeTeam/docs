@@ -14,7 +14,7 @@ To send logs to GreptimeDB through the raw HTTP API, use the following informati
 * **URL**: `http{s}://<host>/v1/loki/api/v1/push`
 * **Headers**:
   * `X-Greptime-DB-Name`: `<dbname>`
-  * `Authorization`: `Basic` authentication, which is a Base64 encoded string of `<username>:<password>`. For more information, please refer to [Authentication](https://docs.greptime.com/user-guide/deployments-administration/authentication/static/) and [HTTP API](https://docs.greptime.com/user-guide/protocols/http#authentication).
+  * `Authorization`: `Basic` authentication, which is a Base64 encoded string of `<username>:<password>`. For more information, please refer to [Authentication](/user-guide/deployments-administration/authentication/static.md) and [HTTP API](/user-guide/protocols/http.md#authentication).
   * `X-Greptime-Log-Table-Name`: `<table_name>` (optional) - The table name to store the logs. If not provided, the default table name is `loki_logs`.
 
 GreptimeDB accepts either of the Loki Push API payload encodings:
@@ -61,6 +61,9 @@ You can run the following command to check the data in the table:
 
 ```sql
 SELECT * FROM loki_demo_logs;
+```
+
+```text
 +----------------------------+------------------------+---------------------+--------------+-------+----------+
 | greptime_timestamp         | line                   | structured_metadata | filename     | from  | job      |
 +----------------------------+------------------------+---------------------+--------------+-------+----------+
@@ -77,6 +80,9 @@ The Loki logs data model is mapped to the GreptimeDB data model according to the
 
 ```sql
 DESC loki_demo_logs;
+```
+
+```text
 +---------------------+---------------------+------+------+---------+---------------+
 | Column              | Type                | Key  | Null | Default | Semantic Type |
 +---------------------+---------------------+------+------+---------+---------------+
@@ -103,6 +109,9 @@ The following is an example of the table schema with external labels:
 
 ```sql
 DESC loki_demo_logs;
+```
+
+```text
 +---------------------+---------------------+------+------+---------+---------------+
 | Column              | Type                | Key  | Null | Default | Semantic Type |
 +---------------------+---------------------+------+------+---------+---------------+
@@ -116,8 +125,11 @@ DESC loki_demo_logs;
 6 rows in set (0.00 sec)
 ```
 
-```sql
+```sql only=mysql
 SHOW CREATE TABLE loki_demo_logs\G
+```
+
+```text
 *************************** 1. row ***************************
        Table: loki_demo_logs
 Create Table: CREATE TABLE IF NOT EXISTS `loki_demo_logs` (
@@ -249,15 +261,14 @@ docker run --rm \
 After the logs are processed, you can verify that they have been successfully ingested and parsed. The database logs will show the ingestion activity.
 
 Query the table using a MySQL client to see the parsed log data:
-```sql
+```text
 mysql> show tables;
 +-----------+
 | Tables    |
 +-----------+
 | loki_logs |
-| numbers   |
 +-----------+
-2 rows in set (0.00 sec)
+1 row in set (0.00 sec)
 
 mysql> select * from loki_logs limit 1 \G
 *************************** 1. row ***************************

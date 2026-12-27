@@ -33,10 +33,12 @@ wget https://raw.githubusercontent.com/GreptimeTeam/greptimedb/VAR::greptimedbVe
 
 ```
 GREPTIMEDB_VERSION=VAR::greptimedbVersion \
-  docker compose -f ./cluster-with-etcd.yaml up 
+  docker compose -f ./cluster-with-etcd.yaml up etcd0 metasrv datanode0 frontend0 flownode0
 ```
 
-If the cluster starts successfully, it will listen on 4000-4003. , you can access the cluster by referencing the [Quick Start](../quick-start.md).
+The command omits the `etcd-tls` service, which requires TLS certificates and is not used by the cluster.
+
+After the cluster starts, it listens on ports 4000-4003. To connect to it, see the [Quick Start](../quick-start.md).
 
 ### Clean up
 

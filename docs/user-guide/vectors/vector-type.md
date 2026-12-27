@@ -17,7 +17,7 @@ In GreptimeDB, a vector is represented as an array of Float32 (32-bit floating-p
 
 In SQL, a table with a vector type column can be defined using the following syntax. Note that the dimension `<dim>` must be a positive integer that specifies the length of the vector.
 
-```sql
+```sql no-run
 CREATE TABLE <table_name> (
   ...
   <vec_col> VECTOR(<dim>)
@@ -37,7 +37,7 @@ CREATE TABLE vecs (
 
 In GreptimeDB, you can insert vector data into the database in several ways. The simplest method is to use a string format and implicitly convert it to a vector. The string needs to be enclosed in square brackets `[]`. Below is an example of using implicit conversion in SQL:
 
-```sql
+```sql no-run
 INSERT INTO <table> (<vec_col>) VALUES
 ('[<float32>, <float32>, ...]'),
 ('[<float32>, <float32>, ...]'),
@@ -69,7 +69,7 @@ GreptimeDB supports various vector functions for calculating the similarity betw
 
 To perform vector calculations, use the following SQL format:
 
-```sql
+```sql no-run
 SELECT <distance_function>(<vec_col>, <target_vec>) FROM <table>;
 ```
 

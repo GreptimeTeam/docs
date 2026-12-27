@@ -121,11 +121,7 @@ If you use Vector, configure Remote Write in Vector's configuration file (vector
 ## Data Model
 
 In the [data model](/user-guide/concepts/data-model.md) of GreptimeDB, data is organized into tables with columns for tags, time index, and fields.
-GreptimeDB can be thought of as a multi-value data model,
-automatically grouping multiple Prometheus metrics into corresponding tables.
-This allows for efficient data management and querying.
-
-![Data Model](/PromQL-multi-value-data-model.png)
+Each Prometheus metric is written to its own table, named after the metric. You can query the table with PromQL or SQL.
 
 When the metrics are written into GreptimeDB by remote write endpoint, they will be transformed as
 follows:
@@ -194,10 +190,6 @@ WITH (physical_metric_table = 'true');
 You only need to declare labels used in the partition rules. The Metric Engine adds other labels automatically.
 
 ## Special labels for ingestion options
-
-:::warning Experimental Feature
-This experimental feature may contain unexpected behavior, have its functionality change in the future.
-:::
 
 Use special labels to route individual metrics in the same Remote Write request to different databases or physical tables. You can combine both labels, as in the following example.
 
@@ -304,7 +296,7 @@ WITH (
 );
 ```
 
-This experimental option applies to all `FLOAT` and `DOUBLE` fields in the physical table. Benchmark it with your data before using it in production. You can set it only when you create the table. Neither `ALTER TABLE` nor the `x-greptime-hints` header can change it.
+This experimental option applies to all `FLOAT` and `DOUBLE` fields in the physical table. You can set it only when you create the table. Neither `ALTER TABLE` nor the `x-greptime-hints` header can change it.
 
 ### Enable skipping index
 

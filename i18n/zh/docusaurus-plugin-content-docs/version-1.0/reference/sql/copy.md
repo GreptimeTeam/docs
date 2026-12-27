@@ -32,7 +32,7 @@ COPY tbl TO '/path/to/file.csv' WITH (
 ```
 
 ```sql
-COPY tbl TO '/path/to/file.json' WITH (
+COPY (SELECT * FROM tbl) TO '/path/to/file.json' WITH (
   FORMAT = 'json',
   TIMESTAMP_FORMAT = '%Y/%m/%d %H:%M:%S',
   DATE_FORMAT = '%Y-%m-%d'
@@ -61,9 +61,9 @@ COPY tbl TO '/path/to/file.csv.gz' WITH (
 | `FORMAT` | 目标文件格式，例如 JSON, CSV, Parquet  | **是** |
 | `START_TIME`/`END_TIME`| 需要导出数据的时间范围，时间范围为左闭右开 | 可选 |
 | `compression_type` | 导出文件的压缩算法。支持的值：`gzip`、`zstd`、`bzip2`、`xz`。仅支持 CSV 和 JSON 格式。 | 可选 |
-| `TIMESTAMP_FORMAT` | 导出 CSV 或 JSON 格式时自定义时间戳列的格式。使用 [strftime](https://docs.rs/chrono/latest/chrono/format/strftime/index.html) 格式说明符（例如 `'%Y-%m-%d %H:%M:%S'`）。支持 CSV 和 JSON 格式。 | 可选 |
-| `DATE_FORMAT` | 导出 CSV 或 JSON 格式时自定义日期列的格式。使用 [strftime](https://docs.rs/chrono/latest/chrono/format/strftime/index.html) 格式说明符（例如 `'%Y-%m-%d'`）。支持 CSV 和 JSON 格式。 | 可选 |
-| `TIME_FORMAT` | 导出 CSV 或 JSON 格式时自定义时间列的格式。使用 [strftime](https://docs.rs/chrono/latest/chrono/format/strftime/index.html) 格式说明符（例如 `'%H:%M:%S'`）。支持 CSV 和 JSON 格式。 | 可选 |
+| `TIMESTAMP_FORMAT` | 导出 CSV 格式时自定义时间戳列的格式。使用 [strftime](https://docs.rs/chrono/latest/chrono/format/strftime/index.html) 格式说明符（例如 `'%Y-%m-%d %H:%M:%S'`）。导出 JSON 时如需设置，请使用[导出查询结果](#copy-查询结果)。 | 可选 |
+| `DATE_FORMAT` | 导出 CSV 格式时自定义日期列的格式。使用 [strftime](https://docs.rs/chrono/latest/chrono/format/strftime/index.html) 格式说明符（例如 `'%Y-%m-%d'`）。导出 JSON 时如需设置，请使用[导出查询结果](#copy-查询结果)。 | 可选 |
+| `TIME_FORMAT` | 导出 CSV 格式时自定义时间列的格式。使用 [strftime](https://docs.rs/chrono/latest/chrono/format/strftime/index.html) 格式说明符（例如 `'%H:%M:%S'`）。导出 JSON 时如需设置，请使用[导出查询结果](#copy-查询结果)。 | 可选 |
 
 #### `CONNECTION` 选项
 
@@ -92,7 +92,7 @@ FROM { '<path>/[<filename>]' }
 
 `FORMAT` 指定导入文件的格式，本例中为 Parquet。
 
-选项 `PATTERN` 允许使用通配符（如 *）指定匹配某种模式的多个输入文件。例如，你可以使用以下语法导入目录（必须是绝对路径）"/path/to/folder" 中文件名包含 `parquet` 的所有文件：
+`PATTERN` 是按文件名筛选文件的正则表达式。以下语句导入 `/path/to/folder/` 目录中文件名包含 `parquet` 的所有文件：
 
 ```sql
 COPY tbl FROM '/path/to/folder/' WITH (FORMAT = 'parquet', PATTERN = '.*parquet.*');
@@ -116,7 +116,7 @@ COPY tbl FROM '/path/to/file.csv.gz' WITH (
 | 选项  | 描述  | 是否必需 |
 |---|---|---|
 | `FORMAT` | 目标文件格式，例如 JSON, CSV, Parquet, ORC  | **是** |
-| `PATTERN` | 使用正则匹配文件，例如 `*_today.parquet` | 可选 |
+| `PATTERN` | 按文件名筛选文件的正则表达式，例如 `.*_today\.parquet` | 可选 |
 | `compression_type` | 导入文件的压缩算法。支持的值：`gzip`、`zstd`、`bzip2`、`xz`。仅支持 CSV 和 JSON 格式。 | 可选 |
 
 :::tip NOTE
@@ -151,14 +151,15 @@ COPY tbl TO '<URL>' WITH (FORMAT = 'parquet') CONNECTION(REGION = 'us-west-2');
 S3://my-bucket/data.parquet
 ```
 
-另一种方式是使用 Virtual-hosted–style（`ENABLE_VIRTUAL_HOST_STYLE` 需要设置成 `true`），例如：
+如需以 virtual-hosted 方式访问 bucket，URL 保持不变，并在 `CONNECTION` 中将 `ENABLE_VIRTUAL_HOST_STYLE` 设置为 `true`：
 
-```
-https://bucket-name.s3.region-code.amazonaws.com/key-name
+```sql
+COPY tbl FROM 's3://my-bucket/data.parquet' WITH (FORMAT = 'parquet')
+  CONNECTION(REGION = 'us-west-2', ENABLE_VIRTUAL_HOST_STYLE = 'true');
 ```
 
 :::tip NOTE
-可以在 S3 控制台上点击 `Copy S3 URI` 或者 `COPY URL` 直接获取对应的 URL/HTTP 前缀或者完整路径。
+可以在 S3 控制台上点击 **Copy S3 URI** 获取该格式的 URL。
 :::
 
 #### 选项
@@ -309,17 +310,17 @@ COPY (SELECT * FROM tbl WHERE host = 'host1') TO '/path/to/file.json' WITH (
 COPY DATABASE <db_name>
   [TO | FROM] '<PATH>'
   WITH (
-    FORMAT =  { 'CSV' | 'JSON' | 'PARQUET' }
-    START_TIME = "<START TIMESTAMP>",
-    END_TIME = "<END TIMESTAMP>",
+    FORMAT =  { 'CSV' | 'JSON' | 'PARQUET' },
+    START_TIME = '<START TIMESTAMP>',
+    END_TIME = '<END TIMESTAMP>',
     PARALLELISM = <number>
   )
   [CONNECTION(
-    REGION = "<REGION NAME>",
-    ENDPOINT = "<ENDPOINT>",
-    ACCESS_KEY_ID = "<ACCESS KEY>",
-    SECRET_ACCESS_KEY = "<SECRET KEY>",
-    ENABLE_VIRTUAL_HOST_STYLE = "[true | false]",
+    REGION = '<REGION NAME>',
+    ENDPOINT = '<ENDPOINT>',
+    ACCESS_KEY_ID = '<ACCESS KEY>',
+    SECRET_ACCESS_KEY = '<SECRET KEY>',
+    ENABLE_VIRTUAL_HOST_STYLE = '[true | false]',
   )]
 ```
 

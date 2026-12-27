@@ -8,7 +8,7 @@ description: Describes the key constraints of the columns, such as the time inde
 The `KEY_COLUMN_USAGE` table describes key constraints on columns, such as the time index and primary key constraints. Secondary index metadata is exposed in [`STATISTICS`](./statistics.md).
 
 ```sql
-USE INFORMATION_SCHEMA;
+USE information_schema;
 DESC KEY_COLUMN_USAGE;
 ```
 

@@ -38,32 +38,32 @@ This example calculates approximate distinct user counts by time window. It firs
 Create `access_log` for source rows and `access_log_10s` for one binary HLL state per 10-second window. The `BINARY` state column preserves the sketch needed for later counts and rollups.
 ```sql
 CREATE TABLE access_log (
-    `url` STRING,
+    page_url STRING,
     user_id BIGINT,
     ts TIMESTAMP TIME INDEX,
-    PRIMARY KEY (`url`, `user_id`)
+    PRIMARY KEY (page_url, user_id)
 );
 
 CREATE TABLE access_log_10s (
-    `url` STRING,
+    page_url STRING,
     time_window timestamp time INDEX,
     state BINARY,
-    PRIMARY KEY (`url`)
+    PRIMARY KEY (page_url)
 );
 ```
 
 Insert sample data into `access_log`:
 ```sql
 INSERT INTO access_log VALUES
-        ("/dashboard", 1, "2025-03-04 00:00:00"),
-        ("/dashboard", 1, "2025-03-04 00:00:01"),
-        ("/dashboard", 2, "2025-03-04 00:00:05"),
-        ("/dashboard", 2, "2025-03-04 00:00:10"),
-        ("/dashboard", 2, "2025-03-04 00:00:13"),
-        ("/dashboard", 4, "2025-03-04 00:00:15"),
-        ("/not_found", 1, "2025-03-04 00:00:10"),
-        ("/not_found", 3, "2025-03-04 00:00:11"),
-        ("/not_found", 4, "2025-03-04 00:00:12");
+        ('/dashboard', 1, '2025-03-04 00:00:00'),
+        ('/dashboard', 1, '2025-03-04 00:00:01'),
+        ('/dashboard', 2, '2025-03-04 00:00:05'),
+        ('/dashboard', 2, '2025-03-04 00:00:10'),
+        ('/dashboard', 2, '2025-03-04 00:00:13'),
+        ('/dashboard', 4, '2025-03-04 00:00:15'),
+        ('/not_found', 1, '2025-03-04 00:00:10'),
+        ('/not_found', 3, '2025-03-04 00:00:11'),
+        ('/not_found', 4, '2025-03-04 00:00:12');
 ```
 
 Group rows into 10-second windows and store one HLL state for each URL and window. `date_bin` assigns each row to a window, and `hll` aggregates the user IDs in that group:
@@ -72,13 +72,13 @@ Group rows into 10-second windows and store one HLL state for each URL and windo
 INSERT INTO
     access_log_10s
 SELECT
-    `url`,
-    date_bin("10s" :: INTERVAL, ts) AS time_window,
-    hll(`user_id`) AS state
+    page_url,
+    date_bin('10s' :: INTERVAL, ts) AS time_window,
+    hll(user_id) AS state
 FROM
     access_log
 GROUP BY
-    `url`,
+    page_url,
     time_window;
 -- results will be similar to this:
 -- Query OK, 3 rows affected (0.05 sec)
@@ -87,11 +87,11 @@ GROUP BY
 Read the approximate distinct count from each stored state. For very small groups, an exact count can be more appropriate because HLL is designed for large cardinalities and returns an estimate:
 ```sql
 -- use hll_count to query approximate data in access_log_10s, notice for small datasets, the results may not be very accurate.
-SELECT `url`, `time_window`, hll_count(state) FROM access_log_10s;
+SELECT page_url, time_window, hll_count(state) FROM access_log_10s;
 
 -- results as follows:
 -- +------------+---------------------+---------------------------------+
--- | url        | time_window         | hll_count(access_log_10s.state) |
+-- | page_url   | time_window         | hll_count(access_log_10s.state) |
 -- +------------+---------------------+---------------------------------+
 -- | /dashboard | 2025-03-04 00:00:00 |                               2 |
 -- | /dashboard | 2025-03-04 00:00:10 |                               2 |
@@ -103,18 +103,18 @@ Merge the 10-second states to calculate a distinct count for each one-minute win
 ```sql
 -- aggregate the 10-second data to a 1-minute level by merging the HyperLogLog states using `hll_merge`.
 SELECT
-    `url`,
-    date_bin('1 minute' :: INTERVAL, `time_window`) AS time_window_1m,
+    page_url,
+    date_bin('1 minute' :: INTERVAL, time_window) AS time_window_1m,
     hll_count(hll_merge(state)) as uv_per_min
 FROM
     access_log_10s
 GROUP BY
-    `url`,
-    date_bin('1 minute' :: INTERVAL, `time_window`);
+    page_url,
+    date_bin('1 minute' :: INTERVAL, time_window);
 
 -- results as follows:
 -- +------------+---------------------+------------+
--- | url        | time_window_1m      | uv_per_min |
+-- | page_url   | time_window_1m      | uv_per_min |
 -- +------------+---------------------+------------+
 -- | /dashboard | 2025-03-04 00:00:00 |          3 |
 -- | /not_found | 2025-03-04 00:00:00 |          3 |
@@ -180,20 +180,20 @@ This example combines the four `uddsketch` functions to calculate approximate qu
 Create `percentile_base` for the raw data and `percentile_5s` for the UDDSketch states in each five-second window. The `percentile_state` column stores the binary sketch state so that later queries can calculate or merge quantiles without scanning the raw table.
 ```sql
 CREATE TABLE percentile_base (
-    `id` INT PRIMARY KEY,
-    `value` DOUBLE,
-    `ts` timestamp(0) time index
+    sample_id INT PRIMARY KEY,
+    sample_value DOUBLE,
+    ts timestamp(0) time index
 );
 
 CREATE TABLE percentile_5s (
-    `percentile_state` BINARY,
-    `time_window` timestamp(0) time index
+    percentile_state BINARY,
+    time_window timestamp(0) time index
 );
 ```
 
 Insert some sample data into `percentile_base` :
 ```sql
-INSERT INTO percentile_base (`id`, `value`, `ts`) VALUES
+INSERT INTO percentile_base (sample_id, sample_value, ts) VALUES
     (1, 10.0, 1),
     (2, 20.0, 2),
     (3, 30.0, 3),
@@ -212,8 +212,8 @@ Group rows into five-second windows and store one UDDSketch state for each windo
 INSERT INTO
     percentile_5s
 SELECT
-    uddsketch_state(128, 0.01, `value`) AS percentile_state,
-    date_bin('5 seconds' :: INTERVAL, `ts`) AS time_window
+    uddsketch_state(128, 0.01, sample_value) AS percentile_state,
+    date_bin('5 seconds' :: INTERVAL, ts) AS time_window
 FROM
     percentile_base
 GROUP BY
@@ -226,11 +226,11 @@ Estimate where selected values fall in the complete distribution. The query cove
 
 ```sql
 SELECT
-    ROUND(uddsketch_rank(5, `percentile_state`), 2) AS below_min_rank,
-    ROUND(uddsketch_rank(55, `percentile_state`), 2) AS middle_rank,
-    ROUND(uddsketch_rank(110, `percentile_state`), 2) AS above_max_rank
+    ROUND(uddsketch_rank(5, percentile_state), 2) AS below_min_rank,
+    ROUND(uddsketch_rank(55, percentile_state), 2) AS middle_rank,
+    ROUND(uddsketch_rank(110, percentile_state), 2) AS above_max_rank
 FROM (
-    SELECT uddsketch_state(128, 0.01, `value`) AS percentile_state
+    SELECT uddsketch_state(128, 0.01, sample_value) AS percentile_state
     FROM percentile_base
 );
 
@@ -247,7 +247,7 @@ Calculate p99 for each stored state. The quantile argument `0.99` asks for an es
 -- query percentile_5s to get the approximate 99th percentile
 SELECT
     time_window,
-    uddsketch_calc(0.99, `percentile_state`) AS p99
+    uddsketch_calc(0.99, percentile_state) AS p99
 FROM
     percentile_5s;
 
@@ -264,8 +264,8 @@ Merge the five-second states to calculate p99 for each one-minute window. `uddsk
 ```sql
 -- in addition, we can aggregate the 5-second data to a 1-minute level by merging the UDDSketch states using `uddsketch_merge`.
 SELECT
-    date_bin('1 minute' :: INTERVAL, `time_window`) AS time_window_1m,
-    uddsketch_calc(0.99, uddsketch_merge(128, 0.01, `percentile_state`)) AS p99
+    date_bin('1 minute' :: INTERVAL, time_window) AS time_window_1m,
+    uddsketch_calc(0.99, uddsketch_merge(128, 0.01, percentile_state)) AS p99
 FROM
     percentile_5s
 GROUP BY
@@ -318,8 +318,8 @@ The following example persists one state per minute and then merges three minute
 
 ```sql
 CREATE TABLE welford_raw (
-    id INT PRIMARY KEY,
-    value DOUBLE,
+    sample_id INT PRIMARY KEY,
+    sample_value DOUBLE,
     ts TIMESTAMP TIME INDEX
 );
 
@@ -341,13 +341,13 @@ CREATE TABLE welford_minute_states (
 
 INSERT INTO welford_minute_states (minute_ts, state)
 SELECT
-    date_bin(INTERVAL '1 minute', ts) AS minute_ts,
-    stddev_pop_state(value) AS state
+    date_bin('1 minute'::INTERVAL, ts) AS minute_ts,
+    stddev_pop_state(sample_value) AS state
 FROM welford_raw
 GROUP BY minute_ts;
 
 WITH direct AS (
-    SELECT stddev_pop(value) AS stddev
+    SELECT stddev_pop(sample_value) AS stddev
     FROM welford_raw
     WHERE ts >= '2024-01-01 00:01:00'
       AND ts <  '2024-01-01 00:04:00'

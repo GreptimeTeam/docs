@@ -19,7 +19,7 @@ Examples:
 SELECT vec_to_string(vec_scalar_add(2.0, parse_vec('[1.0, 2.0, 3.0]')));
 ```
 
-```sql
+```text
 +------------------------------------------------------------------------------+
 | vec_to_string(vec_scalar_add(Float64(2),parse_vec(Utf8("[1.0, 2.0, 3.0]")))) |
 +------------------------------------------------------------------------------+
@@ -31,7 +31,7 @@ SELECT vec_to_string(vec_scalar_add(2.0, parse_vec('[1.0, 2.0, 3.0]')));
 SELECT vec_to_string(vec_scalar_add(2.0, '[1.0, 2.0, 3.0]')); -- Implicitly convert string to vector
 ```
 
-```sql
+```text
 +-------------------------------------------------------------------+
 | vec_to_string(vec_scalar_add(Float64(2),Utf8("[1.0, 2.0, 3.0]"))) |
 +-------------------------------------------------------------------+
@@ -43,7 +43,7 @@ SELECT vec_to_string(vec_scalar_add(2.0, '[1.0, 2.0, 3.0]')); -- Implicitly conv
 SELECT vec_to_string(vec_scalar_add(-2.0, parse_vec('[1.0, 2.0, 3.0]'))); -- Subtraction
 ```
 
-```sql
+```text
 +-------------------------------------------------------------------------------+
 | vec_to_string(vec_scalar_add(Float64(-2),parse_vec(Utf8("[1.0, 2.0, 3.0]")))) |
 +-------------------------------------------------------------------------------+
@@ -61,7 +61,7 @@ Examples:
 SELECT vec_to_string(vec_scalar_mul(2.0, parse_vec('[1.0, 2.0, 3.0]')));
 ```
 
-```sql
+```text
 +------------------------------------------------------------------------------+
 | vec_to_string(vec_scalar_mul(Float64(2),parse_vec(Utf8("[1.0, 2.0, 3.0]")))) |
 +------------------------------------------------------------------------------+
@@ -73,7 +73,7 @@ SELECT vec_to_string(vec_scalar_mul(2.0, parse_vec('[1.0, 2.0, 3.0]')));
 SELECT vec_to_string(vec_scalar_mul(2.0, '[1.0, 2.0, 3.0]')); -- Implicitly convert string to vector
 ```
 
-```sql
+```text
 +------------------------------------------------------------------------------+
 | vec_to_string(vec_scalar_mul(Float64(2),parse_vec(Utf8("[1.0, 2.0, 3.0]")))) |
 +------------------------------------------------------------------------------+
@@ -85,7 +85,7 @@ SELECT vec_to_string(vec_scalar_mul(2.0, '[1.0, 2.0, 3.0]')); -- Implicitly conv
 SELECT vec_to_string(vec_scalar_mul(1.0/2.0, parse_vec('[1.0, 2.0, 3.0]'))); -- Division
 ```
 
-```sql
+```text
 +-------------------------------------------------------------------------------------------+
 | vec_to_string(vec_scalar_mul(Float64(1) / Float64(2),parse_vec(Utf8("[1.0, 2.0, 3.0]")))) |
 +-------------------------------------------------------------------------------------------+
@@ -103,7 +103,7 @@ Examples:
 SELECT vec_to_string(vec_add(parse_vec('[1.0, 2.0, 3.0]'), parse_vec('[2.0, 1.0, 4.0]')));
 ```
 
-```sql
+```text
 +-----------------------------------------------------------------------------------------------+
 | vec_to_string(vec_add(parse_vec(Utf8("[1.0, 2.0, 3.0]")),parse_vec(Utf8("[2.0, 1.0, 4.0]")))) |
 +-----------------------------------------------------------------------------------------------+
@@ -115,7 +115,7 @@ SELECT vec_to_string(vec_add(parse_vec('[1.0, 2.0, 3.0]'), parse_vec('[2.0, 1.0,
 SELECT vec_to_string(vec_add('[1.0, 2.0, 3.0]', '[2.0, 1.0, 4.0]')); -- Implicitly convert strings to vectors
 ```
 
-```sql
+```text
 +-------------------------------------------------------------------------+
 | vec_to_string(vec_add(Utf8("[1.0, 2.0, 3.0]"),Utf8("[2.0, 1.0, 4.0]"))) |
 +-------------------------------------------------------------------------+
@@ -133,7 +133,7 @@ Examples:
 SELECT vec_to_string(vec_sub(parse_vec('[1.0, 2.0, 3.0]'), parse_vec('[2.0, 1.0, 4.0]')));
 ```
 
-```sql
+```text
 +-----------------------------------------------------------------------------------------------+
 | vec_to_string(vec_sub(parse_vec(Utf8("[1.0, 2.0, 3.0]")),parse_vec(Utf8("[2.0, 1.0, 4.0]")))) |
 +-----------------------------------------------------------------------------------------------+
@@ -145,7 +145,7 @@ SELECT vec_to_string(vec_sub(parse_vec('[1.0, 2.0, 3.0]'), parse_vec('[2.0, 1.0,
 SELECT vec_to_string(vec_sub('[1.0, 2.0, 3.0]', '[2.0, 1.0, 4.0]')); -- Implicitly convert strings to vectors
 ```
 
-```sql
+```text
 +-------------------------------------------------------------------------+
 | vec_to_string(vec_sub(Utf8("[1.0, 2.0, 3.0]"),Utf8("[2.0, 1.0, 4.0]"))) |
 +-------------------------------------------------------------------------+
@@ -164,7 +164,7 @@ Examples:
 SELECT vec_to_string(vec_mul(parse_vec('[1.0, 2.0, 3.0]'), parse_vec('[2.0, 1.0, 4.0]')));
 ```
 
-```sql
+```text
 +-----------------------------------------------------------------------------------------------+
 | vec_to_string(vec_mul(parse_vec(Utf8("[1.0, 2.0, 3.0]")),parse_vec(Utf8("[2.0, 1.0, 4.0]")))) |
 +-----------------------------------------------------------------------------------------------+
@@ -176,7 +176,7 @@ SELECT vec_to_string(vec_mul(parse_vec('[1.0, 2.0, 3.0]'), parse_vec('[2.0, 1.0,
 SELECT vec_to_string(vec_mul('[1.0, 2.0, 3.0]', '[2.0, 1.0, 4.0]')); -- Implicitly convert strings to vectors
 ```
 
-```sql
+```text
 +-------------------------------------------------------------------------+
 | vec_to_string(vec_mul(Utf8("[1.0, 2.0, 3.0]"),Utf8("[2.0, 1.0, 4.0]"))) |
 +-------------------------------------------------------------------------+
@@ -194,7 +194,7 @@ Examples:
 SELECT vec_to_string(vec_div(parse_vec('[1.0, 2.0, 3.0]'), parse_vec('[2.0, 1.0, 4.0]')));
 ```
 
-```sql
+```text
 +-----------------------------------------------------------------------------------------------+
 | vec_to_string(vec_div(parse_vec(Utf8("[1.0, 2.0, 3.0]")),parse_vec(Utf8("[2.0, 1.0, 4.0]")))) |
 +-----------------------------------------------------------------------------------------------+
@@ -206,7 +206,7 @@ SELECT vec_to_string(vec_div(parse_vec('[1.0, 2.0, 3.0]'), parse_vec('[2.0, 1.0,
 SELECT vec_to_string(vec_div('[1.0, 2.0, 3.0]', '[2.0, 1.0, 4.0]')); -- Implicitly convert strings to vectors
 ```
 
-```sql
+```text
 +-------------------------------------------------------------------------+
 | vec_to_string(vec_div(Utf8("[1.0, 2.0, 3.0]"),Utf8("[2.0, 1.0, 4.0]"))) |
 +-------------------------------------------------------------------------+
@@ -224,7 +224,7 @@ Examples:
 SELECT vec_elem_sum(parse_vec('[1.0, 2.0, 3.0]'));
 ```
 
-```sql
+```text
 +--------------------------------------------------+
 | vec_elem_sum(parse_vec(Utf8("[1.0, 2.0, 3.0]"))) |
 +--------------------------------------------------+
@@ -236,7 +236,7 @@ SELECT vec_elem_sum(parse_vec('[1.0, 2.0, 3.0]'));
 SELECT vec_elem_sum('[1.0, 2.0, 3.0]'); -- Implicitly convert string to vector
 ```
 
-```sql
+```text
 +---------------------------------------+
 | vec_elem_sum(Utf8("[1.0, 2.0, 3.0]")) |
 +---------------------------------------+
@@ -254,7 +254,7 @@ Examples:
 SELECT vec_elem_product(parse_vec('[1.0, 2.0, 3.0]'));
 ```
 
-```sql
+```text
 +------------------------------------------------------+
 | vec_elem_product(parse_vec(Utf8("[1.0, 2.0, 3.0]"))) |
 +------------------------------------------------------+
@@ -266,7 +266,7 @@ SELECT vec_elem_product(parse_vec('[1.0, 2.0, 3.0]'));
 SELECT vec_elem_product('[1.0, 2.0, 3.0]'); -- Implicitly convert string to vector
 ```
 
-```sql
+```text
 +-------------------------------------------+
 | vec_elem_product(Utf8("[1.0, 2.0, 3.0]")) |
 +-------------------------------------------+
@@ -322,7 +322,7 @@ Examples:
 SELECT vec_to_string(vec_norm(parse_vec('[1.0, 2.0, 3.0]')));
 ```
 
-```sql
+```text
 +-------------------------------------------------------------+
 | vec_to_string(vec_norm(parse_vec(Utf8("[1.0, 2.0, 3.0]")))) |
 +-------------------------------------------------------------+
@@ -343,7 +343,7 @@ SELECT vec_to_string(vec_norm(parse_vec('[1.0, 2.0, 3.0]')));
 SELECT vec_to_string(vec_norm('[1.0, 2.0, 3.0]')); -- Implicitly convert string to vector
 ```
 
-```sql
+```text
 +--------------------------------------------------+
 | vec_to_string(vec_norm(Utf8("[1.0, 2.0, 3.0]"))) |
 +--------------------------------------------------+
@@ -372,7 +372,7 @@ INSERT INTO vectors (ts, vec_col) VALUES ('2024-11-18 00:00:03', '[3.0, 3.0, 3.0
 SELECT vec_to_string(vec_sum(vec_col)) FROM vectors;
 ```
 
-```sql
+```text
 +-----------------------------------------+
 | vec_to_string(vec_sum(vectors.vec_col)) |
 +-----------------------------------------+
@@ -388,7 +388,7 @@ Computes the element-wise average of all non-NULL vectors. All input vectors mus
 SELECT vec_to_string(vec_avg(vec_col)) FROM vectors;
 ```
 
-```sql
+```text
 +-----------------------------------------+
 | vec_to_string(vec_avg(vectors.vec_col)) |
 +-----------------------------------------+
@@ -415,7 +415,7 @@ INSERT INTO vectors (ts, vec_col) VALUES ('2024-11-18 00:00:03', '[3.0, 3.0, 3.0
 SELECT vec_to_string(vec_product(vec_col)) FROM vectors;
 ```
 
-```sql
+```text
 +---------------------------------------------+
 | vec_to_string(vec_product(vectors.vec_col)) |
 +---------------------------------------------+
@@ -513,7 +513,7 @@ Example:
 
 ```sql
 CREATE TABLE vectors (
-    ts TIMESTAMP,
+    ts TIMESTAMP TIME INDEX,
     vec_col VECTOR(3)
 );
 

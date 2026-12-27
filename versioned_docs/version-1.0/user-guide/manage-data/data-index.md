@@ -43,7 +43,7 @@ However, when a column has very high cardinality, the inverted index may not be 
 
 ### Skipping Index
 
-Skipping index suits for columnar data systems like GreptimeDB. It maintains metadata about value ranges within data blocks, allowing the query engine to skip irrelevant data blocks during range queries efficiently. This index also has smaller size compare to others.
+A skipping index stores a Bloom filter for each block of rows. When a query filters the column with `=` or `IN`, the query engine skips the blocks that cannot contain the value. A skipping index is smaller than an inverted index and suits columns with high cardinality. For range comparisons such as `>` and `<`, use an inverted index.
 
 **Use Cases:**
 - When certain values are sparse, such as MAC address codes in logs.
@@ -171,7 +171,7 @@ Key observations:
 ```sql
 -- Using Bloom backend (recommended for most cases)
 CREATE TABLE logs (
-    timestamp TIMESTAMP(9) TIME INDEX,
+    `timestamp` TIMESTAMP(9) TIME INDEX,
     `message` STRING FULLTEXT INDEX WITH (
         backend = 'bloom',
         analyzer = 'English',
@@ -181,7 +181,7 @@ CREATE TABLE logs (
 
 -- Using Tantivy backend (for high-selectivity queries)
 CREATE TABLE logs (
-    timestamp TIMESTAMP(9) TIME INDEX,
+    `timestamp` TIMESTAMP(9) TIME INDEX,
     `message` STRING FULLTEXT INDEX WITH (
         backend = 'tantivy',
         analyzer = 'English',

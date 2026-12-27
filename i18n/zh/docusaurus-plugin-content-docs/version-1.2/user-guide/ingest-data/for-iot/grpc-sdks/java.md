@@ -6,7 +6,7 @@ description: 介绍如何使用 GreptimeDB 提供的 Java ingester SDK 写入数
 # Java Ingester for GreptimeDB
 
 GreptimeDB 提供了用于高吞吐量数据写入的 ingester 库。
-它使用 gRPC 协议，支持无 schema 写入，无需在写入数据前创建表。
+它使用 gRPC 协议，支持无 schema 写入：普通写入和流式写入会自动建表，[Bulk 写入](#bulk-写入)需要先建表。
 更多信息请参考 [自动生成表结构](/user-guide/ingest-data/overview.md#自动生成表结构)。
 
 GreptimeDB 提供的 Java ingester SDK 是一个轻量级、高性能的客户端，专为高效的时间序列数据写入而设计。它利用 gRPC 协议提供非阻塞、纯异步的 API，在保持与应用程序无缝集成的同时提供高吞吐数据写入。
@@ -300,7 +300,7 @@ Bulk 写入 API 提供了一种高性能、内存高效的机制，用于将大�
 
 ```java
 // 使用表结构创建 BulkStreamWriter
-try (BulkStreamWriter writer = greptimeDB.bulkStreamWriter(schema)) {
+try (BulkStreamWriter writer = client.bulkStreamWriter(schema)) {
     // 写入多个批次
     for (int batch = 0; batch < batchCount; batch++) {
         // 为此批次获取 TableBufferRoot
@@ -343,7 +343,7 @@ BulkWrite.Config cfg = BulkWrite.Config.newBuilder()
 // 启用 Zstd 压缩
 Context ctx = Context.newDefault().withCompression(Compression.Zstd);
 
-BulkStreamWriter writer = greptimeDB.bulkStreamWriter(schema, cfg, ctx);
+BulkStreamWriter writer = client.bulkStreamWriter(schema, cfg, ctx);
 ```
 
 ### 资源管理

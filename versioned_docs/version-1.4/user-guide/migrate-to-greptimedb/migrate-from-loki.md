@@ -164,7 +164,7 @@ FROM information_schema.table_semantics
 WHERE table_name = 'loki_app_logs';
 ```
 
-You can also open the [GreptimeDB Dashboard](/getting-started/installation/greptimedb-dashboard.md) at `http://<host>:4000/dashboard` and use Log View to query the ingested logs.
+You can also open the [GreptimeDB Dashboard](/getting-started/installation/greptimedb-dashboard.md) at `http://<host>:4000/dashboard` and use **Logs Query** to query the ingested logs.
 
 ### Parse Loki log lines with a pipeline
 

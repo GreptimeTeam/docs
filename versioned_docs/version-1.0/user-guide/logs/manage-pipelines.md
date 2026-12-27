@@ -38,7 +38,7 @@ The last uploaded version is used by default if no version is specified.
 After successfully uploading a pipeline, the response will include version information:
 
 ```json
-{"name":"nginx_pipeline","version":"2024-06-27 12:02:34.257312110Z"}
+{"pipelines":[{"name":"nginx_pipeline","version":"2024-06-27 12:02:34.257312110"}],"execution_time_ms":15}
 ```
 
 The version is a timestamp in UTC format that indicates when the pipeline was created.

@@ -22,7 +22,7 @@ GreptimeDB 提供三个统计异常评分**窗口函数**，为窗口中的每�
 
 **最少有效样本数：** 2（使用总体标准差，即除以 n）
 
-```sql
+```sql no-run
 anomaly_score_zscore(value) OVER (window_spec)
 ```
 
@@ -66,7 +66,7 @@ MAD 对极端离群值不敏感，比 Z-Score 更稳健。
 
 **最少有效样本数：** 3（≤ 2 个样本时 MAD 几乎总为 0，会产生虚假的 `+inf`）
 
-```sql
+```sql no-run
 anomaly_score_mad(value) OVER (window_spec)
 ```
 
@@ -113,7 +113,7 @@ ORDER BY host, ts;
 
 **最少有效样本数：** 3（线性插值下 Q1 ≠ Q3 至少需要 3 个点）
 
-```sql
+```sql no-run
 anomaly_score_iqr(value, k) OVER (window_spec)
 ```
 

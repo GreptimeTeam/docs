@@ -42,7 +42,7 @@ VALUES 值支持以下数据类型：
 ```sql
 INSERT INTO system_metrics (host, idc, cpu_util, memory_util, disk_util, ts)
 VALUES
-    ("host1", "idc_b", 50.0, 66.7, 40.6, 1667446797462);
+    ('host1', 'idc_b', 50.0, 66.7, 40.6, 1667446797462);
 ```
 
 上述语句将一条记录插入到 `system_metrics` 表中，该记录的 host 为 "host1"，idc 为 "idc_b"，cpu_util 为 50.0，memory_util 为 66.7，
@@ -52,9 +52,9 @@ VALUES
 ```sql
 INSERT INTO system_metrics (host, idc, cpu_util, memory_util, disk_util, ts)
 VALUES
-    ("host1", "idc_a", 11.8, 10.3, 10.3, 1667446797460),
-    ("host2", "idc_a", 80.1, 70.3, 90.0, 1667446797461),
-    ("host1", "idc_c", 50.1, 66.8, 40.8, 1667446797463);
+    ('host1', 'idc_a', 11.8, 10.3, 10.3, 1667446797460),
+    ('host2', 'idc_a', 80.1, 70.3, 90.0, 1667446797461),
+    ('host1', 'idc_c', 50.1, 66.8, 40.8, 1667446797463);
 ```
 
 此语句将三条记录插入到 `system_metrics` 表中，每列都有指定的值。
@@ -65,7 +65,7 @@ VALUES
 
 ```sql
 INSERT INTO system_metrics (host, idc, cpu_util, memory_util, disk_util, ts)
-VALUES ("host1", "idc_a", DEFAULT, 10.3, 10.3, 1667446797460);
+VALUES ('host1', 'idc_a', DEFAULT, 10.3, 10.3, 1667446797460);
 ```
 
 #### 插入二进制数据
@@ -101,7 +101,7 @@ INSERT INTO test VALUES(0x9fad5e9eefdfb449, 1687867163);
 
 ```sql
 INSERT INTO system_metrics (host, idc, cpu_util, memory_util, disk_util, ts)
-VALUES ("host1", "idc_a", 66.6, 'NaN'::double, 'Infinity'::double, 1667446797460);
+VALUES ('host1', 'idc_a', 66.6, 'NaN'::double, 'Infinity'::double, 1667446797460);
 ```
 
 ## `INSERT INTO SELECT` Statement

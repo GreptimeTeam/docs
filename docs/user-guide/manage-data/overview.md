@@ -56,7 +56,7 @@ Check the data in the table:
 SELECT * FROM monitor;
 ```
 
-```sql
+```text
 +-----------+---------------------+------+--------+
 | host      | ts                  | cpu  | memory |
 +-----------+---------------------+------+--------+
@@ -79,7 +79,7 @@ The new data will be:
 SELECT * FROM monitor;
 ```
 
-```sql
+```text
 +-----------+---------------------+------+--------+
 | host      | ts                  | cpu  | memory |
 +-----------+---------------------+------+--------+
@@ -105,7 +105,7 @@ The default value of the `memory` column in the `monitor` table is `NULL`. There
 SELECT * FROM monitor;
 ```
 
-```sql
+```text
 +-----------+---------------------+------+--------+
 | host      | ts                  | cpu  | memory |
 +-----------+---------------------+------+--------+
@@ -147,7 +147,7 @@ VALUES ("127.0.0.1", "2024-07-11 20:00:00", 0.5);
 This will update the `cpu` field while leaving the `memory` field unchanged.
 The result will be:
 
-```sql
+```text
 +-----------+---------------------+------+--------+
 | host      | ts                  | cpu  | memory |
 +-----------+---------------------+------+--------+
@@ -172,7 +172,7 @@ VALUES ("127.0.0.1", "2024-07-11 20:00:01", NULL);
 
 That will not update anything:
 
-```sql
+```text
 +-----------+---------------------+------+--------+
 | host      | ts                  | cpu  | memory |
 +-----------+---------------------+------+--------+
@@ -188,14 +188,21 @@ GreptimeDB supports an `append_mode` option when creating a table,
 which always inserts new data to the table.
 This is especially useful when you want to keep all historical data, such as logs.
 
-You can only create a table with the `append_mode` option using SQL.
-After successfully creating the table,
+Set `append_mode` in one of the following ways:
+
+- Specify the option in `CREATE TABLE`.
+- When a protocol creates the table automatically, send the `x-greptime-hints: append_mode=true` HTTP header with the write request. See [Hints](/user-guide/protocols/http.md#hints).
+- Change an existing table with `ALTER TABLE <table> SET 'append_mode'='true'`. You cannot change the option back to `false`.
+
+Tables that GreptimeDB creates automatically for OpenTelemetry logs and traces are append-only by default.
+
+After the option is set,
 all protocols [ingest data](/user-guide/ingest-data/overview.md) to the table will always insert new data.
 
 For example, you can create an `app_logs` table with the `append_mode` option as follows.
 The `host` and `log_level` columns represent tags, and the `ts` column represents the time index.
 
-```sql
+```sql only=http,mysql
 CREATE TABLE app_logs (
     ts TIMESTAMP TIME INDEX,
     host STRING,
@@ -208,7 +215,7 @@ CREATE TABLE app_logs (
 
 Insert a new row into the `app_logs` table:
 
-```sql
+```sql only=http,mysql
 INSERT INTO app_logs (ts, host, api_path, log_level, `log`)
 VALUES ('2024-07-11 20:00:10', 'host1', '/api/v1/resource', 'ERROR', 'Connection timeout');
 ```
@@ -221,7 +228,7 @@ SELECT * FROM app_logs;
 
 The output will be:
 
-```sql
+```text
 +---------------------+-------+------------------+-----------+--------------------+
 | ts                  | host  | api_path         | log_level | log                |
 +---------------------+-------+------------------+-----------+--------------------+
@@ -232,7 +239,7 @@ The output will be:
 
 You can insert new data with the same tag and time index:
 
-```sql
+```sql only=http,mysql
 INSERT INTO app_logs (ts, host, api_path, log_level, `log`)
 -- The same tag `host1` and `ERROR`, the same time index 2024-07-11 20:00:10
 VALUES ('2024-07-11 20:00:10', 'host1', '/api/v1/resource', 'ERROR', 'Connection reset');
@@ -244,7 +251,7 @@ Then you will find two rows in the table:
 SELECT * FROM app_logs;
 ```
 
-```sql
+```text
 +---------------------+-------+------------------+-----------+--------------------+
 | ts                  | host  | api_path         | log_level | log                |
 +---------------------+-------+------------------+-----------+--------------------+
@@ -264,7 +271,8 @@ Column types are described in [Data Model](../concepts/data-model.md).
 Excessive deletions can negatively impact query performance.
 :::
 
-You can only delete data using SQL.
+Tables with `append_mode` enabled do not support `DELETE`. To remove old data from them, use a [TTL policy](#manage-data-retention-with-ttl-policies).
+
 For example, to delete a row from the `monitor` table with tag `host` and timestamp index `ts`:
 
 ```sql
@@ -273,7 +281,7 @@ DELETE FROM monitor WHERE host='127.0.0.2' AND ts=1667446798450;
 
 The output will be:
 
-```sql
+```text
 Query OK, 1 row affected (0.00 sec)
 ```
 

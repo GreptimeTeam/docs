@@ -20,7 +20,7 @@ description: Describes the `ALTER` statement used to modify database options, ta
 
 ### Syntax
 
-```sql
+```sql no-run
 ALTER DATABASE db
    [SET <option_name>=<option_value> [, ...]
     | UNSET <option_name> [, ...]
@@ -89,15 +89,15 @@ ALTER DATABASE db UNSET 'compaction.twcs.time_window';
 
 ### Syntax
 
-```sql
+```sql no-run
 ALTER TABLE [db.]table
    [ADD COLUMN name1 type1 [options], ADD COLUMN name2 type2 [options], ...
     | DROP COLUMN name
     | MODIFY COLUMN name type
     | MODIFY COLUMN name SET DEFAULT value
     | MODIFY COLUMN name DROP DEFAULT
-    | MODIFY COLUMN name SET FULLTEXT INDEX [WITH <options>]
-    | MODIFY COLUMN name UNSET FULLTEXT INDEX
+    | MODIFY COLUMN name SET {FULLTEXT | INVERTED | SKIPPING} INDEX [WITH <options>]
+    | MODIFY COLUMN name UNSET {FULLTEXT | INVERTED | SKIPPING} INDEX
     | PARTITION ON COLUMNS (<column_list>) (<expr_list>)
     | SPLIT PARTITION (<expr>) [ON COLUMNS (<column_list>)] INTO (<expr_list>)
     | MERGE PARTITION (<expr_list>)
@@ -182,7 +182,7 @@ Use `ALTER TABLE ... MODIFY COLUMN` to change the type hints and
 hints to the `attrs` column from the [JSON2 quick start](/user-guide/logs/json2.md#quick-start)
 and increase the automatic path expansion limit:
 
-```sql
+```sql only=http,mysql
 ALTER TABLE application_logs
     MODIFY COLUMN attrs JSON2 (
         max_auto_expanded_paths = 2000,
@@ -209,7 +209,7 @@ Omitting `max_auto_expanded_paths` resets it to its default of `100`.
 For example, the following statement keeps only the `trace_id` type hint and
 resets `max_auto_expanded_paths` to its default:
 
-```sql
+```sql only=http,mysql
 ALTER TABLE application_logs
     MODIFY COLUMN attrs JSON2 (
         trace_id STRING
@@ -229,7 +229,7 @@ ALTER TABLE monitor MODIFY COLUMN load_15 SET DEFAULT 0.0;
 
 Set a string default value:
 
-```sql
+```sql only=http,mysql
 ALTER TABLE monitor MODIFY COLUMN `status` SET DEFAULT 'active';
 ```
 
@@ -452,7 +452,7 @@ ALTER TABLE monitor MODIFY COLUMN host SET INVERTED INDEX;
 Enable fulltext index on a column:
 
 ```sql
-ALTER TABLE monitor MODIFY COLUMN load_15 SET FULLTEXT INDEX WITH (analyzer = 'Chinese', case_sensitive = 'false', backend = 'bloom', granularity = 1024, false_positive_rate = 0.01);
+ALTER TABLE monitor MODIFY COLUMN log_text SET FULLTEXT INDEX WITH (analyzer = 'Chinese', case_sensitive = 'false', backend = 'bloom', granularity = 1024, false_positive_rate = 0.01);
 ```
 
 You can specify the following options using `FULLTEXT INDEX WITH` when enabling fulltext options:
@@ -483,7 +483,7 @@ The valid options for the skipping index include:
 
 The syntax is:
 
-```sql
+```sql no-run
 ALTER TABLE [table] MODIFY COLUMN [column] UNSET [INVERTED | SKIPPING | FULLTEXT] INDEX;
 ```
 
@@ -502,7 +502,7 @@ ALTER TABLE monitor_pk MODIFY COLUMN host UNSET SKIPPING INDEX;
 Remove the fulltext index:
 
 ```sql
-ALTER TABLE monitor MODIFY COLUMN load_15 UNSET FULLTEXT INDEX;
+ALTER TABLE monitor MODIFY COLUMN log_text UNSET FULLTEXT INDEX;
 ```
 
 The column must be a string type to alter the fulltext index.

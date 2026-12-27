@@ -31,7 +31,7 @@ GreptimeDB 还提供以下 MySQL 兼容的字符串函数：
 
 提取字符串中与[正则表达式](https://docs.rs/regex/latest/regex/#syntax)匹配的第一个子串。如果没有找到匹配项则返回 `NULL`。
 
-```sql
+```sql no-run
 regexp_extract(str, regexp)
 ```
 
@@ -63,7 +63,7 @@ SELECT regexp_extract('no match here', '\d+\.\d+\.\d+');
 
 返回子串 `substr` 在字符串 `str` 中第一次出现的位置。可选参数 `pos` 指定搜索起始位置。如果未找到子串则返回 0。
 
-```sql
+```sql no-run
 locate(substr, str[, pos])
 ```
 
@@ -90,7 +90,7 @@ SELECT locate('xyz', 'hello world');
 
 从字符串列表中返回第 N 个字符串。如果 N 小于 1、大于字符串数量或为 `NULL`，则返回 `NULL`。
 
-```sql
+```sql no-run
 elt(N, str1, str2, str3, ...)
 ```
 
@@ -113,7 +113,7 @@ SELECT elt(0, 'apple', 'banana', 'cherry');
 
 返回 `str` 在列表中第一次出现的索引（从 1 开始）。如果未找到匹配项或 `str` 为 `NULL`，则返回 0。
 
-```sql
+```sql no-run
 field(str, str1, str2, str3, ...)
 ```
 
@@ -136,7 +136,7 @@ SELECT field('grape', 'apple', 'banana', 'cherry');
 
 在字符串的指定位置插入子串，替换指定数量的字符。
 
-```sql
+```sql no-run
 insert(str, pos, len, newstr)
 ```
 
@@ -161,7 +161,7 @@ SELECT insert('Quadratic', 3, 100, 'What');
 
 返回由 N 个空格字符组成的字符串。
 
-```sql
+```sql no-run
 space(N)
 ```
 
@@ -183,7 +183,7 @@ SELECT concat('hello', space(3), 'world');
 
 使用千位分隔符格式化数字，并保留指定的小数位数。
 
-```sql
+```sql no-run
 format(X, D)
 ```
 
@@ -212,7 +212,9 @@ DataFusion [数学函数](./df-functions.md#math-functions)。GreptimeDB 额外�
 
 ```sql
 SELECT CLAMP(10, 0, 1);
+```
 
+```text
 +------------------------------------+
 | clamp(Int64(10),Int64(0),Int64(1)) |
 +------------------------------------+
@@ -222,7 +224,9 @@ SELECT CLAMP(10, 0, 1);
 
 ```sql
 SELECT CLAMP(0.5, 0, 1)
+```
 
+```text
 +---------------------------------------+
 | clamp(Float64(0.5),Int64(0),Int64(1)) |
 +---------------------------------------+
@@ -235,7 +239,9 @@ SELECT CLAMP(0.5, 0, 1)
 * `mod(x, y)` 计算除法的余数：
 ```sql
 SELECT mod(18, 4);
+```
 
+```text
 +-------------------------+
 | mod(Int64(18),Int64(4)) |
 +-------------------------+
@@ -355,7 +361,9 @@ select timezone();
 * `isnull(expression)` 判断表达式是否为 `NULL`：
 ```sql
  SELECT isnull(1);
+```
 
+```text
  +------------------+
 | isnull(Int64(1)) |
 +------------------+
@@ -365,7 +373,9 @@ select timezone();
 
 ```sql
 SELECT isnull(NULL);
+```
 
+```text
 +--------------+
 | isnull(NULL) |
 +--------------+
@@ -380,7 +390,9 @@ SELECT isnull(NULL);
 
 ```sql
 select database();
+```
 
+```text
 +------------+
 | database() |
 +------------+

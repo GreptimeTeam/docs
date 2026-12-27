@@ -27,8 +27,7 @@ PARAMETERS = {
   "port": 4002,
   "database": "<dbname>",
   "user": "<username>",
-  "password": "<password>",
-  "ssl": True
+  "password": "<password>"
 };
 
 ```
@@ -36,6 +35,7 @@ PARAMETERS = {
 - `<host>` is the hostname or IP address of your GreptimeDB instance.
 - `<dbname>` is the name of the database you want to connect to.
 - `<username>` and `<password>` are your [GreptimeDB credentials](/user-guide/deployments-administration/authentication/static.md).
+- If TLS is enabled on the GreptimeDB MySQL server, add `"ssl": True`. TLS is disabled by default.
 
 MindsDB is a great gateway for many machine learning features, including
 time-series forecasting, for your time series data stored in our instance. See

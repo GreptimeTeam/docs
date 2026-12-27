@@ -25,8 +25,16 @@ This guide provides a detailed explanation on how to smoothly migrate your busin
 - The time precision (such as second, millisecond, microsecond, etc.) should be assessed based on real-world requirements and cannot be changed once set.
 
 ### Primary Key and Wide Table Recommendations
-- Primary Key: Just like the `order by` in ClickHouse without the timestamp column. It’s not recommended to include high-cardinality fields such as log IDs, user IDs or UUIDs to avoid primary key bloat, excessive write amplification, and inefficient queries.
+- Primary Key: Just like the `order by` in ClickHouse without the timestamp column. Store identifiers such as log IDs, user IDs, and UUIDs as fields with a skipping index, which filters on them at lower cost than the primary key.
 - Wide Table vs. Multiple Tables: For multiple metrics collected at the same observation point (such as on the same host), it’s better to use a wide table, which improves batch write efficiency and compression ratio.
+
+### Deduplication
+MergeTree keeps every inserted row, including rows with the same `ORDER BY` values. By default, GreptimeDB keeps one row for each combination of primary key and time index, and a later write replaces the earlier one. Choose the behavior for each table:
+
+- **Metrics**: Keep the default, and include every column that identifies a series in the primary key. Writing the same sample again does not add a row.
+- **Logs, traces, and events**: Create an append-only table with `'append_mode' = 'true'`. Several rows can share the same primary key and timestamp, and an append-only table keeps all of them. Append-only tables do not support `DELETE`; set a TTL to expire old data.
+
+See [Deduplication and append-only](/user-guide/deployments-administration/performance-tuning/design-table.md#deduplication-and-append-only) for details.
 
 ### Index Planning
 - Inverted Index: Build indexes for low-cardinality columns to improve filter efficiency.
@@ -61,14 +69,16 @@ CREATE TABLE example (
  `timestamp` TIMESTAMP NOT NULL,
  host STRING,
  app STRING INVERTED INDEX,
- metric STRING INVERTED INDEX,
+ `metric` STRING INVERTED INDEX,
  `value` DOUBLE,
- PRIMARY KEY (host, app, metric),
+ PRIMARY KEY (host, app, `metric`),
  TIME INDEX (`timestamp`)
  ) with(ttl='30d');
 ```
 
-> The choice of primary key and the granularity of the time index should be carefully planned based on your business's data volume and query scenarios. If the host cardinality is high (e.g., hundreds of thousands of monitored hosts), you should remove it from the primary key and consider creating a skipping index for it.
+`timestamp`, `metric`, and `value`, as well as `service` and `status` in the tables below, are reserved keywords in GreptimeDB, so the statements quote them. Backticks work over HTTP and the MySQL protocol. Over the PostgreSQL protocol, use double quotes instead, for example `"timestamp"`.
+
+> The choice of primary key and the granularity of the time index should be carefully planned based on your business's data volume and query scenarios. Keep `host` in the primary key of this table: rows from different hosts that share the other key columns and the timestamp would otherwise overwrite each other.
 
 ---
 
@@ -101,7 +111,7 @@ Recommended GreptimeDB table structure:
 CREATE TABLE logs (
  `timestamp` TIMESTAMP NOT NULL,
  host STRING,
- service STRING,
+ `service` STRING,
  log_level STRING,
  log_message STRING FULLTEXT INDEX WITH (
         backend = 'bloom',
@@ -110,9 +120,9 @@ CREATE TABLE logs (
     ),
  trace_id STRING SKIPPING INDEX,
  span_id STRING SKIPPING INDEX,
- PRIMARY KEY (host, service),
+ PRIMARY KEY (host, `service`),
  TIME INDEX (`timestamp`)
- );
+ ) WITH ('append_mode' = 'true');
 ```
 
 **Notes:**
@@ -150,7 +160,7 @@ Recommended GreptimeDB table structure:
 ```sql
 CREATE TABLE traces (
  `timestamp` TIMESTAMP NOT NULL,
- service STRING,
+ `service` STRING,
  operation STRING,
  `status` STRING,
  trace_id STRING SKIPPING INDEX,
@@ -158,13 +168,13 @@ CREATE TABLE traces (
  parent_span_id STRING SKIPPING INDEX,
  duration DOUBLE,
  tags STRING,    -- If this is structured JSON, either store it as-is or use the pipeline to parse fields
- PRIMARY KEY (service, operation),
+ PRIMARY KEY (`service`, operation),
  TIME INDEX (`timestamp`)
- );
+ ) WITH ('append_mode' = 'true');
 ```
 
 **Notes:**
-- `service` and `operation` serve as primary key, supporting trace scheduling and aggregate queries by service or operations.
+- `service` and `operation` serve as primary key, which supports filtering and aggregating by service or operation.
 - `trace_id`, `span_id`, and `parent_span_id` use skip indexes but are not part of the primary key.
 - High-cardinality fields are set as fields for efficient writes. For complex properties like `tags`, [JSON storage](/reference/sql/data-types.md#json-type-experimental) or string is recommended, and they can be expanded using GreptimeDB’s ETL - [Pipeline](/user-guide/logs/use-custom-pipelines.md) if necessary.
 - Depending on overall business volume, consider whether to partition traces into multiple tables (such as in massive multi-service environments).
@@ -218,7 +228,7 @@ The exported CSV will look like:
 GreptimeDB currently supports batch data import via SQL commands or [REST API](/user-guide/protocols/http.md#post-sql-statements). For large datasets, import in batches.
 Use the [`COPY FROM` command](/reference/sql/copy.md#copy-from) to import:
 ```sql
-  COPY example FROM "/path/to/example.csv" WITH (FORMAT = 'CSV');
+COPY example FROM '/path/to/example.csv' WITH (FORMAT = 'CSV');
 ```
 Alternatively, you can convert the CSV to standard INSERT statements for batch import.
 
@@ -240,7 +250,7 @@ Alternatively, you can convert the CSV to standard INSERT statements for batch i
   For large tables or full historical data, export and import by partition or shard as appropriate. Monitor write speed and import progress closely.
 
 ### How should high-cardinality fields be handled?
-  Avoid using high-cardinality fields as primary key. Store them as fields instead, and split into multiple tables if necessary.
+  Store them as fields and create a [skipping index](/user-guide/manage-data/data-index.md#skipping-index) for point lookups. Add them to the primary key when you need to order or deduplicate by them.
 
 ### How should wide tables be planned?
   For each monitoring entity or collection endpoint, consolidate all metrics into a single table. For example, use a `host_metrics` table to store all server statistics.

@@ -17,7 +17,7 @@ description: 介绍了向量数据类型在 GreptimeDB 中的定义、写入和�
 
 在 SQL 中，可以通过以下语法来定义包含向量类型的表。需要注意的是，维度 `<dim>` 必须是一个正整数，用于定义向量的长度。
 
-```sql
+```sql no-run
 CREATE TABLE <table_name> (
   ...
   <vec_col> VECTOR(<dim>)
@@ -37,7 +37,7 @@ CREATE TABLE vecs (
 
 在 GreptimeDB 中，你可以通过多种方式将向量数据写入数据库。最简单的方法是使用字符串形式，并通过隐式转换将其存储为向量。字符串需要用方括号 `[]` 包围。以下是使用隐式转换的 SQL 示例：
 
-```sql
+```sql no-run
 INSERT INTO <table> (<vec_col>) VALUES
 ('[<float32>, <float32>, ...]'),
 ('[<float32>, <float32>, ...]'),
@@ -69,7 +69,7 @@ GreptimeDB 支持多种向量函数，用于计算向量之间的相似度，包
 
 可以使用以下 SQL 格式执行向量计算：
 
-```sql
+```sql no-run
 SELECT <distance_function>(<vec_col>, <target_vec>) FROM <table>;
 ```
 

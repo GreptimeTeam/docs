@@ -11,7 +11,7 @@ description: PROCEDURE_INFO 表提供各种 Procedure 的详细信息。
 DESC TABLE INFORMATION_SCHEMA.PROCEDURE_INFO;
 ```
 
-```sql
+```text
 +----------------+----------------------+------+------+---------+---------------+
 | Column         | Type                 | Key  | Null | Default | Semantic Type |
 +----------------+----------------------+------+------+---------+---------------+

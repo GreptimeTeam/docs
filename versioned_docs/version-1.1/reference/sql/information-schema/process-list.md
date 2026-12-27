@@ -12,7 +12,7 @@ It's intentionally to have a different table name than MySQL's `PROCESSLIST` bec
 :::
 
 ```sql
-USE INFORMATION_SCHEMA;
+USE information_schema;
 DESC PROCESS_LIST;
 ```
 

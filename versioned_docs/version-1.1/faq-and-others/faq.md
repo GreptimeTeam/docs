@@ -61,7 +61,7 @@ For a detailed comparison, see [GreptimeDB vs InfluxDB](https://greptime.com/com
 
 GreptimeDB uses three semantic column types: **Tag**, **Timestamp**, and **Field**.
 
-- **Tag** columns identify a time-series. Rows with the same tag values belong to the same series. Tags are indexed by default for fast filtering. In SQL, tag columns are declared via `PRIMARY KEY`.
+- **Tag** columns identify a time-series. Rows with the same tag values belong to the same series. In SQL, tag columns are declared via `PRIMARY KEY`, and data is sorted by the primary key, which speeds up filtering on its leading columns. An [inverted index](/user-guide/manage-data/data-index.md#inverted-index) is not created automatically; add one if needed.
 - **Field** columns contain the measured values (numbers, strings, etc.). Fields are not indexed by default, but you can add [indexes](/user-guide/manage-data/data-index.md) as needed.
 - **Timestamp** is the time index — every table must have exactly one.
 
@@ -189,7 +189,7 @@ See [Grafana Integration](/user-guide/integrations/grafana.md) for setup instruc
 GreptimeDB provides migration guides for:
 
 - **From InfluxDB**: Line protocol and data migration
-- **From Prometheus**: Remote write and historical data migration
+- **From Prometheus**: Remote Write ingestion and PromQL queries
 - **From ClickHouse**: Table schema and data migration
 - **From MySQL/PostgreSQL**: SQL-based migration
 
@@ -316,7 +316,7 @@ The recommended approach is to isolate tenants at the **database** or **table** 
 
 Don't worry about ending up with a large number of databases or tables. GreptimeDB's distributed architecture scales horizontally — tables are split into regions spread across datanodes, and you add datanodes as the table and region count grows. There is no hard limit on the number of tables, and performance depends on primary key design rather than table count (see [scalability characteristics](#what-are-greptimedbs-scalability-characteristics)).
 
-**Access control**: The open-source version does not enforce database- or table-level tenant isolation — its [authentication](/user-guide/deployments-administration/authentication/overview.md) authorizes a user against every catalog and schema, and the permission check only distinguishes read from write, not the target table. A read-only user can therefore still query any tenant's data. In open source you must enforce tenant isolation in your application layer (or via separate deployments). Enterprise and GreptimeCloud provide RBAC and ACL for true per-tenant access control.
+**Access control**: GreptimeDB Enterprise isolates tenants at the database and table level with [RBAC and ACLs](/enterprise/user.md). In the open-source version, [authentication](/user-guide/deployments-administration/authentication/overview.md) grants each user read, write, or read-write permission on all databases, so isolate tenants in your application or run a separate deployment for each tenant.
 
 ### What disaster recovery options are available?
 
@@ -376,13 +376,14 @@ Key: /__procedure_poison/table/<table_id>
 
 GreptimeDB exposes Prometheus-compatible metrics and provides health check endpoints. For monitoring setup and troubleshooting guides, see [Monitoring Overview](/user-guide/deployments-administration/monitoring/overview.md).
 
-## Open Source vs Enterprise vs Cloud
+<AnchorAlias id="open-source-vs-enterprise-vs-cloud" />
+
+## Open Source vs Enterprise
 
 ### What are the differences between GreptimeDB versions?
 
 - **Open Source**: Full distributed system, multiple protocol support, basic authentication.
 - **Enterprise**: Adds cost-based query optimizer, active-active failover, automatic scaling/indexing, RBAC/LDAP, and 24/7 support.
-- **GreptimeCloud**: Fully managed with resource and performance guarantees for production workloads, predictable pricing, and SLA guarantees.
 
 For a detailed feature comparison, see [Pricing & Features](https://greptime.com/pricing#differences).
 

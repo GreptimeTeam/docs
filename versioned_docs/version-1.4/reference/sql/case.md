@@ -9,7 +9,7 @@ The `CASE` expression evaluates conditions in order and returns the result for t
 
 ## Syntax
 
-```sql
+```sql no-run
 CASE
     WHEN condition1 THEN result1
     WHEN condition2 THEN result2

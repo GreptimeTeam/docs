@@ -55,7 +55,6 @@ psql -h 127.0.0.1 -p 4003 -d public
 ### Metrics 表
 
 ```sql
--- Metrics：gRPC 调用延迟（毫秒）
 CREATE TABLE grpc_latencies (
   ts TIMESTAMP TIME INDEX,
   host STRING,
@@ -72,7 +71,6 @@ CREATE TABLE grpc_latencies (
 ### Logs 表
 
 ```sql
--- Logs：应用错误日志
 CREATE TABLE app_logs (
   ts TIMESTAMP TIME INDEX,
   host STRING,
@@ -89,7 +87,6 @@ CREATE TABLE app_logs (
 ### Traces 表
 
 ```sql
--- Traces：请求链路 Span
 CREATE TABLE traces (
   ts TIMESTAMP TIME INDEX,
   trace_id STRING SKIPPING INDEX,
@@ -210,7 +207,7 @@ FROM grpc_latencies
 WHERE host = 'host1' AND ts > '2024-07-11 20:00:15';
 ```
 
-```sql
+```text
 +---------------------+-------+-------------+---------+
 | ts                  | host  | method_name | latency |
 +---------------------+-------+-------------+---------+
@@ -234,7 +231,7 @@ WHERE ts >= '2024-07-11 20:00:10'
 GROUP BY host;
 ```
 
-```sql
+```text
 +-------+-------------------+
 | host  | p95_latency       |
 +-------+-------------------+
@@ -256,7 +253,7 @@ WHERE lower(log_msg) @@ 'timeout'
 ORDER BY ts;
 ```
 
-```sql
+```text
 +---------------------+-------+------------------+-----------+--------------------+
 | ts                  | host  | api_path         | log_level | log_msg            |
 +---------------------+-------+------------------+-----------+--------------------+
@@ -282,7 +279,7 @@ ALIGN '5s' FILL PREV
 ORDER BY host, ts;
 ```
 
-```sql
+```text
 +---------------------+-------+-------------+
 | ts                  | host  | p95_latency |
 +---------------------+-------+-------------+
@@ -348,7 +345,7 @@ LEFT JOIN slow_traces t ON m.host = t.host AND m.ts = t.ts
 ORDER BY m.ts, m.host;
 ```
 
-```sql
+```text
 +---------------------+-------+-------------+------------+------------+-------------------+
 | ts                  | host  | p95_latency | num_errors | slow_spans | max_span_duration |
 +---------------------+-------+-------------+------------+------------+-------------------+
@@ -368,7 +365,7 @@ ORDER BY m.ts, m.host;
 
 ### 用 PromQL 查询
 
-GreptimeDB 原生支持 [PromQL](/user-guide/query-data/promql.md)。在 Dashboard 切到 PromQL tab，运行：
+GreptimeDB 原生支持 [PromQL](/user-guide/query-data/promql.md)。在 Dashboard 切到 PromQL tab，将时间范围设为覆盖样例数据的区间（UTC 时间 `2024-07-11 20:00:00` 至 `20:00:20`），然后运行：
 
 ```promql
 quantile_over_time(0.95, grpc_latencies{host!=""}[5s])
@@ -378,7 +375,6 @@ quantile_over_time(0.95, grpc_latencies{host!=""}[5s])
 
 ```bash
 curl -X POST \
-  -H 'Authorization: Basic <base64-encoded-credentials>' \
   --data-urlencode 'query=quantile_over_time(0.95, grpc_latencies{host!=""}[5s])' \
   --data-urlencode 'start=2024-07-11 20:00:00Z' \
   --data-urlencode 'end=2024-07-11 20:00:20Z' \
@@ -437,7 +433,7 @@ TQL EVAL ('2024-07-11 20:00:00Z', '2024-07-11 20:00:20Z', '15s')
     quantile_over_time(0.95, grpc_latencies{host!=""}[5s]);
 ```
 
-```sql
+```text
 +---------------------+---------------------------------------------------------+-------+-------------+
 | ts                  | prom_quantile_over_time(ts_range,latency,Float64(0.95)) | host  | method_name |
 +---------------------+---------------------------------------------------------+-------+-------------+
@@ -470,7 +466,7 @@ LEFT JOIN logs AS l ON m.host = l.host AND m.ts = l.ts
 ORDER BY m.ts, m.host;
 ```
 
-```sql
+```text
 +---------------------+---------------------------------------------------------+-------+-------------+------------+
 | ts                  | prom_quantile_over_time(ts_range,latency,Float64(0.95)) | host  | method_name | num_errors |
 +---------------------+---------------------------------------------------------+-------+-------------+------------+

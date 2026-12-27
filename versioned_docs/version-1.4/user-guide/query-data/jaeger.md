@@ -1,15 +1,9 @@
 ---
-keywords: [Jaeger, traces, query, experimental, HTTP endpoint]
+keywords: [Jaeger, traces, query, HTTP endpoint]
 description: Documentation for how to query traces data in GreptimeDB using Jaeger.
 ---
 
-# Jaeger (Experimental)
-
-:::warning
-
-The Jaeger query APIs are currently in the experimental stage and may be adjusted in future versions.
-
-:::
+# Jaeger
 
 GreptimeDB exposes [Jaeger](https://www.jaegertracing.io/) HTTP query APIs under `/v1/jaeger`. The legacy endpoints remain available:
 

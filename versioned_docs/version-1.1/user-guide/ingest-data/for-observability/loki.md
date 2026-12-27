@@ -14,7 +14,7 @@ To send logs to GreptimeDB through the raw HTTP API, use the following informati
 * **URL**: `http{s}://<host>/v1/loki/api/v1/push`
 * **Headers**:
   * `X-Greptime-DB-Name`: `<dbname>`
-  * `Authorization`: `Basic` authentication, which is a Base64 encoded string of `<username>:<password>`. For more information, please refer to [Authentication](https://docs.greptime.com/user-guide/deployments-administration/authentication/static/) and [HTTP API](https://docs.greptime.com/user-guide/protocols/http#authentication).
+  * `Authorization`: `Basic` authentication, which is a Base64 encoded string of `<username>:<password>`. For more information, please refer to [Authentication](/user-guide/deployments-administration/authentication/static.md) and [HTTP API](/user-guide/protocols/http.md#authentication).
   * `X-Greptime-Log-Table-Name`: `<table_name>` (optional) - The table name to store the logs. If not provided, the default table name is `loki_logs`.
 
 GreptimeDB accepts either of the Loki Push API payload encodings:
@@ -255,9 +255,8 @@ mysql> show tables;
 | Tables    |
 +-----------+
 | loki_logs |
-| numbers   |
 +-----------+
-2 rows in set (0.00 sec)
+1 row in set (0.00 sec)
 
 mysql> select * from loki_logs limit 1 \G
 *************************** 1. row ***************************
