@@ -27,7 +27,7 @@ Compare the `next table ID` of the restored cluster with the value that the orig
 
 1. Get the `next table ID` of the restored cluster via API (see [Get next table ID](#get-next-table-id)).
 2. Find the value that the original cluster had reached:
-   - If the original Metasrv is still available, stop DDL operations on the original cluster and get its `next table ID` via the same API.
+   - If the original Metasrv is still available, pause its Procedure Manager and wait for in-flight procedures to finish, as in steps 1 and 2 of [Set next table ID](#set-next-table-id). Then get its `next table ID` via the same API.
    - If the original cluster is not available, calculate a value above every ID it can have assigned:
      1. Take the larger of the value from step 1 and the largest table ID in the shared storage plus one. Each table with its own data files has a directory named after its table ID, in the form `data/<catalog>/<schema>/<table_id>/` under the storage root. Logical tables of the Metric Engine have no directory, so the directories alone do not show the largest ID in use.
      2. Add a margin for the IDs assigned after the backup. The margin must exceed the number of tables created since then, including logical tables and failed attempts, plus 10 for each Metasrv restart or leader change. Prometheus Remote Write and OTLP metrics create one logical table per metric name.
