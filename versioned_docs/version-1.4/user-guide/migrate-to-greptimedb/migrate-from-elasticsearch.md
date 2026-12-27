@@ -302,14 +302,27 @@ Repeat steps 2 to 5 for each time range.
 For the range in which dual write started, `app_logs` already contains some of the rows. Replace the `INSERT` in step 5 with a statement that copies only the missing ones:
 
 ```sql
-INSERT INTO app_logs
-SELECT * FROM app_logs_import
-EXCEPT
-SELECT * FROM app_logs
-WHERE ts >= '2026-12-15 00:00:00' AND ts < '2026-12-16 00:00:00';
+INSERT INTO app_logs (ts, `service`, `level`, `status`, duration_ms, trace_id, `user`, `message`)
+SELECT ts, `service`, `level`, `status`, duration_ms, trace_id, `user`, `message`
+FROM (
+  SELECT ts, `service`, `level`, `status`, duration_ms, trace_id, `user`, `message`,
+    row_number() OVER (
+      PARTITION BY ts, `service`, `level`, `status`, duration_ms, trace_id, `user`, `message`
+      ORDER BY ts
+    ) AS copy_number
+  FROM app_logs_import
+  EXCEPT
+  SELECT ts, `service`, `level`, `status`, duration_ms, trace_id, `user`, `message`,
+    row_number() OVER (
+      PARTITION BY ts, `service`, `level`, `status`, duration_ms, trace_id, `user`, `message`
+      ORDER BY ts
+    ) AS copy_number
+  FROM app_logs
+  WHERE ts >= '2026-12-15 00:00:00' AND ts < '2026-12-16 00:00:00'
+) AS missing_rows;
 ```
 
-`EXCEPT` also removes repeated rows, so log records that are identical in every column are copied once.
+`copy_number` numbers log records with identical content, so every record is kept.
 
 Drop the staging table after the last range:
 

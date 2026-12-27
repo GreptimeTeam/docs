@@ -302,14 +302,27 @@ Logstash 可以从 Elasticsearch 读出文档，经同一个 Pipeline 写入 Gre
 开始双写的那个时间范围内，`app_logs` 已经有一部分数据。把第 5 步的 `INSERT` 换成下面的语句，只复制缺少的行：
 
 ```sql
-INSERT INTO app_logs
-SELECT * FROM app_logs_import
-EXCEPT
-SELECT * FROM app_logs
-WHERE ts >= '2026-12-15 00:00:00' AND ts < '2026-12-16 00:00:00';
+INSERT INTO app_logs (ts, `service`, `level`, `status`, duration_ms, trace_id, `user`, `message`)
+SELECT ts, `service`, `level`, `status`, duration_ms, trace_id, `user`, `message`
+FROM (
+  SELECT ts, `service`, `level`, `status`, duration_ms, trace_id, `user`, `message`,
+    row_number() OVER (
+      PARTITION BY ts, `service`, `level`, `status`, duration_ms, trace_id, `user`, `message`
+      ORDER BY ts
+    ) AS copy_number
+  FROM app_logs_import
+  EXCEPT
+  SELECT ts, `service`, `level`, `status`, duration_ms, trace_id, `user`, `message`,
+    row_number() OVER (
+      PARTITION BY ts, `service`, `level`, `status`, duration_ms, trace_id, `user`, `message`
+      ORDER BY ts
+    ) AS copy_number
+  FROM app_logs
+  WHERE ts >= '2026-12-15 00:00:00' AND ts < '2026-12-16 00:00:00'
+) AS missing_rows;
 ```
 
-`EXCEPT` 会去除重复行，所有列都相同的日志只复制一条。
+`copy_number` 为内容完全相同的日志编号，因此每一条都会保留。
 
 全部导入后，删除暂存表：
 
