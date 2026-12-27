@@ -73,10 +73,10 @@ SELECT ipv6_to_cidr('::1');
 -- Output: '::1/128'
 
 -- Explicit subnet mask
-SELECT ipv6_to_cidr('2001:db8::', 48);
+SELECT ipv6_to_cidr('2001:db8::', 48::UINT8);
 -- Output: '2001:db8::/48'
 
-SELECT ipv6_to_cidr('fe80::1', 10);
+SELECT ipv6_to_cidr('fe80::1', 10::UINT8);
 -- Output: 'fe80::/10'
 ```
 

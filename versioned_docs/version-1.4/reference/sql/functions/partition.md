@@ -34,7 +34,7 @@ The SQL function and the partition rule planner share one implementation, so `SE
 SELECT iceberg_hash('iceberg'), iceberg_hash(34), iceberg_hash(NULL);
 ```
 
-```sql
+```text
 +-------------------------------+-------------------------+--------------------+
 | iceberg_hash(Utf8("iceberg")) | iceberg_hash(Int64(34)) | iceberg_hash(NULL) |
 +-------------------------------+-------------------------+--------------------+
@@ -54,7 +54,7 @@ The argument must be a constant integer between 2 and 1024; any integer width wo
 SELECT iceberg_hash_bounds(2), iceberg_hash_bounds(4);
 ```
 
-```sql
+```text
 +-------------------------------+-------------------------------+
 | iceberg_hash_bounds(Int64(2)) | iceberg_hash_bounds(Int64(4)) |
 +-------------------------------+-------------------------------+
@@ -74,7 +74,7 @@ The values must all be constants and must all come from one hash encoding: all s
 SELECT iceberg_hash_breakpoints('iceberg', 'a', 'iceberg');
 ```
 
-```sql
+```text
 +---------------------------------------------------------------------+
 | iceberg_hash_breakpoints(Utf8("iceberg"),Utf8("a"),Utf8("iceberg")) |
 +---------------------------------------------------------------------+
@@ -94,7 +94,7 @@ The first argument is the raw column name as a string; the second is a constant 
 SELECT iceberg_hash_ranges_sql('host-name', 4);
 ```
 
-```sql
+```text
 +-----------------------------------------------------------------------------+
 | iceberg_hash_ranges_sql(Utf8("host-name"),Int64(4))                         |
 +-----------------------------------------------------------------------------+
@@ -113,7 +113,7 @@ To create a table partitioned by the hash of a column, generate the rule list, t
 SELECT iceberg_hash_ranges_sql('host', 4);
 ```
 
-```sql
+```sql no-run
 iceberg_hash("host") < -1073741824,
 iceberg_hash("host") >= -1073741824 AND iceberg_hash("host") < 0,
 iceberg_hash("host") >= 0 AND iceberg_hash("host") < 1073741824,
@@ -136,7 +136,7 @@ PARTITION ON COLUMNS (host) (
 
 To build buckets around specific values instead of equal widths, hash the values with `iceberg_hash_breakpoints(...)`, then use each returned hash as an upper bound and add a final rule with no upper bound. For example, the two breakpoints shown above produce three rules:
 
-```sql
+```sql no-run
 iceberg_hash(host) < 1009084850,
 iceberg_hash(host) >= 1009084850 AND iceberg_hash(host) < 1210000089,
 iceberg_hash(host) >= 1210000089

@@ -24,7 +24,7 @@ CREATE TABLE monitor (
 
 The above statement will create a table with the following schema:
 
-```sql
+```text
 +--------+----------------------+------+------+---------------------+---------------+
 | Column | Type                 | Key  | Null | Default             | Semantic Type |
 +--------+----------------------+------+------+---------------------+---------------+
@@ -54,7 +54,7 @@ VALUES
     ("127.0.0.2", 1702433151000, 0.2, 0.4);
 ```
 
-```sql
+```text
 Query OK, 6 rows affected (0.01 sec)
 ```
 
@@ -116,7 +116,7 @@ After inserting, it will be equivalent to the second value `2024-01-01 00:00:00+
 
 The result in the `+8:00` time zone client is as follows:
 
-```sql
+```text
 +-----------+---------------------+------+--------+
 | host      | ts                  | cpu  | memory |
 +-----------+---------------------+------+--------+
@@ -127,7 +127,7 @@ The result in the `+8:00` time zone client is as follows:
 
 The result in the `UTC` time zone client is as follows:
 
-```sql
+```text
 +-----------+---------------------+------+--------+
 | host      | ts                  | cpu  | memory |
 +-----------+---------------------+------+--------+

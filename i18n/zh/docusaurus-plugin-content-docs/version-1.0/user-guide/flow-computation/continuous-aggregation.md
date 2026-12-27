@@ -150,12 +150,12 @@ SELECT * FROM ngx_statistics;
 
 ### 按时间窗口查询国家
 
-另一个实时分析的示例是从 `ngx_access_log` 表中查询所有不同的国家。
+另一个实时分析的示例是从访问日志表 `ngx_access_log_country` 中查询所有不同的国家。
 你可以使用以下查询按时间窗口对国家进行分组：
 
 ```sql
 /* source 表 */
-CREATE TABLE ngx_access_log (
+CREATE TABLE ngx_access_log_country (
     client STRING,
     country STRING,
     access_time TIMESTAMP TIME INDEX,
@@ -181,20 +181,20 @@ AS
 SELECT
     DISTINCT country,
     date_bin('1 hour'::INTERVAL, access_time) as time_window,
-FROM ngx_access_log
+FROM ngx_access_log_country
 GROUP BY
     country,
     time_window;
 ```
 
-上述查询将 `ngx_access_log` 表中的数据聚合到 `ngx_country` 表中，它计算了每个时间窗口内的不同国家。
+上述查询将 `ngx_access_log_country` 表中的数据聚合到 `ngx_country` 表中，它计算了每个时间窗口内的不同国家。
 `date_bin` 函数用于将数据聚合到一小时的间隔中。
 `ngx_country` 表将不断更新聚合数据，以监控访问系统的不同国家。`EXPIRE AFTER` 参数将确保流式处理流程自动忽略 `access_time` 超过 7 天的数据且不再参与 flow 计算，详见 请参阅[管理 Flow](manage-flow.md#expire-after) 中的说明。
 
-你可以向 source 表 `ngx_access_log` 插入一些数据：
+你可以向 source 表 `ngx_access_log_country` 插入一些数据：
 
 ```sql
-INSERT INTO ngx_access_log VALUES
+INSERT INTO ngx_access_log_country VALUES
     ('client1', 'US', now() - '2 hour'::INTERVAL),
     ('client2', 'US', now() - '2 hour'::INTERVAL),
     ('client3', 'UK', now() - '2 hour'::INTERVAL),
@@ -253,7 +253,7 @@ CREATE TABLE temp_alerts (
     PRIMARY KEY(sensor_id, loc)
 );
 
-CREATE FLOW temp_monitoring
+CREATE FLOW temp_alert_flow
 SINK TO temp_alerts
 EXPIRE AFTER '1h'
 AS
@@ -322,10 +322,10 @@ SELECT * FROM temp_alerts;
 
 ```sql
 /* 创建 source 表 */
-CREATE TABLE ngx_access_log (
+CREATE TABLE ngx_access_log_size (
     client STRING,
     stat INT,
-    size INT,
+    packet_size INT,
     access_time TIMESTAMP TIME INDEX
 )WITH(
   append_mode = 'true'
@@ -345,27 +345,27 @@ EXPIRE AFTER '6h'
 AS
 SELECT
     stat,
-    trunc(size, -1)::INT as bucket_size,
+    trunc(packet_size, -1)::INT as bucket_size,
     count(client) AS total_logs,
     date_bin('1 minutes'::INTERVAL, access_time) as time_window,
 FROM
-    ngx_access_log
+    ngx_access_log_size
 GROUP BY
     stat,
     time_window,
     bucket_size;
 ```
 
-该查询将 `ngx_access_log` 表中的数据汇总到 `ngx_distribution` 表中。
+该查询将 `ngx_access_log_size` 表中的数据汇总到 `ngx_distribution` 表中。
 它计算每个时间窗口内的状态代码和数据包大小存储桶（存储桶大小为 10，由 `trunc` 指定，第二个参数为 -1）的日志总数。
 `date_bin` 函数将数据分组为一分钟的间隔。
 因此，`ngx_distribution` 表会不断更新，
 提供每个状态代码的数据包大小分布的实时洞察。`EXPIRE AFTER '6h'` 使 flow 仅计算 `access_time` 列处于 `(now - 6h, now)` 时间范围内的源数据，详见 [管理 Flow](manage-flow.md#expire-after)。
 
-现在我们已经创建了 flow 任务，可以向 source 表 `ngx_access_log` 插入一些数据：
+现在我们已经创建了 flow 任务，可以向 source 表 `ngx_access_log_size` 插入一些数据：
 
 ```sql
-INSERT INTO ngx_access_log VALUES
+INSERT INTO ngx_access_log_size VALUES
     ('cli1', 200, 100, now()),
     ('cli2', 200, 104, now()),
     ('cli3', 200, 120, now()),
@@ -402,11 +402,11 @@ SELECT * FROM ngx_distribution;
 
 ## 将 TQL 与 Flow 结合使用进行高级时序分析
 
-:::warning 实验性特性
-此实验性功能可能存在预期外的行为，其功能未来可能发生变化。
+:::info 实验性功能
+该功能处于实验阶段，语法和选项在后续版本中可能调整。
 :::
 
-TQL（时序查询语言）可以与 Flow 无缝集成，以执行高级时序计算，如速率计算、移动平均值和其他复杂的时间窗口操作。这种组合允许你创建连续聚合的 Flow，利用 TQL 强大的分析功能来获取实时洞察。
+TQL（Telemetry Query Language）可以与 Flow 无缝集成，以执行高级时序计算，如速率计算、移动平均值和其他复杂的时间窗口操作。这种组合允许你创建连续聚合的 Flow，利用 TQL 强大的分析功能来获取实时洞察。
 
 
 ### 理解 TQL Flow 组件
@@ -573,7 +573,7 @@ SELECT * FROM rate_reqs;
 
 ```sql
 DROP FLOW calc_rate;
-DROP TABLE http_requests;
+DROP TABLE http_requests_total;
 DROP TABLE rate_reqs;
 ```
 

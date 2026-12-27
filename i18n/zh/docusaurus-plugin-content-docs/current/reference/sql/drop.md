@@ -23,7 +23,7 @@ GreptimeDB 企业版提供了 [Query Guard](/enterprise/deployments-administrati
 
 ### 语法
 
-```sql
+```sql no-run
 DROP DATABASE [ IF EXISTS ] db_name
 ```
 
@@ -50,7 +50,7 @@ DROP DATABASE test;
 
 ### 语法
 
-```sql
+```sql no-run
 DROP TABLE [ IF EXISTS ] table_name
 ```
 
@@ -77,7 +77,7 @@ DROP TABLE monitor;
 
 ### 语法
 
-```sql
+```sql no-run
 UNDROP TABLE table_name
 ```
 
@@ -89,19 +89,19 @@ UNDROP TABLE table_name
 
 恢复当前数据库中的 `monitor` 表：
 
-```sql
+```sql no-run
 UNDROP TABLE monitor;
 ```
 
 通过完整限定名恢复表：
 
-```sql
+```sql no-run
 UNDROP TABLE greptime.public.monitor;
 ```
 
 ## DROP FLOW
 
-```sql
+```sql no-run
 DROP FLOW [ IF EXISTS ] flow_name;
 ```
 
@@ -118,7 +118,7 @@ Query OK, 0 rows affected (0.00 sec)
 
 ## DROP VIEW
 
-```sql
+```sql no-run
 DROP VIEW [ IF EXISTS ] view_name;
 ```
 

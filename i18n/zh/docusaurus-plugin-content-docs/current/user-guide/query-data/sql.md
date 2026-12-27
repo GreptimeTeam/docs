@@ -19,7 +19,7 @@ SELECT * FROM monitor;
 
 查询结果如下：
 
-```sql
+```text
 +-----------+---------------------+------+--------+
 | host      | ts                  | cpu  | memory |
 +-----------+---------------------+------+--------+
@@ -37,7 +37,7 @@ SELECT * FROM monitor;
 SELECT count(*) FROM monitor;
 ```
 
-```sql
+```text
 +-----------------+
 | COUNT(UInt8(1)) |
 +-----------------+
@@ -51,7 +51,7 @@ SELECT count(*) FROM monitor;
 SELECT avg(cpu) FROM monitor;
 ```
 
-```sql
+```text
 +---------------------+
 | AVG(monitor.cpu)    |
 +---------------------+
@@ -69,7 +69,7 @@ SELECT date_part('DOY', '2021-07-01 00:00:00');
 
 结果：
 
-```sql
+```text
 +----------------------------------------------------+
 | date_part(Utf8("DOY"),Utf8("2021-07-01 00:00:00")) |
 +----------------------------------------------------+
@@ -179,7 +179,7 @@ SELECT * FROM monitor WHERE ts > '2022-07-25 10:32:16.408+08:00';
 
 <TabItem value="timezone UTC" label="timezone UTC">
 
-```sql
+```text
 +-----------+---------------------+------+--------+
 | host      | ts                  | cpu  | memory |
 +-----------+---------------------+------+--------+
@@ -191,7 +191,7 @@ SELECT * FROM monitor WHERE ts > '2022-07-25 10:32:16.408+08:00';
 
 <TabItem value="timezone +08:00" label="timezone +08:00">
 
-```sql
+```text
 +-----------+---------------------+------+--------+
 | host      | ts                  | cpu  | memory |
 +-----------+---------------------+------+--------+
@@ -278,7 +278,7 @@ FROM monitor;
 
 结果如下：
 
-```sql
+```text
 +-----------+---------------------+------------+
 | host      | ts                  | cpu_status |
 +-----------+---------------------+------------+
@@ -299,7 +299,7 @@ FROM monitor;
 SELECT host, avg(cpu) FROM monitor GROUP BY host;
 ```
 
-```sql
+```text
 +-----------+------------------+
 | host      | AVG(monitor.cpu) |
 +-----------+------------------+
@@ -319,7 +319,7 @@ SELECT host, avg(cpu) FROM monitor GROUP BY host;
 SELECT DISTINCT ON (host) * FROM monitor ORDER BY host, ts DESC;
 ```
 
-```sql
+```text
 +-----------+---------------------+------+--------+
 | host      | ts                  | cpu  | memory |
 +-----------+---------------------+------+--------+
@@ -334,7 +334,7 @@ GreptimeDB 支持 [Range Query](/reference/sql/range.md) 来按时间窗口聚�
 
 假设我们有以下数据在 [`monitor` 表](/user-guide/deployments-administration/manage-data/basic-table-operations.md#创建表) 中：
 
-```sql
+```text
 +-----------+---------------------+------+--------+
 | host      | ts                  | cpu  | memory |
 +-----------+---------------------+------+--------+
@@ -360,13 +360,13 @@ ALIGN '5s' TO '2023-12-01T00:00:00' BY (host) ORDER BY ts ASC;
 
 1. `avg(cpu) RANGE '10s' FILL LINEAR` 是一个 Range 表达式。`RANGE '10s'` 指定了聚合的时间范围为 10s，`FILL LINEAR` 指定了如果某个点没有数据，使用 `LINEAR` 方法来填充。
 2. `ALIGN '5s'` 指定了查询的步频为 5s。
-3. `TO '2023-12-01T00:00:00` 指定了原始对齐时间。默认值为 Unix 时间 0。
+3. `TO '2023-12-01T00:00:00` 指定了原始对齐时间。默认值为会话时区的 `1970-01-01 00:00:00`。
 4. `BY (host)` 指定了聚合的键。如果省略 `BY` 关键字，那么默认使用数据表的主键作为聚合键。
 5. `ORDER BY ts ASC` 指定了结果集的排序方法。如果不指定排序方法，结果集的顺序是不确定的。
 
 查询结果如下：
 
-```sql
+```text
 +---------------------+-----------+----------------------------------------+
 | ts                  | host      | AVG(monitor.cpu) RANGE 10s FILL LINEAR |
 +---------------------+-----------+----------------------------------------+
@@ -451,14 +451,13 @@ curl -X POST \
   -H 'authorization: Basic <base64-encoded-credentials>' \
   -H 'Content-Type: application/x-www-form-urlencoded' \
   -d 'sql=select * from monitor' \
-http://localhost:4000/v1/sql?db=public
+'http://localhost:4000/v1/sql?db=public'
 ```
 
 结果如下：
 
 ```json
 {
-  "code": 0,
   "output": [
     {
       "records": {

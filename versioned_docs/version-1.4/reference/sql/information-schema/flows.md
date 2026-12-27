@@ -10,7 +10,7 @@ The `Flows` table provides the flow task information.
 DESC TABLE INFORMATION_SCHEMA.FLOWS;
 ```
 
-```sql
+```text
       Column      |  Type  | Key | Null | Default | Semantic Type 
 ------------------+--------+-----+------+---------+---------------
  flow_name        | String |     | NO   |         | FIELD

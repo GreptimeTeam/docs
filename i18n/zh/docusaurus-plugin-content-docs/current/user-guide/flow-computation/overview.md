@@ -108,7 +108,7 @@ SELECT * FROM user_agent_statistics;
 
 查询结果将显示 `user_agent_statistics` 表中每个 user_agent 的总数。
 
-```sql
+```text
 +-------------+-------------+----------------------------+---------------------+
 | user_agent  | total_count | update_at                  | __ts_placeholder    |
 +-------------+-------------+----------------------------+---------------------+

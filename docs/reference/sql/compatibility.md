@@ -1,21 +1,21 @@
 ---
 keywords: [ANSI SQL, SQL compatibility, SQL extensions, table creation, data insertion]
-description: Describes the subset of ANSI SQL supported by GreptimeDB and its unique extensions, including major incompatibilities and extensions for table creation, data insertion, updates, queries, and deletions.
+description: Describes how GreptimeDB implements ANSI SQL and extends it for time-series data, covering table creation, inserts, updates, queries, and deletions.
 ---
 
 # ANSI Compatibility
 
-GreptimeDB supports a subset of ANSI SQL and has some unique extensions. Some major incompatibilities and extensions are described below:
+GreptimeDB implements the ANSI SQL statements used to define, write, and query tables, and extends them for time-series and observability data. The following list describes the extensions and the points where the behavior differs from ANSI SQL:
 
 1. Create a table:
    * Supports the unique `TIME INDEX` constraint. Please refer to the [Data Model](/user-guide/concepts/data-model.md) and the [CREATE](./create.md) table creation syntax for details.
-   * Currently only supports `PRIMARY KEY` constraints and does not support other types of constraints or foreign keys.
+   * `PRIMARY KEY` and `TIME INDEX` are the table constraints. A primary key identifies a time series, so rows with the same key and different timestamps are separate rows.
    * GreptimeDB is a native distributed database, so the table creation syntax for distributed tables supports partitioning rules. Please also refer to the [CREATE](./create.md).
 2. Insert data: Consistent with ANSI SQL syntax, but requires the `TIME INDEX` column value (or default value) to be provided.
-3. Update data: Does not support `UPDATE` syntax, but if the primary key and `TIME INDEX` corresponding column values are the same during `INSERT`, subsequent inserted rows will overwrite previously written rows, effectively achieving an update.
-   * Since 0.8, GreptimeDB supports [append mode](/reference/sql/create.md#create-an-append-only-table) that creates an append-only table with `append_mode="true"` option which keeps duplicate rows.
-   * GreptimeDB supports [merge mode](/reference/sql/create.md#create-a-table-with-merge-mode) that creates a table with `merge_mode="last_non_null"` option which allow updating a field partially.
-4. Query data: Query syntax is compatible with ANSI SQL, with some functional differences and omissions.
+3. Update data: Use `INSERT` instead of `UPDATE`. A row with the same primary key and `TIME INDEX` values as an existing row overwrites that row.
+   * Since 0.8, GreptimeDB supports [append mode](/reference/sql/create.md#create-an-append-only-table) that creates an append-only table with `append_mode='true'` option which keeps duplicate rows.
+   * GreptimeDB supports [merge mode](/reference/sql/create.md#create-a-table-with-merge-mode) that creates a table with `merge_mode='last_non_null'` option which allow updating a field partially.
+4. Query data: Query syntax follows ANSI SQL, including joins, subqueries, CTEs, and window functions.
    * Since v0.9.0, begins to support [VIEW](/user-guide/query-data/view.md).
    * TQL syntax extension: Supports executing PromQL in SQL via TQL subcommands. Please refer to the [TQL](./tql.md) section for details.
    * [Range Query](/reference/sql/range.md) to query and aggregate data within a range of time.

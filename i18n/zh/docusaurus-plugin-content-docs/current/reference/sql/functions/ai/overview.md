@@ -14,11 +14,11 @@ AI 函数根据自然语言提示词评估文本。SQL 函数名不绑定特定�
 | [`ai_choose(text, prompt, criteria)`](./functions.md#ai_choose) | 将文本归入给定选项之一 | 包含选项名称的 `STRING` |
 | [`ai_score(text, prompt, criteria)`](./functions.md#ai_score) | 根据有序等级对文本评分 | 包含 `score`、`confidence` 和 `probabilities` 的 JSONB 对象 |
 
-:::warning 实验功能的可用范围
-这些函数处于实验阶段，后续可能发生变化，从 GreptimeDB v1.3.0 开始提供。
-它们替代了尚未发布的 `jev(text, statement, threshold)` API，`jev` 不再注册。
-需要布尔过滤时，请使用 `ai_match(text, prompt) >= threshold`。
+:::info 实验性功能
+这些函数处于实验阶段，从 GreptimeDB v1.3.0 开始提供。
 :::
+
+需要布尔过滤时，请使用 `ai_match(text, prompt) >= threshold`。
 
 ## 启用 API 调用
 
@@ -70,7 +70,7 @@ SELECT ai_choose(NULL, 'Route the ticket', 'invalid JSON');
 ## 示例数据
 
 函数参考页面使用以下小规模合成数据集。`service` 和 `message` 被解析器视为关键字，
-因此在建表语句中为列名加引号：
+因此在建表语句中为列名加引号。使用 MySQL 协议时，请将双引号换成反引号：
 
 ```sql
 CREATE TABLE ai_events (

@@ -9,7 +9,7 @@ description: EXPLAIN 用于提供语句的执行计划，ANALYZE 子句将执行
 
 ## Syntax
 
-```sql
+```sql no-run
 EXPLAIN [ANALYZE] [VERBOSE] SELECT ...
 ```
 
@@ -21,13 +21,13 @@ EXPLAIN [ANALYZE] [VERBOSE] SELECT ...
 
 Explain 以下的查询：
 
-```sql
+```sql only=mysql
 EXPLAIN SELECT * FROM monitor where host='host1'\G
 ```
 
 样例输出：
 
-```sql
+```text
 *************************** 1. row ***************************
 plan_type: logical_plan
      plan: MergeScan [is_placeholder=false]
@@ -45,13 +45,13 @@ plan_type: physical_plan
 以下 ANALYZE 输出为示意，耗时指标已简化，部分扫描器展示字段也已省略。
 例如，即使查询没有时间谓词，这些扫描也会包含无界的 `time_range`。
 
-```sql
+```sql only=mysql
 EXPLAIN ANALYZE SELECT * FROM monitor where host='host1'\G
 ```
 
 样例输出：
 
-```sql
+```text
 *************************** 1. row ***************************
 stage: 0
  node: 0
@@ -78,7 +78,7 @@ EXPLAIN ANALYZE VERBOSE SELECT * FROM monitor where host='host1';
 
 样例输出：
 
-```sql
+```text
 *************************** 1. row ***************************
 stage: 0
  node: 0

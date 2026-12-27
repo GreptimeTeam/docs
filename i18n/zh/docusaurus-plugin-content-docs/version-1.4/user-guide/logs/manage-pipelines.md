@@ -451,7 +451,7 @@ API 返回以下 JSON 格式的输出：
 }
 ```
 格式化响应中的 `sql` 字段后，你可以看到推断出的表结构：
-```SQL
+```sql only=http,mysql
 CREATE TABLE IF NOT EXISTS `test_table` (
   `timestamp` TIMESTAMP(9) NOT NULL,
   `ip_address` STRING NULL SKIPPING INDEX WITH(false_positive_rate = '0.01', granularity = '10240', type = 'BLOOM'),

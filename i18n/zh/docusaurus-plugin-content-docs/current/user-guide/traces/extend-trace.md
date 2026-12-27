@@ -5,12 +5,6 @@ description: 介绍从 Trace 数据中衍生其他数据的机制
 
 # 扩展 Trace 数据
 
-:::warning
-
-本章内容目前仍处于实验阶段，在未来的版本中可能会有所调整。
-
-:::
-
 本章主要介绍如何从 Trace 数据中生成衍生数据。
 
 ## 从 Trace 生成聚合指标数据
@@ -27,11 +21,11 @@ description: 介绍从 Trace 数据中衍生其他数据的机制
 [uddsketch](https://arxiv.org/abs/2004.08604) 结构来快速生成特定百分为的延迟数据。
 
 ```sql
-CREATE TABLE "django_http_request_latency" (
-    "span_name" STRING NULL,
-    "latency_sketch" BINARY,
-    "time_window" TIMESTAMP time index,
-    PRIMARY KEY ("span_name")
+CREATE TABLE django_http_request_latency (
+    span_name STRING NULL,
+    latency_sketch BINARY,
+    time_window TIMESTAMP time index,
+    PRIMARY KEY (span_name)
 );
 ```
 
@@ -56,8 +50,8 @@ COMMENT 'Aggregate latency using uddsketch'
 AS
 SELECT
     span_name,
-    uddsketch_state(128, 0.01, "duration_nano") AS "latency_sketch",
-    date_bin('30 seconds'::INTERVAL, "timestamp") as "time_window",
+    uddsketch_state(128, 0.01, duration_nano) AS latency_sketch,
+    date_bin('30 seconds'::INTERVAL, timestamp) AS time_window
 FROM opentelemetry_traces
 WHERE
     scope_name = 'opentelemetry.instrumentation.django'
@@ -75,7 +69,7 @@ GROUP BY
 SELECT
     span_name,
     time_window,
-    uddsketch_calc(0.90, "latency_sketch") AS p90
+    uddsketch_calc(0.90, latency_sketch) AS p90
 FROM
     django_http_request_latency
 ORDER BY

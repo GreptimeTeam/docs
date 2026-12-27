@@ -135,7 +135,7 @@ When working with Unix time values, the database treats them based on the type o
 For instance, if the `ts` column in the `monitor` table has a value type of `TimestampMillisecond`,
 you can use the following query to filter the data:
 
-The Unix time value `1667446797000` corresponds to the `TimestampMillisecond` type。
+The Unix time value `1667446797000` corresponds to the `TimestampMillisecond` type.
 
 ```sql
 SELECT * FROM monitor WHERE ts > 1667446797000;
@@ -470,14 +470,13 @@ curl -X POST \
   -H 'authorization: Basic <base64-encoded-credentials>' \
   -H 'Content-Type: application/x-www-form-urlencoded' \
   -d 'sql=select * from monitor' \
-http://localhost:4000/v1/sql?db=public
+'http://localhost:4000/v1/sql?db=public'
 ```
 
 The result is shown below:
 
 ```json
 {
-  "code": 0,
   "output": [
     {
       "records": {

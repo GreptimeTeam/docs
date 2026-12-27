@@ -13,7 +13,7 @@ summary reports.
 
 The basic syntax of the `GROUP BY` clause is as follows:
 
-```sql
+```sql no-run
 SELECT column1, column2, ..., aggregate_function(column_name)
 FROM table_name
 GROUP BY column1, column2, ...;
@@ -26,7 +26,7 @@ function is applied to each group of rows that have the same values in the speci
 
 Consider the following table named "system_metrics":
 
-```sql
+```text
 +-------+-------+----------+-------------+-----------+---------------------+
 | host  | idc   | cpu_util | memory_util | disk_util | ts                  |
 +-------+-------+----------+-------------+-----------+---------------------+
@@ -50,7 +50,7 @@ GROUP BY idc;
 
 The result of the above query would be:
 
-```sql
+```text
 +-------+---------------------------------+
 | idc   | AVG(system_metrics.memory_util) |
 +-------+---------------------------------+

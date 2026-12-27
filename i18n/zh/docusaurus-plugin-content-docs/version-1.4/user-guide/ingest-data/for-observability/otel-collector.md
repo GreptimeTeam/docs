@@ -6,7 +6,7 @@ description: 与 GreptimeDB 集成 OpenTelemetry Collector 的指南。
 # OTel Collector
 
 [OpenTelemetry Collector](https://opentelemetry.io/docs/collector/) 提供了一种与供应商无关的 OTEL 实现，用于接收、处理和导出可观测数据。它可以作为数据的中间层，将数据从不同的源发送到 GreptimeDB。
-以下是使用 OpenTelemetry Collector 将数据发送到 GreptimeDB 的配置示例。
+以下是使用 OpenTelemetry Collector 将数据发送到 GreptimeDB 的配置示例，需要 OpenTelemetry Collector v0.144.0 及以上版本。使用更早的版本时，请将 `otlp_http` 改为 `otlphttp`。
 
 ```yaml
 extensions:

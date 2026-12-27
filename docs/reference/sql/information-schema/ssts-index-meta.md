@@ -13,7 +13,7 @@ DESC SSTS_INDEX_META;
 
 The output is as follows:
 
-```sql
+```text
 +-----------------+--------+-----+------+---------+---------------+
 | Column          | Type   | Key | Null | Default | Semantic Type |
 +-----------------+--------+-----+------+---------+---------------+
@@ -95,7 +95,7 @@ GROUP BY index_type;
 ```
 Output example:
 
-```sql
+```text
 mysql> SELECT * FROM INFORMATION_SCHEMA.SSTS_INDEX_META LIMIT 1\G;
 *************************** 1. row ***************************
       table_dir: data/greptime/public/1814/

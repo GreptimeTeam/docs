@@ -9,7 +9,7 @@ description: CASE 语句允许在查询中执行条件逻辑，根据条件返�
 
 ## 语法
 
-```sql
+```sql no-run
 CASE
   WHEN condition1 THEN result1
   WHEN condition2 THEN result2

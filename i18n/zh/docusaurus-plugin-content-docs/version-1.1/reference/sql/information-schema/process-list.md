@@ -12,7 +12,7 @@ description: 提供当前正在运行的查询列表的内部表。
 :::
 
 ```sql
-USE INFORMATION_SCHEMA;
+USE information_schema;
 DESC PROCESS_LIST;
 ```
 

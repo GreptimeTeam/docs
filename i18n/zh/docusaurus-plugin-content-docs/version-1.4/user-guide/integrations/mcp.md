@@ -5,10 +5,6 @@ description: 了解如何将 GreptimeDB 与模型上下文协议（MCP）集成�
 
 # Model Context Protocol (MCP)
 
-:::warning 实验性功能
-GreptimeDB MCP Server 目前处于实验阶段并在积极开发中。API 和功能可能会在没有通知的情况下发生变化。请在生产环境中谨慎使用。
-:::
-
 [GreptimeDB MCP Server](https://github.com/GreptimeTeam/greptimedb-mcp-server) 提供了模型上下文协议的实现，使 Claude 等 AI 助手能够安全地用 SQL、TQL（兼容 PromQL）和 RANGE 查询来查询与分析您的 GreptimeDB 数据库——并内置只读 SQL 校验和数据脱敏。
 
 查看我们的[演示视频和文章](https://mp.weixin.qq.com/s/gbTuMLoG4b151Hs8KCSGxg)，了解 MCP Server 的实际应用效果。
@@ -19,7 +15,7 @@ GreptimeDB MCP Server 目前处于实验阶段并在积极开发中。API 和功
 
 ## 工具
 
-server v0.6.1 提供以下工具。
+server v0.6.2 提供以下工具。
 
 ### 查询与检查
 
@@ -68,8 +64,10 @@ server 还内置了以下 Jinja prompt 模板：`pipeline_creator`、`log_pipeli
 server 需要 Python 3.11 及以上版本。
 
 ```bash
-pip install greptimedb-mcp-server
+pip install 'greptimedb-mcp-server>=0.6.2'
 ```
+
+v0.6.2 修复了写语句可绕过只读校验的安全漏洞。已安装旧版本时，执行同一条命令即可升级。详见[发布说明](https://github.com/GreptimeTeam/greptimedb-mcp-server/releases/tag/v0.6.2)。
 
 直接运行（默认连接 `localhost:4002`）：
 
@@ -90,6 +88,7 @@ server 通过环境变量或命令行参数配置。
 | `GREPTIMEDB_DATABASE` | `--database` | `public` | 数据库名称。 |
 | `GREPTIMEDB_TIMEZONE` | `--timezone` | 空 | 会话时区。 |
 | `GREPTIMEDB_POOL_SIZE` | `--pool-size` | `5` | 连接池大小。 |
+| `GREPTIMEDB_QUERY_READ_TIMEOUT` | `--query-read-timeout` | `30` | 数据库查询的读取超时时间，单位为秒。 |
 | `GREPTIMEDB_HTTP_PORT` | `--http-port` | `4000` | HTTP API 端口，供 pipeline 和仪表盘工具使用。 |
 | `GREPTIMEDB_HTTP_PROTOCOL` | `--http-protocol` | `http` | HTTP API 协议：`http` 或 `https`。 |
 | `GREPTIMEDB_MASK_ENABLED` | `--mask-enabled` | `true` | 脱敏敏感列。 |
@@ -130,12 +129,18 @@ server 通过环境变量或命令行参数配置。
 对于容器化或 Kubernetes 部署，可以用 HTTP 而非 stdio 运行 server：
 
 ```bash
-# Streamable HTTP（生产推荐）
-greptimedb-mcp-server --transport streamable-http --listen-port 8080
+# Streamable HTTP（推荐）
+greptimedb-mcp-server --transport streamable-http --listen-host 127.0.0.1 --listen-port 8080
 
 # SSE 模式（旧版）
-greptimedb-mcp-server --transport sse --listen-port 3000
+greptimedb-mcp-server --transport sse --listen-host 127.0.0.1 --listen-port 3000
 ```
+
+:::warning 注意
+HTTP 传输方式不验证客户端身份。能访问该端口的任何人，都可以按 server 所配置数据库用户的权限查询数据。未指定 `--listen-host` 时，server 监听所有网络接口（`0.0.0.0`）。
+
+需要远程访问时，请在 server 前部署带身份认证的反向代理，并用只读数据库用户连接 GreptimeDB。在 Kubernetes 中，可以将代理与 server 部署在同一个 Pod，保留 `--listen-host 127.0.0.1`。如果代理部署在其他位置，请将 `--listen-host` 设为代理可访问的地址，并只允许代理访问该端口。
+:::
 
 为了兼容代理和 Kubernetes service，DNS rebinding 保护默认关闭。需要时用 `--allowed-hosts` 开启，例如 `--allowed-hosts "localhost:*,127.0.0.1:*,my-service.namespace:*"`。
 
@@ -143,7 +148,7 @@ greptimedb-mcp-server --transport sse --listen-port 3000
 
 server **默认只读**。未开启写模式时，`execute_sql` 会拒绝被安全校验拦截的语句；`create_pipeline`、`delete_pipeline`、`create_dashboard` 和 `delete_dashboard` 直接返回错误，不会访问 GreptimeDB。`list_pipelines`、`dryrun_pipeline` 和 `list_dashboards` 仍可使用。
 
-- **安全校验**：拦截 `DROP`、`DELETE`、`TRUNCATE`、`UPDATE`、`INSERT`、`ALTER`、`CREATE`、`GRANT`、`REVOKE`、`REPLACE INTO`、`EXEC`/`EXECUTE`、`CALL`、`LOAD`、`COPY`、`OUTFILE`、`LOAD_FILE`、`INTO DUMPFILE`，以及 `UNHEX`、十六进制字面量、`CHAR()` 等编码内容。
+- **安全校验**：只接受以 `SELECT`、`WITH`、`SHOW`、`DESC`、`DESCRIBE`、`EXPLAIN` 或 `TQL` 开头的语句；一次提交多条语句时逐条检查。SQL 语句中含有 `INSERT`、`UPDATE`、`DELETE`、`MERGE` 或 `INTO` 子句时同样会被拒绝，例如 `WITH ... INSERT` 和 `SELECT ... INTO`。
 - **数据脱敏**：列名包含 `password`、`token`、`api_key`、`ssn`、`credit_card` 等模式的列会被脱敏为 `******`。用 `--mask-patterns` 增加模式。
 - **审计日志**：记录每次工具调用。用 `--audit-enabled false` 关闭。
 
@@ -166,7 +171,3 @@ greptimedb-mcp-server --allow-write true
 ## 了解更多
 
 有关高级用法和故障排除，请参阅 [GreptimeDB MCP Server 文档](https://github.com/GreptimeTeam/greptimedb-mcp-server)。
-
-:::note
-GreptimeDB MCP Server 是一个仍在开发中的实验性项目。在处理敏感数据时请谨慎使用。
-:::

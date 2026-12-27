@@ -12,7 +12,6 @@ GreptimeDB 提供了 HTTP API 用于与数据库进行交互。如需查看完�
 API 的 Base URL 是 `http(s)://<host>:<port>/`。
 
 - 对于在本地机器上运行的 GreptimeDB 实例，Base URL 是 `http://localhost:4000/`，默认端口配置为 `4000`。你可以在[配置文件](/user-guide/deployments-administration/configuration.md#protocol-options)中更改服务的 host 和 port。
-- 对于 GreptimeCloud，Base URL 是 `https://<host>/`。你可以在 GreptimeCloud 控制台的 "Connection Information" 中找到 host。
 
 在以下内容中，我们使用 `http://<API-host>/` 作为 Base URL 来演示 API。
 
@@ -128,17 +127,12 @@ x-greptime-hint-key2: value2
 curl -X POST \
 -H 'Authorization: Basic <base64-encoded-credentials>' \
 -H 'x-greptime-hints: ttl=7d, append_mode=true' \
--H 'Content-Type: application/x-www-form-urlencoded' \
--d 'sql=INSERT INTO my_table VALUES (...)' \
-http://localhost:4000/v1/sql
+--data-binary 'my_table,host=host1 cpu=1.2' \
+'http://localhost:4000/v1/influxdb/write?db=public'
 ```
 
 
 ## Admin APIs
-
-:::tip 注意
-这些 API 在 GreptimeCloud 中无法使用。
-:::
 
 请参考 [Admin APIs 接口](/reference/http-endpoints.md#管理-api)文档以获取更多信息。
 
@@ -172,15 +166,17 @@ curl -X POST \
   - `influxdb_v1`: [influxdb 查询
     API](https://docs.influxdata.com/influxdb/v1/tools/api/#query-http-endpoint)
     兼容格式。附加参数：
-    - `epoch`: `[ns,u,µ,ms,s,m,h]`，返回指定精度的时间戳
+    - `epoch`: `[ns,u,µ,ms,s]`，返回指定精度的时间戳
   - `csv`: 以逗号分隔值格式输出
   - `csvWithNames`: 以逗号分隔值格式输出，包含列名标题
   - `csvWithNamesAndTypes`: 以逗号分隔值格式输出，包含列名和数据类型标题
   - `arrow`: [Arrow IPC
     格式](https://arrow.apache.org/docs/python/feather.html)。此接口输出流式格式。附加参数：
     - `compression`: `zstd` 或 `lz4`，默认：无压缩
+  - `json`: JSON 对象，`data` 字段是行数组，每行是列名到值的映射
   - `table`: 控制台输出的 ASCII 表格格式
   - `null`: 简洁的纯文本输出，仅显示行数和执行时间，用于评估查询性能。
+- `limit`: 返回的最大行数。可选。
 
 ### Body
 
@@ -206,7 +202,7 @@ curl -X POST \
   -H 'Authorization: Basic <base64-encoded-credentials>' \
   -H 'Content-Type: application/x-www-form-urlencoded' \
   -d 'sql=INSERT INTO monitor VALUES ("127.0.0.1", 1667446797450, 0.1, 0.4), ("127.0.0.2", 1667446798450, 0.2, 0.3), ("127.0.0.1", 1667446798450, 0.5, 0.2)' \
-  http://localhost:4000/v1/sql?db=public
+  'http://localhost:4000/v1/sql?db=public'
 ```
 
 Response 包含受影响的行数：
@@ -224,7 +220,7 @@ curl -X POST \
   -H 'Authorization: Basic <base64-encoded-credentials>' \
   -H 'Content-Type: application/x-www-form-urlencoded' \
   -d "sql=SELECT * FROM monitor" \
-  http://localhost:4000/v1/sql?db=public
+  'http://localhost:4000/v1/sql?db=public'
 ```
 
 Response 包含 JSON 格式的查询数据：
@@ -332,7 +328,7 @@ curl -X POST \
   -H 'Authorization: Basic <base64-encoded-credentials>' \
   -H 'Content-Type: application/x-www-form-urlencoded' \
   -d "sql=SELECT * FROM monitor" \
-  http://localhost:4000/v1/sql?db=public&format=table
+  'http://localhost:4000/v1/sql?db=public&format=table'
 ```
 
 输出
@@ -353,7 +349,7 @@ curl -X POST \
   -H 'Authorization: Basic <base64-encoded-credentials>' \
   -H 'Content-Type: application/x-www-form-urlencoded' \
   -d "sql=SELECT * FROM monitor" \
-  http://localhost:4000/v1/sql?db=public&format=csvWithNames
+  'http://localhost:4000/v1/sql?db=public&format=csvWithNames'
 ```
 
 输出：
@@ -370,7 +366,7 @@ curl -X POST \
   -H 'Authorization: Basic <base64-encoded-credentials>' \
   -H 'Content-Type: application/x-www-form-urlencoded' \
   -d "sql=SELECT * FROM monitor" \
-  http://localhost:4000/v1/sql?db=public&format=csvWithNamesAndTypes
+  'http://localhost:4000/v1/sql?db=public&format=csvWithNamesAndTypes'
 ```
 
 输出：
@@ -391,7 +387,7 @@ curl -X POST \
   -H 'Authorization: Basic <base64-encoded-credentials>' \
   -H 'Content-Type: application/x-www-form-urlencoded' \
   -d "sql=SELECT * FROM monitor" \
-  http://localhost:4000/v1/sql?db=public&format=influxdb_v1&epoch=ms
+  'http://localhost:4000/v1/sql?db=public&format=influxdb_v1&epoch=ms'
 ```
 
 ```json
@@ -635,18 +631,20 @@ curl -X GET \
 - `start=<rfc3339 | unix_timestamp>`：必填。开始时间戳，包含在内。它用于设置 `TIME INDEX` 列中的时间范围。
 - `end=<rfc3339 | unix_timestamp>`：必填。结束时间戳，包含在内。它用于设置 `TIME INDEX` 列中的时间范围。
 - `step=<duration | float>`：必填。查询步长，可以使用持续时间格式或秒数的浮点数。
+- `lookback=<duration>`：可选。计算每个时间点时向前查找最近样本的时长，默认为 `5m`。
 - `format`: 输出格式。可选。默认为 `greptimedb_v1` 的 JSON 格式。
   除了默认的 JSON 格式外，HTTP API 还允许你通过提供 `format` 查询参数来自定义输出格式，值如下：
   - `influxdb_v1`: [influxdb 查询
     API](https://docs.influxdata.com/influxdb/v1/tools/api/#query-http-endpoint)
     兼容格式。附加参数：
-    - `epoch`: `[ns,u,µ,ms,s,m,h]`，返回指定精度的时间戳
+    - `epoch`: `[ns,u,µ,ms,s]`，返回指定精度的时间戳
   - `csv`: 以逗号分隔值格式输出
   - `csvWithNames`: 以逗号分隔值格式输出，包含列名标题
   - `csvWithNamesAndTypes`: 以逗号分隔值格式输出，包含列名和数据类型标题
   - `arrow`: [Arrow IPC
     格式](https://arrow.apache.org/docs/python/feather.html)。附加参数：
     - `compression`: `zstd` 或 `lz4`，默认：无压缩
+  - `json`: JSON 对象，`data` 字段是行数组，每行是列名到值的映射
   - `table`: 控制台输出的 ASCII 表格格式
   - `null`: 简洁的纯文本输出，仅显示行数和执行时间，用于评估查询性能。
 

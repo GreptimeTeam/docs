@@ -8,7 +8,7 @@ description: Provides detailed information about columns in tables, including co
 The `COLUMNS` provides detailed information about columns in tables.
 
 ```sql
-USE INFORMATION_SCHEMA;
+USE information_schema;
 DESC COLUMNS;
 ```
 The output is as follows:

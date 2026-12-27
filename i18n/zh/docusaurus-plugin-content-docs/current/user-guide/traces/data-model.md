@@ -5,12 +5,6 @@ description: 介绍 Trace 数据如何存入 GreptimeDB.
 
 # Trace 数据模型
 
-:::warning
-
-本章内容目前仍处于实验阶段，在未来的版本中可能会有所调整。
-
-:::
-
 在本节，我们主要描述 Trace 数据如何转换成 GreptimeDB 的表结构。
 
 我们复用了 Pipeline 的概念来标记数据模型的版本，因此注意在 Trace 数据中暂时只能

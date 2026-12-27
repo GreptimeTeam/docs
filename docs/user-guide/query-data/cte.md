@@ -11,13 +11,13 @@ You already read a CTE in the [quickstart](/getting-started/quick-start.md#corre
 
 ## What is a Common Table Expression (CTE)?
 
-A Common Table Expression (CTE) is a temporary result set that you can reference within a `SELECT`, `INSERT`, `UPDATE`, or `DELETE` statement. CTEs help to break down complex queries into more readable parts and can be referenced multiple times within the same query.
+A Common Table Expression (CTE) is a temporary result set that you can reference within a `SELECT`, `INSERT`, or `DELETE` statement. CTEs help to break down complex queries into more readable parts and can be referenced multiple times within the same query.
 
 ## Basic syntax of CTE
 
 CTEs are typically defined using the `WITH` keyword. The basic syntax is as follows:
 
-```sql
+```sql no-run
 WITH cte_name [(column1, column2, ...)] AS (
     QUERY
 )
@@ -36,7 +36,7 @@ Let's assume we have the following two tables:
 - `grpc_latencies`: Contains gRPC request latency data.
 - `app_logs`: Contains application log information.
 
-```sql
+```sql only=http,mysql
 CREATE TABLE grpc_latencies (
     ts TIMESTAMP TIME INDEX,
     host VARCHAR(255),
@@ -103,7 +103,7 @@ ORDER BY
 
 Output:
 
-```sql
+```text
 +---------------------+-------+-------------+------------+
 | ts                  | host  | p95_latency | num_errors |
 +---------------------+-------+-------------+------------+
@@ -117,7 +117,7 @@ Output:
 
 1. **Define CTEs**:
   - `metrics`:
-      ```sql
+      ```sql no-run
       WITH
       metrics AS (
           SELECT
@@ -132,7 +132,7 @@ Output:
      Here we use a [range query](/user-guide/query-data/sql.md#aggregate-data-by-time-window) to calculate the 95th percentile latency for each `host` within every 5-second window.
 
   - `logs`:
-      ```sql
+      ```sql no-run
       logs AS (
         SELECT
           ts,
@@ -169,7 +169,7 @@ GreptimeDB supports using [TQL](/reference/sql/tql.md) (Telemetry Query Language
 
 ### Basic syntax
 
-```sql
+```sql no-run
 WITH cte_name AS (
     TQL EVAL (start, end, step) promql_expression AS value_alias
 )
@@ -197,7 +197,7 @@ The following examples use Kubernetes monitoring metrics to demonstrate practica
 
 This example calculates CPU usage per pod using PromQL, then filters and sorts the results using SQL:
 
-```sql
+```sql no-run
 WITH cpu_usage AS (
     TQL EVAL (now() - interval '1' hour, now(), '5m')
     sum by (namespace, pod) (rate(container_cpu_usage_seconds_total{container!=""}[5m]))
@@ -217,7 +217,7 @@ ORDER BY cpu_cores DESC;
 
 This example demonstrates a capability that PromQL alone cannot achieve: joining different metrics for correlation analysis. It correlates CPU usage with request rates to analyze resource efficiency:
 
-```sql
+```sql no-run
 WITH
     cpu_data AS (
         TQL EVAL (now() - interval '1' hour, now(), '5m')

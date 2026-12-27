@@ -72,13 +72,6 @@ GreptimeDB 分布式架构中的查询处理层，作为客户端连接的入口
 
 ---
 
-## G
-
-### GreptimeCloud
-GreptimeDB 的全托管数据库服务，提供托管的 GreptimeDB 实例，并负责部署、扩缩容、升级和监控。
-
----
-
 ## I
 
 ### IoT Cloud (物联网云平台)

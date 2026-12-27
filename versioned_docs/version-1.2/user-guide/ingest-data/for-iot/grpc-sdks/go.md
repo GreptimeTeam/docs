@@ -7,7 +7,8 @@ description: Guide on using the Go ingester SDK for GreptimeDB, including instal
 
 GreptimeDB offers ingester libraries for high-throughput data writing.
 It utilizes the gRPC protocol,
-which supports schemaless writing and eliminates the need to create tables before writing data.
+which supports schemaless writing: regular and streaming writes create tables automatically.
+[Bulk Write](#bulk-write) requires an existing table.
 For more information, refer to [Automatic Schema Generation](/user-guide/ingest-data/overview.md#automatic-schema-generation).
 
 The Go ingester SDK provided by GreptimeDB is a lightweight,
@@ -224,7 +225,7 @@ cpuMetrics := []CpuMetric{
         CpuUser:     0.10,
         CpuSys:      0.12,
         Ts:          time.Now(),
-    }
+    },
 }
 ```
 
@@ -262,56 +263,79 @@ you can specify the column type as `types.JSON` using the `AddFieldColumn` metho
 Then, use a `struct` or `map` to insert JSON data.
 
 ```go
+// The struct that holds the JSON data
+type Attributes struct {
+    Location string `json:"location"`
+    Action   string `json:"action"`
+}
+
 sensorReadings, err := table.New("sensor_readings")
-// The code for creating other columns is omitted
-// ...
-// specify the column type as JSON
+if err != nil {
+    // Handle error appropriately
+}
+sensorReadings.AddTagColumn("id", types.STRING)
+sensorReadings.AddTimestampColumn("ts", types.TIMESTAMP_MILLISECOND)
+// Specify the column type as JSON
 sensorReadings.AddFieldColumn("attributes", types.JSON)
 
-// Use struct to insert JSON data
-type Attributes struct {
-    Location string `json:"location"`
-    Action   string `json:"action"`
+attributes := Attributes{Location: "factory-1", Action: "running"}
+err = sensorReadings.AddRow("sensor-1", time.Now(), attributes)
+if err != nil {
+    // Handle error appropriately
 }
-attributes := Attributes{ Location: "factory-1" }
-sensorReadings.AddRow(<other-column-values>... , attributes)
 
-// The following code for writing data is omitted
-// ...
+resp, err := cli.Write(ctx, sensorReadings)
 ```
 
-In the [high-level API](#high-level-api), you can specify the column type as JSON using the `greptime:"field;column:details;type:json"` tag.
+In the [high-level API](#high-level-api), you can specify the column type as JSON using the `greptime:"field;column:attributes;type:json"` tag. The struct field is a string, so encode the data with `json.Marshal` from the `encoding/json` package first.
 
 ```go
-type SensorReadings struct {
-    // The code for creating other columns is omitted
-    // ...
-    // specify the column type as JSON
-    Attributes string `greptime:"field;column:details;type:json"`
-    // ...
+type SensorReading struct {
+    ID         string    `greptime:"tag;column:id;type:string"`
+    Ts         time.Time `greptime:"timestamp;column:ts;type:timestamp;precision:millisecond"`
+    // Specify the column type as JSON
+    Attributes string    `greptime:"field;column:attributes;type:json"`
 }
 
-// Use struct to insert JSON data
-type Attributes struct {
-    Location string `json:"location"`
-    Action   string `json:"action"`
-}
-attributes := Attributes{ Action: "running" }
-sensor := SensorReadings{
-    // ...
-    Attributes: attributes,
+func (SensorReading) TableName() string {
+    return "sensor_readings"
 }
 
-// The following code for writing data is omitted
-// ...
+// Encode the struct as a JSON string
+attributes, err := json.Marshal(Attributes{Location: "factory-1", Action: "running"})
+if err != nil {
+    // Handle error appropriately
+}
+sensorReadings := []SensorReading{
+    {
+        ID:         "sensor-1",
+        Ts:         time.Now(),
+        Attributes: string(attributes),
+    },
+}
+
+resp, err := cli.WriteObject(ctx, sensorReadings)
 ```
 
 For the executable code for inserting JSON data, please refer to the [example](https://github.com/GreptimeTeam/greptimedb-ingester-go/tree/main/examples/jsondata) in the SDK repository.
 
 ## Bulk Write
 
-When you need to import data in bulk and require high ingestion throughput, you can use the Bulk Write API. It is designed for batch loading scenarios, where large volumes of data are written efficiently. 
-By using Arrow IPC encoding to aggregate multiple tables or objects on the client side and sending them in a single gRPC request, it significantly reduces network overhead and improves overall write performance compared to the regular Write API.
+Use the Bulk Write API to load large volumes of data with high throughput. Each `BulkWrite` call encodes the rows of one table in Arrow format and sends them in a single batch.
+
+Bulk Write does not create tables. Create the target table with SQL or a regular write first.
+
+The following example writes to this table:
+
+```sql
+CREATE TABLE cpu_metric_bulk (
+  host STRING,
+  ts TIMESTAMP(3) TIME INDEX,
+  cpu_user DOUBLE,
+  cpu_sys DOUBLE,
+  PRIMARY KEY (host)
+);
+```
 
 ### Adding Data
 
@@ -319,7 +343,7 @@ You can build data objects and add them to the bulk writer.
 
 ```go
 // Build the CPU metrics table
-cpuMetric, err := table.New("cpu_metric")
+cpuMetric, err := table.New("cpu_metric_bulk")
 if err != nil {
     // Handle error appropriately
 }

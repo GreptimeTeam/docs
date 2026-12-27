@@ -17,7 +17,7 @@ Review the current Loki deployment and decide how logs should be stored in Grept
 
 * Identify every writer that sends logs to Loki, such as Grafana Alloy, OpenTelemetry Collector, Promtail, Fluent Bit, Vector, or custom clients.
 * Plan the target GreptimeDB database and table name. If no table header is provided, GreptimeDB writes Loki logs to `loki_logs`.
-* Review Loki stream labels. GreptimeDB stores labels as tag columns, so avoid high-cardinality labels such as request IDs, user IDs, and trace IDs.
+* Review Loki stream labels. GreptimeDB stores labels as tag columns. Send identifiers such as request IDs, user IDs, and trace IDs as structured metadata, which GreptimeDB stores in a field column.
 * Decide whether raw log lines are enough or whether you need a GreptimeDB pipeline to parse log lines into structured columns.
 * Plan historical migration. GreptimeDB does not import Loki chunk or index files directly; migrate historical logs by replaying from the original log sources, archives, or exported records through GreptimeDB's log ingestion APIs.
 
@@ -164,7 +164,7 @@ FROM information_schema.table_semantics
 WHERE table_name = 'loki_app_logs';
 ```
 
-You can also open the [GreptimeDB Dashboard](/getting-started/installation/greptimedb-dashboard.md) at `http://<host>:4000/dashboard` and use Log View to query the ingested logs.
+You can also open the [GreptimeDB Dashboard](/getting-started/installation/greptimedb-dashboard.md) at `http://<host>:4000/dashboard` and use **Logs Query** to query the ingested logs.
 
 ### Parse Loki log lines with a pipeline
 

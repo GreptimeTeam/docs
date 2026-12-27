@@ -188,8 +188,15 @@ GreptimeDB supports an `append_mode` option when creating a table,
 which always inserts new data to the table.
 This is especially useful when you want to keep all historical data, such as logs.
 
-You can only create a table with the `append_mode` option using SQL.
-After successfully creating the table,
+Set `append_mode` in one of the following ways:
+
+- Specify the option in `CREATE TABLE`.
+- When a protocol creates the table automatically, send the `x-greptime-hints: append_mode=true` HTTP header with the write request. See [Hints](/user-guide/protocols/http.md#hints).
+- Change an existing table with `ALTER TABLE <table> SET 'append_mode'='true'`. You cannot change the option back to `false`.
+
+Tables that GreptimeDB creates automatically for OpenTelemetry logs and traces are append-only by default.
+
+After the option is set,
 all protocols [ingest data](/user-guide/ingest-data/overview.md) to the table will always insert new data.
 
 For example, you can create an `app_logs` table with the `append_mode` option as follows.
@@ -264,7 +271,8 @@ Column types are described in [Data Model](../concepts/data-model.md).
 Excessive deletions can negatively impact query performance.
 :::
 
-You can only delete data using SQL.
+Tables with `append_mode` enabled do not support `DELETE`. To remove old data from them, use a [TTL policy](#manage-data-retention-with-ttl-policies).
+
 For example, to delete a row from the `monitor` table with tag `host` and timestamp index `ts`:
 
 ```sql

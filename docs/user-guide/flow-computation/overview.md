@@ -108,7 +108,7 @@ SELECT * FROM user_agent_statistics;
 
 The query results will display the total count of each user agent in the `user_agent_statistics` table.
 
-```sql
+```text
 +-------------+-------------+----------------------------+---------------------+
 | user_agent  | total_count | update_at                  | __ts_placeholder    |
 +-------------+-------------+----------------------------+---------------------+

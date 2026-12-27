@@ -9,7 +9,7 @@ description: Describes the `CAST` function used to convert an expression of one 
 
 ## Syntax
 
-```sql
+```sql no-run
 CAST (expression AS data_type)
 ```
 
@@ -26,7 +26,7 @@ CAST (expression AS data_type)
  SELECT CAST('123' AS INT) ;
 ```
 
-```sql
+```text
 +-------------+
 | Utf8("123") |
 +-------------+

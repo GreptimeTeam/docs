@@ -5,12 +5,6 @@ description: Covers basics of trace data ingestion and query in GreptimeDB.
 
 # Ingestion and Query
 
-:::warning
-
-This section currently in the experimental stage and may be adjusted in future versions.
-
-:::
-
 In this section, we will get started with trace data in GreptimeDB from
 ingestion and query.
 
@@ -217,7 +211,7 @@ for more examples. Events and links continue to use the
 For the `greptime_trace_v1` configuration above, attributes are flattened into
 individual columns:
 
-```sql
+```sql only=mysql
 SELECT * FROM public.opentelemetry_traces_v1 \G
 ```
 

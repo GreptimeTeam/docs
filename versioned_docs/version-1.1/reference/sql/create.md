@@ -197,7 +197,7 @@ Create a table that stores the data in Google Cloud Storage:
 CREATE TABLE IF NOT EXISTS temperatures(
   ts TIMESTAMP TIME INDEX,
   temperature DOUBLE DEFAULT 10,
-) with(ttl='7d', storage="Gcs");
+) with(ttl='7d', storage='Gcs');
 ```
 
 #### Create a table with custom compaction options
@@ -325,8 +325,8 @@ CREATE TABLE greptime_physical_table (
 )
 engine = metric
 with (
-    "physical_metric_table" = "",
-    "index.type" = "skipping",
+    'physical_metric_table' = '',
+    'index.type' = 'skipping',
 );
 ```
 
@@ -444,7 +444,7 @@ CREATE EXTERNAL TABLE [IF NOT EXISTS] [db.]table_name
 | ---------- | ------------------------------------------------------------------------------- | ------------ |
 | `LOCATION` | External files locations, e.g., `s3://<bucket>[<path>]`, `/<path>/[<filename>]` | **Required** |
 | `FORMAT`   | Target file(s) format, e.g., JSON, CSV, Parquet, ORC                            | **Required** |
-| `PATTERN`  | Use regex to match files. e.g., `*_today.parquet`                               | Optional     |
+| `PATTERN`  | Regular expression that selects files by name, e.g., `.*_today\.parquet`                               | Optional     |
 
 #### S3
 

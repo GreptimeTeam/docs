@@ -20,7 +20,7 @@ description: ALTER 用于修改数据库的设置、表的设置或表的元数�
 
 ### 语法
 
-```sql
+```sql no-run
 ALTER DATABASE db
    [SET <option_name>=<option_value> [, ...]
     | UNSET <option_name> [, ...]
@@ -88,15 +88,15 @@ ALTER DATABASE db UNSET 'compaction.twcs.time_window';
 
 ## 语法
 
-```sql
+```sql no-run
 ALTER TABLE [db.]table
    [ADD COLUMN name1 type1 [options], ADD COLUMN name2 type2 [options], ...
     | DROP COLUMN name
     | MODIFY COLUMN name type
     | MODIFY COLUMN name SET DEFAULT value
     | MODIFY COLUMN name DROP DEFAULT
-    | MODIFY COLUMN name SET FULLTEXT INDEX [WITH <options>]
-    | MODIFY COLUMN name UNSET FULLTEXT INDEX
+    | MODIFY COLUMN name SET {FULLTEXT | INVERTED | SKIPPING} INDEX [WITH <options>]
+    | MODIFY COLUMN name UNSET {FULLTEXT | INVERTED | SKIPPING} INDEX
     | PARTITION ON COLUMNS (<column_list>) (<expr_list>)
     | SPLIT PARTITION (<expr>) [ON COLUMNS (<column_list>)] INTO (<expr_list>)
     | MERGE PARTITION (<expr_list>)
@@ -186,7 +186,7 @@ ALTER TABLE monitor MODIFY COLUMN ts TIMESTAMP_US;
 `max_auto_expanded_paths`。例如，为 [JSON2 快速入门](/user-guide/logs/json2.md#快速入门)
 中的 `attrs` 列添加 type hint，并提高自动展开的路径数量上限：
 
-```sql
+```sql only=http,mysql
 ALTER TABLE application_logs
     MODIFY COLUMN attrs JSON2 (
         max_auto_expanded_paths = 2000,
@@ -210,7 +210,7 @@ ALTER TABLE application_logs
 例如，下面的语句只保留 `trace_id` 的 type hint，同时将 `max_auto_expanded_paths`
 恢复为默认值：
 
-```sql
+```sql only=http,mysql
 ALTER TABLE application_logs
     MODIFY COLUMN attrs JSON2 (
         trace_id STRING
@@ -230,7 +230,7 @@ ALTER TABLE monitor MODIFY COLUMN load_15 SET DEFAULT 0.0;
 
 设置字符串默认值：
 
-```sql
+```sql only=http,mysql
 ALTER TABLE monitor MODIFY COLUMN `status` SET DEFAULT 'active';
 ```
 
@@ -454,7 +454,7 @@ ALTER TABLE monitor MODIFY COLUMN host SET INVERTED INDEX;
 启用列的全文索引：
 
 ```sql
-ALTER TABLE monitor MODIFY COLUMN load_15 SET FULLTEXT INDEX WITH (analyzer = 'English', case_sensitive = 'false', backend = 'bloom');
+ALTER TABLE monitor MODIFY COLUMN log_text SET FULLTEXT INDEX WITH (analyzer = 'English', case_sensitive = 'false', backend = 'bloom');
 ```
 
 在启用列的全文索引时，可以使用 `FULLTEXT INDEX WITH` 指定以下选项：
@@ -483,7 +483,7 @@ ALTER TABLE monitor MODIFY COLUMN host SET SKIPPING INDEX WITH(granularity = 102
 
 语法如下：
 
-```sql
+```sql no-run
 ALTER TABLE [table] MODIFY COLUMN [column] UNSET [INVERTED | SKIPPING | FULLTEXT] INDEX;
 ```
 
@@ -502,7 +502,7 @@ ALTER TABLE monitor_pk MODIFY COLUMN host UNSET SKIPPING INDEX;
 移除全文索引：
 
 ```sql
-ALTER TABLE monitor MODIFY COLUMN load_15 UNSET FULLTEXT INDEX;
+ALTER TABLE monitor MODIFY COLUMN log_text UNSET FULLTEXT INDEX;
 ```
 
 修改列的全文索引选项时，列的数据类型必须是字符串类型。

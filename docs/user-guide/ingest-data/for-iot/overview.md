@@ -14,4 +14,4 @@ IoT data reaches GreptimeDB from devices, brokers, and applications. [Ingest Dat
 - [OpenTSDB](opentsdb.md) — the `/v1/opentsdb/api/put` HTTP endpoint.
 - [SQL](sql.md) — `INSERT` statements over the MySQL or PostgreSQL protocol.
 
-Tables and columns are created as data arrives, except on the SQL path. See [Automatic Schema Generation](../overview.md#automatic-schema-generation).
+Tables and columns are created as data arrives, except with SQL and gRPC Bulk Write, which require an existing table. See [Automatic Schema Generation](../overview.md#automatic-schema-generation).

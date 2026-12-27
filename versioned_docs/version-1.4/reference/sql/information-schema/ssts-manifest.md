@@ -13,7 +13,7 @@ DESC SSTS_MANIFEST;
 
 The output is as follows:
 
-```sql
+```text
 +---------------------------------+---------------------+-----+------+---------+---------------+
 | Column                          | Type                | Key | Null | Default | Semantic Type |
 +---------------------------------+---------------------+-----+------+---------+---------------+
@@ -125,7 +125,7 @@ GROUP BY table_id;
 ```
 Output example:
 
-```sql
+```text
 mysql> SELECT * FROM INFORMATION_SCHEMA.SSTS_MANIFEST LIMIT 1\G;
 *************************** 1. row ***************************
                       table_dir: data/greptime/public/1024/

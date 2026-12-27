@@ -15,7 +15,7 @@ description: 介绍了如何使用 `WITH` 关键字定义公共表表达式（CT
 
 CTE 通常使用 `WITH` 关键字定义。基本语法如下：
 
-```sql
+```sql no-run
 WITH cte_name [(column1, column2, ...)] AS (
     QUERY
 )
@@ -31,7 +31,7 @@ FROM cte_name;
 WITH cte AS (SELECT 0 AS number UNION ALL SELECT 1) SELECT * FROM cte t1, cte t2;
 ```
 
-```sql
+```text
 +--------+--------+
 | number | number |
 +--------+--------+
@@ -56,7 +56,7 @@ SELECT col1, col2 FROM cte;
 
 列表中的名称数量必须与结果集中的列数相同。
 
-```sql
+```text
 +------+------+
 | col1 | col2 |
 +------+------+
@@ -75,7 +75,7 @@ SELECT * FROM cte1 JOIN cte2
 ON cte1.a = cte2.b;
 ```
 
-```sql
+```text
 +------+------+
 | a    | b    |
 +------+------+
@@ -97,7 +97,7 @@ WITH RECURSIVE counter(n) AS (
 SELECT n FROM counter;
 ```
 
-```sql
+```text
 +---+
 | n |
 +---+

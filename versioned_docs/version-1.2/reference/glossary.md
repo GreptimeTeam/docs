@@ -72,13 +72,6 @@ GreptimeDB's engine for continuous computation over incoming rows from source ta
 
 ---
 
-## G
-
-### GreptimeCloud
-GreptimeDB's fully managed database service. It provides hosted GreptimeDB instances with managed deployment, scaling, upgrades, and monitoring.
-
----
-
 ## I
 
 ### IoT Cloud

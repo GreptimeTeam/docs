@@ -38,7 +38,7 @@ You can run GreptimeDB in the standalone mode:
 
 If you have WSL([Windows Subsystem for Linux](https://learn.microsoft.com/en-us/windows/wsl/about)) enabled, you can launch a latest Ubuntu and run GreptimeDB like above!
 
-Otherwise please download the GreptimeDB binary for Windows at our [official site](https://greptime.com/resources), and unzip the downloaded artifact.
+Otherwise please download the GreptimeDB binary for Windows from the [Download page](https://greptime.com/download), and unzip the downloaded artifact.
 
 To run GreptimeDB in standalone mode, open a terminal (like Powershell) at the directory where the GreptimeDB binary locates, and execute:
 
@@ -78,7 +78,7 @@ You can:
 1. Set `--security-opt seccomp=unconfined`, for example:
 
   ```shell
-   docker run --security-opt seccomp=unconfined -p 4000-4003:4000-4003 \
+   docker run --security-opt seccomp=unconfined -p 127.0.0.1:4000-4003:4000-4003 \
      -v "$(pwd)/greptimedb_data:/greptimedb_data" \
      --name greptime --rm \
      greptime/greptimedb:VAR::greptimedbVersion standalone start \

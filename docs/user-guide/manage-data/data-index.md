@@ -30,7 +30,7 @@ You need to manually create an inverted index by considering the following typic
 - Point queries on tag columns
 
 Example:
-```sql
+```sql only=http,mysql
 CREATE TABLE monitoring_data (
     host STRING INVERTED INDEX,
     `region` STRING PRIMARY KEY INVERTED INDEX,
@@ -56,14 +56,14 @@ CREATE TABLE indexed_logs (
 
 ### Skipping Index
 
-Skipping index suits for columnar data systems like GreptimeDB. It maintains metadata about value ranges within data blocks, allowing the query engine to skip irrelevant data blocks during range queries efficiently. This index also has smaller size compare to others.
+A skipping index stores a Bloom filter for each block of rows. When a query filters the column with `=` or `IN`, the query engine skips the blocks that cannot contain the value. A skipping index is smaller than an inverted index and suits columns with high cardinality. For range comparisons such as `>` and `<`, use an inverted index.
 
 **Use Cases:**
 - When certain values are sparse, such as MAC address codes in logs.
 - Querying specific values that occur infrequently within large datasets
 
 Example:
-```sql
+```sql only=http,mysql
 CREATE TABLE sensor_data (
     `domain` STRING PRIMARY KEY,
     device_id STRING SKIPPING INDEX,
@@ -79,7 +79,7 @@ Skipping index supports options by `WITH`:
 
 For example:
 
-```sql
+```sql only=http,mysql
 CREATE TABLE sensor_data (
     `domain` STRING PRIMARY KEY,
     device_id STRING SKIPPING INDEX WITH(type='BLOOM', granularity=1024, false_positive_rate=0.01),
@@ -107,7 +107,7 @@ Full-text index is designed for text search operations on string columns. It ena
 - Large text filtering
 
 Example:
-```sql
+```sql only=http,mysql
 CREATE TABLE logs (
     `message` STRING FULLTEXT INDEX,
     `level` STRING PRIMARY KEY,
@@ -284,7 +284,7 @@ This command also rebuilds Bloom full-text indexes with an outdated format versi
 
 **Creating a Table with Full-Text Index**
 
-```sql
+```sql only=http,mysql
 -- Using Bloom backend (recommended for most cases)
 CREATE TABLE logs (
     `timestamp` TIMESTAMP(9) TIME INDEX,

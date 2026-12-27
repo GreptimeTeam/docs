@@ -11,7 +11,7 @@ description: 介绍了 `TQL` 关键字及其在 GreptimeDB 中的用法，包括
 
 ### Syntax
 
-```sql
+```sql no-run
 TQL [EVAL | EVALUATE] (start, end, step, [lookback]) expr [AS alias]
 ```
 

@@ -1,15 +1,9 @@
 ---
-keywords: [Jaeger, traces, query, experimental, HTTP endpoint]
+keywords: [Jaeger, traces, query, HTTP endpoint]
 description: 介绍如何使用 Jaeger 查询 GreptimeDB 中的 traces 数据。
 ---
 
-# Jaeger 查询（实验功能）
-
-:::warning
-
-Jaeger 查询接口目前仍处于实验阶段，在未来的版本中可能会有所调整。
-
-:::
+# Jaeger 查询
 
 GreptimeDB 提供 [Jaeger](https://www.jaegertracing.io/) HTTP 查询接口，路径前缀为 `/v1/jaeger`。原有接口包括：
 

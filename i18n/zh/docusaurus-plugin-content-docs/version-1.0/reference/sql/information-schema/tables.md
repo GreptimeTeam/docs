@@ -8,7 +8,7 @@ description: TABLES 表提供数据库中表的信息及其字段描述。
 `TABLES` 表提供数据库中表的信息：
 
 ```sql
-USE INFORMATION_SCHEMA;
+USE information_schema;
 DESC TABLES;
 ```
 
@@ -83,12 +83,9 @@ max_index_length: 0
 
 ```sql
 SELECT table_name FROM INFORMATION_SCHEMA.TABLES
-  WHERE table_schema = '<db_name>'
-  [AND table_name LIKE 'monitor']
+  WHERE table_schema = 'public' AND table_name LIKE 'monitor';
 
-SHOW TABLES
-  FROM db_name
-  [LIKE 'monitor']
+SHOW TABLES FROM public LIKE 'monitor';
 ```
 
 `TABLES` 表的字段描述如下：

@@ -62,7 +62,7 @@ Create the destination table in GreptimeDB before writing data:
 CREATE TABLE cpu_metrics (
   ts TIMESTAMP(3) TIME INDEX,
   host STRING,
-  usage DOUBLE,
+  cpu_usage DOUBLE,
   PRIMARY KEY (host)
 );
 ```
@@ -73,7 +73,7 @@ Then create a Flink table that uses the GreptimeDB connector:
 CREATE TEMPORARY TABLE cpu_metrics_sink (
   ts TIMESTAMP(3) NOT NULL,
   host STRING,
-  usage DOUBLE
+  cpu_usage DOUBLE
 ) WITH (
   'connector' = 'greptimedb',
   'endpoints' = '127.0.0.1:4001',
@@ -134,7 +134,7 @@ Create the source table with a schema that matches the GreptimeDB table:
 CREATE TEMPORARY TABLE cpu_metrics_source (
   ts TIMESTAMP(3),
   host STRING,
-  usage DOUBLE
+  cpu_usage DOUBLE
 ) WITH (
   'connector' = 'greptimedb',
   'query.jdbc-url' = 'jdbc:mysql://127.0.0.1:4002/public?useSSL=false',
@@ -143,7 +143,7 @@ CREATE TEMPORARY TABLE cpu_metrics_source (
   'query.fetch-size' = '1000'
 );
 
-SELECT ts, host, usage FROM cpu_metrics_source;
+SELECT ts, host, cpu_usage FROM cpu_metrics_source;
 ```
 
 Use the separate `username` and `password` options when authentication is

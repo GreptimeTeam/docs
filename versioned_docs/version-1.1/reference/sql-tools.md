@@ -35,8 +35,8 @@ It is recommended to use mature SQL drivers to query data.
 
     ```xml
     <dependency>
-        <groupId>mysql</groupId>
-        <artifactId>mysql-connector-java</artifactId>
+        <groupId>com.mysql</groupId>
+        <artifactId>mysql-connector-j</artifactId>
         <version>8.0.33</version>
     </dependency>
     ```
@@ -150,7 +150,7 @@ The following use MySQL as an example to demonstrate how to connect to GreptimeD
     Set the time zone in the DSN. For example, set the time zone to `Asia/Shanghai`:
 
     ```go
-    dsn := fmt.Sprintf("tcp(%s:%s)/%s?charset=utf8mb4&parseTime=True&loc=Local&time_zone=%27Asia%2FShanghai%27",
+    dsn := fmt.Sprintf("tcp(%s:%s)/%s?charset=utf8mb4&parseTime=True&loc=Local&time_zone=%%27Asia%%2FShanghai%%27",
         m.Host, m.Port, m.Database)
     ```
 
@@ -237,8 +237,8 @@ The following example shows how to use raw SQL to query data.
     Use raw SQL to query data:
     
     ```go
-    var cpuMetric CpuMetric
-    db.Raw("SELECT * FROM cpu_metric LIMIT 10").Scan(&result)
+    var cpuMetrics []CpuMetric
+    db.Raw("SELECT * FROM cpu_metric LIMIT 10").Scan(&cpuMetrics)
     ```
   </TabItem>
 </Tabs>

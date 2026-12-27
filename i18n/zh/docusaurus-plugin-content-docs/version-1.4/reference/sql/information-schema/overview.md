@@ -39,7 +39,7 @@ description: INFORMATION_SCHEMA 提供对系统元数据的访问，例如数据
 | [`SCHEMATA`](./schemata.md) | 提供了类似于 `SHOW DATABASES` 的信息。 |
 | `SCHEMA_PRIVILEGES` | 未实现。返回零行。 |
 | `SESSION_STATUS` | 未实现。返回零行。 |
-| `SESSION_VARIABLES` | 不支持。 |
+| `SESSION_VARIABLES` | 提供当前会话生效的变量。 |
 | [`STATISTICS`](./statistics.md) | 以兼容 MySQL 的形式提供索引元数据。 |
 | [`TABLES`](./tables.md) | 提供了当前用户可见的表列表。类似于 `SHOW TABLES`。 |
 | `TABLESPACES` | 不支持。 |

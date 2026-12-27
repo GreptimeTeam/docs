@@ -24,8 +24,16 @@ description: 分步指南，指导如何从 ClickHouse 迁移到 GreptimeDB，�
 - 时间精度（秒、毫秒、微秒等）应按实际需求选定，且一旦设定不可更改。
 
 ### 主键与宽表建议
-- 主键：类似 ClickHouse 的 `order by`，去掉时间戳列；但不建议包含 log_id、user_id 或 UUID 等高基数字段，以避免主键膨胀、写放大和低效查询。
+- 主键：类似 ClickHouse 的 `order by`，去掉时间戳列；log_id、user_id、UUID 等标识建议存为 field 列并建立跳数索引，过滤开销比放进主键更低。
 - 宽表 vs 多表：同一个观测点采集多种指标时建议采用宽表，有助于提升批量写入效率和压缩比。
+
+### 去重
+MergeTree 会保留写入的每一行，包括 `ORDER BY` 列取值相同的行。GreptimeDB 默认对主键和时间索引都相同的数据只保留一行，后写入的覆盖先写入的。按表的用途选择：
+
+- **指标**：使用默认行为，并把标识一条时间序列的列都放进主键。重复写入同一采样点不会增加行数。
+- **日志、链路追踪和事件**：设置 `'append_mode' = 'true'`，创建 append-only 表。多行数据可能具有相同的主键和时间戳，append-only 表会全部保留。append-only 表不支持 `DELETE`，过期数据用 TTL 清理。
+
+详见[去重和 Append-Only 表](/user-guide/deployments-administration/performance-tuning/design-table.md#去重和-append-only)。
 
 ### 索引规划
 - 倒排索引：为低基数列建立索引，提高筛选效率。
@@ -61,14 +69,16 @@ CREATE TABLE example (
  `timestamp` TIMESTAMP NOT NULL,
  host STRING,
  app STRING INVERTED INDEX,
- metric STRING INVERTED INDEX,
+ `metric` STRING INVERTED INDEX,
  `value` DOUBLE,
- PRIMARY KEY (host, app, metric),
+ PRIMARY KEY (host, app, `metric`),
  TIME INDEX (`timestamp`)
 ) with(ttl='30d');
 ```
 
-> 主键及时间索引的选型应结合业务数据量及查询场景慎重设计。如果 host 基数很大（如百万级监控主机），可不做主键，改为跳数索引。
+`timestamp`、`metric`、`value`，以及下文表中的 `service`、`status` 是 GreptimeDB 的保留关键字，建表时需要加引号。HTTP 和 MySQL 协议使用反引号；PostgreSQL 协议使用双引号，例如 `"timestamp"`。
+
+> 主键及时间索引的选型应结合业务数据量及查询场景慎重设计。该表的主键需要保留 `host`，否则不同主机上其余主键列和时间戳都相同的数据会互相覆盖。
 
 ### 典型日志表迁移
 
@@ -101,7 +111,7 @@ CREATE TABLE logs
 CREATE TABLE logs (
  `timestamp` TIMESTAMP NOT NULL,
  host STRING,
- service STRING,
+ `service` STRING,
  log_level STRING,
  log_message STRING FULLTEXT INDEX WITH (
         backend = 'bloom',
@@ -110,9 +120,9 @@ CREATE TABLE logs (
     ),
  trace_id STRING SKIPPING INDEX,
  span_id STRING SKIPPING INDEX,
- PRIMARY KEY (host, service),
+ PRIMARY KEY (host, `service`),
  TIME INDEX (`timestamp`)
-);
+) WITH ('append_mode' = 'true');
 ```
 
 **说明：**
@@ -152,7 +162,7 @@ GreptimeDB 推荐表结构：
 ```sql
 CREATE TABLE traces (
  `timestamp` TIMESTAMP NOT NULL,
- service STRING,
+ `service` STRING,
  operation STRING,
  `status` STRING,
  trace_id STRING SKIPPING INDEX,
@@ -160,14 +170,14 @@ CREATE TABLE traces (
  parent_span_id STRING SKIPPING INDEX,
  duration DOUBLE,
  tags STRING,    -- 如为结构化 JSON 可原样存储，必要时用 Pipeline 展开字段
- PRIMARY KEY (service, operation),
+ PRIMARY KEY (`service`, operation),
  TIME INDEX (`timestamp`)
-);
+) WITH ('append_mode' = 'true');
 ```
 
 **说明：**
 
--   `service` 与 `operation` 作为主键，便于链路调度和按服务聚合。
+-   `service` 与 `operation` 作为主键，便于按服务或操作过滤和聚合。
 -   `trace_id`、`span_id`、`parent_span_id` 用跳数索引，不作为主键。
 -   高基数字段仅作普通字段，便于写入效率；`tags` 推荐用字符串或 json，复杂属性可结合 [ETL Pipeline](/user-guide/logs/use-custom-pipelines.md) 展开。
 -   若业务量极大可考虑多表分区（如多服务场景区分）。
@@ -214,7 +224,7 @@ clickhouse client --query="SELECT * FROM example WHERE timestamp < '2024-04-26 0
 支持 SQL 命令批量导入，或用 [REST API](/user-guide/protocols/http.md#post-sql-语句) 分批导入大数据量。 可用 [`COPY FROM` 命令](/reference/sql/copy.md#copy-from)：
 
 ```sql
-  COPY example FROM "/path/to/example.csv" WITH (FORMAT = 'CSV');
+COPY example FROM '/path/to/example.csv' WITH (FORMAT = 'CSV');
 ```
 
 或转换为标准 INSERT 语句分批导入。
@@ -240,11 +250,11 @@ clickhouse client --query="SELECT * FROM example WHERE timestamp < '2024-04-26 0
 
 ### 高基数字段如何处理？
 
-避免作为主键，直接存为字段，必要时分表拆分。
+存为 field 列，并建立[跳数索引](/user-guide/manage-data/data-index.md#跳数索引)用于点查。需要按该字段排序或去重时，再将其加入主键。
 
 ### 宽表如何规划？
 
 每个监控对象（采集端）建议聚合到单表，如 `host_metrics` 专表存储服务器所有指标。
 
 
-如果您需要更详细的迁移方案或示例脚本，请提供具体表结构和数据量信息。[GreptimeDB 官方社区](https://github.com/orgs/GreptimeTeam/discussions)将为您提供进一步支持。欢迎加入 [Greptime Slack](http://greptime.com/slack) 交流。
+如果您需要更详细的迁移方案或示例脚本，请提供具体表结构和数据量信息。[GreptimeDB 官方社区](https://github.com/orgs/GreptimeTeam/discussions)将为您提供进一步支持。欢迎加入 [Greptime Slack](https://greptime.cn/slack) 交流。

@@ -11,17 +11,19 @@ description: 介绍了 `SHOW` 关键字的各种用法，包括展示数据库�
 
 展示所有数据库：
 
-```sql
+```sql no-run
 SHOW [FULL] DATABASES;
 ```
 
-```sql
-+----------+
-| Database |
-+----------+
-| public   |
-+----------+
-1 row in set (0.01 sec)
+```text
++--------------------+
+| Database           |
++--------------------+
+| greptime_private   |
+| information_schema |
+| public             |
++--------------------+
+3 rows in set (0.01 sec)
 ```
 
 展示名称符合 `LIKE` 模式的数据库：
@@ -43,15 +45,15 @@ CREATE DATABASE test WITH(ttl='7d');
 SHOW FULL DATABASES;
 ```
 
-```sql
-+--------------------+-------------+
-| Database           | Options     |
-+--------------------+-------------+
-| greptime_private   |             |
-| information_schema |             |
-| public             |             |
-| test               | ttl='7days' |
-+--------------------+-------------+
+```text
++--------------------+---------------+
+| Database           | Options       |
++--------------------+---------------+
+| greptime_private   |               |
+| information_schema |               |
+| public             |               |
+| test               | 'ttl'='7days' |
++--------------------+---------------+
 ```
 
 ## SHOW CREATE DATABASE
@@ -62,7 +64,7 @@ SHOW FULL DATABASES;
 SHOW CREATE DATABASE test;
 ```
 
-```sql
+```text
 +----------+------------------------------------------------------------+
 | Database | Create Database                                            |
 +----------+------------------------------------------------------------+
@@ -82,13 +84,13 @@ WITH(
 SHOW TABLES;
 ```
 
-```sql
-+---------+
-| Tables  |
-+---------+
-| numbers |
-| scripts |
-+---------+
+```text
++------------------+
+| Tables_in_public |
++------------------+
+| monitor          |
+| system_metrics   |
++------------------+
 2 rows in set (0.00 sec)
 ```
 
@@ -107,12 +109,12 @@ SHOW TABLES like '%prometheus%';
 根据 `where` 表达式展示表：
 
 ```sql
-SHOW TABLES FROM test WHERE Tables='numbers';
+SHOW TABLES FROM test WHERE Tables='monitor';
 ```
 
 ## SHOW FULL TABLES
 
-```sql
+```sql no-run
 SHOW FULL TABLES [IN | FROM] [DATABASE] [LIKE pattern] [WHERE query]
 ```
 
@@ -122,18 +124,18 @@ SHOW FULL TABLES [IN | FROM] [DATABASE] [LIKE pattern] [WHERE query]
 SHOW FULL TABLES;
 ```
 
-```sql
-+---------+------------+
-| Tables  | Table_type |
-+---------+------------+
-| monitor | BASE TABLE |
-| numbers | TEMPORARY  |
-+---------+------------+
+```text
++------------------+------------+
+| Tables_in_public | Table_type |
++------------------+------------+
+| monitor          | BASE TABLE |
+| system_metrics   | BASE TABLE |
++------------------+------------+
 2 rows in set (0.00 sec)
 ```
 
-* `Tables`: 表的名称
-* `Table_type`: 表的类型，例如 `BASE_TABLE`, `TEMPORARY` 和 `VIEW` 等等。
+* `Tables_in_<数据库名>`: 表的名称。在 `WHERE` 子句中使用列名 `Tables`
+* `Table_type`: 表的类型，包括 `BASE TABLE`、`LOCAL TEMPORARY` 和 `VIEW`
 
 同样也支持 `like` 和 `where` 查询：
 
@@ -141,12 +143,12 @@ SHOW FULL TABLES;
 SHOW FULL TABLES FROM public like '%mo%';
 ```
 
-```sql
-+---------+------------+
-| Tables  | Table_type |
-+---------+------------+
-| monitor | BASE TABLE |
-+---------+------------+
+```text
++------------------+------------+
+| Tables_in_public | Table_type |
++------------------+------------+
+| monitor          | BASE TABLE |
++------------------+------------+
 1 row in set (0.01 sec)
 ```
 
@@ -154,20 +156,21 @@ SHOW FULL TABLES FROM public like '%mo%';
 SHOW FULL TABLES WHERE Table_type='BASE TABLE';
 ```
 
-```sql
-+---------+------------+
-| Tables  | Table_type |
-+---------+------------+
-| monitor | BASE TABLE |
-+---------+------------+
-1 row in set (0.01 sec)
+```text
++------------------+------------+
+| Tables_in_public | Table_type |
++------------------+------------+
+| monitor          | BASE TABLE |
+| system_metrics   | BASE TABLE |
++------------------+------------+
+2 rows in set (0.01 sec)
 ```
 
 ## SHOW CREATE TABLE
 
 展示创建指定表的 `CREATE TABLE` 语句：
 
-```sql
+```sql no-run
 SHOW CREATE TABLE [table]
 ```
 
@@ -177,7 +180,7 @@ SHOW CREATE TABLE [table]
 SHOW CREATE TABLE system_metrics;
 ```
 
-```sql
+```text
 +----------------+------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------+
 | Table          | Create Table                                                                                                                                                                                                                                                                                                                 |
 +----------------+------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------+
@@ -193,9 +196,7 @@ SHOW CREATE TABLE system_metrics;
 )
 
 ENGINE=mito
-WITH(
-  regions = 1
-) |
+ |
 +----------------+------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------+
 ```
 
@@ -213,10 +214,10 @@ WITH(
 比如：
   
 ```sql
-public=> SHOW CREATE FLOW filter_numbers;
+SHOW CREATE FLOW filter_numbers;
 ```
 
-```sql
+```text
       Flow      |                      Create Flow                      
 ----------------+-------------------------------------------------------
  filter_numbers | CREATE OR REPLACE FLOW IF NOT EXISTS filter_numbers  +
@@ -230,10 +231,10 @@ public=> SHOW CREATE FLOW filter_numbers;
 展示当前所有 Flow 任务：
 
 ```sql
-public=> SHOW FLOWS;
+SHOW FLOWS;
 ```
 
-```sql
+```text
      Flows      
 ----------------
  filter_numbers
@@ -241,11 +242,11 @@ public=> SHOW FLOWS;
 ```
 
 同样也支持 `LIKE` 表达式：
-```sql
-public=> show flows like "filter%";
+```sql only=postgres
+show flows like "filter%";
 ```
 
-```sql
+```text
      Flows      
 ----------------
  filter_numbers
@@ -257,10 +258,10 @@ public=> show flows like "filter%";
 展示所有 Flow 的运行统计信息：
 
 ```sql
-public=> SHOW FLOW STATUS;
+SHOW FLOW STATUS;
 ```
 
-```sql
+```text
  flow_id |   flow_name    |       start_time        |   last_execution_time   | uptime_seconds | state_size
 ---------+----------------+-------------------------+-------------------------+----------------+------------
        1 | filter_numbers | 2026-09-09 02:11:38.512 | 2026-09-09 03:07:41.036 |           3363 |       1024
@@ -269,8 +270,8 @@ public=> SHOW FLOW STATUS;
 
 `LIKE` 按 Flow 名称匹配：
 
-```sql
-public=> SHOW FLOW STATUS LIKE 'filter%';
+```sql only=postgres
+SHOW FLOW STATUS LIKE "filter%";
 ```
 
 结果按 Flow 名称排序。返回的列与
@@ -301,7 +302,7 @@ SHOW CREATE VIEW cpu_monitor;
 SHOW VIEWS;
 ```
 
-```sql
+```text
 +----------------+
 | Views          |
 +----------------+
@@ -316,7 +317,7 @@ SHOW VIEWS;
 SHOW VIEWS LIKE 'cpu%';
 ```
 
-```sql
+```text
 +-------------+
 | Views       |
 +-------------+
@@ -330,7 +331,7 @@ SHOW VIEWS LIKE 'cpu%';
 SHOW VIEWS WHERE Views = 'memory_monitor';
 ```
 
-```sql
+```text
 +----------------+
 | Views          |
 +----------------+
@@ -361,7 +362,7 @@ SHOW FULL PROCESSLIST;
 ```
 
 输出如下：
-```sql
+```text
 +-----------------------+----------+--------------------+------------------------+---------------------+----------------------------+-----------------+-----------------------+
 | Id                    | Catalog  | Schema             | Client                 | Frontend            | Start Time                 | Elapsed Time    | Query                 |
 +-----------------------+----------+--------------------+------------------------+---------------------+----------------------------+-----------------+-----------------------+
@@ -411,7 +412,7 @@ SHOW CHARACTER SET;
 
 输出类似于 `INFORMATION_SCHEMA.CHARACTER_SETS` 表：
 
-```sql
+```text
 +---------+---------------+-------------------+--------+
 | Charset | Description   | Default collation | Maxlen |
 +---------+---------------+-------------------+--------+
@@ -427,16 +428,16 @@ SHOW INDEX FROM monitor;
 
 列出表中的所有索引：
 
-```sql
-+---------+------------+------------+--------------+-------------+-----------+-------------+----------+--------+------+----------------------------+---------+---------------+---------+------------+
-| Table   | Non_unique | Key_name   | Seq_in_index | Column_name | Collation | Cardinality | Sub_part | Packed | Null | Index_type                 | Comment | Index_comment | Visible | Expression |
-+---------+------------+------------+--------------+-------------+-----------+-------------+----------+--------+------+----------------------------+---------+---------------+---------+------------+
-| monitor |          1 | PRIMARY    |            1 | host        | A         |        NULL |     NULL |   NULL | YES  | greptime-inverted-index-v1 |         |               | YES     |       NULL |
-| monitor |          1 | TIME INDEX |            1 | ts          | A         |        NULL |     NULL |   NULL | NO   | greptime-inverted-index-v1 |         |               | YES     |       NULL |
-+---------+------------+------------+--------------+-------------+-----------+-------------+----------+--------+------+----------------------------+---------+---------------+---------+------------+
+```text
++---------+------------+------------+--------------+-------------+-----------+-------------+----------+--------+------+------------+---------+---------------+---------+------------+
+| Table   | Non_unique | Key_name   | Seq_in_index | Column_name | Collation | Cardinality | Sub_part | Packed | Null | Index_type | Comment | Index_comment | Visible | Expression |
++---------+------------+------------+--------------+-------------+-----------+-------------+----------+--------+------+------------+---------+---------------+---------+------------+
+| monitor |          0 | PRIMARY    |            1 | host        | A         |        NULL |     NULL | NULL   | YES  | PRIMARY    |         |               | YES     | NULL       |
+| monitor |          1 | TIME INDEX |            1 | ts          | A         |        NULL |     NULL | NULL   |      | TIME       |         |               | YES     | NULL       |
++---------+------------+------------+--------------+-------------+-----------+-------------+----------+--------+------+------------+---------+---------------+---------+------------+
 ```
 
-这是 `INFORMATION_SCHEMA.TABLE_CONSTRAINTS` 的扩展。
+这是 `INFORMATION_SCHEMA.STATISTICS` 的扩展。
 
 列出表中的所有列：
 
@@ -446,14 +447,14 @@ SHOW COLUMNS FROM monitor;
 
 输出类似于 `INFORMATION_SCHEMA.COLUMNS`：
 
-```sql
+```text
 +--------+--------------+------+------------+---------------------+-------+----------------------+
 | Field  | Type         | Null | Key        | Default             | Extra | Greptime_type        |
 +--------+--------------+------+------------+---------------------+-------+----------------------+
-| cpu    | double       | Yes  |            | 0                   |       | Float64              |
-| host   | string       | Yes  | PRI        | NULL                |       | String               |
-| memory | double       | Yes  |            | NULL                |       | Float64              |
-| ts     | timestamp(3) | No   | TIME INDEX | current_timestamp() |       | TimestampMillisecond |
+| cpu    | double       | YES  |            | 0                   |       | Float64              |
+| host   | string       | YES  | PRI        | NULL                |       | String               |
+| memory | double       | YES  |            | NULL                |       | Float64              |
+| ts     | timestamp(3) | NO   | TIME INDEX | current_timestamp() |       | TimestampMillisecond |
 +--------+--------------+------+------------+---------------------+-------+----------------------+
 ```
 
@@ -463,11 +464,11 @@ SHOW COLUMNS FROM monitor;
 SHOW COLUMNS FROM monitor WHERE Field = 'cpu';
 ```
 
-```sql
+```text
 +-------+--------+------+------+---------+-------+---------------+
 | Field | Type   | Null | Key  | Default | Extra | Greptime_type |
 +-------+--------+------+------+---------+-------+---------------+
-| cpu   | double | Yes  |      | 0       |       | Float64       |
+| cpu   | double | YES  |      | 0       |       | Float64       |
 +-------+--------+------+------+---------+-------+---------------+
 ```
 
@@ -477,7 +478,7 @@ SHOW COLUMNS FROM monitor WHERE Field = 'cpu';
 SHOW REGION FROM monitor;
 ```
 
-```sql
+```text
 +----------------+---------------+------+--------+
 | Table          | Region        | Peer | Leader |
 +----------------+---------------+------+--------+
@@ -488,7 +489,7 @@ SHOW REGION FROM monitor;
 这是 `INFORMATION_SCHEMA.REGION_PEERS` 的扩展，并且支持 `WHERE` 子句。
 
 语法是：
-```sql
+```sql no-run
 SHOW REGION FROM [table] [IN database] [WHERE where]
 ```
 

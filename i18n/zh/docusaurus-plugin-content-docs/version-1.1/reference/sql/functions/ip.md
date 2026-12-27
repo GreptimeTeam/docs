@@ -73,10 +73,10 @@ SELECT ipv6_to_cidr('::1');
 -- 输出: '::1/128'
 
 -- 指定子网掩码
-SELECT ipv6_to_cidr('2001:db8::', 48);
+SELECT ipv6_to_cidr('2001:db8::', 48::UINT8);
 -- 输出: '2001:db8::/48'
 
-SELECT ipv6_to_cidr('fe80::1', 10);
+SELECT ipv6_to_cidr('fe80::1', 10::UINT8);
 -- 输出: 'fe80::/10'
 ```
 

@@ -55,7 +55,6 @@ We'll create three tables to simulate a real scenario: gRPC latency metrics, app
 ### Metrics table
 
 ```sql
--- Metrics: gRPC call latency in milliseconds
 CREATE TABLE grpc_latencies (
   ts TIMESTAMP TIME INDEX,
   host STRING,
@@ -72,7 +71,6 @@ CREATE TABLE grpc_latencies (
 ### Logs table
 
 ```sql
--- Logs: application error logs
 CREATE TABLE app_logs (
   ts TIMESTAMP TIME INDEX,
   host STRING,
@@ -89,7 +87,6 @@ CREATE TABLE app_logs (
 ### Traces table
 
 ```sql
--- Traces: request spans
 CREATE TABLE traces (
   ts TIMESTAMP TIME INDEX,
   trace_id STRING SKIPPING INDEX,
@@ -210,7 +207,7 @@ FROM grpc_latencies
 WHERE host = 'host1' AND ts > '2024-07-11 20:00:15';
 ```
 
-```sql
+```text
 +---------------------+-------+-------------+---------+
 | ts                  | host  | method_name | latency |
 +---------------------+-------+-------------+---------+
@@ -234,7 +231,7 @@ WHERE ts >= '2024-07-11 20:00:10'
 GROUP BY host;
 ```
 
-```sql
+```text
 +-------+-------------------+
 | host  | p95_latency       |
 +-------+-------------------+
@@ -256,7 +253,7 @@ WHERE lower(log_msg) @@ 'timeout'
 ORDER BY ts;
 ```
 
-```sql
+```text
 +---------------------+-------+------------------+-----------+--------------------+
 | ts                  | host  | api_path         | log_level | log_msg            |
 +---------------------+-------+------------------+-----------+--------------------+
@@ -282,7 +279,7 @@ ALIGN '5s' FILL PREV
 ORDER BY host, ts;
 ```
 
-```sql
+```text
 +---------------------+-------+-------------+
 | ts                  | host  | p95_latency |
 +---------------------+-------+-------------+
@@ -348,7 +345,7 @@ LEFT JOIN slow_traces t ON m.host = t.host AND m.ts = t.ts
 ORDER BY m.ts, m.host;
 ```
 
-```sql
+```text
 +---------------------+-------+-------------+------------+------------+-------------------+
 | ts                  | host  | p95_latency | num_errors | slow_spans | max_span_duration |
 +---------------------+-------+-------------+------------+------------+-------------------+
@@ -368,7 +365,7 @@ The picture is clear: **during the `20:00:10` – `20:00:15` window, `host1` exp
 
 ### Query with PromQL
 
-GreptimeDB natively supports [PromQL](/user-guide/query-data/promql.md). In the Dashboard, switch to the PromQL tab and run:
+GreptimeDB natively supports [PromQL](/user-guide/query-data/promql.md). In the Dashboard, switch to the PromQL tab, select a time range that covers the sample data (`2024-07-11 20:00:00` to `20:00:20` UTC), and run:
 
 ```promql
 quantile_over_time(0.95, grpc_latencies{host!=""}[5s])
@@ -378,7 +375,6 @@ You can also query via the Prometheus-compatible HTTP API:
 
 ```bash
 curl -X POST \
-  -H 'Authorization: Basic <base64-encoded-credentials>' \
   --data-urlencode 'query=quantile_over_time(0.95, grpc_latencies{host!=""}[5s])' \
   --data-urlencode 'start=2024-07-11 20:00:00Z' \
   --data-urlencode 'end=2024-07-11 20:00:20Z' \
@@ -437,7 +433,7 @@ TQL EVAL ('2024-07-11 20:00:00Z', '2024-07-11 20:00:20Z', '15s')
     quantile_over_time(0.95, grpc_latencies{host!=""}[5s]);
 ```
 
-```sql
+```text
 +---------------------+---------------------------------------------------------+-------+-------------+
 | ts                  | prom_quantile_over_time(ts_range,latency,Float64(0.95)) | host  | method_name |
 +---------------------+---------------------------------------------------------+-------+-------------+
@@ -470,7 +466,7 @@ LEFT JOIN logs AS l ON m.host = l.host AND m.ts = l.ts
 ORDER BY m.ts, m.host;
 ```
 
-```sql
+```text
 +---------------------+---------------------------------------------------------+-------+-------------+------------+
 | ts                  | prom_quantile_over_time(ts_range,latency,Float64(0.95)) | host  | method_name | num_errors |
 +---------------------+---------------------------------------------------------+-------+-------------+------------+

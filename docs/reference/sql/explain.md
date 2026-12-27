@@ -9,7 +9,7 @@ description: Provides information on the SQL EXPLAIN statement to obtain the exe
 
 ## Syntax
 
-```sql
+```sql no-run
 EXPLAIN [ANALYZE] [VERBOSE] SELECT ...
 ```
 
@@ -21,13 +21,13 @@ The `VERBOSE` clause will provide more detailed information about the execution 
 
 Explains the following query:
 
-```sql
+```sql only=mysql
 EXPLAIN SELECT * FROM monitor where host='host1'\G
 ```
 
 Example:
 
-```sql
+```text
 *************************** 1. row ***************************
 plan_type: logical_plan
      plan: MergeScan [is_placeholder=false]
@@ -46,13 +46,13 @@ The following ANALYZE outputs are illustrative; timing metrics are abbreviated,
 and some scanner display fields are omitted. For example, these scans also
 include an unbounded `time_range` even though the query has no time predicate.
 
-```sql
+```sql only=mysql
 EXPLAIN ANALYZE SELECT * FROM monitor where host='host1'\G
 ```
 
 Example:
 
-```sql
+```text
 *************************** 1. row ***************************
 stage: 0
  node: 0
@@ -78,7 +78,7 @@ EXPLAIN ANALYZE VERBOSE SELECT * FROM monitor where host='host1';
 
 Example:
 
-```sql
+```text
 *************************** 1. row ***************************
 stage: 0
  node: 0

@@ -79,7 +79,8 @@ SELECT ai_choose(NULL, 'Route the ticket', 'invalid JSON');
 ## Example data
 
 The function reference uses this small synthetic dataset. Quote `service` and `message`
-in the table definition because the parser treats them as keywords:
+in the table definition because the parser treats them as keywords.
+Over the MySQL protocol, use backticks instead of double quotes:
 
 ```sql
 CREATE TABLE ai_events (

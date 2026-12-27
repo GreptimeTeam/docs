@@ -62,7 +62,7 @@ mvn package
 CREATE TABLE cpu_metrics (
   ts TIMESTAMP(3) TIME INDEX,
   host STRING,
-  usage DOUBLE,
+  cpu_usage DOUBLE,
   PRIMARY KEY (host)
 );
 ```
@@ -73,7 +73,7 @@ CREATE TABLE cpu_metrics (
 CREATE TEMPORARY TABLE cpu_metrics_sink (
   ts TIMESTAMP(3) NOT NULL,
   host STRING,
-  usage DOUBLE
+  cpu_usage DOUBLE
 ) WITH (
   'connector' = 'greptimedb',
   'endpoints' = '127.0.0.1:4001',
@@ -130,7 +130,7 @@ Table source 通过 MySQL 协议读取已有的 GreptimeDB 表。
 CREATE TEMPORARY TABLE cpu_metrics_source (
   ts TIMESTAMP(3),
   host STRING,
-  usage DOUBLE
+  cpu_usage DOUBLE
 ) WITH (
   'connector' = 'greptimedb',
   'query.jdbc-url' = 'jdbc:mysql://127.0.0.1:4002/public?useSSL=false',
@@ -139,7 +139,7 @@ CREATE TEMPORARY TABLE cpu_metrics_source (
   'query.fetch-size' = '1000'
 );
 
-SELECT ts, host, usage FROM cpu_metrics_source;
+SELECT ts, host, cpu_usage FROM cpu_metrics_source;
 ```
 
 启用认证时，请使用独立的 `username` 和 `password` 配置。

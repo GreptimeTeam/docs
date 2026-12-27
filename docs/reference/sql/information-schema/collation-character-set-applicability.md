@@ -15,7 +15,7 @@ SELECT * FROM COLLATION_CHARACTER_SET_APPLICABILITY;
 
 The output is as follows:
 
-```sql
+```text
 +----------------+--------------------+
 | collation_name | character_set_name |
 +----------------+--------------------+

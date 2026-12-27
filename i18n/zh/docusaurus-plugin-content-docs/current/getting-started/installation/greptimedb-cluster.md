@@ -35,8 +35,10 @@ wget https://raw.githubusercontent.com/GreptimeTeam/greptimedb/VAR::greptimedbVe
 GREPTIMEDB_VERSION=VAR::greptimedbVersion \
 GREPTIMEDB_REGISTRY=greptime-registry.cn-hangzhou.cr.aliyuncs.com \
 ETCD_REGISTRY=greptime-registry.cn-hangzhou.cr.aliyuncs.com \
-  docker compose -f ./cluster-with-etcd.yaml up 
+  docker compose -f ./cluster-with-etcd.yaml up etcd0 metasrv datanode0 frontend0 flownode0
 ```
+
+命令中没有列出 `etcd-tls` 服务：它需要 TLS 证书，集群本身不使用它。
 
 如果集群成功启动，它将监听 4000-4003 端口。你可以通过参考 [快速开始](../quick-start.md#连接-greptimedb) 访问集群。
 

@@ -15,22 +15,22 @@ description: COPY 语句用于导入和导出表或数据库的数据。
 `COPY TO` 被用来将表的内容导出到文件中，其语法如下：
 
 ```sql
-COPY tbl TO '/xxx/xxx/output.parquet' WITH (FORMAT = 'parquet');
+COPY tbl TO 'output.parquet' WITH (FORMAT = 'parquet');
 ```
 
 命令以 `COPY` 关键字开始，后面跟着要导出数据的表名（本例中为 `tbl`）。
-`TO` 指定导出数据的文件路径和名称（本例中为 `/xxx/xxx/output.parquet`）。
+`TO` 指定导出数据的文件路径和名称（本例中为 `output.parquet`）。
 
 :::tip NOTE
 导出的文件会生成在执行该查询的 GreptimeDB 服务端节点上，而不是发起 SQL 的客户端机器上。请确保路径在服务端可访问且可写，或使用 `CONNECTION` 导出到 S3、GCS、Azure Blob Storage 等云存储服务。
 
-在单机部署模式下，本地文件路径受限于 `storage.copy_root` 目录（默认为 `<data_home>/copy`）；在分布式部署模式下，本地文件访问被完全禁止。详情请参阅[迁移本地 SQL 文件访问](/user-guide/deployments-administration/migrate-local-sql-file-access.md)。
+单机部署在 `storage.copy_root` 目录（默认为 `<data_home>/copy`）下读写本地文件。相对路径以该目录为基准，绝对路径必须位于该目录内。分布式部署读写 S3、OSS、GCS、Azure Blob Storage 等对象存储。详情请参阅[迁移本地 SQL 文件访问](/user-guide/deployments-administration/migrate-local-sql-file-access.md)。
 :::
 
 例如，可以使用自定义时间戳和日期格式导出数据到 CSV 或 JSON 文件：
 
 ```sql
-COPY tbl TO '/path/to/file.csv' WITH (
+COPY tbl TO 'tbl.csv' WITH (
   FORMAT = 'csv',
   TIMESTAMP_FORMAT = '%Y/%m/%d %H:%M:%S',
   DATE_FORMAT = '%Y-%m-%d'
@@ -38,7 +38,7 @@ COPY tbl TO '/path/to/file.csv' WITH (
 ```
 
 ```sql
-COPY tbl TO '/path/to/file.json' WITH (
+COPY (SELECT * FROM tbl) TO 'tbl.json' WITH (
   FORMAT = 'json',
   TIMESTAMP_FORMAT = '%Y/%m/%d %H:%M:%S',
   DATE_FORMAT = '%Y-%m-%d'
@@ -48,7 +48,7 @@ COPY tbl TO '/path/to/file.json' WITH (
 也可以将数据导出为压缩的 CSV 或 JSON 文件：
 
 ```sql
-COPY tbl TO '/path/to/file.csv.gz' WITH (
+COPY tbl TO 'tbl.csv.gz' WITH (
   FORMAT = 'csv',
   COMPRESSION_TYPE = 'gzip'
 );
@@ -67,9 +67,9 @@ COPY tbl TO '/path/to/file.csv.gz' WITH (
 | `FORMAT` | 目标文件格式，例如 JSON, CSV, Parquet  | **是** |
 | `START_TIME`/`END_TIME`| 需要导出数据的时间范围，时间范围为左闭右开 | 可选 |
 | `COMPRESSION_TYPE` | 导出文件的压缩算法。支持的值：`gzip`、`zstd`、`bzip2`、`xz`。仅支持 CSV 和 JSON 格式。 | 可选 |
-| `TIMESTAMP_FORMAT` | 导出 CSV 或 JSON 格式时自定义时间戳列的格式。使用 [strftime](https://docs.rs/chrono/latest/chrono/format/strftime/index.html) 格式说明符（例如 `'%Y-%m-%d %H:%M:%S'`）。支持 CSV 和 JSON 格式。 | 可选 |
-| `DATE_FORMAT` | 导出 CSV 或 JSON 格式时自定义日期列的格式。使用 [strftime](https://docs.rs/chrono/latest/chrono/format/strftime/index.html) 格式说明符（例如 `'%Y-%m-%d'`）。支持 CSV 和 JSON 格式。 | 可选 |
-| `TIME_FORMAT` | 导出 CSV 或 JSON 格式时自定义时间列的格式。使用 [strftime](https://docs.rs/chrono/latest/chrono/format/strftime/index.html) 格式说明符（例如 `'%H:%M:%S'`）。支持 CSV 和 JSON 格式。 | 可选 |
+| `TIMESTAMP_FORMAT` | 导出 CSV 格式时自定义时间戳列的格式。使用 [strftime](https://docs.rs/chrono/latest/chrono/format/strftime/index.html) 格式说明符（例如 `'%Y-%m-%d %H:%M:%S'`）。导出 JSON 时如需设置，请使用[导出查询结果](#copy-查询结果)。 | 可选 |
+| `DATE_FORMAT` | 导出 CSV 格式时自定义日期列的格式。使用 [strftime](https://docs.rs/chrono/latest/chrono/format/strftime/index.html) 格式说明符（例如 `'%Y-%m-%d'`）。导出 JSON 时如需设置，请使用[导出查询结果](#copy-查询结果)。 | 可选 |
+| `TIME_FORMAT` | 导出 CSV 格式时自定义时间列的格式。使用 [strftime](https://docs.rs/chrono/latest/chrono/format/strftime/index.html) 格式说明符（例如 `'%H:%M:%S'`）。导出 JSON 时如需设置，请使用[导出查询结果](#copy-查询结果)。 | 可选 |
 
 #### `CONNECTION` 选项
 
@@ -84,7 +84,7 @@ COPY tbl TO '/path/to/file.csv.gz' WITH (
 
 `COPY FROM` 被用来将文件中的数据导入到表中，其语法如下：
 
-```sql
+```sql no-run
 COPY [<db>.]<table_name>
 FROM { '<path>/[<filename>]' }
 [ [ WITH ]
@@ -102,22 +102,22 @@ FROM { '<path>/[<filename>]' }
 
 `FORMAT` 指定导入文件的格式，本例中为 Parquet。
 
-选项 `PATTERN` 允许使用通配符（如 *）指定匹配某种模式的多个输入文件。例如，你可以使用以下语法导入目录（必须是绝对路径）"/path/to/folder" 中文件名包含 `parquet` 的所有文件：
+`PATTERN` 是按文件名筛选文件的正则表达式。以下语句导入 `backup/` 目录中文件名包含 `parquet` 的所有文件：
 
 ```sql
-COPY tbl FROM '/path/to/folder/' WITH (FORMAT = 'parquet', PATTERN = '.*parquet.*');
+COPY tbl FROM 'backup/' WITH (FORMAT = 'parquet', PATTERN = '.*parquet.*');
 ```
 
 例如，如果你只有一个文件需要导入，可以使用下方的语法：
 
 ```sql
-COPY tbl FROM '/path/to/folder/xxx.parquet' WITH (FORMAT = 'parquet');
+COPY tbl FROM 'backup/tbl.parquet' WITH (FORMAT = 'parquet');
 ```
 
 也可以从压缩的 CSV 或 JSON 文件导入数据：
 
 ```sql
-COPY tbl FROM '/path/to/file.csv.gz' WITH (
+COPY tbl FROM 'tbl.csv.gz' WITH (
   FORMAT = 'csv',
   COMPRESSION_TYPE = 'gzip'
 );
@@ -126,7 +126,7 @@ COPY tbl FROM '/path/to/file.csv.gz' WITH (
 导入 CSV 数据时，可以设置 `SKIP_BAD_RECORDS = 'true'` 跳过解析或类型转换错误的行并继续导入：
 
 ```sql
-COPY tbl FROM '/path/to/file.csv' WITH (
+COPY tbl FROM 'tbl.csv' WITH (
   FORMAT = 'csv',
   SKIP_BAD_RECORDS = 'true'
 );
@@ -135,7 +135,7 @@ COPY tbl FROM '/path/to/file.csv' WITH (
 | 选项  | 描述  | 是否必需 |
 |---|---|---|
 | `FORMAT` | 目标文件格式，例如 JSON, CSV, Parquet, ORC  | **是** |
-| `PATTERN` | 使用正则匹配文件，例如 `*_today.parquet` | 可选 |
+| `PATTERN` | 按文件名筛选文件的正则表达式，例如 `.*_today\.parquet` | 可选 |
 | `COMPRESSION_TYPE` | 导入文件的压缩算法。支持的值：`gzip`、`zstd`、`bzip2`、`xz`。仅支持 CSV 和 JSON 格式。 | 可选 |
 | `HEADERS` | CSV 文件是否包含表头。支持的值：`true`、`false`。默认值为 `true`。 | 可选 |
 | `SKIP_BAD_RECORDS` | 导入 CSV 时是否跳过解析或类型转换错误的行。支持的值：`true`、`false`。默认值为 `false`。仅支持 CSV 格式。 | 可选 |
@@ -201,14 +201,15 @@ COPY tbl TO '<URL>' WITH (FORMAT = 'parquet') CONNECTION(REGION = 'us-west-2');
 S3://my-bucket/data.parquet
 ```
 
-另一种方式是使用 Virtual-hosted–style（`ENABLE_VIRTUAL_HOST_STYLE` 需要设置成 `true`），例如：
+如需以 virtual-hosted 方式访问 bucket，URL 保持不变，并在 `CONNECTION` 中将 `ENABLE_VIRTUAL_HOST_STYLE` 设置为 `true`：
 
-```
-https://bucket-name.s3.region-code.amazonaws.com/key-name
+```sql
+COPY tbl FROM 's3://my-bucket/data.parquet' WITH (FORMAT = 'parquet')
+  CONNECTION(REGION = 'us-west-2', ENABLE_VIRTUAL_HOST_STYLE = 'true');
 ```
 
 :::tip NOTE
-可以在 S3 控制台上点击 `Copy S3 URI` 或者 `COPY URL` 直接获取对应的 URL/HTTP 前缀或者完整路径。
+可以在 S3 控制台上点击 **Copy S3 URI** 获取该格式的 URL。
 :::
 
 #### 选项
@@ -285,7 +286,7 @@ azblob://my-container/data.parquet
 
 你可以使用 `COPY` 语句将查询结果导出到文件中。语法如下：
 
-```sql
+```sql no-run
 COPY (<QUERY>) TO '<PATH>' WITH (FORMAT = { 'CSV' | 'JSON' | 'PARQUET' });
 ```
 
@@ -314,20 +315,20 @@ COPY (SELECT * FROM tbl WHERE host = 'host1') TO STDOUT (FORMAT binary);
 
 例如，在 `psql` 中可以使用 `\copy` 将流式结果保存到客户端本地文件：
 
-```sql
+```sql no-run
 \copy (SELECT * FROM tbl WHERE host = 'host1') TO '/tmp/file.csv' WITH (FORMAT csv)
 ```
 
 例如，以下语句将查询结果导出到 CSV 文件中：
 
 ```sql
-COPY (SELECT * FROM tbl WHERE host = 'host1') TO '/path/to/file.csv' WITH (FORMAT = 'csv');
+COPY (SELECT * FROM tbl WHERE host = 'host1') TO 'host1.csv' WITH (FORMAT = 'csv');
 ```
 
 也可以将查询结果导出为压缩文件：
 
 ```sql
-COPY (SELECT * FROM tbl WHERE host = 'host1') TO '/path/to/file.json.gz' WITH (
+COPY (SELECT * FROM tbl WHERE host = 'host1') TO 'host1.json.gz' WITH (
   FORMAT = 'json',
   COMPRESSION_TYPE = 'gzip'
 );
@@ -336,7 +337,7 @@ COPY (SELECT * FROM tbl WHERE host = 'host1') TO '/path/to/file.json.gz' WITH (
 也可以在导出到 CSV 或 JSON 时指定自定义日期和时间格式：
 
 ```sql
-COPY (SELECT * FROM tbl WHERE host = 'host1') TO '/path/to/file.csv' WITH (
+COPY (SELECT * FROM tbl WHERE host = 'host1') TO 'host1.csv' WITH (
   FORMAT = 'csv',
   TIMESTAMP_FORMAT = '%m-%d-%Y %H:%M:%S',
   DATE_FORMAT = '%Y/%m/%d'
@@ -344,7 +345,7 @@ COPY (SELECT * FROM tbl WHERE host = 'host1') TO '/path/to/file.csv' WITH (
 ```
 
 ```sql
-COPY (SELECT * FROM tbl WHERE host = 'host1') TO '/path/to/file.json' WITH (
+COPY (SELECT * FROM tbl WHERE host = 'host1') TO 'host1.json' WITH (
   FORMAT = 'json',
   TIMESTAMP_FORMAT = '%m-%d-%Y %H:%M:%S',
   DATE_FORMAT = '%Y/%m/%d'
@@ -355,22 +356,22 @@ COPY (SELECT * FROM tbl WHERE host = 'host1') TO '/path/to/file.json' WITH (
 
 `COPY` 语句除可以导入/导出表之外，也可以导入/导出指定的数据库，其语法如下：
 
-```sql
+```sql no-run
 COPY DATABASE <db_name>
   [TO | FROM] '<PATH>'
   WITH (
-    FORMAT =  { 'CSV' | 'JSON' | 'PARQUET' }
-    START_TIME = "<START TIMESTAMP>",
-    END_TIME = "<END TIMESTAMP>",
+    FORMAT =  { 'CSV' | 'JSON' | 'PARQUET' },
+    START_TIME = '<START TIMESTAMP>',
+    END_TIME = '<END TIMESTAMP>',
     PARALLELISM = <number>
     [, EXPERIMENTAL_METRIC_EXPORT = 'true' ]
   )
   [CONNECTION(
-    REGION = "<REGION NAME>",
-    ENDPOINT = "<ENDPOINT>",
-    ACCESS_KEY_ID = "<ACCESS KEY>",
-    SECRET_ACCESS_KEY = "<SECRET KEY>",
-    ENABLE_VIRTUAL_HOST_STYLE = "[true | false]",
+    REGION = '<REGION NAME>',
+    ENDPOINT = '<ENDPOINT>',
+    ACCESS_KEY_ID = '<ACCESS KEY>',
+    SECRET_ACCESS_KEY = '<SECRET KEY>',
+    ENABLE_VIRTUAL_HOST_STYLE = '[true | false]',
   )]
 ```
 
@@ -388,20 +389,20 @@ COPY DATABASE <db_name>
 ### 示例
 
 ```sql
--- 将 public 数据库中所有数据导出到 /tmp/export/ 目录下
-COPY DATABASE public TO '/tmp/export/' WITH (FORMAT='parquet');
+-- 将 public 数据库中所有数据导出到 export/ 目录下
+COPY DATABASE public TO 'export/' WITH (FORMAT='parquet');
 
 -- 使用 4 个并行操作导出所有表数据
-COPY DATABASE public TO '/tmp/export/' WITH (FORMAT='parquet', PARALLELISM=4);
+COPY DATABASE public TO 'export/' WITH (FORMAT='parquet', PARALLELISM=4);
 
--- 将 public 数据库中时间范围在 2022-04-11 08:00:00 到 2022-04-11 09:00:00 之间的数据导出到 /tmp/export/ 目录下
-COPY DATABASE public TO '/tmp/export/' WITH (FORMAT='parquet', START_TIME='2022-04-11 08:00:00', END_TIME='2022-04-11 09:00:00');
+-- 将 public 数据库中时间范围在 2022-04-11 08:00:00 到 2022-04-11 09:00:00 之间的数据导出到 export/ 目录下
+COPY DATABASE public TO 'export/' WITH (FORMAT='parquet', START_TIME='2022-04-11 08:00:00', END_TIME='2022-04-11 09:00:00');
 
--- 从 /tmp/export/ 目录恢复 public 数据库的数据
-COPY DATABASE public FROM '/tmp/export/' WITH (FORMAT='parquet');
+-- 从 export/ 目录恢复 public 数据库的数据
+COPY DATABASE public FROM 'export/' WITH (FORMAT='parquet');
 
 -- 使用 8 个并行操作导入数据
-COPY DATABASE public FROM '/tmp/export/' WITH (FORMAT='parquet', PARALLELISM=8);
+COPY DATABASE public FROM 'export/' WITH (FORMAT='parquet', PARALLELISM=8);
 ```
 
 ## Windows 平台上的路径
@@ -410,8 +411,8 @@ COPY DATABASE public FROM '/tmp/export/' WITH (FORMAT='parquet', PARALLELISM=8);
 
 ```sql
 -- 下列语句将会报错
-COPY tbl TO 'C:\xxx\xxx\output.parquet' WITH (FORMAT = 'parquet');
+COPY tbl TO 'C:\greptimedb\greptimedb_data\copy\output.parquet' WITH (FORMAT = 'parquet');
 
 -- 下列语句能够正常执行
-COPY tbl TO 'C:/xxx/xxx/output.parquet' WITH (FORMAT = 'parquet');
+COPY tbl TO 'C:/greptimedb/greptimedb_data/copy/output.parquet' WITH (FORMAT = 'parquet');
 ```

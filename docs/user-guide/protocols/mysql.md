@@ -47,13 +47,13 @@ You can also use the above values when setting the time zone.
 
 You can use `SELECT` to check the current time zone settings. For example:
 
-```sql
+```sql only=mysql
 SELECT @@system_time_zone, @@time_zone;
 ```
 
 The result shows that both the system time zone and the session time zone are set to `UTC`:
 
-```SQL
+```text
 +--------------------+-------------+
 | @@system_time_zone | @@time_zone |
 +--------------------+-------------+
@@ -63,15 +63,17 @@ The result shows that both the system time zone and the session time zone are se
 
 Change the session time zone to `+1:00`:
 
-```SQL
+```sql
 SET time_zone = '+1:00'
 ```
 
 Then you can see the difference between the system time zone and the session time zone:
 
-```SQL
+```sql only=mysql
 SELECT @@system_time_zone, @@time_zone;
+```
 
+```text
 +--------------------+-------------+
 | @@system_time_zone | @@time_zone |
 +--------------------+-------------+
@@ -87,6 +89,6 @@ You can set the `max_execution_time` variable for the current session using SQL 
 
 For example, to set the maximum query execution time to 10 seconds:
 
-```SQL
+```sql only=mysql
 SET max_execution_time=10000;
 ```

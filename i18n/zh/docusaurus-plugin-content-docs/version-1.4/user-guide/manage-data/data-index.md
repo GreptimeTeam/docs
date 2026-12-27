@@ -30,7 +30,7 @@ Tag 列不会被自动建立倒排索引，
 - Tag 列的精确查询
 
 示例：
-```sql
+```sql only=http,mysql
 CREATE TABLE monitoring_data (
     host STRING INVERTED INDEX,
     `region` STRING PRIMARY KEY INVERTED INDEX,
@@ -58,14 +58,14 @@ CREATE TABLE indexed_logs (
 
 ### 跳数索引
 
-跳数索引是专为列式存储系统（如 GreptimeDB）优化设计的索引类型。它通过维护数据块内值域范围的元数据，使查询引擎能够在进行范围查询时快速跳过不相关的数据块。与其他索引相比，跳数索引的存储开销相对较小。
+跳数索引为每个数据块保存一个 Bloom filter。查询用 `=` 或 `IN` 过滤该列时，查询引擎会跳过不可能包含目标值的数据块。跳数索引的体积比倒排索引小，适合高基数列。`>`、`<` 等范围比较使用倒排索引。
 
 **适用场景：**
 - 数据分布稀疏的场景，例如日志中的 MAC 地址
 - 在大规模数据集中查询出现频率较低的值
 
 示例：
-```sql
+```sql only=http,mysql
 CREATE TABLE sensor_data (
     `domain` STRING PRIMARY KEY,
     device_id STRING SKIPPING INDEX,
@@ -81,7 +81,7 @@ CREATE TABLE sensor_data (
 
 例如：
 
-```sql
+```sql only=http,mysql
 CREATE TABLE sensor_data (
     `domain` STRING PRIMARY KEY,
     device_id STRING SKIPPING INDEX WITH(type='BLOOM', granularity=1024, false_positive_rate=0.01),
@@ -108,7 +108,7 @@ JSON2 支持为显式声明 type hint 的子路径创建 Bloom filter 跳数索�
 - 大规模文本过滤
 
 示例：
-```sql
+```sql only=http,mysql
 CREATE TABLE logs (
     `message` STRING FULLTEXT INDEX,
     `level` STRING PRIMARY KEY,
@@ -216,7 +216,7 @@ ADMIN BUILD_INDEX('logs');
 
 **创建带全文索引的表**
 
-```sql
+```sql only=http,mysql
 -- 使用 Bloom 后端（大多数情况推荐）
 CREATE TABLE logs (
     `timestamp` TIMESTAMP(9) TIME INDEX,

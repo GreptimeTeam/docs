@@ -37,7 +37,7 @@ The following sections describe the commonly used HTTP paths:
 Unversioned endpoints outside `/v1`, used for health checks, status, metrics, and other administrative operations.
 
 :::note
-Admin API endpoints are available **only** on the main HTTP server (default port `4000`). They are not exposed by the dedicated public API server even when `http.enable_api_server` is enabled.
+Admin API endpoints are available **only** on the main HTTP server (default port `4000`). They are not exposed by the dedicated public API server even when `http.enable_api_server` is enabled. The exception in this section is [`/dashboard`](#dashboard), which both servers expose.
 :::
 
 ### Health Check

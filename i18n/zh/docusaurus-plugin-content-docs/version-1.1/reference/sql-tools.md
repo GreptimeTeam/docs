@@ -35,8 +35,8 @@ GreptimeDB 使用 SQL 作为主要查询语言，并支持许多流行的 SQL �
 
     ```xml
     <dependency>
-        <groupId>mysql</groupId>
-        <artifactId>mysql-connector-java</artifactId>
+        <groupId>com.mysql</groupId>
+        <artifactId>mysql-connector-j</artifactId>
         <version>8.0.33</version>
     </dependency>
     ```
@@ -149,7 +149,7 @@ GreptimeDB 使用 SQL 作为主要查询语言，并支持许多流行的 SQL �
     在 DSN 中设置时区。例如，将时区设置为 `Asia/Shanghai`:
 
     ```go
-    dsn := fmt.Sprintf("tcp(%s:%s)/%s?charset=utf8mb4&parseTime=True&loc=Local&time_zone=%27Asia%2FShanghai%27",
+    dsn := fmt.Sprintf("tcp(%s:%s)/%s?charset=utf8mb4&parseTime=True&loc=Local&time_zone=%%27Asia%%2FShanghai%%27",
         m.Host, m.Port, m.Database)
     ```
 
@@ -236,8 +236,8 @@ GreptimeDB 使用 SQL 作为主要查询语言，并支持许多流行的 SQL �
     使用 Raw SQL 查询数据：
     
     ```go
-    var cpuMetric CpuMetric
-    db.Raw("SELECT * FROM cpu_metric LIMIT 10").Scan(&result)
+    var cpuMetrics []CpuMetric
+    db.Raw("SELECT * FROM cpu_metric LIMIT 10").Scan(&cpuMetrics)
     ```
   </TabItem>
 </Tabs>

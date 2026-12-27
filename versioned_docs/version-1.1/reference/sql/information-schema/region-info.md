@@ -8,7 +8,7 @@ description: Provides runtime and manifest metadata for regions, including role 
 The `REGION_INFO` table provides runtime and manifest metadata for Regions. Use it to inspect a Region's role and state, writable status, sequence numbers, manifest version, Region options, SST format, and the Datanode that reports the Region.
 
 ```sql
-USE INFORMATION_SCHEMA;
+USE information_schema;
 DESC REGION_INFO;
 ```
 

@@ -31,13 +31,30 @@ SQL 中请考虑以下几点：
 2. 不建议在此迁移过程中另造一个时间戳用作时间索引，例如使用 `DEFAULT current_timestamp()` 创建的新列。也不建议使用具有随机时间戳的列。
 3. 选择合适的 time index 精度也至关重要。和 time index 的选择一样，一旦表创建完毕，time index
    的精度就无法变更了。请根据你的数据集在[这里](/reference/sql/data-types.md#与-mysql-和-postgresql-兼容的数据类型)找到最适合的时间戳类型。
-4.  仅在真正需要时才选择主键。GreptimeDB 中的主键与 PosgreSQL 中的主键不同。仅在以下情况下才应使用主键：
-    - 大部分查询可以受益于排序。
-    - 您需要通过主键和时间索引来删除重复行（包括删除）。 通常会被查询。标签列中的值是附加到收集源的标签，通常用于描述这些源的特定特征。标签列会被索引，从而使对它们的查询具有高性能。
-    
-    否则，设置主键是可选的，并且可能会损害性能。阅读[主键](/user-guide/deployments-administration/performance-tuning/design-table.md#主键)了解详情。
-    
-    最后，请参阅“[CREATE](/reference/sql/create.md)” SQL 文档，了解有关选择合适的数据类型和“ttl”或“compaction”选项等的更多详细信息。
+4.  确定如何标识一行数据。GreptimeDB 的主键与 PostgreSQL 不同，不是唯一性约束。默认情况下，主键和时间索引都相同的数据只保留一行，后写入的覆盖先写入的；没有主键的表，每个时间戳只保留一行。导入数据前，从以下两种方式中选择：
+    - 设置主键，使主键加时间索引能够确定一行数据。数据可以更新和删除，重复导入同一行也只保留一行。
+    - 对日志、事件等数据，用 `WITH ('append_mode' = 'true')` 创建 append-only 表。所有行都会保留，包括重复导入产生的重复行，并且不支持 `DELETE`。
+
+    主键还决定数据的排序方式。把最常用于过滤的列放在前面，可以减少这类查询读取的数据量；与标识数据无关的列不要放进主键。详见[主键](/user-guide/deployments-administration/performance-tuning/design-table.md#主键)。
+
+    下面的表对每台设备的每个时间戳保留一行：
+
+    ```sql
+    CREATE TABLE device_readings (
+      ts TIMESTAMP(3) NOT NULL,
+      device_id STRING,
+      reading_id BIGINT,
+      temperature DOUBLE,
+      TIME INDEX (ts),
+      PRIMARY KEY (device_id)
+    );
+    ```
+
+    如果同一设备在同一时间戳可能上报多条数据，使用 `PRIMARY KEY (device_id, reading_id)`，或者使用 append-only 表。
+
+    列名如果是 GreptimeDB 的保留关键字，例如 `id`、`timestamp`、`value` 和 `status`，需要加双引号（`"timestamp"`）。
+
+最后，请参阅“[CREATE](/reference/sql/create.md)” SQL 文档，了解有关选择合适的数据类型和“ttl”或“compaction”选项等的更多详细信息。
     
 5.  选择合适的索引以加快查询速度。
     - 倒排索引：非常适合按低基数列进行过滤，并快速查找具有特定值的行。
@@ -129,4 +146,4 @@ psql -h127.0.0.1 -p4003 -d public -f /path/to/output.sql
 
 数据迁移完成后，你可以停止向 PostgreSQL 写入数据，并继续使用 GreptimeDB！
 
-如果您需要更详细的迁移方案或示例脚本，请提供具体的表结构和数据量信息。[GreptimeDB 官方社区](https://github.com/orgs/GreptimeTeam/discussions)将为您提供进一步的支持。欢迎加入 [Greptime Slack](http://greptime.com/slack) 社区交流。
+如果您需要更详细的迁移方案或示例脚本，请提供具体的表结构和数据量信息。[GreptimeDB 官方社区](https://github.com/orgs/GreptimeTeam/discussions)将为您提供进一步的支持。欢迎加入 [Greptime Slack](https://greptime.cn/slack) 社区交流。

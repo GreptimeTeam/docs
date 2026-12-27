@@ -121,11 +121,7 @@ If you use Vector, configure Remote Write in Vector's configuration file (vector
 ## Data Model
 
 In the [data model](/user-guide/concepts/data-model.md) of GreptimeDB, data is organized into tables with columns for tags, time index, and fields.
-GreptimeDB can be thought of as a multi-value data model,
-automatically grouping multiple Prometheus metrics into corresponding tables.
-This allows for efficient data management and querying.
-
-![Data Model](/PromQL-multi-value-data-model.png)
+Each Prometheus metric is written to its own table, named after the metric. You can query the table with PromQL or SQL.
 
 When the metrics are written into GreptimeDB by remote write endpoint, they will be transformed as
 follows:
@@ -186,7 +182,7 @@ For instance, when successfully writing data, you can use the following command 
 show tables;
 ```
 
-```sql
+```text
 +---------------------------------------------------------------+
 | Tables                                                        |
 +---------------------------------------------------------------+
@@ -210,7 +206,7 @@ DESC TABLE greptime_physical_table;
 
 The physical table includes all the columns from the logical tables:
 
-```sql
+```text
 +--------------------+----------------------+------+------+---------+---------------+
 | Column             | Type                 | Key  | Null | Default | Semantic Type |
 +--------------------+----------------------+------+------+---------+---------------+
@@ -283,10 +279,6 @@ metric engine will add them automatically. Only labels you use for partitioning
 are required to be defined ahead of time.
 
 ## Special labels for ingestion options
-
-:::warning Experimental Feature
-This experimental feature may contain unexpected behavior, have its functionality change in the future.
-:::
 
 Normally, the complete dataset of a remote write request is ingested into the database under the same option, for example, a default physical table with metric engine enabled.
 All the logical tables (i.e, the metrics) is backed with the same physical table, even when the number of metrics grows.
@@ -422,7 +414,7 @@ WITH (
 
 The encoding groups the bytes of each floating-point value by byte position before compression, which can reduce the size of the SST files that store metrics and the I/O needed to read float columns. It applies to every `FLOAT`/`DOUBLE` field column of the physical table, not only `greptime_value`, and never to tag or timestamp columns. It is a Mito table option, so it is not limited to the metric engine.
 
-The option is opt-in: `default` keeps the existing writer behavior, stored values and query results are unchanged, and SST files written with either encoding can be read. Whether it reduces storage and I/O depends on your data distribution and compression setup, and latency can change in either direction; data that already compresses well may not benefit, so benchmark your workload before enabling it in production. This experimental option is set only when the physical table is created: it cannot be switched back to `default` on that table because `ALTER TABLE` does not support it. To use the default encoding for newly created metrics, create another physical table without this option and point their Remote Write requests to it. Existing logical metric tables remain associated with their original physical table: changing the URL does not move their data or switch their encoding. SSTs written with either encoding remain readable. The `x-greptime-hints` remote-write header does not set this physical table option. If you use a different physical table name, pass it in the `physical_table` parameter of the remote write URL; the example above uses the default name, so no URL change is needed.
+The option is opt-in: `default` keeps the existing writer behavior, stored values and query results are unchanged, and SST files written with either encoding can be read. This experimental option is set only when the physical table is created: it cannot be switched back to `default` on that table because `ALTER TABLE` does not support it. To use the default encoding for newly created metrics, create another physical table without this option and point their Remote Write requests to it. Existing logical metric tables remain associated with their original physical table: changing the URL does not move their data or switch their encoding. SSTs written with either encoding remain readable. The `x-greptime-hints` remote-write header does not set this physical table option. If you use a different physical table name, pass it in the `physical_table` parameter of the remote write URL; the example above uses the default name, so no URL change is needed.
 
 ### Enable skipping index
 

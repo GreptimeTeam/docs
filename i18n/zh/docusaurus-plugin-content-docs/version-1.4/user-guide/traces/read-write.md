@@ -5,12 +5,6 @@ description: 介绍 GreptimeDB 中的 Trace 的数据写入和查询。
 
 # 写入与查询
 
-:::warning
-
-本章内容目前仍处于实验阶段，在未来的版本中可能会有所调整。
-
-:::
-
 本节我们将从 Trace 数据的写入和查询开始使用 GreptimeDB.
 
 GreptimeDB 并未为 Trace 数据引入新的协议，而是尽可能使用以后的广泛接受的协议。
@@ -204,7 +198,7 @@ LIMIT 20;
 
 使用上面的 `greptime_trace_v1` 配置时，属性被打平为独立的列：
 
-```sql
+```sql only=mysql
 SELECT * FROM public.opentelemetry_traces_v1 \G
 ```
 

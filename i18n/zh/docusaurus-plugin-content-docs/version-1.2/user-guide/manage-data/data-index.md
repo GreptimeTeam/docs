@@ -45,7 +45,7 @@ CREATE TABLE monitoring_data (
 
 ### 跳数索引
 
-跳数索引是专为列式存储系统（如 GreptimeDB）优化设计的索引类型。它通过维护数据块内值域范围的元数据，使查询引擎能够在进行范围查询时快速跳过不相关的数据块。与其他索引相比，跳数索引的存储开销相对较小。
+跳数索引为每个数据块保存一个 Bloom filter。查询用 `=` 或 `IN` 过滤该列时，查询引擎会跳过不可能包含目标值的数据块。跳数索引的体积比倒排索引小，适合高基数列。`>`、`<` 等范围比较使用倒排索引。
 
 **适用场景：**
 - 数据分布稀疏的场景，例如日志中的 MAC 地址
@@ -179,7 +179,7 @@ GreptimeDB 提供两种全文索引后端用于高效日志搜索：
 ```sql
 -- 使用 Bloom 后端（大多数情况推荐）
 CREATE TABLE logs (
-    timestamp TIMESTAMP(9) TIME INDEX,
+    `timestamp` TIMESTAMP(9) TIME INDEX,
     `message` STRING FULLTEXT INDEX WITH (
         backend = 'bloom',
         analyzer = 'English',
@@ -189,7 +189,7 @@ CREATE TABLE logs (
 
 -- 使用 Tantivy 后端（用于高选择性查询）
 CREATE TABLE logs (
-    timestamp TIMESTAMP(9) TIME INDEX,
+    `timestamp` TIMESTAMP(9) TIME INDEX,
     `message` STRING FULLTEXT INDEX WITH (
         backend = 'tantivy',
         analyzer = 'English',

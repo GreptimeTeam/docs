@@ -87,15 +87,6 @@ The sink table has the columns `sensor_id`, `loc`, `max_temp`, `time_window`, an
 
 The grammar to create a flow is:
 
-<!-- ```sql
-CREATE [ OR REPLACE ] FLOW [ IF NOT EXISTS ] <name>
-SINK TO <sink-table-name>
-[ EXPIRE AFTER <expr> ]
-[ COMMENT '<string>' ]
-AS 
-<SQL>;
-``` -->
-
 ```sql
 CREATE [ OR REPLACE ] FLOW [ IF NOT EXISTS ] <flow-name>
 SINK TO <sink-table-name>
