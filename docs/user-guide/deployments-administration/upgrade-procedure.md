@@ -63,7 +63,7 @@ kubectl -n greptimedb get pods --watch
 ## Upgrade a cluster with GreptimeDB Operator
 
 1. Upgrade [GreptimeDB Operator](/user-guide/deployments-administration/deploy-on-kubernetes/greptimedb-operator-management.md) first, if the new cluster chart requires it.
-2. Set `image.tag` in `values.yaml` to the target version. Remove configuration options that the target version no longer supports.
+2. Set `image.tag` in `values.yaml` to the target version. If you set an `image` for a single component, update it as well. Remove configuration options that the target version no longer supports.
 3. Compare the rendered resource with the running one:
 
    ```bash
@@ -167,7 +167,7 @@ The Operator always updates Datanodes before Frontends. Roll back in two steps s
          image: docker.io/greptime/greptimedb:<previous-version>
    ```
 
-2. When the Frontends and Flownodes are ready, set `image.tag` to the earlier version, remove the two overrides, and apply the values again. The Operator then changes Metasrv and Datanode.
+2. When the Frontends and Flownodes are ready, restore the earlier `image.tag` and every component `image` recorded in `values-before-upgrade.yaml`. Remove the two overrides if you added them only for the rollback, and apply the values again. The Operator then changes Metasrv and Datanode.
 
 Without the Operator, enable maintenance mode, replace the nodes in the reverse order, and then disable maintenance mode.
 
