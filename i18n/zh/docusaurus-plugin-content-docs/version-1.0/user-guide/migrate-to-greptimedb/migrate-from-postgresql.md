@@ -141,4 +141,4 @@ psql -h127.0.0.1 -p4003 -d public -f /path/to/output.sql
 
 数据迁移完成后，你可以停止向 PostgreSQL 写入数据，并继续使用 GreptimeDB！
 
-如果您需要更详细的迁移方案或示例脚本，请提供具体的表结构和数据量信息。[GreptimeDB 官方社区](https://github.com/orgs/GreptimeTeam/discussions)将为您提供进一步的支持。欢迎加入 [Greptime Slack](https://greptime.cn/slack) 社区交流。
+如需更详细的迁移方案或示例脚本，请在 [GreptimeDB 官方社区](https://github.com/orgs/GreptimeTeam/discussions)提供表结构和数据量信息，也可以在 [Greptime Slack](https://greptime.cn/slack) 中交流。

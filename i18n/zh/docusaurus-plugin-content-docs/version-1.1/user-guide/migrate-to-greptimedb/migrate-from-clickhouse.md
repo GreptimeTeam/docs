@@ -257,4 +257,4 @@ COPY example FROM '/path/to/example.csv' WITH (FORMAT = 'CSV');
 每个监控对象（采集端）建议聚合到单表，如 `host_metrics` 专表存储服务器所有指标。
 
 
-如果您需要更详细的迁移方案或示例脚本，请提供具体表结构和数据量信息。[GreptimeDB 官方社区](https://github.com/orgs/GreptimeTeam/discussions)将为您提供进一步支持。欢迎加入 [Greptime Slack](https://greptime.cn/slack) 交流。
+如需更详细的迁移方案或示例脚本，请在 [GreptimeDB 官方社区](https://github.com/orgs/GreptimeTeam/discussions)提供表结构和数据量信息，也可以在 [Greptime Slack](https://greptime.cn/slack) 中交流。

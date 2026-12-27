@@ -25,7 +25,7 @@ This guide provides a detailed explanation on how to smoothly migrate your busin
 - The time precision (such as second, millisecond, microsecond, etc.) should be assessed based on real-world requirements and cannot be changed once set.
 
 ### Primary Key and Wide Table Recommendations
-- Primary Key: Just like the `order by` in ClickHouse without the timestamp column. Store identifiers such as log IDs, user IDs, and UUIDs as fields with a skipping index, which filters on them at lower cost than the primary key.
+- Primary Key: corresponds to `ORDER BY` in ClickHouse, without the timestamp column. Store identifiers such as log IDs, user IDs, and UUIDs as fields with a skipping index, which filters on them at lower cost than the primary key.
 - Wide Table vs. Multiple Tables: For multiple metrics collected at the same observation point (such as on the same host), it’s better to use a wide table, which improves batch write efficiency and compression ratio.
 
 ### Deduplication
