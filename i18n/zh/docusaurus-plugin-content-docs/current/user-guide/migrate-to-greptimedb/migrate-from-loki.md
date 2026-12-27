@@ -17,7 +17,7 @@ GreptimeDB 的 Loki 兼容端点用于日志写入。
 
 * 梳理所有向 Loki 写入日志的组件，例如 Grafana Alloy、OpenTelemetry Collector、Promtail、Fluent Bit、Vector 或自定义客户端。
 * 规划目标 GreptimeDB 数据库和表名。如果没有提供表名 Header，GreptimeDB 会将 Loki 日志写入 `loki_logs`。
-* 检查 Loki stream labels。GreptimeDB 会将 labels 存储为标签列，因此应避免使用 request ID、user ID、trace ID 等高基数字段作为 label。
+* 检查 Loki stream label。GreptimeDB 将 label 存储为 Tag 列并组成主键，适合服务名、环境、日志级别等常用过滤条件。Request ID、user ID、trace ID 等标识可以用 Pipeline 提取为 Field 列，并添加[跳数索引](/user-guide/manage-data/data-index.md#跳数索引)来加速查询。
 * 确认是否只需要保存原始日志行，还是需要使用 GreptimeDB Pipeline 将日志行解析为结构化列。
 * 规划历史数据迁移。GreptimeDB 不会直接导入 Loki chunk 或 index 文件；请通过原始日志源、归档文件或导出的记录，将历史日志重放到 GreptimeDB 的日志写入 API。
 
@@ -286,6 +286,63 @@ LIMIT 10;
 ```
 
 如需在解析后的 message 字段上使用全文检索，请参阅[全文检索](/user-guide/logs/fulltext-search.md)。
+
+### 用 SQL 改写 LogQL 查询
+
+以下示例查询 `loki_app_logs` 表。该表未使用 Pipeline 写入，stream label 为 `app` 和 `level`。
+
+Stream selector 和行过滤表达式对应 `WHERE` 子句中的条件：
+
+| LogQL | SQL 条件 |
+| --- | --- |
+| `{app="api"}` | `app = 'api'` |
+| `{app="api", level!="info"}` | `` app = 'api' AND `level` != 'info' `` |
+| `{app=~"api\|web"}` | `app ~ '^(api\|web)$'` |
+| `\|= "timeout"` | `line LIKE '%timeout%'` |
+| `!= "healthz"` | `line NOT LIKE '%healthz%'` |
+| `\|~ "timeout\|refused"` | `line ~ 'timeout\|refused'` |
+| `!~ "healthz\|metrics"` | `line !~ 'healthz\|metrics'` |
+| `\|~ "(?i)connection"` | `line ILIKE '%connection%'` |
+| `\| trace_id="t7"`（structured metadata） | `json_get_string(structured_metadata, 'trace_id') = 't7'` |
+| `\| json \| status >= 500` | `json_get_int(parse_json(line), 'status') >= 500` |
+
+指标查询对应聚合查询：
+
+| LogQL | SQL |
+| --- | --- |
+| `sum by (level) (count_over_time({app="api"}[1h]))` | `` SELECT `level`, count(*) AS total FROM loki_app_logs WHERE app = 'api' AND greptime_timestamp > now() - '1 hour'::INTERVAL GROUP BY `level` `` |
+| `topk(3, sum by (path) (count_over_time({app="api"} \| json [1h])))` | `SELECT json_get_string(parse_json(line), 'path') AS path, count(*) AS total FROM loki_app_logs WHERE app = 'api' AND greptime_timestamp > now() - '1 hour'::INTERVAL GROUP BY path ORDER BY total DESC LIMIT 3` |
+| `quantile_over_time(0.95, {app="api"} \| json \| unwrap duration_ms [1h])` | `SELECT approx_percentile_cont(json_get_float(parse_json(line), 'duration_ms'), 0.95) AS p95 FROM loki_app_logs WHERE app = 'api' AND greptime_timestamp > now() - '1 hour'::INTERVAL` |
+| `sum(count_over_time({app="api", level="error"}[1h])) / sum(count_over_time({app="api"}[1h]))` | `` SELECT count(CASE WHEN `level` = 'error' THEN 1 END)::DOUBLE / count(*) AS error_ratio FROM loki_app_logs WHERE app = 'api' AND greptime_timestamp > now() - '1 hour'::INTERVAL `` |
+
+按时间展示的查询，例如 `sum by (level) (rate({app="api"} |= "timeout" [5m]))`，用 `date_bin` 分组：
+
+```sql
+SELECT
+  date_bin('5 minutes'::INTERVAL, greptime_timestamp) AS time_window,
+  `level`,
+  count(*) / 300.0 AS logs_per_second
+FROM loki_app_logs
+WHERE app = 'api'
+  AND line LIKE '%timeout%'
+  AND greptime_timestamp > now() - '1 hour'::INTERVAL
+GROUP BY time_window, `level`
+ORDER BY time_window, `level`;
+```
+
+`date_bin` 以窗口的起始时间标记每个窗口，LogQL 使用结束时间。对比两边的图表时，将其中一边平移一个窗口长度。
+
+要加快对 `line` 的搜索，为它添加全文索引：
+
+```sql
+ALTER TABLE loki_app_logs
+MODIFY COLUMN line
+SET FULLTEXT INDEX WITH (analyzer = 'English', case_sensitive = 'false', backend = 'bloom');
+```
+
+然后用 [`matches_term(line, 'timeout')`](/user-guide/logs/fulltext-search.md) 按整词搜索，查询时会借助索引跳过不含该词的数据。
+
+如果经常查询同一批 JSON 字段，用 [Pipeline](#使用-pipeline-解析-loki-日志行) 把它们提取成列，过滤和聚合就可以直接读取这些列。
 
 ### 迁移历史日志
 

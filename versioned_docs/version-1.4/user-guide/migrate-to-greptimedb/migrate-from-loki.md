@@ -17,7 +17,7 @@ Review the current Loki deployment and decide how logs should be stored in Grept
 
 * Identify every writer that sends logs to Loki, such as Grafana Alloy, OpenTelemetry Collector, Promtail, Fluent Bit, Vector, or custom clients.
 * Plan the target GreptimeDB database and table name. If no table header is provided, GreptimeDB writes Loki logs to `loki_logs`.
-* Review Loki stream labels. GreptimeDB stores labels as tag columns, so avoid high-cardinality labels such as request IDs, user IDs, and trace IDs.
+* Review Loki stream labels. GreptimeDB stores labels as tag columns, which form the primary key and suit common filters such as service, environment, and log level. Extract identifiers such as request IDs, user IDs, and trace IDs into field columns with a pipeline, and add a [skipping index](/user-guide/manage-data/data-index.md#skipping-index) to look them up quickly.
 * Decide whether raw log lines are enough or whether you need a GreptimeDB pipeline to parse log lines into structured columns.
 * Plan historical migration. GreptimeDB does not import Loki chunk or index files directly; migrate historical logs by replaying from the original log sources, archives, or exported records through GreptimeDB's log ingestion APIs.
 
@@ -286,6 +286,63 @@ LIMIT 10;
 ```
 
 For full-text search on parsed message fields, see [Full-Text Search](/user-guide/logs/fulltext-search.md).
+
+### Rewrite LogQL queries in SQL
+
+The following examples query a `loki_app_logs` table that was written without a pipeline and has the stream labels `app` and `level`.
+
+A stream selector or a line filter becomes a condition in the `WHERE` clause:
+
+| LogQL | SQL condition |
+| --- | --- |
+| `{app="api"}` | `app = 'api'` |
+| `{app="api", level!="info"}` | `` app = 'api' AND `level` != 'info' `` |
+| `{app=~"api\|web"}` | `app ~ '^(api\|web)$'` |
+| `\|= "timeout"` | `line LIKE '%timeout%'` |
+| `!= "healthz"` | `line NOT LIKE '%healthz%'` |
+| `\|~ "timeout\|refused"` | `line ~ 'timeout\|refused'` |
+| `!~ "healthz\|metrics"` | `line !~ 'healthz\|metrics'` |
+| `\|~ "(?i)connection"` | `line ILIKE '%connection%'` |
+| `\| trace_id="t7"` (structured metadata) | `json_get_string(structured_metadata, 'trace_id') = 't7'` |
+| `\| json \| status >= 500` | `json_get_int(parse_json(line), 'status') >= 500` |
+
+A metric query becomes an aggregation:
+
+| LogQL | SQL |
+| --- | --- |
+| `sum by (level) (count_over_time({app="api"}[1h]))` | `` SELECT `level`, count(*) AS total FROM loki_app_logs WHERE app = 'api' AND greptime_timestamp > now() - '1 hour'::INTERVAL GROUP BY `level` `` |
+| `topk(3, sum by (path) (count_over_time({app="api"} \| json [1h])))` | `SELECT json_get_string(parse_json(line), 'path') AS path, count(*) AS total FROM loki_app_logs WHERE app = 'api' AND greptime_timestamp > now() - '1 hour'::INTERVAL GROUP BY path ORDER BY total DESC LIMIT 3` |
+| `quantile_over_time(0.95, {app="api"} \| json \| unwrap duration_ms [1h])` | `SELECT approx_percentile_cont(json_get_float(parse_json(line), 'duration_ms'), 0.95) AS p95 FROM loki_app_logs WHERE app = 'api' AND greptime_timestamp > now() - '1 hour'::INTERVAL` |
+| `sum(count_over_time({app="api", level="error"}[1h])) / sum(count_over_time({app="api"}[1h]))` | `` SELECT count(CASE WHEN `level` = 'error' THEN 1 END)::DOUBLE / count(*) AS error_ratio FROM loki_app_logs WHERE app = 'api' AND greptime_timestamp > now() - '1 hour'::INTERVAL `` |
+
+For a query over time, such as `sum by (level) (rate({app="api"} |= "timeout" [5m]))`, group the rows with `date_bin`:
+
+```sql
+SELECT
+  date_bin('5 minutes'::INTERVAL, greptime_timestamp) AS time_window,
+  `level`,
+  count(*) / 300.0 AS logs_per_second
+FROM loki_app_logs
+WHERE app = 'api'
+  AND line LIKE '%timeout%'
+  AND greptime_timestamp > now() - '1 hour'::INTERVAL
+GROUP BY time_window, `level`
+ORDER BY time_window, `level`;
+```
+
+`date_bin` labels each window with its start time, and LogQL uses the end time. Shift one of the results by the window length when you compare the two charts.
+
+To speed up searches in `line`, add a full-text index:
+
+```sql
+ALTER TABLE loki_app_logs
+MODIFY COLUMN line
+SET FULLTEXT INDEX WITH (analyzer = 'English', case_sensitive = 'false', backend = 'bloom');
+```
+
+Then search for whole words with [`matches_term(line, 'timeout')`](/user-guide/logs/fulltext-search.md), which uses the index to skip data that does not contain the word.
+
+If you query the same JSON fields often, extract them into columns with a [pipeline](#parse-loki-log-lines-with-a-pipeline); filters and aggregations then read these columns directly.
 
 ### Migrate historical logs
 
