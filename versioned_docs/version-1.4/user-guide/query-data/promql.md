@@ -95,7 +95,7 @@ curl -G 'http://localhost:4000/v1/prometheus/api/v1/query_exemplars' \
   --data-urlencode 'end=2026-12-10T01:00:00Z'
 ```
 
-To store new exemplars, enable the [protocol options](/user-guide/deployments-administration/configuration.md#protocol-options) for Prometheus Remote Write or OTLP metrics. Disabling storage does not hide previously stored exemplars.
+To store new exemplars, enable the [protocol options](/user-guide/deployments-administration/configuration/protocols.md) for Prometheus Remote Write or OTLP metrics. Disabling storage does not hide previously stored exemplars.
 
 ## Native PromQL
 

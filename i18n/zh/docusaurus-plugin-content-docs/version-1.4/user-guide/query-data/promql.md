@@ -97,7 +97,7 @@ curl -G 'http://localhost:4000/v1/prometheus/api/v1/query_exemplars' \
   --data-urlencode 'end=2026-12-10T01:00:00Z'
 ```
 
-要存储新的 exemplar，请开启 Prometheus Remote Write 或 OTLP 指标对应的[协议选项](/user-guide/deployments-administration/configuration.md#协议选项)。关闭存储后仍可查询已存储的 exemplar。
+要存储新的 exemplar，请开启 Prometheus Remote Write 或 OTLP 指标对应的[协议选项](/user-guide/deployments-administration/configuration/protocols.md)。关闭存储后仍可查询已存储的 exemplar。
 
 ## 原生 PromQL
 

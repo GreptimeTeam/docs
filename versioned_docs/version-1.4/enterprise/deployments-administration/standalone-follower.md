@@ -72,7 +72,7 @@ The shared metadata database and data storage are dependencies of both nodes. Pl
 
 ## Configure the Nodes
 
-The following example configures node A in a new two-host deployment with PostgreSQL metadata and S3 data storage. Replace the addresses, credentials, bucket, and paths for your environment. See [storage options](/user-guide/deployments-administration/configuration.md#storage-options) for other storage settings.
+The following example configures node A in a new two-host deployment with PostgreSQL metadata and S3 data storage. Replace the addresses, credentials, bucket, and paths for your environment. See [storage options](/user-guide/deployments-administration/configuration/storage.md) for other storage settings.
 
 ```toml title="standalone.toml"
 [http]

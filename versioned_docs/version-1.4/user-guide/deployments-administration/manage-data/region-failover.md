@@ -12,12 +12,12 @@ Region Failover provides the ability to recover regions from region failures. Wi
 This feature is only available on GreptimeDB running on distributed mode and
 
 - Using Kafka WAL (Remote WAL), the [object store WAL for Enterprise clusters](/enterprise/deployments-administration/object-store-wal.md) (preview), or Local WAL with `allow_region_failover_on_local_wal=true` (enabling region failover on Local WAL may lead to data loss during failover)
-- Using [shared storage](/user-guide/deployments-administration/configuration.md#storage-options) (e.g., AWS S3)
+- Using [shared storage](/user-guide/deployments-administration/configuration/storage.md) (e.g., AWS S3)
 
-If you want to enable region failover on local WAL, you need to set `allow_region_failover_on_local_wal=true` in [metasrv](/user-guide/deployments-administration/configuration.md#metasrv-only-configuration) configuration file. It's not recommended to enable this option, because it may lead to data loss.
+If you want to enable region failover on local WAL, you need to set `allow_region_failover_on_local_wal=true` in [metasrv](/user-guide/deployments-administration/configuration/metasrv.md) configuration file. It's not recommended to enable this option, because it may lead to data loss.
 
 ### Via configuration file
-Set `enable_region_failover=true` in the [metasrv](/user-guide/deployments-administration/configuration.md#metasrv-only-configuration) configuration file. Additionally, set `region_failure_detector_initialization_delay` to a larger value and enable [Cluster Maintenance Mode](/user-guide/deployments-administration/maintenance/maintenance-mode.md) within the `region_failure_detector_initialization_delay` period to avoid triggering unnecessary Region Failover during datanode startup or upgrades.
+Set `enable_region_failover=true` in the [metasrv](/user-guide/deployments-administration/configuration/metasrv.md) configuration file. Additionally, set `region_failure_detector_initialization_delay` to a larger value and enable [Cluster Maintenance Mode](/user-guide/deployments-administration/maintenance/maintenance-mode.md) within the `region_failure_detector_initialization_delay` period to avoid triggering unnecessary Region Failover during datanode startup or upgrades.
 
 ### Via GreptimeDB Operator
 
@@ -45,7 +45,7 @@ The amount of data read depends on two factors:
 - The read starts from the earliest position that any of these regions needs, and covers the entries of all regions that write to the topic.
 - When the regions of a topic are recovered on several Datanodes, each of these Datanodes reads the topic.
 
-For example, configure 128 topics for [metasrv](/user-guide/deployments-administration/configuration.md#metasrv-only-configuration), and if the whole cluster holds 1024 regions (physical regions), every 8 regions will share one topic. A Datanode that recovers all 8 regions of a topic in one batch reads the topic once. A Datanode that recovers only Region 3, as shown in Figure 1, also reads the entries of the other 7 regions.
+For example, configure 128 topics for [metasrv](/user-guide/deployments-administration/configuration/metasrv.md), and if the whole cluster holds 1024 regions (physical regions), every 8 regions will share one topic. A Datanode that recovers all 8 regions of a topic in one batch reads the topic once. A Datanode that recovers only Region 3, as shown in Figure 1, also reads the entries of the other 7 regions.
 
 ![Read Amplification](/remote-wal-read-amplification.png)
 

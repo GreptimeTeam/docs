@@ -129,7 +129,7 @@ Mito 根据表选项和 SST format 为每个 Region 选择 memtable 实现。`de
 
 `greptime_mito_scan_memory_usage_bytes` 报告当前扫描模式统计的内存用量，以及为预读预留的内存。
 切换模式或升级时，请检查相关告警阈值。现有配置受哪些影响，请参阅
-[扫描内存升级指南](/user-guide/deployments-administration/upgrade.md#扫描内存计量变更)。
+[扫描内存升级指南](/user-guide/deployments-administration/upgrade/v1-3.md#扫描内存计量变更)。
 
 `greptime_mito_scan_max_concurrent_files` 是一个 Prometheus histogram 指标（带
 `type="query"` 或 `type="compaction"` 标签），用于记录每次 region 扫描限制评估或

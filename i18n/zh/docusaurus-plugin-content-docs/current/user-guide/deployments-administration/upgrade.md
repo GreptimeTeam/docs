@@ -91,7 +91,7 @@ v0.16 和 v0.17 可以直接升级到 v1.0。更早的版本须先升级到 v0.1
 - 升级后的 follower 对仅限 leader 处理的请求返回 HTTP `503` 和错误码 `1012`，请改用 leader 的 HTTP 地址重试。如果同一 Datanode 已有 Drain 在运行，再次发起 Drain 会返回 HTTP `500` 和错误码 `1006`，这种情况无需改向其他 Metasrv 重试。
 - 如果使用自定义 `UserProvider`，请在使用 `GET /v1/dashboards`、`GET /v1/users/current` 等 catalog 级接口前实现 `authorize_catalog`。该方法默认拒绝访问，接口仍会检查具体资源的权限。启用权限检查器后，`SELECT * FROM information_schema.tables` 等元数据查询会按调用者的权限过滤返回的行。盘点或迁移时，请使用能看到所有目标对象的账号。
 - 检查使用 PostgreSQL 扩展协议 Describe 的客户端。返回的列名现在与执行结果一致。`SHOW CREATE TABLE` 返回 `Table` 和 `Create Table`。[`SHOW VARIABLES`](/reference/sql/show.md#show-variables) 保留 `query.parallelism` 等查询选项的原始拼写，其他变量名则转为大写，例如 `time_zone` 返回 `TIME_ZONE`。企业版的 `SHOW TRIGGERS` 返回 `Triggers`。
-- 对照 [Prometheus 映射规则](/user-guide/ingest-data/for-observability/opentelemetry.md#兼容-prometheus)检查旧版 OTLP 指标名称和表结构。更新查询及仪表盘，表结构冲突时可改写到新的目标库。`otlp_metric_compat` 不再切换转换模式，已有数据保持不变。
+- 对照 [Prometheus 映射规则](/user-guide/ingest-data/for-observability/opentelemetry-metrics.md#兼容-prometheus)检查旧版 OTLP 指标名称和表结构。更新查询及仪表盘，表结构冲突时可改写到新的目标库。`otlp_metric_compat` 不再切换转换模式，已有数据保持不变。
 - 检查非 UTC 会话的 `RANGE ... ALIGN` 查询。默认对齐原点改为会话时区的 1970 年 1 月 1 日零点。如需固定原点，请显式指定 `TO` 并重新计算受影响的聚合结果。
 - 查询合法但没有状态记录的 Procedure ID 时，错误码由 `1004` 改为 `1013`（`ResourceNotFound`）。Metasrv 的 `GET /admin/procedure/status` 返回 HTTP `404`，gRPC 返回 `NotFound`，PostgreSQL 客户端收到 SQLSTATE `42704`，MySQL 客户端收到 `ER_UNKNOWN_ERROR`。格式不合法的 ID 仍返回 `1004`。请更新依赖 `1004` 判断的客户端。滚动升级期间，在旧版本 Frontend 上执行 `ADMIN procedure_state` 遇到这种情况会显示 `Internal error: 1003`。
 - `count(DISTINCT 1)` 现在返回 `1`，没有匹配的行时返回 `0`。旧版本返回不同时间戳的数量。如需统计不同时间戳的数量，请使用 `count(DISTINCT *)`，并重新创建包含该表达式的已有视图。
@@ -101,10 +101,10 @@ v0.16 和 v0.17 可以直接升级到 v1.0。更早的版本须先升级到 v0.1
 
 #### 检查启动条件和内存预算
 
-- 检查 Datanode 和 Standalone 上每个远程存储提供方的权限。若无法访问 `.greptime_probe/` 下的对象，新的[启动探测](/user-guide/deployments-administration/configuration.md#存储选项)可能阻止服务启动。
+- 检查 Datanode 和 Standalone 上每个远程存储提供方的权限。若无法访问 `.greptime_probe/` 下的对象，新的[启动探测](/user-guide/deployments-administration/configuration/storage.md)可能阻止服务启动。
 - 删除 Frontend 和 Standalone 的顶层配置项 `experimental_metric_export`。如需启用实验性导出，请在每条 [`COPY DATABASE ... TO`](/reference/sql/copy.md#copy-database) 语句的 `WITH` 选项中指定 `experimental_metric_export='true'`。使用 `export-v2 create` 导出 packed 快照时，请指定 [`--pack-metric-data`](./disaster-recovery/export-import-v2.md#使用-metric-packed-快照)。
 - 移除 `mysql.runtime_size` 和 `postgres.runtime_size`。遇到未知的 TOML 配置项时，服务默认会记录 `ERROR` 级别的日志并忽略该配置项。启用 `--strict` 后，服务会拒绝启动。使用 Kafka WAL 时，请移除 `wal.create_index` 和 `wal.dump_index_interval`。如果此前启用了索引，回放时的读取量可能增加，已有索引文件会保留。
-- `region_engine.mito.scan_memory_limit` 默认值从 `25%` 提高到 `30%`。启用限制后，无论是否显式指定，都会预留 15% 给预读。请核对[扫描内存](/user-guide/deployments-administration/configuration.md#扫描内存计量)，并为查询和缓存留出空间。加载中的数据和读取方仍在使用的结果现在也计入缓存预算。如果 `range_result_cache_size` 较小，并发范围扫描可能更频繁地绕过缓存。
+- `region_engine.mito.scan_memory_limit` 默认值从 `25%` 提高到 `30%`。启用限制后，无论是否显式指定，都会预留 15% 给预读。请核对[扫描内存](/user-guide/deployments-administration/configuration/region-engine.md#扫描内存计量)，并为查询和缓存留出空间。加载中的数据和读取方仍在使用的结果现在也计入缓存预算。如果 `range_result_cache_size` 较小，并发范围扫描可能更频繁地绕过缓存。
 - 从 `[region_engine.mito]` 中移除失效的配置项，包括 `scan_parallelism`、`experimental_series_scan_v2`、`experimental_enable_series_index`、`experimental_enable_range_index`、`experimental_series_index_max_size`、`experimental_series_index_bucket_width`、`experimental_manifest_keep_removed_file_count` 和 `experimental_manifest_keep_removed_file_ttl`。
 - 符合条件的标量 `COUNT` 查询默认使用 SST 元数据计数。如需关闭，请设置 `region_engine.mito.experimental_metadata_aggr = false`。
 - 如果配置了 `max_in_flight_write_bytes`，请重新测试写入峰值。解码缓冲区和数据转换的预估内存现在也计入配额。如果写入被拒绝，请减小批次或降低并发。
@@ -114,7 +114,7 @@ v0.16 和 v0.17 可以直接升级到 v1.0。更早的版本须先升级到 v0.1
 
 #### 指标 exemplar 存储
 
-如果此前使用的是尚未引入分协议开关的早期 v1.4 Nightly，并且已在存储 exemplar，升级时请按写入协议调整每个 Frontend 或 Standalone 实例的[协议选项](/user-guide/deployments-administration/configuration.md#协议选项)，以继续存储新的 exemplar。
+如果此前使用的是尚未引入分协议开关的早期 v1.4 Nightly，并且已在存储 exemplar，升级时请按写入协议调整每个 Frontend 或 Standalone 实例的[协议选项](/user-guide/deployments-administration/configuration/protocols.md)，以继续存储新的 exemplar。
 
 - 对于 Prometheus Remote Write，设置 `prom_store.store_exemplars = true`。
 - 对于 OTLP 指标，设置 `otlp.store_exemplars = true`。

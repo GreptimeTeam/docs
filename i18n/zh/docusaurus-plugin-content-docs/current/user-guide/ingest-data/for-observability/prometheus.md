@@ -32,7 +32,7 @@ remote_read:
 #    password: greptime_pwd
 ```
 
-- URL 中的 host 和 port 表示 GreptimeDB 服务器。在此示例中，服务器运行在 `localhost:4000` 上。你可以将其替换为你自己的服务器地址。有关 GreptimeDB 中 HTTP 协议的配置，请参阅 [协议选项](/user-guide/deployments-administration/configuration.md#protocol-options)。
+- URL 中的 host 和 port 表示 GreptimeDB 服务器。在此示例中，服务器运行在 `localhost:4000` 上。你可以将其替换为你自己的服务器地址。有关 GreptimeDB 中 HTTP 协议的配置，请参阅 [协议选项](/user-guide/deployments-administration/configuration/protocols.md)。
 - URL 中的 `db` 参数表示要写入的数据库。它是可选的。默认情况下，数据库设置为 `public`。
 - `basic_auth` 是身份鉴权配置。如果 GreptimeDB 启用了鉴权，请填写用户名和密码。请参阅 [鉴权认证文档](/user-guide/deployments-administration/authentication/overview.md)。
 
@@ -278,7 +278,7 @@ Prometheus Remote Write 通过 metric engine 逻辑表批量处理进行配置�
 
 ### 请求超时与重试
 
-当 [`http.timeout`](/user-guide/deployments-administration/configuration.md#协议选项) 设置为非零值，
+当 [`http.timeout`](/user-guide/deployments-administration/configuration/protocols.md) 设置为非零值，
 且发往 `/v1/prometheus/write` 的 Remote Write 请求处理时间超过该值时，
 GreptimeDB 会返回 `504 Gateway Timeout` 而不是 `408 Request Timeout`。
 Prometheus 及其他 Remote Write 发送端会对 `5xx` 响应进行重试，
@@ -330,7 +330,7 @@ vmagent -remoteWrite.url=http://localhost:4000/v1/prometheus/write
 ## Metric 表的时间戳精度
 
 Metric 物理表的时间索引支持 `TIMESTAMP(0)`、`TIMESTAMP(3)`、`TIMESTAMP(6)` 和 `TIMESTAMP(9)`，分别表示秒、毫秒、微秒和纳秒。
-自动创建的物理表默认使用毫秒精度。要修改新表的默认精度，请设置 [`auto_create_physical_table_timestamp_unit`](/user-guide/deployments-administration/configuration.md#协议选项)。如果只需为某张表指定精度，可以在写入前创建物理表，并通过 `physical_table` 指定该表。
+自动创建的物理表默认使用毫秒精度。要修改新表的默认精度，请设置 [`auto_create_physical_table_timestamp_unit`](/user-guide/deployments-administration/configuration/protocols.md)。如果只需为某张表指定精度，可以在写入前创建物理表，并通过 `physical_table` 指定该表。
 
 ```sql
 CREATE TABLE metrics_ns (

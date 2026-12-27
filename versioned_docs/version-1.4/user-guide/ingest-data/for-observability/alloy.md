@@ -67,7 +67,7 @@ otelcol.auth.basic "credentials" {
 
 If authentication is disabled in GreptimeDB, remove the `otelcol.auth.basic` block and the `auth` attribute of the exporter. Alloy rejects the configuration when the credentials are empty.
 
-For details on the metrics data model transformation from OpenTelemetry to GreptimeDB, refer to the [Data Model](/user-guide/ingest-data/for-observability/opentelemetry.md#data-model) section in the OpenTelemetry guide.
+For details on the metrics data model transformation from OpenTelemetry to GreptimeDB, refer to the [Data Model](/user-guide/ingest-data/for-observability/opentelemetry-metrics.md#data-model) section in the OpenTelemetry guide.
 
 ### Logs
 

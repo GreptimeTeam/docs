@@ -189,7 +189,7 @@ LIMIT 10;
 - `Exceeded memory limit: ... requested, ... used globally`：扫描超出了 `region_engine.mito.scan_memory_limit`。
 - `Resources exhausted: Additional allocation failed ...`：排序、聚合或 join 超出了 `query.memory_pool_size`。
 
-**解决**：只查询需要的列，缩小时间范围，或将查询拆分。如果节点仍有空闲内存，调高错误信息对应的限制。参见[扫描内存计量](/user-guide/deployments-administration/configuration.md#扫描内存计量)和[查询选项](/user-guide/deployments-administration/configuration.md#查询选项)。
+**解决**：只查询需要的列，缩小时间范围，或将查询拆分。如果节点仍有空闲内存，调高错误信息对应的限制。参见[扫描内存计量](/user-guide/deployments-administration/configuration/region-engine.md#扫描内存计量)和[查询选项](/user-guide/deployments-administration/configuration.md#查询选项)。
 
 ## 资源使用
 

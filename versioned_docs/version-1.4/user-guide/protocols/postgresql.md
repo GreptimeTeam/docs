@@ -15,7 +15,7 @@ psql -h <host> -p 4003 -U <username> -d public
 ```
 
 - To set up username and password for GreptimeDB, please refer to [Authentication](/user-guide/deployments-administration/authentication/overview.md).
-- If you want to use other ports for PostgreSQL, please refer to [Protocol options](/user-guide/deployments-administration/configuration.md#protocol-options) in the configuration document.
+- If you want to use other ports for PostgreSQL, please refer to [Protocol options](/user-guide/deployments-administration/configuration/protocols.md) in the configuration document.
 
 
 ## Table management

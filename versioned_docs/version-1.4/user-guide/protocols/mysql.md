@@ -14,7 +14,7 @@ mysql -h <host> -P 4002 -u <username> -p
 ```
 
 - For how to setup username and password for GreptimeDB, please refer to [Authentication](/user-guide/deployments-administration/authentication/overview.md).
-- If you want to use other ports for MySQL, please refer to [Protocol options](/user-guide/deployments-administration/configuration.md#protocol-options) in the configuration document.
+- If you want to use other ports for MySQL, please refer to [Protocol options](/user-guide/deployments-administration/configuration/protocols.md) in the configuration document.
 
 
 ## Table management

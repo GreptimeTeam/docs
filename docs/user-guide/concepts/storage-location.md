@@ -50,7 +50,7 @@ GreptimeDB supports:
 - Alibaba Cloud OSS;
 - HDFS (Hadoop Distributed File System).
 
-See [Storage Options](/user-guide/deployments-administration/configuration.md#storage-options) for the complete configuration keys and current provider list.
+See [Storage Options](/user-guide/deployments-administration/configuration/storage.md) for the complete configuration keys and current provider list.
 
 <AnchorAlias id="multiple-storage-engines" />
 

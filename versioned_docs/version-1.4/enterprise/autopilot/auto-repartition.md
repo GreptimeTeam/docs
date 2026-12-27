@@ -14,7 +14,7 @@ The split Regions can then be scheduled across multiple Datanodes to distribute 
 :::warning WARNING
 Auto Repartition depends on GreptimeDB Repartition. It is only available in distributed clusters and requires:
 
-- [Shared object storage](/user-guide/deployments-administration/configuration.md#storage-options), such as AWS S3.
+- [Shared object storage](/user-guide/deployments-administration/configuration/storage.md), such as AWS S3.
 - [GC](/user-guide/deployments-administration/manage-data/gc.md) enabled on Metasrv and all Datanodes.
 
 Otherwise, Repartition cannot be executed.

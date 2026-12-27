@@ -56,7 +56,7 @@ EXPLAIN ANALYZE VERBOSE <SQL>;
 | 指标 | 类型 | 描述 |
 |---|---|---|
 | greptime_mito_read_stage_elapsed_bucket | histogram | 存储引擎中查询不同阶段的耗时。 |
-| greptime_mito_scan_max_concurrent_files | histogram | 每次 region 扫描限制评估或 compaction reader 计划并发扫描的文件数（查询包含 memtable 数据源），通过 `type` 标签区分 `query` 和 `compaction`。反映的是计划并发扫描数，而非当前同时打开的文件数。详见[扫描内存计量](/user-guide/deployments-administration/configuration.md#扫描内存计量)。 |
+| greptime_mito_scan_max_concurrent_files | histogram | 每次 region 扫描限制评估或 compaction reader 计划并发扫描的文件数（查询包含 memtable 数据源），通过 `type` 标签区分 `query` 和 `compaction`。反映的是计划并发扫描数，而非当前同时打开的文件数。详见[扫描内存计量](/user-guide/deployments-administration/configuration/region-engine.md#扫描内存计量)。 |
 | greptime_mito_cache_bytes | gauge | 缓存内容的大小。`type` 标签表示缓存类型。 |
 | greptime_mito_cache_hit | counter | 缓存命中总数。`type` 标签表示缓存类型。 |
 | greptime_mito_cache_miss | counter | 缓存未命中总数。`type` 标签表示缓存类型。 |
@@ -68,7 +68,7 @@ EXPLAIN ANALYZE VERBOSE <SQL>;
 
 将 `greptime_mito_cache_bytes{type="..."}` 作为判断缓存压力的主要信号。如果该指标经常接近对应缓存的配置容量，可以考虑增大该缓存。如果该指标长期远低于容量，可以考虑减小该缓存，为其他缓存释放内存或磁盘空间。使用 `greptime_mito_cache_hit`、`greptime_mito_cache_miss` 和 `greptime_mito_cache_eviction` 作为辅助信号，判断调整某个缓存是否有价值。
 
-以下示例列出了主要的缓存大小配置。部分缓存的默认大小会根据系统内存自动调整。各选项的默认值请参阅[配置](/user-guide/deployments-administration/configuration.md#region-engine-options)。
+以下示例列出了主要的缓存大小配置。部分缓存的默认大小会根据系统内存自动调整。各选项的默认值请参阅[配置](/user-guide/deployments-administration/configuration/region-engine.md)。
 
 ```toml
 [[region_engine]]

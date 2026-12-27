@@ -97,7 +97,7 @@ Add the results of all tables and the growth that you expect. With object storag
 
 Set a [retention policy](/user-guide/concepts/features-that-you-concern.md#can-i-set-ttl-or-retention-policy-for-different-tables-or-measurements) on each table or database to keep the storage at the calculated size.
 
-For storage options, see [storage configuration](/user-guide/deployments-administration/configuration.md#storage-options).
+For storage options, see [storage configuration](/user-guide/deployments-administration/configuration/storage.md).
 
 ## WAL
 
