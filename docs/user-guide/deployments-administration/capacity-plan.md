@@ -65,7 +65,7 @@ Compression reduces both the storage cost and the bytes that a query reads. Comb
    GROUP BY t.table_name;
    ```
 
-   ```sql
+   ```text
    +------------+-------------+---------------+----------+------------+
    | table_name | region_rows | memtable_size | sst_size | index_size |
    +------------+-------------+---------------+----------+------------+
