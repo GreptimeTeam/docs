@@ -317,7 +317,7 @@ A metric query becomes an aggregation:
 
 For a query over time, such as `sum by (level) (rate({app="api"} |= "timeout" [5m]))`, group the rows with `date_bin`:
 
-```sql
+```sql only=http,mysql
 SELECT
   date_bin('5 minutes'::INTERVAL, greptime_timestamp) AS time_window,
   `level`,

@@ -317,7 +317,7 @@ Stream selector 和行过滤表达式对应 `WHERE` 子句中的条件：
 
 按时间展示的查询，例如 `sum by (level) (rate({app="api"} |= "timeout" [5m]))`，用 `date_bin` 分组：
 
-```sql
+```sql only=http,mysql
 SELECT
   date_bin('5 minutes'::INTERVAL, greptime_timestamp) AS time_window,
   `level`,

@@ -1,6 +1,7 @@
 {
   "run": [
     "getting-started/quick-start.md",
+    "user-guide/deployments-administration/performance-tuning/design-table.md",
     "user-guide/migrate-to-greptimedb/migrate-from-clickhouse.md",
     "user-guide/migrate-to-greptimedb/migrate-from-mysql.md",
     "user-guide/migrate-to-greptimedb/migrate-from-postgresql.md",
