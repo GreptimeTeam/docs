@@ -63,7 +63,7 @@ kubectl -n greptimedb get pods --watch
 ## 使用 GreptimeDB Operator 升级集群
 
 1. 如果新的集群 Chart 要求更高版本的 Operator，先升级 [GreptimeDB Operator](/user-guide/deployments-administration/deploy-on-kubernetes/greptimedb-operator-management.md)。
-2. 将 `values.yaml` 中的 `image.tag` 改为目标版本，并删除目标版本不再支持的配置项。
+2. 将 `values.yaml` 中的 `image.tag` 改为目标版本。如果为某个组件单独设置了 `image`，也要一并修改。同时删除目标版本不再支持的配置项。
 3. 比较渲染结果与正在运行的资源：
 
    ```bash
@@ -167,7 +167,7 @@ Operator 总是先更新 Datanode，再更新 Frontend。因此分两步回滚�
          image: docker.io/greptime/greptimedb:<previous-version>
    ```
 
-2. Frontend 和 Flownode 就绪后，将 `image.tag` 改为旧版本，删除上面两处单独指定的镜像，再次应用配置。Operator 随后更新 Metasrv 和 Datanode。
+2. Frontend 和 Flownode 就绪后，按 `values-before-upgrade.yaml` 恢复 `image.tag` 和各组件的 `image`。如果上面两处镜像设置只是为回滚添加的，将其删除，然后再次应用配置。Operator 随后更新 Metasrv 和 Datanode。
 
 不使用 Operator 时，先开启维护模式，按相反顺序替换各节点，再关闭维护模式。
 
