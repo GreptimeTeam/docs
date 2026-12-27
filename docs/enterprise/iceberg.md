@@ -5,6 +5,10 @@ description: Read GreptimeDB tables through an Apache Iceberg REST catalog with 
 
 # Iceberg Export
 
+:::note Early preview
+Iceberg export is an early preview feature of GreptimeDB Enterprise.
+:::
+
 GreptimeDB Enterprise can expose its tables through an [Apache Iceberg](https://iceberg.apache.org/) REST catalog,
 so external query engines — pyiceberg, Spark, Trino, DuckDB, and any other Iceberg-compatible client — can read
 GreptimeDB data directly from object storage using standard Iceberg APIs.

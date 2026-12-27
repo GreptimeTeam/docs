@@ -3,7 +3,7 @@ keywords: [GreptimeDB slow query, slow query log, slow query monitoring, slow qu
 description: Guide on configuring and using slow query logging in GreptimeDB for monitoring. 
 ---
 
-# Slow Query
+# Slow Query (Experimental)
 
 GreptimeDB provides a slow query log to help you find and fix slow queries. By default, the slow queries are output to the system table `greptime_private.slow_queries` with `30s` threshold and `1.0` sample ratio with `90d` TTL.
 
