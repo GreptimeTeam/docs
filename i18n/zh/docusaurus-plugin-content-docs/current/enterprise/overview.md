@@ -10,7 +10,7 @@ GreptimeDB 企业版包含[开源版](/user-guide/overview.md)的全部功能，
 ## 部署方式
 
 - **BYOC（Bring Your Own Cloud）**：GreptimeDB 部署在你自己的云账号中，由 Greptime 团队管理。
-- **全托管独立云**：由 Greptime 团队为你运维专用环境。
+- **全托管独立云**：由 Greptime 团队为你开通和运维专用环境，请[联系我们](https://greptime.cn/contactus)开通。
 - **[边云一体](https://greptime.cn/product/carcloud)**：GreptimeDB Edge 在车辆等设备上存储和查询数据，并同步到云端。
 
 授权和技术支持见[价格页面](https://greptime.cn/pricing)，或[联系我们](https://greptime.cn/contactus)。
@@ -32,7 +32,7 @@ GreptimeDB 企业版包含[开源版](/user-guide/overview.md)的全部功能，
 | 审计与防护 | [慢查询日志](/user-guide/deployments-administration/monitoring/slow-query.md) | [审计日志](./deployments-administration/monitoring/audit-logging.md)、拦截破坏性语句的 [Query Guard](./deployments-administration/query-guard.md)，以及可恢复误删表的[软删除](./soft-drop.md)（实验性） |
 | 告警 | [vmalert](/user-guide/integrations/vmalert.md) 和 [Grafana](/user-guide/integrations/grafana.md) | [Trigger](./trigger.md) 在数据库内执行 SQL 规则，并发送兼容 Alertmanager 的 webhook |
 | 控制台 | [Dashboard](/getting-started/installation/greptimedb-dashboard.md)，用于查询和管理数据 | [管理控制台](./console-ui.md)，提供集群与 Region 管理、[持续性能剖析](./console-ui/continuous-profiling.md)和[资源告警](./console-ui/webhook-triggers.md) |
-| 开放表格式 | [导出 Parquet](/reference/sql/copy.md)、[查询外部数据](/user-guide/query-data/query-external-data.md) | [Iceberg REST catalog](./iceberg.md)，Spark、Trino、DuckDB 和 pyiceberg 可以直接从对象存储读取 GreptimeDB 的表 |
+| 开放表格式 | [导出 Parquet](/reference/sql/copy.md)、[查询外部数据](/user-guide/query-data/query-external-data.md) | [Iceberg REST catalog](./iceberg.md)（早期预览），Spark、Trino、DuckDB 和 pyiceberg 可以直接从对象存储读取 GreptimeDB 的表 |
 
 ## 发布说明
 
