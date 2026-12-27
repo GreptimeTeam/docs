@@ -26,7 +26,7 @@ flowchart LR
 
 ## Prerequisites
 
-- GreptimeDB running in [standalone mode](/getting-started/installation/greptimedb-standalone.md) on the default ports
+- A new GreptimeDB instance with an empty data directory, running in [standalone mode](/getting-started/installation/greptimedb-standalone.md) on the default ports. The tutorial changes and drops tables in the `public` database
 - The EMQX package for your platform from the [EMQX 6.3.4 release](https://github.com/emqx/emqx/releases/tag/6.3.4).
   A single node includes the GreptimeDB data integration and starts without a license key.
   The [EMQX license](https://github.com/emqx/emqx/blob/6.3.4/LICENSE) describes the terms for production use.
@@ -349,7 +349,8 @@ import time
 import paho.mqtt.publish as publish
 
 topic = "sites/hangzhou/devices/hangzhou-room-1/readings"
-start = int(time.time() * 1000) - 3600 * 1000
+# The start of the minute one hour ago, so all readings fall in one window
+start = (int(time.time()) // 60 - 60) * 60_000
 messages = []
 for i in range(5):
     reading = {

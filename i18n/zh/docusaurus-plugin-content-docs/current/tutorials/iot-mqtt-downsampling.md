@@ -26,7 +26,7 @@ flowchart LR
 
 ## 前提条件
 
-- 以[单机模式](/getting-started/installation/greptimedb-standalone.md)运行的 GreptimeDB，使用默认端口
+- 一个新的 GreptimeDB 实例，数据目录为空，以[单机模式](/getting-started/installation/greptimedb-standalone.md)运行，使用默认端口。本教程会修改和删除 `public` 数据库中的表
 - 从 [EMQX 6.3.4 发布页](https://github.com/emqx/emqx/releases/tag/6.3.4)下载对应平台的 EMQX 安装包。
   单节点即包含 GreptimeDB 数据集成，启动时不需要 license key。
   生产使用条款请参考 [EMQX 许可证](https://github.com/emqx/emqx/blob/6.3.4/LICENSE)。
@@ -349,7 +349,8 @@ import time
 import paho.mqtt.publish as publish
 
 topic = "sites/hangzhou/devices/hangzhou-room-1/readings"
-start = int(time.time() * 1000) - 3600 * 1000
+# The start of the minute one hour ago, so all readings fall in one window
+start = (int(time.time()) // 60 - 60) * 60_000
 messages = []
 for i in range(5):
     reading = {

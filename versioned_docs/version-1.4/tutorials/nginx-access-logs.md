@@ -26,7 +26,7 @@ flowchart LR
 
 ## Prerequisites
 
-- GreptimeDB running in [standalone mode](/getting-started/installation/greptimedb-standalone.md) on the default ports
+- A new GreptimeDB instance with an empty data directory, running in [standalone mode](/getting-started/installation/greptimedb-standalone.md) on the default ports. The tutorial changes and drops tables in the `public` database
 - [Nginx](https://nginx.org/en/docs/install.html)
 - [Vector](https://vector.dev/docs/setup/installation/)
 - Python 3, `curl`, and a MySQL client

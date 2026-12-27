@@ -24,7 +24,7 @@ flowchart LR
 
 ## 前提条件
 
-- 以[单机模式](/getting-started/installation/greptimedb-standalone.md)运行的 GreptimeDB，使用默认端口
+- 一个新的 GreptimeDB 实例，数据目录为空，以[单机模式](/getting-started/installation/greptimedb-standalone.md)运行，使用默认端口。本教程会修改和删除 `public` 数据库中的表
 - `otelcol-contrib` 二进制文件，从 [OpenTelemetry Collector 发布页](https://github.com/open-telemetry/opentelemetry-collector-releases/releases)下载
 - Python 3、`curl` 和 MySQL 客户端
 

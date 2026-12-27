@@ -24,7 +24,7 @@ flowchart LR
 
 ## Prerequisites
 
-- GreptimeDB running in [standalone mode](/getting-started/installation/greptimedb-standalone.md) on the default ports
+- A new GreptimeDB instance with an empty data directory, running in [standalone mode](/getting-started/installation/greptimedb-standalone.md) on the default ports. The tutorial changes and drops tables in the `public` database
 - The `otelcol-contrib` binary from the [OpenTelemetry Collector releases](https://github.com/open-telemetry/opentelemetry-collector-releases/releases)
 - Python 3, `curl`, and a MySQL client
 
