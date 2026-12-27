@@ -361,9 +361,9 @@ SELECT request FROM http_logs_v4 WHERE app_name = 'greptimedb' AND request_id = 
 
 例如，`raw_logs` 表在 `message` 字段中存储非结构化日志。
 
-```sql
-CREATE TABLE IF NOT EXISTS raw_logs (
-  message STRING NULL FULLTEXT INDEX WITH(analyzer = 'English', case_sensitive = 'false'),
+```sql only=http,mysql
+CREATE TABLE IF NOT EXISTS `raw_logs` (
+  `message` STRING NULL FULLTEXT INDEX WITH(analyzer = 'English', case_sensitive = 'false'),
   ts TIMESTAMP(9) NOT NULL,
   TIME INDEX (ts),
 ) with ('append_mode'='true');

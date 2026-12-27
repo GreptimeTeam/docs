@@ -368,9 +368,9 @@ For unstructured log messages that require tokenization and searching by terms, 
 
 For example, the `raw_logs` table stores unstructured logs in the `message` field.
 
-```sql
-CREATE TABLE IF NOT EXISTS raw_logs (
-  message STRING NULL FULLTEXT INDEX WITH(analyzer = 'English', case_sensitive = 'false'),
+```sql only=http,mysql
+CREATE TABLE IF NOT EXISTS `raw_logs` (
+  `message` STRING NULL FULLTEXT INDEX WITH(analyzer = 'English', case_sensitive = 'false'),
   ts TIMESTAMP(9) NOT NULL,
   TIME INDEX (ts),
 ) with ('append_mode'='true');
