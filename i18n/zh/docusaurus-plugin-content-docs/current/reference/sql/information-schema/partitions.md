@@ -54,8 +54,9 @@ DESC PARTITIONS;
 * `table_name`：包含分区（region）的表的名称。
 * `partition_name`：分区（region）的名称。
 * `partition_ordinal_position`：所有分区按照定义的顺序进行索引，1 是分配给第一个分区的编号。
-* `partition_method`：该值始终为 `RANGE`，GreptimeDB 仅支持范围分区。
-* `partition_expression`：该分区的表达式。
+* `partition_method`：该值始终为 `RANGE`，范围分区和哈希分区都是如此。
+* `partition_expression`：表的分区列。
+* `partition_description`：该分区的规则，满足规则的行写入该分区。
 * `create_time`：分区创建的时间。
 * `greptime_partition_id`：GreptimeDB 扩展字段，也就是 Region Id。
 
@@ -72,93 +73,32 @@ PARTITION ON COLUMNS (a) (
   a >= 10 AND a < 20,
   a >= 20
 );
+```
 
--- 查询表的分区信息
-SELECT * FROM PARTITIONS WHERE table_schema='public' AND table_name='test_p'\G
+查询表的分区信息：
+
+```sql
+SELECT
+  partition_name,
+  partition_method,
+  partition_expression,
+  partition_description,
+  greptime_partition_id
+FROM information_schema.partitions
+WHERE table_schema = 'public' AND table_name = 'test_p'
+ORDER BY partition_ordinal_position;
 ```
 
 示例输出如下：
 
-```sql
-*************************** 1. row ***************************
-                table_catalog: greptime
-                 table_schema: public
-                   table_name: test_p
-               partition_name: p0
-            subpartition_name: NULL
-   partition_ordinal_position: 1
-subpartition_ordinal_position: NULL
-             partition_method: RANGE
-          subpartition_method: NULL
-         partition_expression: (a) VALUES LESS THAN (PartitionExpr { lhs: Column("a"), op: Lt, rhs: Value(Int32(10)) })
-      subpartition_expression: NULL
-        partition_description: NULL
-                   table_rows: NULL
-               avg_row_length: NULL
-                  data_length: NULL
-              max_data_length: NULL
-                 index_length: NULL
-                    data_free: NULL
-                  create_time: 2024-04-01 10:49:49.468000
-                  update_time: NULL
-                   check_time: NULL
-                     checksum: NULL
-            partition_comment: NULL
-                    nodegroup: NULL
-              tablespace_name: NULL
-        greptime_partition_id: 4453881085952
-*************************** 2. row ***************************
-                table_catalog: greptime
-                 table_schema: public
-                   table_name: test_p
-               partition_name: p1
-            subpartition_name: NULL
-   partition_ordinal_position: 2
-subpartition_ordinal_position: NULL
-             partition_method: RANGE
-          subpartition_method: NULL
-         partition_expression: (a) VALUES LESS THAN (PartitionExpr { lhs: Column("a"), op: GtEq, rhs: Value(Int32(20)) })
-      subpartition_expression: NULL
-        partition_description: NULL
-                   table_rows: NULL
-               avg_row_length: NULL
-                  data_length: NULL
-              max_data_length: NULL
-                 index_length: NULL
-                    data_free: NULL
-                  create_time: 2024-04-01 10:49:49.468000
-                  update_time: NULL
-                   check_time: NULL
-                     checksum: NULL
-            partition_comment: NULL
-                    nodegroup: NULL
-              tablespace_name: NULL
-        greptime_partition_id: 4453881085954
-*************************** 3. row ***************************
-                table_catalog: greptime
-                 table_schema: public
-                   table_name: test_p
-               partition_name: p2
-            subpartition_name: NULL
-   partition_ordinal_position: 3
-subpartition_ordinal_position: NULL
-             partition_method: RANGE
-          subpartition_method: NULL
-         partition_expression: (a) VALUES LESS THAN (PartitionExpr { lhs: Expr(PartitionExpr { lhs: Column("a"), op: Gt, rhs: Value(Int32(10)) }), op: And, rhs: Expr(PartitionExpr { lhs: Column("a"), op: Lt, rhs: Value(Int32(20)) }) })
-      subpartition_expression: NULL
-        partition_description: NULL
-                   table_rows: NULL
-               avg_row_length: NULL
-                  data_length: NULL
-              max_data_length: NULL
-                 index_length: NULL
-                    data_free: NULL
-                  create_time: 2024-04-01 10:49:49.468000
-                  update_time: NULL
-                   check_time: NULL
-                     checksum: NULL
-            partition_comment: NULL
-                    nodegroup: NULL
-              tablespace_name: NULL
-        greptime_partition_id: 4453881085953
 ```
++----------------+------------------+----------------------+-----------------------+-----------------------+
+| partition_name | partition_method | partition_expression | partition_description | greptime_partition_id |
++----------------+------------------+----------------------+-----------------------+-----------------------+
+| p0             | RANGE            | a                    | a < 10                |         4428111282176 |
+| p1             | RANGE            | a                    | a >= 10 AND a < 20    |         4428111282177 |
+| p2             | RANGE            | a                    | a >= 20               |         4428111282178 |
++----------------+------------------+----------------------+-----------------------+-----------------------+
+```
+
+使用[哈希分区](/user-guide/deployments-administration/manage-data/table-sharding.md#哈希分区)（v1.4 及以上版本）的表，`partition_description` 显示哈希规则，例如 `iceberg_hash(host) < 0`。

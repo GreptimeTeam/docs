@@ -5,42 +5,34 @@ description: GreptimeDB Enterprise 概述，包括 BYOC、全托管独立云和�
 
 # 企业版
 
-GreptimeDB Enterprise 在开源可观测性数据库的基础上，增加面向企业部署的安全、可用性、运维和负载管理能力。
+GreptimeDB 企业版包含[开源版](/user-guide/overview.md)的全部功能，并增加权限控制、负载隔离、自动化运维和故障切换能力，面向大规模使用 GreptimeDB 的组织。为开源版编写的应用、采集配置和查询可以直接用于企业版。
 
-可选的部署方式与解决方案包括：
+## 部署方式
 
-- **将数据库部署在你的云中 - Bring Your Own Cloud（BYOC**: 利用你自己的云基础设施来托管 GreptimeDB，提供广泛的定制和灵活性以满足你的业务需求。此服务包括对你的云资源的全面管理和强大的安全措施，以保护你的基础设施。
-- **全托管的独立云**: Greptime 团队提供完全托管的专用云环境，确保最佳性能、增强的安全性和卓越的可靠性，以满足你的企业需求。
-- **[边云一体解决方案](https://greptime.com/product/carcloud)**: 用于管理从边缘设备到云的时序数据，实现整个基础设施的实时分析和洞察的全面解决方案。
-- 针对物联网 (IoT)、可观测等行业的特定解决方案。
+- **BYOC（Bring Your Own Cloud）**：GreptimeDB 部署在你自己的云账号中，由 Greptime 团队管理。
+- **全托管独立云**：由 Greptime 团队为你运维专用环境。
+- **[边云一体](https://greptime.cn/product/carcloud)**：GreptimeDB Edge 在车辆等设备上存储和查询数据，并同步到云端。
 
-## 功能介绍
+授权和技术支持见[价格页面](https://greptime.cn/pricing)，或[联系我们](https://greptime.cn/contactus)。
 
-GreptimeDB Enterprise 支持开源版中的所有功能，
-你可以阅读[用户指南](/user-guide/overview.md)文档以获取开源版的所有功能详情。
-有关开源版和企业版之间的功能对比，请参考官网的[价格页面](https://greptime.cn/pricing)或[联系我们](https://greptime.cn/contactus)。
+<AnchorAlias id="功能介绍" />
 
-GreptimeDB Enterprise 包括以下高级功能，
-详情描述在本章节的文档中：
+## 开源版与企业版对比
 
-- **数据库功能特性**
-  - 高级 Prometheus Remote Write 和 OpenTelemetry OTLP 数据写入
-  - [写入限流](./ingestion-rate-limit.md)：在单机和分布式部署中按数据库配置每秒写入行数限制。
-  - [Trigger](./trigger.md)：定时查询和检测预配置的规则，可触发外部 webhook，兼容 Prometheus AlertManager。
-  - [自动分区平衡](./autopilot/region-balancer.md)：通过分区监控和迁移在 datanode 之间自动平衡负载。
-  - [定时 Compaction](./deployments-administration/scheduled-compaction.md)：定期为所有物理 Region 提交 regular Compaction 请求，并提供用于人工触发和任务查询的 HTTP endpoints。
-  - [读副本](./read-replicas/overview.md)：专门运行复杂的查询操作的 datanode，避免影响实时写入。
-  - [Iceberg 元数据](./iceberg.md)：通过 Apache Iceberg REST catalog 暴露 GreptimeDB 表，使 pyiceberg、Spark、Trino、DuckDB 等引擎可以直接从对象存储读取数据。
-- **管理功能**
-  - [Greptime 企业版管理控制台](./console-ui.md)：加强版本的管理界面，提供更多的集群管理和监控功能。
-  - [内置用户管理](./user.md)：内置 RBAC 和细粒度 ACL，确保数据安全和隔离。
-  - [LDAP 认证](./deployments-administration/authentication.md)：通过基于 LDAP 的认证进行访问管理，保障系统安全。
-  - [审计日志](./deployments-administration/monitoring/audit-logging.md)：记录数据库用户行为的日志。
-  - [Query Guard](./deployments-administration/query-guard.md)：对所有用户（包括管理员）禁止 `DROP TABLE`、`DELETE`、`ALTER TABLE DROP COLUMN` 等破坏性操作，并拒绝跨 catalog 访问。
-  - [软删除](./soft-drop.md)：防止误删表，可在保留期内从 recycle bin 中恢复表。
-- **高级部署模式**
-  - [基于双活互备的 DR 解决方案](./deployments-administration/disaster-recovery/overview.md)：通过高级灾难恢复解决方案确保服务不中断和数据保护。
-  - [双节点 Leader-Follower 模式](./deployments-administration/standalone-follower.md)：部署支持 Leader 选举、自动升主和可选 Follower 读取的 Standalone 节点。
+| 能力 | 开源版 | 企业版增加 |
+| --- | --- | --- |
+| 数据写入 | 全部[写入协议](/user-guide/protocols/overview.md)，自动建表 | Prometheus Remote Write 的 [批量写入](./release-notes/release-25_11.md#批量写入)，Greptime 内部测试中写入性能最高提升到 5 倍，客户端无需改动；按数据库设置[写入限流](./ingestion-rate-limit.md) |
+| Region 均衡与拆分 | 通过命令执行[表分片](/user-guide/deployments-administration/manage-data/table-sharding.md)、[Region Migration](/user-guide/deployments-administration/manage-data/region-migration.md) 和 [Repartition](/user-guide/deployments-administration/manage-data/repartition.md) | [Region Balancer](./autopilot/region-balancer.md) 和 [Auto Repartition](./autopilot/auto-repartition.md) 根据实际负载自动执行 |
+| 负载隔离 | 为读写配置不同的 [Frontend 组](/user-guide/deployments-administration/deploy-on-kubernetes/configure-frontend-groups.md) | 用[读副本](./read-replicas/overview.md)和 [Datanode 组](./deployments-administration/deploy-on-kubernetes/configure-datanode-groups.md)承载重查询；[按可用区放置 Region](./deployments-administration/env-affinity-region-placement.md) |
+| Compaction | 自动和[手动 compaction](/user-guide/deployments-administration/manage-data/compaction.md) | [定时 compaction](./deployments-administration/scheduled-compaction.md)，以及在独立节点上执行的[远程 compaction](./deployments-administration/deploy-on-kubernetes/remote-compaction.md) |
+| WAL | [本地 WAL 和 Kafka Remote WAL](/user-guide/deployments-administration/wal/overview.md) | 集群模式的[对象存储 WAL](./deployments-administration/object-store-wal.md)（预览） |
+| 灾难恢复 | [Region Failover、跨区域集群、备份与恢复](/user-guide/deployments-administration/disaster-recovery/overview.md) | [双活互备](./deployments-administration/disaster-recovery/overview.md)，以及自动升主的[双节点 Leader-Follower 模式](./deployments-administration/standalone-follower.md) |
+| 认证 | [用户名和密码](/user-guide/deployments-administration/authentication/overview.md)、TLS | [LDAP](./deployments-administration/authentication.md) 和 [Okta SSO](./deployments-administration/sso.md) |
+| 授权 | 按用户设置[只读、只写或读写权限](/user-guide/deployments-administration/authentication/static.md#权限模式) | 库表级 [RBAC 和 ACL](./user.md)，提供用户管理 API |
+| 审计与防护 | [慢查询日志](/user-guide/deployments-administration/monitoring/slow-query.md) | [审计日志](./deployments-administration/monitoring/audit-logging.md)、拦截破坏性语句的 [Query Guard](./deployments-administration/query-guard.md)，以及可恢复误删表的[软删除](./soft-drop.md)（实验性） |
+| 告警 | [vmalert](/user-guide/integrations/vmalert.md) 和 [Grafana](/user-guide/integrations/grafana.md) | [Trigger](./trigger.md) 在数据库内执行 SQL 规则，并发送兼容 Alertmanager 的 webhook |
+| 控制台 | [Dashboard](/getting-started/installation/greptimedb-dashboard.md)，用于查询和管理数据 | [管理控制台](./console-ui.md)，提供集群与 Region 管理、[持续性能剖析](./console-ui/continuous-profiling.md)和[资源告警](./console-ui/webhook-triggers.md) |
+| 开放表格式 | [导出 Parquet](/reference/sql/copy.md)、[查询外部数据](/user-guide/query-data/query-external-data.md) | [Iceberg REST catalog](./iceberg.md)，Spark、Trino、DuckDB 和 pyiceberg 可以直接从对象存储读取 GreptimeDB 的表 |
 
 ## 发布说明
 

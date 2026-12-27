@@ -8,93 +8,79 @@ description: Frequently Asked Questions about GreptimeDB — covering data model
 
 :::tip Looking for introductory information?
 - What is GreptimeDB / Use cases → [Why GreptimeDB](/user-guide/concepts/why-greptimedb.md)
-- Performance benchmarks → [Key Features](/user-guide/concepts/features-that-you-concern.md#how-is-greptimedbs-performance-compared-to-other-solutions)
-- Metrics, logs, and traces → [Key Features](/user-guide/concepts/features-that-you-concern.md#how-does-greptimedb-handle-metrics-logs-and-traces)
-- High cardinality → [Key Features](/user-guide/concepts/features-that-you-concern.md#how-does-greptimedb-address-the-high-cardinality-issue)
+- Performance benchmarks → [Common Questions](/user-guide/concepts/features-that-you-concern.md#how-is-greptimedbs-performance-compared-to-other-solutions)
+- Metrics, logs, and traces → [Common Questions](/user-guide/concepts/features-that-you-concern.md#how-does-greptimedb-handle-metrics-logs-and-traces)
+- High cardinality → [Common Questions](/user-guide/concepts/features-that-you-concern.md#how-does-greptimedb-address-the-high-cardinality-issue)
 - Data model → [Data Model](/user-guide/concepts/data-model.md)
 :::
 
 ## General
 
+<AnchorAlias id="what-are-greptimedbs-design-trade-offs" />
+
+### What workloads is GreptimeDB designed for?
+
+GreptimeDB is designed for time-indexed data that is written continuously and queried by time:
+
+- metrics, logs, traces, and wide events, in place of separate stores for each signal;
+- IoT and edge telemetry;
+- long-term retention on object storage, with real-time monitoring and historical analysis in one system.
+
+Two operations work differently from an OLTP database:
+
+- Updates are writes: insert a row with the same primary key and timestamp. See [Update Data](/user-guide/manage-data/overview.md#update-data).
+- Data expires through [TTL](/user-guide/manage-data/overview.md#manage-data-retention-with-ttl-policies). `DELETE` handles occasional corrections.
+
+Keep business records that need multi-row transactions in your OLTP database, and query GreptimeDB from the same application over the MySQL or PostgreSQL protocol.
+
 ### Where can I find ready-to-run demos?
 
-Check out the [demo-scene](https://github.com/GreptimeTeam/demo-scene) repository. It contains end-to-end examples covering common use cases (metrics, logs, IoT, etc.) that you can run locally with Docker Compose.
+The [demo-scene](https://github.com/GreptimeTeam/demo-scene) repository has end-to-end examples for metrics, logs, IoT, and other use cases that run locally with Docker Compose.
 
 ### How is GreptimeDB's performance compared to other solutions?
 
-GreptimeDB is designed for high-throughput write, low-latency query, and cost-efficient storage across metrics, logs, and traces workloads. Benchmark results are available in the following reports:
+In production, [OceanBase Cloud](https://greptime.com/blogs/2025-07-22-user-case-obcloud-log-management-greptimedb) sustains about 1 GB/s of writes, keeps 300 TB of logs and audit data, and cut log storage cost by 60%+ after moving from Loki. [Poizon](https://greptime.com/blogs/2025-05-06-poizon-observability-greptimedb-monitoring-use-case) reduced P99 query latency from seconds to milliseconds with Flow pre-aggregation.
 
-- [GreptimeDB vs. InfluxDB](https://greptime.com/blogs/2024-08-07-performance-benchmark)
-- [GreptimeDB vs. TimescaleDB](https://greptime.com/blogs/2025-12-09-greptimedb-vs-timescaledb-benchmark)
-- [GreptimeDB vs. Grafana Mimir](https://greptime.com/blogs/2024-08-02-datanode-benchmark)
-- [GreptimeDB vs. ClickHouse vs. Elasticsearch (Log Benchmark)](https://greptime.com/blogs/2025-03-10-log-benchmark-greptimedb)
-- [GreptimeDB vs. SQLite](https://greptime.com/blogs/2024-08-30-sqlite)
-- [GreptimeDB vs. Loki](https://greptime.com/blogs/2025-08-07-beyond-loki-greptimedb-log-scenario-performance-report)
-- [JSONBench #1 (1 Billion Cold Run)](https://greptime.com/blogs/2025-03-18-jsonbench-greptimedb-performance)
+In published benchmarks, GreptimeDB writes 2.2 times as fast as [TimescaleDB](https://greptime.com/blogs/2025-12-09-greptimedb-vs-timescaledb-benchmark) and uses 1.1 GB of storage against 20 GB. It stores 83 GB of raw logs in 3.03 GB, against 6.59 GB in [Loki](https://greptime.com/blogs/2025-08-07-beyond-loki-greptimedb-log-scenario-performance-report). Results against InfluxDB, Mimir, ClickHouse, Elasticsearch, and SQLite are in [Common Questions](/user-guide/concepts/features-that-you-concern.md#how-is-greptimedbs-performance-compared-to-other-solutions).
 
-For a summary of how GreptimeDB compares architecturally, see the [comparison table](/user-guide/concepts/why-greptimedb.md#how-greptimedb-compares).
-
-### What are GreptimeDB's design trade-offs?
-
-GreptimeDB is optimized for observability and time-series workloads, which means it makes different trade-offs than a general-purpose OLTP database:
-
-- **No ACID transactions**: Prioritizes high-throughput writes over transactional consistency.
-- **Delete is supported but not optimized for high-frequency use**: GreptimeDB supports [row deletion](/user-guide/manage-data/overview.md#delete-data) and [TTL-based expiration](/user-guide/manage-data/overview.md#manage-data-retention-with-ttl-policies), but it is not designed for workloads that require frequent, fine-grained deletes — as is typical for append-heavy observability data.
-- **Time-series focused**: Optimized for IoT, metrics, logs, and traces rather than general OLTP.
+For architecture and feature comparisons, see [Compare GreptimeDB](https://greptime.com/compare/).
 
 ### What's the difference between GreptimeDB and InfluxDB?
 
-Key differences:
-
-- **Open Source**: GreptimeDB's entire distributed system is fully open source.
-- **Architecture**: Region-based sharding design optimized for observability workloads.
-- **Query Languages**: SQL + PromQL vs. InfluxQL + SQL.
-- **Unified Model**: Native support for metrics, logs, and traces in one system.
-- **Storage**: Pluggable engines with dedicated optimizations.
-- **Cloud-Native**: Built for Kubernetes with disaggregated compute/storage (see [Kubernetes Deployment Guide](/user-guide/deployments-administration/deploy-on-kubernetes/overview.md)).
-
-For a detailed comparison, see [GreptimeDB vs InfluxDB](https://greptime.com/compare/influxdb). Additional product comparisons (vs. ClickHouse, Loki, etc.) are available in the Compare menu on the [website](https://greptime.com).
+GreptimeDB stores metrics, logs, and traces in one engine and queries them with SQL and PromQL. Its distributed cluster is open source, with compute separated from object storage. It accepts InfluxDB Line Protocol, so existing Telegraf agents and clients can write to it. See [GreptimeDB vs InfluxDB](https://greptime.com/compare/influxdb) and [Migrate from InfluxDB](/user-guide/migrate-to-greptimedb/migrate-from-influxdb.md).
 
 ## Data Model & Schema
 
 ### What's the difference between Tag and Field columns?
 
-GreptimeDB uses three semantic column types: **Tag**, **Timestamp**, and **Field**.
+- **Tag** columns identify a time series. They form the `PRIMARY KEY` and set the sort order of the data, so filters on leading primary key columns read less data.
+- **Field** columns hold the measured values or attributes.
 
-- **Tag** columns identify a time-series. Rows with the same tag values belong to the same series. Tags are indexed by default for fast filtering. In SQL, tag columns are declared via `PRIMARY KEY`.
-- **Field** columns contain the measured values (numbers, strings, etc.). Fields are not indexed by default, but you can add [indexes](/user-guide/manage-data/data-index.md) as needed.
-- **Timestamp** is the time index — every table must have exactly one.
-
-For example, in a `system_metrics` table, `host` and `idc` are tags, `cpu_util` and `memory_util` are fields, and `ts` is the timestamp.
-
-For full details and examples, see [Data Model](/user-guide/concepts/data-model.md) and the [schema design guide](/user-guide/deployments-administration/performance-tuning/design-table.md).
+In a `system_metrics` table, `host` and `idc` are Tags, `cpu_util` and `memory_util` are Fields, and `ts` is the time index that every table has. You can add an [index](/user-guide/manage-data/data-index.md) to both kinds of columns. See [Data Model](/user-guide/concepts/data-model.md) and the [Schema Design Guide](/user-guide/deployments-administration/performance-tuning/design-table.md).
 
 ### Does GreptimeDB support schemaless data ingestion?
 
-Yes. When writing via gRPC, InfluxDB Line Protocol, OpenTSDB, Prometheus Remote Write, OpenTelemetry, Loki, or Elasticsearch-compatible APIs, GreptimeDB creates tables and columns automatically on first write. No manual schema definition is needed.
-
-For details, see [Automatic Schema Generation](/user-guide/ingest-data/overview.md#automatic-schema-generation).
+Yes. With gRPC, InfluxDB Line Protocol, OpenTSDB, Prometheus Remote Write, OpenTelemetry, Loki, and the Elasticsearch Bulk API, GreptimeDB creates tables and columns on first write. See [Automatic Schema Generation](/user-guide/ingest-data/overview.md#automatic-schema-generation).
 
 ### How do I set default table options (TTL, append mode, etc.) for auto-created tables?
 
-There are three ways to control table options such as `ttl`, `append_mode`, `merge_mode`, `skip_wal`, and `sst_format` for tables created via [automatic schema generation](/user-guide/ingest-data/overview.md#automatic-schema-generation):
+Set them at one of three levels:
 
-1. **Set options at ingestion time via HTTP header**: Use the `x-greptime-hints` header to pass table options when writing data. For example, `x-greptime-hints: ttl=7d, append_mode=true`. These options apply when the table is auto-created. See [HTTP Hints](/user-guide/protocols/http.md#hints) for all supported hints.
+- **Per request**: send the `x-greptime-hints` header, for example `x-greptime-hints: ttl=7d, append_mode=true`. The options apply when the write creates the table. See [HTTP Hints](/user-guide/protocols/http.md#hints).
+- **Per database**: tables created in the database inherit its options.
 
-2. **Modify options after table creation**: Some options can be changed on an existing table via `ALTER TABLE`. For example, `ttl`, `append_mode`, `compaction.*`, and `sst_format` are supported:
-   ```sql
-   ALTER TABLE my_table SET 'ttl' = '7d';
-   ALTER TABLE my_table SET 'append_mode' = 'true';
-   ```
-   Note that `merge_mode` cannot be altered after creation and must be set at table creation time. You can change `skip_wal` from `false` to `true`, but setting it back to `false` requires a RaftEngine or Kafka WAL provider. Changing this option does not switch providers; tables created with `skip_wal='true'` use Noop and cannot enable WAL later. `skip_wal` does not support `UNSET`. See [ALTER TABLE](/reference/sql/alter.md#alter-table-options) for all supported options and constraints.
+  ```sql
+  CREATE DATABASE my_db WITH (ttl = '7d', append_mode = 'true');
+  ```
 
-3. **Set database-level defaults**: Create or alter the database with default options. New auto-created tables will inherit these values:
-   ```sql
-   CREATE DATABASE my_db WITH (ttl = '7d', append_mode = 'true');
-   -- or
-   ALTER DATABASE my_db SET 'ttl' = '7d';
-   ```
-   Note that `ttl` and `compaction.*` options have ongoing effect — tables without their own settings continuously inherit the database value. Other options (`append_mode`, `merge_mode`, `skip_wal`, `sst_format`) only serve as defaults for newly created tables. See [CREATE DATABASE](/reference/sql/create.md#create-database) for all available options.
+  Changes to the database's `ttl` and `compaction.*` also apply to existing tables that have no setting of their own. See [CREATE DATABASE](/reference/sql/create.md#create-database).
+- **Per table**: change `ttl`, `append_mode`, `compaction.*`, or `sst_format` later.
+
+  ```sql
+  ALTER TABLE my_table SET 'ttl' = '7d';
+  ```
+
+Set `merge_mode` when the table is created; it cannot be changed later. A table created with `skip_wal='true'` cannot enable WAL later. See [ALTER TABLE](/reference/sql/alter.md#alter-table-options).
 
 ### How do I customize the default column names for InfluxDB / Prometheus protocols?
 
@@ -110,7 +96,7 @@ default_column_prefix = ""
 # default_column_prefix = "my"
 ```
 
-If unset, the default `greptime_` prefix is used. This is a top-level configuration option and requires a restart to take effect.
+`default_column_prefix` is a top-level option. Restart the process to apply the change.
 
 ### Can I change a column's type after table creation?
 
@@ -140,26 +126,14 @@ For append-only tables (commonly used for logs), rows are never deduplicated, so
 
 ### What protocols, tools, and SDKs does GreptimeDB support?
 
-**Write protocols**: [OpenTelemetry (OTLP)](/user-guide/ingest-data/for-observability/opentelemetry.md), [Prometheus Remote Write](/user-guide/ingest-data/for-observability/prometheus.md), [InfluxDB Line Protocol](/user-guide/ingest-data/for-iot/influxdb-line-protocol.md), [Loki](/user-guide/ingest-data/for-observability/loki.md), [Elasticsearch](/user-guide/ingest-data/for-observability/elasticsearch.md), [MySQL](/user-guide/protocols/mysql.md), [PostgreSQL](/user-guide/protocols/postgresql.md), [gRPC](/user-guide/protocols/grpc.md) — see [Protocols Overview](/user-guide/protocols/overview.md).
-
-**Query languages**: [SQL](/user-guide/query-data/sql.md), [PromQL](/user-guide/query-data/promql.md).
-
-**Visualization**: [Grafana](/user-guide/integrations/grafana.md) (official plugin + MySQL/PostgreSQL data sources), and any tool that speaks MySQL or PostgreSQL wire protocol.
-
-**Data pipeline**: Vector, Fluent Bit, Telegraf, Kafka — see [Integrations Overview](/user-guide/integrations/overview.md).
-
-**SDKs**:
-- [Go](https://github.com/GreptimeTeam/greptimedb-ingester-go)
-- [Java](https://github.com/GreptimeTeam/greptimedb-ingester-java)
-- [Rust](https://github.com/GreptimeTeam/greptimedb-ingester-rust)
-- [Erlang](https://github.com/GreptimeTeam/greptimedb-ingester-erl)
-- [.NET](https://github.com/GreptimeTeam/greptimedb-ingester-dotnet)
-- [TypeScript](https://github.com/GreptimeTeam/greptimedb-ingester-ts)
-- For other languages (Python, Ruby, etc.): use any OpenTelemetry SDK, InfluxDB client library, or MySQL/PostgreSQL driver — GreptimeDB is compatible with all of them.
+- **Write**: OpenTelemetry (OTLP), Prometheus Remote Write, InfluxDB Line Protocol, Loki, Elasticsearch Bulk API, OpenTSDB, Splunk HEC, MySQL, PostgreSQL, and gRPC. See [Protocols](/user-guide/protocols/overview.md).
+- **Query**: [SQL](/user-guide/query-data/sql.md), [PromQL](/user-guide/query-data/promql.md), and the [Jaeger query API](/user-guide/query-data/jaeger.md) for traces.
+- **Tools**: Grafana, Vector, Fluent Bit, Telegraf, Kafka, Metabase, Superset, and more. See [Integrations](/user-guide/integrations/overview.md).
+- **Ingester SDKs**: [Go](https://github.com/GreptimeTeam/greptimedb-ingester-go), [Java](https://github.com/GreptimeTeam/greptimedb-ingester-java), [Rust](https://github.com/GreptimeTeam/greptimedb-ingester-rust), [Erlang](https://github.com/GreptimeTeam/greptimedb-ingester-erl), [.NET](https://github.com/GreptimeTeam/greptimedb-ingester-dotnet), and [TypeScript](https://github.com/GreptimeTeam/greptimedb-ingester-ts). In other languages, use an OpenTelemetry SDK, an InfluxDB client library, or a MySQL or PostgreSQL driver.
 
 ### How do I choose the right ingestion protocol?
 
-GreptimeDB supports multiple ingestion protocols with very different throughput characteristics. The following results are from a local benchmark at 1 million time series (batch size 1,000) — **focus on the relative ratios rather than absolute numbers**, as actual throughput varies by hardware and workload:
+Choose by the tools you already use and the throughput you need. The table shows relative throughput in a local benchmark with 1 million time series and a batch size of 1,000:
 
 | Protocol | Relative throughput |
 | --- | --- |
@@ -172,119 +146,89 @@ GreptimeDB supports multiple ingestion protocols with very different throughput 
 
 **How to choose:**
 
-- **General workloads**: gRPC SDK — best balance of simplicity and performance, with schemaless support.
-- **Bulk operations** (migrations, backfills): gRPC Bulk — maximum throughput, requires pre-created tables.
-- **Continuous streams** (IoT, monitoring collectors): gRPC Stream — sustained high throughput over persistent connections.
-- **Ecosystem integration**: InfluxDB Line Protocol (Telegraf-compatible) or OTLP (OpenTelemetry-compatible) — good throughput with broad tool support.
-- **Development / debugging**: SQL protocols (MySQL / PostgreSQL) — lower throughput but easier to inspect and debug.
+- **Application code**: gRPC SDK, with automatic table creation.
+- **Migrations and backfills**: gRPC Bulk, the highest throughput. Create the tables first.
+- **Continuous streams** from IoT gateways and collectors: gRPC Stream, over persistent connections.
+- **Existing agents**: InfluxDB Line Protocol for Telegraf, OTLP for OpenTelemetry.
+- **Development and debugging**: `INSERT` over MySQL or PostgreSQL.
 
-For the full benchmark details and methodology, see the [Ingestion Protocol Benchmark](https://greptime.com/blogs/2026-03-24-ingestion-protocol-benchmark) blog post.
+See the [Ingestion Protocol Benchmark](https://greptime.com/blogs/2026-03-24-ingestion-protocol-benchmark) for the hardware and method.
 
 ### How do I connect Grafana to GreptimeDB?
 
-GreptimeDB works with Grafana through three data source options:
+Use one of three data sources:
 
-- **[GreptimeDB plugin](/user-guide/integrations/grafana.md#greptimedb-data-source-plugin)**: Official plugin with full SQL and PromQL support.
-- **[Prometheus data source](/user-guide/integrations/grafana.md#prometheus-data-source)**: Use GreptimeDB's Prometheus-compatible endpoint for PromQL dashboards.
-- **[MySQL data source](/user-guide/integrations/grafana.md#mysql-data-source)**: Use the built-in MySQL data source with GreptimeDB's MySQL protocol endpoint.
-
-See [Grafana Integration](/user-guide/integrations/grafana.md) for setup instructions.
+- [GreptimeDB plugin](/user-guide/integrations/grafana.md#greptimedb-data-source-plugin): SQL and PromQL.
+- [Prometheus data source](/user-guide/integrations/grafana.md#prometheus-data-source): existing PromQL dashboards.
+- [MySQL data source](/user-guide/integrations/grafana.md#mysql-data-source): SQL, with the data source built into Grafana.
 
 ### How can I migrate from other databases?
 
-GreptimeDB provides migration guides for:
+Follow the guide for your source system: [Prometheus](/user-guide/migrate-to-greptimedb/migrate-from-prometheus.md), [Loki](/user-guide/migrate-to-greptimedb/migrate-from-loki.md), [InfluxDB](/user-guide/migrate-to-greptimedb/migrate-from-influxdb.md), [ClickHouse](/user-guide/migrate-to-greptimedb/migrate-from-clickhouse.md), [MySQL](/user-guide/migrate-to-greptimedb/migrate-from-mysql.md), or [PostgreSQL](/user-guide/migrate-to-greptimedb/migrate-from-postgresql.md).
 
-- **From InfluxDB**: Line protocol and data migration
-- **From Prometheus**: Remote write and historical data migration
-- **From ClickHouse**: Table schema and data migration
-- **From MySQL/PostgreSQL**: SQL-based migration
-
-For detailed instructions, see [Migration Overview](/user-guide/migrate-to-greptimedb/overview.md).
+Prometheus queries keep working as PromQL. Rewrite LogQL and Elasticsearch Query DSL queries in SQL before cutover.
 
 ## Deployment & Operations
 
+<AnchorAlias id="how-does-data-distribution-work" />
+
+### What are GreptimeDB's scalability characteristics?
+
+A cluster scales out by adding Datanodes. Each table is split into Regions, and the Regions are distributed across Datanodes.
+
+- **Partitioning**: define ranges or [hash partitions](/user-guide/deployments-administration/manage-data/table-sharding.md#hash-partitioning) (v1.4 and later) with the `PARTITION` clause, and change the rules later with [Repartition](/user-guide/deployments-administration/manage-data/repartition.md). Within a Region, data is organized by time.
+- **Rebalancing**: move Regions between Datanodes with [Region Migration](/user-guide/deployments-administration/manage-data/region-migration.md). Enterprise clusters can balance and split Regions [automatically](/enterprise/autopilot/overview.md).
+- **Storage**: with S3, GCS, or Azure Blob Storage, capacity grows independently of the Datanodes, and write and read caches keep recent data local.
+- **Queries**: a query runs on the Datanodes that hold its Regions in parallel, and the Frontend merges the results.
+
 ### What are the deployment options?
 
-**Cluster deployment** (production):
-- Minimum 3 nodes for high availability
-- Three components: metasrv, frontend, and datanode
-- Components can be co-located or separated depending on scale
-- See [Capacity Planning Guide](/user-guide/deployments-administration/capacity-plan.md)
-
-**Standalone** (development / edge / IoT):
-- Single binary, all components in one process
-- Runs on Linux, macOS, Android ARM64, Raspberry Pi
-- See [Installation Guide](/getting-started/installation/overview.md)
-
-**Storage backends**: S3, GCS, Azure Blob (recommended for production); local disk (development, testing, or small-scale). Metadata: RDS or etcd (cluster), local storage (standalone).
-
-For a full overview, see [Deployments & Administration](/user-guide/deployments-administration/overview.md).
+- **Standalone**: one process that contains all components. It runs on Linux, macOS, Windows, Android ARM64, and Raspberry Pi. See [Installation](/getting-started/installation/overview.md).
+- **Cluster**: Metasrv, Frontend, and Datanode run as separate processes and scale independently, usually on Kubernetes with object storage. Use at least three nodes for high availability. See [Deployments & Administration](/user-guide/deployments-administration/overview.md) and [Capacity Plan](/user-guide/deployments-administration/capacity-plan.md).
 
 ### Which metadata storage backend should I use for metasrv?
 
-GreptimeDB supports etcd, MySQL, and PostgreSQL as metadata storage backends for the metasrv component.
-
-For production deployments, **PostgreSQL or MySQL (including cloud RDS services) is generally recommended** — most teams already have operational experience, monitoring, backup, and disaster recovery strategies for relational databases.
-
-That said, **etcd remains fully supported and actively maintained**. It is not deprecated. If your team has strong etcd expertise and operational tooling, it is a perfectly valid choice.
-
-The decision ultimately comes down to your team's skill set and existing infrastructure. See [Metadata Storage Configuration](/user-guide/deployments-administration/manage-metadata/configuration.md) for setup instructions for each backend.
+Use PostgreSQL or MySQL, including managed services such as RDS, so that metadata follows the backup, monitoring, and recovery processes you already have. etcd is also supported and suits teams that already operate it. See [Metadata Storage Configuration](/user-guide/deployments-administration/manage-metadata/configuration.md).
 
 ### What should I do if etcd reports `NOSPACE`?
 
-`NOSPACE` means etcd has reached its backend storage quota. A common cause is retaining too many historical versions because automatic compaction is disabled or its retention is too long. Frequent `ALTER TABLE` requests repeatedly update table metadata (table info), accumulating historical values even when the number of tables stays unchanged.
+`NOSPACE` means that etcd has reached its backend storage quota, usually because it retains too many old revisions. To recover:
 
-GreptimeDB does not need these historical versions to look back at table metadata. For the Bitnami etcd Helm chart, use revision-based auto compaction:
+1. Compact the old revisions.
+2. [Defragment the database](https://etcd.io/docs/v3.6/op-guide/maintenance/#defragmentation) to reclaim disk space.
+3. Disarm the alarm after usage falls below the quota.
 
-```yaml
-autoCompactionMode: "revision"
-autoCompactionRetention: "100"
-```
-
-Every 5 minutes, etcd compacts up to `current revision - 100`. See [Manage etcd](/user-guide/deployments-administration/manage-metadata/manage-etcd.md#install) for the full configuration.
-
-If `NOSPACE` has already occurred, compact old revisions, [defragment the database](https://etcd.io/docs/v3.6/op-guide/maintenance/#defragmentation) to reclaim disk space, and disarm the alarm after usage falls below the quota. If current data alone approaches the quota, review capacity as well.
-
-For production deployments, prefer managed MySQL or PostgreSQL (RDS) for metadata storage. This avoids etcd-specific `NOSPACE` errors caused by retaining too many historical versions and reduces maintenance work such as configuring auto compaction and running defragmentation. See [Metadata Storage Configuration](/user-guide/deployments-administration/manage-metadata/configuration.md) for setup instructions.
+To prevent it, enable [revision-based auto compaction](/user-guide/deployments-administration/manage-metadata/manage-etcd.md#install); GreptimeDB does not need old revisions. If the current data is close to the quota, raise the quota or move metadata to [MySQL or PostgreSQL](/user-guide/deployments-administration/manage-metadata/configuration.md).
 
 ### How do I manage GreptimeDB?
 
-GreptimeDB uses **standard SQL as its management interface**. You can [create tables](/user-guide/deployments-administration/manage-data/basic-table-operations.md), [alter schemas](/reference/sql/alter.md), set [TTL policies](/user-guide/manage-data/overview.md#manage-data-retention-with-ttl-policies), and configure [indexes](/user-guide/manage-data/data-index.md) — all through SQL. No config files to write, no proprietary APIs to call.
-
-For configuration beyond SQL (e.g., node-level settings), see the [Configuration Guide](/user-guide/deployments-administration/configuration.md).
+Use SQL to [manage tables](/user-guide/deployments-administration/manage-data/basic-table-operations.md), [change schemas](/reference/sql/alter.md), set [TTL](/user-guide/manage-data/overview.md#manage-data-retention-with-ttl-policies), and add [indexes](/user-guide/manage-data/data-index.md). Node-level settings are in the [configuration](/user-guide/deployments-administration/configuration.md) files.
 
 ### How do I upgrade GreptimeDB?
 
-See the [Upgrade Guide](/user-guide/deployments-administration/upgrade.md) for version-specific instructions, compatibility notes, and breaking changes.
+Follow the [Upgrade Guide](/user-guide/deployments-administration/upgrade.md). It lists the steps and the breaking changes for each version.
 
 ### How do I back up and restore data?
 
-GreptimeDB provides export and import tools for full database backup and restoration, including schema-only operations and S3 export support.
-
-See [Data Export & Import](/user-guide/deployments-administration/disaster-recovery/back-up-&-restore-data.md).
+Use [Export/Import V2](/user-guide/deployments-administration/disaster-recovery/export-import-v2.md) to create a snapshot of schemas and data on local disk or object storage and restore it to another instance. Interrupted jobs can resume. For a cluster, also [back up the metadata](/user-guide/deployments-administration/disaster-recovery/back-up-&-restore-meta-data.md).
 
 ### Can I migrate data between standalone and cluster mode?
 
-Yes. Use [`COPY TO`](/reference/sql/copy.md) to export tables from standalone mode, then [`COPY FROM`](/reference/sql/copy.md) to import them into a cluster (or vice versa). Data is exported in Parquet format and can be staged locally or in object storage (S3, GCS).
+Yes. Export the tables to object storage such as S3 with [`COPY TO`](/reference/sql/copy.md), then import them with [`COPY FROM`](/reference/sql/copy.md) on the other side. Clusters read and write only object storage; [local file paths](/user-guide/deployments-administration/migrate-local-sql-file-access.md) work in standalone mode. To move a whole database, use [Export/Import V2](/user-guide/deployments-administration/disaster-recovery/export-import-v2.md).
 
 ### My WAL directory is growing large. Is this normal?
 
-WAL (Write-Ahead Log) space is cyclically reused after data is flushed to persistent storage. If the WAL directory appears large, it usually means data has not been flushed yet, or the WAL retention settings need tuning. WAL space is temporary — when measuring storage consumption, measure only the data directory (`data`).
-
-For WAL configuration options, see the [Configuration Guide](/user-guide/deployments-administration/configuration.md).
+Yes. WAL files hold data that has not been flushed, and GreptimeDB reuses the space after a flush. For local WAL, purging starts when the directory exceeds `purge_threshold` (`1GB` by default). Lower the value to keep the directory smaller; see [Local WAL](/user-guide/deployments-administration/wal/local-wal.md). To measure stored data, use the `data` directory.
 
 ### Queries fail with `Too many files to read concurrently`. What should I do?
 
-This error means a single query is trying to scan more SST files than the per-query concurrency cap. A typical message:
+A single query tries to scan more SST files than the per-query limit:
 
 ```
 Too many files to read concurrently: 1528, max allowed: 384
 ```
 
-Two common causes:
-
-- **Too many small SST files** — often seen after backfilling historical data with widely-spread timestamps, before compaction has merged them.
-- **The default file concurrency cap is too conservative** for your CPU/memory budget.
+Common causes are a large number of small SST files, often after a backfill that spans a long time range and before compaction has merged them, or a limit that is low for the machine's CPU and memory.
 
 **Diagnose**: use the [SSTS_MANIFEST](/reference/sql/information-schema/ssts-manifest.md) view to inspect file counts per table per day. Filter by `min_ts` to keep the result set manageable:
 
@@ -298,14 +242,14 @@ ORDER BY files DESC;
 
 **Mitigate**:
 
-1. Raise the per-query file cap on the datanode (or standalone) under `[region_engine.mito]`:
+1. Raise the per-query file limit on the Datanode or standalone instance under `[region_engine.mito]`:
 
    ```toml
    [region_engine.mito]
    max_concurrent_scan_files = 1024
    ```
 
-   The default `384` is intentionally conservative. On hosts with more CPU and memory headroom, a larger value lets heavier scans finish without being rejected. Restart the affected datanodes after editing.
+   The default is `384`. Restart the affected Datanodes after editing.
 
 2. Trigger manual compaction using the Strict Window Compaction Strategy. If a single day holds many small files, use a window smaller than the default 1 day — see [Compaction](/user-guide/deployments-administration/manage-data/compaction.md):
 
@@ -314,48 +258,25 @@ ORDER BY files DESC;
    ADMIN COMPACT_TABLE('<table_name>', 'swcs', 'window=3600,parallelism=2');
    ```
 
-### What are GreptimeDB's scalability characteristics?
-
-- No strict limitations on table or column count; performance scales with primary key design rather than table count.
-- Automatic time-based organization within regions.
-- Manual distributed sharding via `PARTITION` clause — see [Table Sharding Guide](/user-guide/deployments-administration/manage-data/table-sharding.md).
-- Multi-tiered caching (write cache + LRU read cache) for optimal performance.
-- Object storage backend (S3/GCS/Azure Blob) provides virtually unlimited storage capacity.
-- Distributed query execution with MPP for large datasets.
-
-### How does data distribution work?
-
-- Manual partitioning via `PARTITION` clause during table creation — see [Table Sharding Guide](/user-guide/deployments-administration/manage-data/table-sharding.md).
-- Time-based automatic organization within regions.
-- Manual region migration for load balancing — see [Region Migration Guide](/user-guide/deployments-administration/manage-data/region-migration.md).
-- Automatic region failover for disaster recovery — see [Region Failover](/user-guide/deployments-administration/manage-data/region-failover.md).
-
 ### How do I implement multi-tenancy?
 
-The recommended approach is to isolate tenants at the **database** or **table** level, rather than mixing every tenant into one shared table distinguished only by a tag.
+Give each tenant its own [database](/reference/sql/create.md#create-database). Each database has its own tables, schemas, TTL, and default table options. When tenants share the same settings, a table per tenant within one database also works. The cluster scales with the number of tenants by [adding Datanodes](#what-are-greptimedbs-scalability-characteristics).
 
-- **Database per tenant**: Give each tenant its own [database](/reference/sql/create.md#create-database). This keeps each tenant's data cleanly separated, with independent schema, TTL, and other table defaults.
-- **Table per tenant**: Within a shared database, give each tenant its own table (or table prefix). A good fit when tenants share configuration but you still want data-level separation.
+Control access in one of three ways:
 
-Don't worry about ending up with a large number of databases or tables. GreptimeDB's distributed architecture scales horizontally — tables are split into regions spread across datanodes, and you add datanodes as the table and region count grows. There is no hard limit on the number of tables, and performance depends on primary key design rather than table count (see [scalability characteristics](#what-are-greptimedbs-scalability-characteristics)).
-
-**Access control**: The open-source version does not enforce database- or table-level tenant isolation — its [authentication](/user-guide/deployments-administration/authentication/overview.md) authorizes a user against every catalog and schema, and the permission check only distinguishes read from write, not the target table. A read-only user can therefore still query any tenant's data. In open source you must enforce tenant isolation in your application layer (or via separate deployments). Enterprise and GreptimeCloud provide RBAC and ACL for true per-tenant access control.
+- **Application layer**: route each tenant's requests to its database in your service. Open-source [user permissions](/user-guide/deployments-administration/authentication/static.md#permission-modes) are read-only, write-only, or read-write across all databases, so do not hand database credentials to tenants.
+- **Separate deployments**: run one GreptimeDB instance per tenant.
+- **GreptimeDB Enterprise**: grant each user access to specific databases and tables with [RBAC and ACLs](/enterprise/user.md).
 
 ### What disaster recovery options are available?
 
-GreptimeDB offers multiple disaster recovery strategies:
+GreptimeDB supports standalone recovery with Remote WAL and object storage, Region Failover in a cluster, a single cluster that spans regions, and backup and restore. GreptimeDB Enterprise adds active-active failover. Compare their RPO and RTO in the [Disaster Recovery Overview](/user-guide/deployments-administration/disaster-recovery/overview.md).
 
-- **Standalone DR**: Remote WAL + object storage. RPO=0 and an RTO in minutes are the targets; a standalone instance also keeps its metadata on local disk, so back that up too.
-- **Region Failover**: Automatic failover for individual regions with minimal downtime.
-- **Active-Active Failover** (Enterprise): Asynchronous request replication between two nodes.
-- **Cross-Region Single Cluster**: Spans three regions with zero RPO and region-level fault tolerance.
-- **Backup and Restore**: Periodic data backups with RPO depending on backup frequency.
-
-See [Disaster Recovery Overview](/user-guide/deployments-administration/disaster-recovery/overview.md).
+Region Failover is off by default; see [Region Failover](/user-guide/deployments-administration/manage-data/region-failover.md) to enable it.
 
 ### What should I do if ingestion fails with `Procedure poison key already exists`?
 
-This error blocks ingestion when a schema-on-write `ALTER TABLE` (typically adding a new column for an incoming attribute) fails after exhausting retries (12 by default), leaving a stale poison key in the metadata store. Subsequent writes that try to evolve the same table are then rejected.
+This error blocks ingestion when a schema-on-write `ALTER TABLE` (typically adding a new column for an incoming attribute) fails after exhausting its retries (by default 12 on Metasrv and 3 in standalone mode), leaving a stale poison key in the metadata store. Subsequent writes that try to evolve the same table are then rejected.
 
 A typical error looks like:
 
@@ -393,41 +314,25 @@ Key: /__procedure_poison/table/<table_id>
        --catalog-name=greptime
    ```
 
-**Troubleshooting tip**: If `ADMIN reconcile_*` returns `Done` immediately but Metasrv logs show no `Reconciling table:` entries, you are likely talking to a different Metasrv than expected — for example, another GreptimeDB cluster deployed in a separate namespace. Verify the topology (e.g. `kubectl get pods -A | grep meta`) before retrying.
+**Troubleshooting tip**: If `ADMIN reconcile_*` returns `Done` immediately but Metasrv logs show no `Reconciling table:` entries, the request probably reached another Metasrv, for example one in a different namespace. Check the topology with `kubectl get pods -A | grep meta` before retrying.
 
 ### How do I monitor and troubleshoot GreptimeDB?
 
-GreptimeDB exposes Prometheus-compatible metrics and provides health check endpoints. For monitoring setup and troubleshooting guides, see [Monitoring Overview](/user-guide/deployments-administration/monitoring/overview.md).
+Each component exposes Prometheus-compatible metrics and a health check endpoint. See [Monitoring](/user-guide/deployments-administration/monitoring/overview.md) for dashboards and [Troubleshooting](/user-guide/deployments-administration/troubleshooting.md) for common problems.
 
-## Open Source vs Enterprise vs Cloud
+## Open Source and Enterprise
+
+<AnchorAlias id="open-source-vs-enterprise-vs-cloud" />
+<AnchorAlias id="what-security-features-are-available" />
 
 ### What are the differences between GreptimeDB versions?
 
-- **Open Source**: Full distributed system, multiple protocol support, basic authentication.
-- **Enterprise**: Adds cost-based query optimizer, active-active failover, automatic scaling/indexing, RBAC/LDAP, and 24/7 support.
-- **GreptimeCloud**: Fully managed with resource and performance guarantees for production workloads, predictable pricing, and SLA guarantees.
+The open-source edition is a complete distributed database with all ingestion protocols, SQL and PromQL, Flow, object storage, and Region Failover. For security, it provides username and password authentication, read and write permissions per user, and TLS.
 
-For a detailed feature comparison, see [Pricing & Features](https://greptime.com/pricing#differences).
+GreptimeDB Enterprise adds RBAC with database- and table-level ACLs, LDAP and SSO, audit logging, read replicas, automatic Region balancing and splitting, active-active failover, and a management console. See [Compare Open Source and Enterprise](/enterprise/overview.md#compare-open-source-and-enterprise).
 
 ### Does the GreptimeDB Dashboard have authentication?
 
-The open-source [GreptimeDB Dashboard](/getting-started/installation/greptimedb-dashboard.md) does not include built-in authentication. To restrict access, you can:
+With [authentication](/user-guide/deployments-administration/authentication/overview.md) enabled, the database checks credentials on every query that the open-source [Dashboard](/getting-started/installation/greptimedb-dashboard.md) sends. To restrict access to the Dashboard page itself, put a reverse proxy such as Nginx or Caddy in front of it, with HTTP Basic Auth or your organization's single sign-on.
 
-- Place a reverse proxy (e.g., Nginx, Caddy) in front of the dashboard and configure HTTP Basic Auth or other authentication mechanisms.
-- Host the dashboard behind your organization's internal authentication system.
-
-**GreptimeDB Enterprise** provides a management console with built-in authentication and access control.
-
-### What security features are available?
-
-**Open Source**:
-- Basic username/password authentication
-- User-level read/write access control
-- TLS/SSL support for connections
-
-**Enterprise / Cloud**:
-- Role-based access control (RBAC)
-- LDAP support
-- Team management and API keys
-- Data encryption at rest
-- Audit logging for compliance
+The [Management Console](/enterprise/console-ui.md) of GreptimeDB Enterprise has built-in login, SSO, and access control.

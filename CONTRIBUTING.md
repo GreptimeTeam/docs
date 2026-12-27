@@ -185,7 +185,62 @@ structure of the newest release note.
 - Keep commands, SQL, configuration keys, API names, and examples exact and
   copy-pasteable.
 - State which release a version-specific feature or option applies to.
-- Follow the terminology already used by the surrounding documentation.
+- Use the terms in [Terminology](#terminology).
+- On overview and concept pages, open each answer with the capability, follow
+  with a number or an example, then give the condition that applies and the
+  approach that works.
+- On reference and compatibility pages, state whether something is supported
+  and link the alternative when it is not.
+- On SQL statement pages, use this order and omit empty sections: purpose,
+  Syntax, Parameters, Examples, Privileges, Limitations, See also.
+- On procedure pages, use this order: prerequisites, steps, verification,
+  rollback or cleanup. Put data-loss conditions before the command they apply
+  to.
+- In SQL, write strings in single quotes, quote identifiers that are reserved
+  words, and write intervals as `'1 hour'::INTERVAL`.
+- Take SDK code from the examples in the SDK repository.
+- Write version requirements as "Since vX.Y". Leave change history to the
+  release notes.
+- Link the public source of each benchmark or customer number, and state the
+  data set, version, or hardware it applies to.
+
+### Terminology
+
+Configuration keys, commands, and code keep their original spelling. For
+concepts, use these terms:
+
+| English | Chinese | Usage |
+| --- | --- | --- |
+| you | 你 | Do not use 您. Omit the pronoun where possible. |
+| Region | Region | A shard of a table. Use 区域 only for a geographic region. |
+| partition | 分区 | |
+| Tag column | Tag 列 | Use 标签 only for a Prometheus or Loki label. |
+| Field column | Field 列 | Use 字段 only for a JSON or log field. |
+| time index | 时间索引 | `TIME INDEX` in SQL syntax. |
+| time series | 时间序列 | |
+| Flow; continuous aggregation | Flow；持续聚合 | Flow is the object, 持续聚合 the capability. |
+| Pipeline | Pipeline | |
+| Frontend, Datanode, Metasrv, Flownode | Same as English | Capitalize the first letter. |
+| standalone mode, cluster mode | 单机模式、集群模式 | |
+| skipping index | 跳数索引 | |
+| inverted index | 倒排索引 | |
+| full-text index | 全文索引 | |
+| authentication | 认证 | |
+| authorization | 授权 | |
+| metrics, logs, traces | 指标、日志、链路追踪 | A single trace is Trace in Chinese. |
+| Dashboard; dashboard | 控制台；仪表盘 | 控制台 is the product UI, 仪表盘 a page of charts. |
+| compaction | compaction | Use 压缩 only for data compression. |
+| flush | flush | |
+| append-only table | append-only 表 | |
+| Remote WAL | Remote WAL | |
+| ingest, write | 写入 | Do not use 摄取 or 摄入. |
+| workload | 负载 | 工作负载 for Kubernetes workloads. |
+| cache | 缓存 | |
+| metadata | 元数据 | |
+| disaster recovery | 灾难恢复 | |
+| InfluxDB line protocol | InfluxDB 行协议 | |
+| GreptimeDB Enterprise | GreptimeDB 企业版 | |
+| TQL (Telemetry Query Language) | TQL（Telemetry Query Language） | |
 
 ## Links and anchors
 
