@@ -33,8 +33,7 @@ processors:
       method: upper
 ```
 
-This renaming syntax also has a shortcut form: simply separate the two field names with a `,`.
-Here is an example of this shortcut:
+The two field names can also be written on one line, separated by a comma:
 ```yaml
 processors:
   - letter:
@@ -205,7 +204,7 @@ processors:
 
 In the above example, the configuration of the `join` processor includes the following fields:
 
-- `fields`: A list of field names to be merged. Note that all the fields mentioned are already of array type. Each field will have its own array merged separately. The content of multiple fields will not be combined.
+- `fields`: A list of field names to be merged. Each field must be an array. The processor joins the elements of each array separately and does not combine different fields.
 - `separator`: The separator for the merged result.
 - `ignore_missing`: Ignores the case when the field is missing. Defaults to `false`. If the field is missing and this configuration is set to `false`, an exception will be thrown.
 
@@ -413,7 +412,7 @@ The `transform` section then maps the parsed object to the `json` type, so it is
 
 ## `simple_extract`
 
-The `simple_extract` processor offers a simple way to extract fields from JSON objects using just key names. Here's an example configuration:
+The `simple_extract` processor extracts fields from JSON objects by key name. For example:
 
 ```yaml
 processors:
