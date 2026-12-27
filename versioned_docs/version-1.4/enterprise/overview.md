@@ -5,53 +5,34 @@ description: Overview of GreptimeDB Enterprise deployment options and features f
 
 # Enterprise
 
-GreptimeDB Enterprise extends the open-source observability database with features for enterprise deployment, security, availability, operations, and workload management.
+GreptimeDB Enterprise includes everything in the [open-source database](/user-guide/overview.md) and adds access control, workload isolation, automated operations, and failover for organizations that run GreptimeDB at scale. Applications, collectors, and queries written for the open-source edition work without changes.
 
-Available deployment options and solutions include:
+## Deployment options
 
-- **Bring Your Own Cloud (BYOC)**: Leverage your own cloud infrastructure to host GreptimeDB, offering extensive customization and flexibility tailored to your business needs. This service includes comprehensive management of your cloud resources and robust security measures to protect your infrastructure.
-- **Fully Managed Dedicated Cloud**: GreptimeDB team offers a fully managed, dedicated cloud environment, ensuring peak performance, enhanced security, and exceptional reliability tailored to your enterprise needs.
-- **[Edge-Cloud Integrated Solution](https://greptime.com/product/carcloud)**: A comprehensive solution for managing time-series data from edge devices to the cloud, enabling real-time analytics and insights across your entire infrastructure.
-- Industry-specific solutions for the Internet of Things (IoT), observability, and more.
+- **Bring Your Own Cloud (BYOC)**: GreptimeDB runs in your cloud account, managed by the Greptime team.
+- **Fully managed dedicated cloud**: the Greptime team runs a dedicated environment for you.
+- **[Edge-cloud integration](https://greptime.com/product/carcloud)**: GreptimeDB Edge stores and queries data on devices such as vehicles and synchronizes it to the cloud.
 
-## Features
+For licensing and support, see [Pricing](https://greptime.com/pricing) or [contact us](https://greptime.com/contactus).
 
-GreptimeDB Enterprise supports all features available in the open-source version,
-which you can read about in the [User Guide](/user-guide/overview.md) documentation.
-To understand the differences between the open-source and enterprise versions,
-please visit our [Pricing Page](https://greptime.com/pricing) or [contact us](https://greptime.com/contactus).
+<AnchorAlias id="features" />
 
-GreptimeDB Enterprise includes the following advanced features,
-which are described in detail in the documentation in this section:
+## Compare open source and Enterprise
 
-- **Database Functional Features**
-  - Advanced Prometheus Remote Write and OpenTelemetry OTLP ingestion
-  - [Ingestion Rate Limit](./ingestion-rate-limit.md): Configure per-database ingestion rates in rows per second for standalone and distributed deployments.
-  - [Triggers](./trigger.md): Periodically evaluate your rules and trigger external
-    webhook. Compatible with Prometheus Alertmanager.
-  - [Automatic region load balance](./autopilot/region-balancer.md): Auto balance
-    datanodes workload by moving regions between them.
-  - [Scheduled Compaction](./deployments-administration/scheduled-compaction.md): Periodically submit regular compaction requests for all physical Regions, with HTTP endpoints for manual triggers and job queries.
-  - [Read Replica](./read-replicas/overview.md): Read-only datanode instances for heavy query workloads such as
-    analytical queries.
-  - [Iceberg Metadata](./iceberg.md): Expose GreptimeDB tables through an Apache Iceberg REST catalog
-    so pyiceberg, Spark, Trino, DuckDB, and other engines can read the data directly from object storage.
-- **Management Features**
-  - [Greptime Enterprise Management Console](./console-ui.md): An enhanced version of our dashboard UI,
-    carries more cluster management and monitoring features.
-  - [Built-in User Management](./user.md): Built-in RBAC and fine-grained ACLs
-    for data security and isolation.
-  - [LDAP Authentication](./deployments-administration/authentication.md): Secure your system with LDAP-based authentication for access management.
-  - [Audit Logging](./deployments-administration/monitoring/audit-logging.md): Track and monitor
-    user activity with detailed audit logs.
-  - [Query Guard](./deployments-administration/query-guard.md): Ban destructive
-    operations such as `DROP TABLE`, `DELETE`, and `ALTER TABLE DROP COLUMN` for
-    all users and reject cross-catalog access.
-  - [Soft-Drop Tables](./soft-drop.md): Protect tables from accidental `DROP TABLE`
-    operations and restore them from the recycle bin within the retention period.
-- **Advanced Deployment Modes**
-  - [Active-Active Failover Disaster Recovery Solution](./deployments-administration/disaster-recovery/overview.md): Ensure uninterrupted service and data protection with advanced disaster recovery solution.
-  - [Standalone Leader-Follower Mode](./deployments-administration/standalone-follower.md): Deploy standalone nodes with leader election, automatic promotion, and optional follower reads.
+| Capability | Open source | Enterprise adds |
+| --- | --- | --- |
+| Ingestion | All [protocols](/user-guide/protocols/overview.md), with automatic table creation | [Bulk ingestion](./release-notes/release-25_11.md#initial-release-of-bulk-ingestion) for Prometheus Remote Write, up to 5x faster in Greptime's internal tests, with no client change; per-database [ingestion rate limits](./ingestion-rate-limit.md) |
+| Region balancing and splitting | [Table sharding](/user-guide/deployments-administration/manage-data/table-sharding.md), [Region Migration](/user-guide/deployments-administration/manage-data/region-migration.md), and [Repartition](/user-guide/deployments-administration/manage-data/repartition.md) by command | [Region Balancer](./autopilot/region-balancer.md) and [Auto Repartition](./autopilot/auto-repartition.md), which act on observed load |
+| Workload isolation | Separate [Frontend groups](/user-guide/deployments-administration/deploy-on-kubernetes/configure-frontend-groups.md) for reads and writes | [Read replicas](./read-replicas/overview.md) and [Datanode groups](./deployments-administration/deploy-on-kubernetes/configure-datanode-groups.md) for heavy queries; [zone-aware Region placement](./deployments-administration/env-affinity-region-placement.md) |
+| Compaction | Automatic and [manual compaction](/user-guide/deployments-administration/manage-data/compaction.md) | [Scheduled compaction](./deployments-administration/scheduled-compaction.md) and [remote compaction](./deployments-administration/deploy-on-kubernetes/remote-compaction.md) on separate nodes |
+| WAL | [Local WAL and Kafka Remote WAL](/user-guide/deployments-administration/wal/overview.md) | [Object store WAL](./deployments-administration/object-store-wal.md) for clusters (preview) |
+| Disaster recovery | [Region Failover, cross-region clusters, backup and restore](/user-guide/deployments-administration/disaster-recovery/overview.md) | [Active-active failover](./deployments-administration/disaster-recovery/overview.md) and [standalone leader-follower](./deployments-administration/standalone-follower.md) with automatic promotion |
+| Authentication | [Username and password](/user-guide/deployments-administration/authentication/overview.md), TLS | [LDAP](./deployments-administration/authentication.md) and [SSO with Okta](./deployments-administration/sso.md) |
+| Authorization | Read-only, write-only, or read-write [permission per user](/user-guide/deployments-administration/authentication/static.md#permission-modes) | [RBAC and ACLs](./user.md) for databases and tables, with a user management API |
+| Audit and protection | [Slow query log](/user-guide/deployments-administration/monitoring/slow-query.md) | [Audit logging](./deployments-administration/monitoring/audit-logging.md), [Query Guard](./deployments-administration/query-guard.md) against destructive statements, and [soft-drop tables](./soft-drop.md) (experimental) that can be restored |
+| Alerting | [vmalert](/user-guide/integrations/vmalert.md) and [Grafana](/user-guide/integrations/grafana.md) | [Triggers](./trigger.md), which evaluate SQL rules in the database and send Alertmanager-compatible webhooks |
+| Console | [Dashboard](/getting-started/installation/greptimedb-dashboard.md) for queries and data | [Management Console](./console-ui.md) with cluster and Region management, [continuous profiling](./console-ui/continuous-profiling.md), and [resource alerts](./console-ui/webhook-triggers.md) |
+| Open table formats | [Parquet export](/reference/sql/copy.md) and [external tables](/user-guide/query-data/query-external-data.md) | [Iceberg REST catalog](./iceberg.md), so that Spark, Trino, DuckDB, and pyiceberg read GreptimeDB tables from object storage |
 
 ## Release Notes
 

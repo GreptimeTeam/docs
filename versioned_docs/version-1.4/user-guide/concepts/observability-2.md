@@ -1,23 +1,23 @@
 ---
 keywords: [observability 2.0, wide events, unified observability, three pillars, high cardinality, AI agents]
-description: Explains Observability 2.0 and wide events, their engineering trade-offs, and how GreptimeDB supports this optional approach.
+description: Explains Observability 2.0 and wide events, how to design them, and how GreptimeDB stores wide events alongside metrics, logs, and traces.
 ---
 
 # Observability 2.0
 
 Observability 2.0 is an industry term for an approach to telemetry, not a product category. It usually refers to retaining wide events and analyzing them without deciding every question in advance.
 
-GreptimeDB's [data model](./data-model.md) supports native metrics, logs, and traces alongside wide events. This page focuses on the wide-event approach associated with Observability 2.0. GreptimeDB supports this practice but does not require it; metrics, logs, and traces remain first-class capabilities.
+GreptimeDB's [data model](./data-model.md) supports native metrics, logs, and traces alongside wide events. This page focuses on the wide-event approach associated with Observability 2.0. You can store metrics, logs, traces, and wide events in GreptimeDB. Start with the signals you have and add wide events where they help.
 
 ## The Limits of Three Pillars
 
-Metrics, logs, and traces remain useful abstractions. The problem is not the signals themselves, but the operational boundary that often forms around each one:
+Metrics, logs, and traces are often kept in separate systems, which creates three problems:
 
 1. **Separate context**: When signals are stored and queried in separate systems, correlating an alert with the relevant logs and traces takes extra work.
 2. **Questions fixed at collection time**: Pre-aggregated metrics answer known questions efficiently, but cannot recover dimensions that were not recorded.
 3. **Lost structure**: Plain-text logs often contain useful fields that are expensive to parse and index later.
 
-Shared schema concepts, storage infrastructure, and query tools reduce these boundaries. Wide events are one way to retain more context, not a replacement for every metric, log, or trace.
+Storing the signals in one system with shared schema concepts and query tools removes these boundaries, and wide events retain more context alongside them.
 
 ## Wide Events
 
@@ -48,7 +48,7 @@ For example, an event for a POST request might include user and subscription dat
 }
 ```
 
-Capture only the context that is useful and safe to retain. Credentials, personal data, query parameters, prompts, and request bodies may require filtering or redaction before ingestion.
+Filter or redact credentials, personal data, query parameters, prompts, and request bodies before ingestion.
 
 <AnchorAlias id="metrics-logs-and-traces-as-projections" />
 <AnchorAlias id="views-derived-from-context-rich-events" />
@@ -61,13 +61,13 @@ In this approach, a wide event can produce several views:
 - a searchable log record containing the event details;
 - a trace or span view linked by trace and span IDs.
 
-This is a useful mental model, not a requirement that every signal must be reconstructed from raw events. Native metrics are often the better representation for fixed aggregations, and standard trace data remains useful for call graphs and latency analysis.
+Use native metrics for fixed aggregations, and standard trace data for call graphs and latency analysis.
 
 ## AI and the Need for Fine-Grained Observability
 
 AI applications often need to relate model requests, responses, tool calls, latency, token use, evaluations, and application state. A structured event can keep this context queryable when the instrumentation captures it.
 
-The same trade-offs apply as in other workloads: prompts and responses can be large or sensitive, session identifiers create high cardinality, and incomplete instrumentation produces incomplete context. Teams should choose fields, retention periods, and redaction rules based on the questions they need to answer.
+Session and conversation IDs can be stored as ordinary high-cardinality columns. Choose fields, retention periods, and redaction rules for prompts and responses from the questions you need to answer.
 
 The [table semantic layer](./semantic-layer.md) can describe what each table represents so that agents and tools do not have to infer signal type, source, or metric type from column names.
 
@@ -88,7 +88,7 @@ GreptimeDB stores wide events in regular time-indexed tables. Pipeline, SQL, and
 | Store and analyze | Time-indexed tables and SQL | Retain wide events for detailed and retrospective analysis. |
 | Derive | [Flow](/user-guide/flow-computation/overview.md) | Continuously aggregate incoming rows into separate metrics tables. |
 
-Wide events do not require native metrics, logs, traces, and raw events to share one table. Each can use separate tables with different schemas, retention policies, and indexes.
+Native metrics, logs, traces, and raw events can each use separate tables with their own schemas, retention policies, and indexes.
 
 Pipeline and Flow handle different stages. Pipeline parses, transforms, and enriches logs during ingestion. Its output is structured, multi-column data; when those fields retain the context of an operation or business event, each row can serve as a wide event. Flow can continuously aggregate the same event rows as they arrive into metrics tables for dashboards and alerts.
 
@@ -110,16 +110,14 @@ GROUP BY status_code, time_window;
 
 The stored events remain available for detailed SQL queries, while the sink table serves fixed dashboards and alerts efficiently.
 
-## Trade-offs
+<AnchorAlias id="trade-offs" />
 
-The wide-event approach changes where you pay for flexibility:
+## Design Wide Events
 
-- **Wider events increase data volume.** More fields and repeated context consume ingestion bandwidth and storage, even with columnar compression.
-- **High cardinality and long retention increase cost.** Keep only useful dimensions, and set retention independently for raw and derived data.
-- **Complete context depends on instrumentation quality.** Missing identifiers, inconsistent schemas, or poor propagation cannot be repaired by the database.
-- **Native metrics still fit fixed aggregations.** Counters, gauges, histograms, recording rules, dashboards, and alerts usually do not need a raw event behind every sample.
-
-Schema governance, sampling, redaction, and retention are part of the design. A wide event should be as wide as the investigation requires, not as wide as the application can produce.
+- **Choose fields from the questions you ask.** Include the identifiers and attributes used in investigations, such as user, session, and trace IDs.
+- **Set retention separately.** Keep raw events for detailed queries and derived tables for long-term trends, each with its own TTL.
+- **Propagate identifiers.** Record the same trace and request IDs in every service, with one name and type per field, so that events can be joined.
+- **Use native metrics for fixed aggregations.** Counters, gauges, histograms, recording rules, dashboards, and alerts work directly on metrics tables.
 
 <AnchorAlias id="getting-started" />
 
@@ -133,9 +131,9 @@ Start with [Prometheus](/user-guide/ingest-data/for-observability/prometheus.md)
 
 ### Add Raw Events Where Full Context Matters
 
-Instrument selected business operations or AI workflows as structured events. If the context starts in logs, use [Pipeline](/user-guide/logs/use-custom-pipelines.md) to extract and transform it into structured columns during ingestion. Keep the event table for retrospective analysis, and use [Flow](/user-guide/flow-computation/overview.md) to derive metrics for known dashboards and alerts. This path provides more context at the cost of higher data volume and stricter schema and retention management.
+Instrument selected business operations or AI workflows as structured events. If the context starts in logs, use [Pipeline](/user-guide/logs/use-custom-pipelines.md) to extract and transform it into structured columns during ingestion. Keep the event table for retrospective analysis, and use [Flow](/user-guide/flow-computation/overview.md) to derive metrics for known dashboards and alerts.
 
-The two paths can coexist. Adopt raw events only where the additional context justifies their cost.
+The two paths can coexist: native signals for standard monitoring, and raw events for the operations you investigate in depth.
 
 ## Further Reading
 

@@ -8,7 +8,7 @@ description: A 10-minute guide to GreptimeDB's core capabilities — from ingest
 
 Before proceeding, please ensure you have [installed GreptimeDB](./installation/overview.md).
 
-This guide uses SQL to walk you through GreptimeDB's core capabilities — from ingestion to cross-signal correlation across metrics, logs, and traces. SQL is also GreptimeDB's management interface for creating tables, setting TTL policies, and configuring indexes.
+This guide uses SQL to create tables, write metrics, logs, and traces, and correlate the three signals in one query. SQL is also GreptimeDB's management interface for creating tables, setting TTL policies, and configuring indexes.
 
 :::tip Already running Prometheus, OpenTelemetry,  Loki or ES?
 You can start ingesting data immediately using your existing tools — no schema creation needed (GreptimeDB [creates tables automatically](/user-guide/ingest-data/overview.md#automatic-schema-generation)):
@@ -298,11 +298,11 @@ ORDER BY host, ts;
 8 rows in set (0.06 sec)
 ```
 
-Range queries are powerful for time-window aggregation. Read the [manual](/reference/sql/range.md) to learn more.
+For the full syntax of time-window aggregation, see [RANGE QUERY](/reference/sql/range.md).
 
 ### Correlate metrics, logs, and traces
 
-This is where a unified database shines. One query to correlate p95 latency, error counts, and slow trace spans — across all three signal types:
+All three signals are in GreptimeDB, so one SQL query can correlate them. This query joins p95 latency, error counts, and slow spans by host in 5-second windows:
 
 ```sql
 WITH
@@ -364,7 +364,7 @@ ORDER BY m.ts, m.host;
 8 rows in set (0.02 sec)
 ```
 
-The picture is clear: **during the `20:00:10` – `20:00:15` window, `host1` experienced p95 latency spikes (up to 4200ms), 10 error logs, and 4 slow trace spans (max 4250ms). `host2` was unaffected**. In a traditional three-pillar stack, this correlation requires switching between Prometheus, Loki, and Jaeger. With GreptimeDB, it's one query.
+**In the 5 seconds from `20:00:10`, `host1` has a p95 latency of 4200 ms, 10 error logs, and 4 slow spans (the longest took 4250 ms). `host2` is unaffected.** One SQL query covers all three signals, with no switching between Prometheus, Loki, and Jaeger.
 
 ### Query with PromQL
 
@@ -430,7 +430,7 @@ curl -X POST \
 
 ### Mix SQL and PromQL
 
-Use [TQL](/reference/sql/tql.md) to embed PromQL inside SQL — combining the power of both:
+Use [TQL](/reference/sql/tql.md) to embed PromQL inside SQL, so you can filter and join PromQL results with SQL:
 
 ```sql
 TQL EVAL ('2024-07-11 20:00:00Z', '2024-07-11 20:00:20Z', '15s')
