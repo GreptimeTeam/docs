@@ -37,14 +37,27 @@ The commands use a cluster named `mycluster` in the `greptimedb` namespace, depl
 ## Step 1: Stop writes and DDL
 
 1. Stop the applications and collectors that write to the cluster or run DDL statements.
-2. If the original Metasrv still responds, [pause the Procedure Manager](/user-guide/deployments-administration/maintenance/prevent-metadata-changes.md) and record the next table ID:
+2. If the original Metasrv still responds, [pause the Procedure Manager](/user-guide/deployments-administration/maintenance/prevent-metadata-changes.md), wait for running procedures to finish, and record the next table ID:
 
    ```bash
    curl -X POST 'http://localhost:4000/admin/procedure-manager/pause'
+   ```
+
+   Table creations that were already accepted continue to assign table IDs. Wait until this query returns no rows:
+
+   ```sql
+   SELECT procedure_id, procedure_type, status
+   FROM information_schema.procedure_info
+   WHERE status IN ('Running', 'Retrying', 'PrepareRollback', 'RollingBack');
+   ```
+
+   Then read the next table ID:
+
+   ```bash
    curl 'http://localhost:4000/admin/sequence/table/next-id'
    ```
 
-3. If the original Metasrv does not respond, list the table directories of each database in object storage. Each table with its own data files has a directory named after its table ID:
+3. If the original Metasrv does not respond, or the query above cannot run, list the table directories of each database in object storage. Each table with its own data files has a directory named after its table ID:
 
    ```bash
    aws s3 ls s3://<bucket>/<root>/data/greptime/public/
@@ -234,7 +247,10 @@ For what reconciliation repairs, see [Table Reconciliation](/user-guide/deployme
 ## Roll back
 
 - **Before step 6**: Only the new metadata storage was changed. Stop Metasrv and point `meta.backendStorage` at the old storage, or repeat the procedure from step 3 with another empty backend.
-- **From step 6 on**: Datanodes have opened the Regions with the recovered metadata. If a step fails, stop all components, create another empty backend, and repeat from step 3 with the same or an earlier snapshot.
+- **From step 6 on**: Datanodes have opened the Regions with the recovered metadata, and tables created in step 8 use new table IDs. If a step fails:
+  1. Pause the Procedure Manager and read the next table ID of this recovered cluster as in step 1. If you cannot read it, list the table directories and calculate the value again.
+  2. Stop all components and create another empty backend.
+  3. Repeat from step 3 with the same or an earlier snapshot. In step 5, use the largest next table ID from all attempts.
 - **After step 9**: Do not point the cluster at the old metadata storage again. It does not contain the tables and Region changes made since the recovery.
 
 Delete the old metadata storage only after the service has run on the new one and its backups succeed.

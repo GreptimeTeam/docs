@@ -37,14 +37,27 @@ description: 从元数据快照恢复 GreptimeDB 集群的完整步骤，包括�
 ## 第 1 步：停止写入和 DDL
 
 1. 停止向集群写入数据或执行 DDL 的应用和采集端。
-2. 如果原 Metasrv 仍能响应，[暂停 Procedure Manager](/user-guide/deployments-administration/maintenance/prevent-metadata-changes.md)，并记录待分配表 ID：
+2. 如果原 Metasrv 仍能响应，[暂停 Procedure Manager](/user-guide/deployments-administration/maintenance/prevent-metadata-changes.md)，等待执行中的 procedure 结束，再记录待分配表 ID：
 
    ```bash
    curl -X POST 'http://localhost:4000/admin/procedure-manager/pause'
+   ```
+
+   已经受理的建表操作仍会继续分配表 ID。等待以下查询不再返回任何行：
+
+   ```sql
+   SELECT procedure_id, procedure_type, status
+   FROM information_schema.procedure_info
+   WHERE status IN ('Running', 'Retrying', 'PrepareRollback', 'RollingBack');
+   ```
+
+   然后读取待分配表 ID：
+
+   ```bash
    curl 'http://localhost:4000/admin/sequence/table/next-id'
    ```
 
-3. 如果原 Metasrv 无法响应，列出对象存储中每个数据库的表目录。每张拥有独立数据文件的表都有一个以表 ID 命名的目录：
+3. 如果原 Metasrv 无法响应，或者上述查询无法完成，列出对象存储中每个数据库的表目录。每张拥有独立数据文件的表都有一个以表 ID 命名的目录：
 
    ```bash
    aws s3 ls s3://<bucket>/<root>/data/greptime/public/
@@ -234,7 +247,10 @@ FROM information_schema.cluster_info;
 ## 回滚
 
 - **第 6 步之前**：只有新的元数据存储发生了变化。停止 Metasrv，将 `meta.backendStorage` 指回旧存储；或者换一个空的后端，从第 3 步重新执行。
-- **第 6 步及之后**：Datanode 已使用恢复后的元数据打开 Region。如果某一步失败，停止所有组件，再创建一个空的后端，使用同一份或更早的快照从第 3 步重新执行。
+- **第 6 步及之后**：Datanode 已使用恢复后的元数据打开 Region，第 8 步新建的表也占用了新的表 ID。如果某一步失败：
+  1. 按第 1 步的方法暂停 Procedure Manager，并读取这次恢复的集群的待分配表 ID。如果无法读取，重新列出表目录并计算。
+  2. 停止所有组件，再创建一个空的后端。
+  3. 使用同一份或更早的快照从第 3 步重新执行。第 5 步使用历次得到的最大的待分配表 ID。
 - **第 9 步之后**：不要再将集群指回旧的元数据存储，其中没有恢复之后新增的表和 Region 变更。
 
 服务在新的元数据存储上稳定运行，并且备份成功之后，再删除旧存储。
