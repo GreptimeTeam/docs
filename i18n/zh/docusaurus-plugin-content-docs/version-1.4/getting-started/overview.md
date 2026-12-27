@@ -17,5 +17,9 @@ import AgentOnboarding from '@site/src/components/AgentOnboarding';
 - [在线 Demo](https://live.cloud.greptime.cn/)：无需安装，直接查询一个持续接收 OpenTelemetry Demo 数据的 GreptimeDB 实例。
 - [安装](./installation/overview.md)：安装 GreptimeDB 单机模式或分布式集群。
 - [快速开始](./quick-start.md)：使用你熟悉的协议或语言快速上手 GreptimeDB。
-- 教程：[监控 Kubernetes 指标](../tutorials/k8s-metrics-monitor.md)和[监控 Kubernetes 事件](../tutorials/k8s-events-monitor.md)，采集集群的可观测数据并在 GreptimeDB 中查询。
+- 教程：完整的使用案例。
+  - [分析 Nginx 访问日志](../tutorials/nginx-access-logs.md)
+  - [关联指标、日志和链路追踪定位故障原因](../tutorials/otel-fault-correlation.md)
+  - [存储 MQTT 设备读数并降采样](../tutorials/iot-mqtt-downsampling.md)
+  - 监控 Kubernetes 的[指标](../tutorials/k8s-metrics-monitor.md)和[事件](../tutorials/k8s-events-monitor.md)
 - [For AI Agents](../faq-and-others/vibecoding.md)：通过 MCP Server、Skills 和机器可读文档，让 AI agent 使用 GreptimeDB。

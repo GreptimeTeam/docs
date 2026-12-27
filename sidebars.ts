@@ -35,6 +35,9 @@ const sidebars: SidebarsConfig = {
           type: 'category',
           label: 'Tutorials',
           items: [
+            'tutorials/nginx-access-logs',
+            'tutorials/otel-fault-correlation',
+            'tutorials/iot-mqtt-downsampling',
             'tutorials/k8s-metrics-monitor',
             'tutorials/k8s-events-monitor',
           ],

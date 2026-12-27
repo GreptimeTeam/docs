@@ -17,5 +17,9 @@ Get started with GreptimeDB quickly by following these steps:
 - [Live Demo](https://live.greptime.cloud/): Query a running GreptimeDB instance that receives OpenTelemetry Demo telemetry, without installing anything.
 - [Installation](./installation/overview.md): Learn how to install GreptimeDB as a standalone or cluster.
 - [Quick Start](./quick-start.md): Get started with GreptimeDB using your preferred protocols or languages.
-- [Kubernetes metrics](../tutorials/k8s-metrics-monitor.md) and [Kubernetes events](../tutorials/k8s-events-monitor.md) tutorials: Collect telemetry from a Kubernetes cluster and query it in GreptimeDB.
+- Tutorials: Work through a complete use case.
+  - [Analyze Nginx access logs](../tutorials/nginx-access-logs.md)
+  - [Find the cause of a fault with metrics, logs, and traces](../tutorials/otel-fault-correlation.md)
+  - [Store and downsample MQTT device readings](../tutorials/iot-mqtt-downsampling.md)
+  - Monitor Kubernetes [metrics](../tutorials/k8s-metrics-monitor.md) and [events](../tutorials/k8s-events-monitor.md)
 - [For AI Agents](../faq-and-others/vibecoding.md): Use GreptimeDB with AI agents via the MCP Server, Skills, and machine-readable docs.
