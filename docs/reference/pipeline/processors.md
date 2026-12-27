@@ -88,6 +88,21 @@ In the above example, the configuration of the `epoch` processor includes the fo
 - `resolution`: Timestamp precision, supports `s`, `sec`, `second`, `ms`, `millisecond`, `milli`, `us`, `microsecond`, `micro`, `ns`, `nanosecond`, `nano`. Defaults to `ms`.
 - `ignore_missing`: Ignores the case when the field is missing. Defaults to `false`. If the field is missing and this configuration is set to `false`, an exception will be thrown.
 
+## `decolorize`
+
+The `decolorize` processor removes ANSI color codes from log data. Example configuration:
+
+```yaml
+processors:
+  - decolorize:
+      fields:
+        - message
+```
+
+The `decolorize` processor supports the following field:
+
+- `fields`: A list of field names whose color codes are removed.
+
 ## `dissect`
 
 The `dissect` processor is used to split log data fields. Here's an example configuration:

@@ -359,6 +359,15 @@ const config: Config = {
         if (existingPath === arrangementTarget) {
           redirects.push('/nightly/contributor-guide/flownode/arrangement/');
         }
+        // Standalone disaster recovery is a section of the overview; its former page was empty.
+        const drOverview = '/disaster-recovery/overview/';
+        if (existingPath.endsWith(`deployments-administration${drOverview}`) && !existingPath.includes('/enterprise/')) {
+          const standalone = (p: string) => p.replace(drOverview, '/disaster-recovery/dr-solution-for-standalone/');
+          redirects.push(standalone(existingPath));
+          if (alias) {
+            redirects.push(standalone(alias));
+          }
+        }
         return redirects.length > 0 ? redirects : undefined;
       },
     }],

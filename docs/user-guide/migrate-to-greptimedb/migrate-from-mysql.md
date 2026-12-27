@@ -11,7 +11,7 @@ This document will guide you through the migration process from MySQL to Greptim
 
 Please be aware that though GreptimeDB supports the wire protocol of MySQL, it does not mean GreptimeDB implements all
 MySQL's features. You may refer to:
-* The [ANSI Compatibility](/reference/sql/compatibility.md) to see the constraints regarding using SQL in GreptimeDB.
+* [SQL Compatibility](/reference/sql/compatibility.md) for the SQL that GreptimeDB supports and how to migrate statements.
 * The [Data Modeling Guide](/user-guide/deployments-administration/performance-tuning/design-table.md) to create proper table schemas.
 * The [Data Index Guide](/user-guide/manage-data/data-index.md) for index planning.
 

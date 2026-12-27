@@ -6,7 +6,9 @@ description: 在自有基础设施上运行 GreptimeDB——部署、配置、�
 <AnchorAlias id="自托管-greptimedb-部署" />
 <AnchorAlias id="greptimedb-架构" />
 
-# 运维部署及管理
+<AnchorAlias id="运维部署及管理" />
+
+# 部署与运维
 
 本章覆盖如何在自有基础设施上运行 GreptimeDB。先看[架构](/user-guide/concepts/architecture.md)，明确需要部署和运维哪些组件。
 

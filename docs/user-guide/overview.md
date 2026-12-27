@@ -3,9 +3,19 @@ keywords: [user guide, data ingestion, querying, flow computation, deployment, m
 description: Entry point for running GreptimeDB — ingesting data, querying it, processing it, and operating a deployment.
 ---
 
-# User Guide
+# Guides
 
-This guide covers running GreptimeDB: getting data in, querying it, processing it, and operating a deployment. For the data model and architecture behind these tasks, see [Concepts](./concepts/overview.md). To install GreptimeDB and run a first query, start with the [Quick Start](/getting-started/quick-start.md).
+These guides cover working with GreptimeDB: designing tables, getting data in, querying it, processing it, and connecting other tools. For the data model and architecture behind these tasks, see [Concepts](./concepts/overview.md). To install GreptimeDB and run a first query, start with the [Quick Start](/getting-started/quick-start.md).
+
+<AnchorAlias id="user-guide" />
+<AnchorAlias id="accelerating-queries-with-indexes" />
+<AnchorAlias id="process-and-describe-data" />
+
+## Design Tables
+
+- [Table design](./deployments-administration/performance-tuning/design-table.md) — primary keys, indexes, append-only mode, and partitioning.
+- [Data Index](./manage-data/data-index.md) — inverted, skipping, and full-text indexes, and when each one pays off.
+- [Update, Delete, and TTL](./manage-data/overview.md) — updating by overwrite, deleting, and expiring data.
 
 <AnchorAlias id="ingesting-data-based-on-your-use-case" />
 
@@ -32,17 +42,13 @@ Logs and traces have their own guides, covering storage and querying beyond the 
 - [PromQL](./query-data/promql.md) — metric queries through the Prometheus HTTP API, or `TQL` inside SQL.
 - [Jaeger API](./query-data/jaeger.md) — trace queries from Jaeger UI or Grafana.
 
-The [query overview](./query-data/overview.md) compares the interfaces.
-
-<AnchorAlias id="accelerating-queries-with-indexes" />
+[Time Zone](./timezone.md) describes how the session time zone affects ingestion and query results. The [query overview](./query-data/overview.md) compares the interfaces.
 
 <AnchorAlias id="flow-computation" />
 
-## Process and Describe Data
+## Process and Model Data
 
 - [Flow](./flow-computation/overview.md) — continuous aggregation from incoming rows into sink tables.
-- [Data Index](./manage-data/data-index.md) — inverted, skipping, and full-text indexes, and when each one pays off.
-- [Update, Delete, and TTL](./manage-data/overview.md) — updating by overwrite, deleting, and expiring data.
 - [Semantic Layer](./semantic-layer/overview.md) — metadata recording what each table holds and which entities its rows describe.
 - [Vector Storage](./vectors/vector-type.md) — the vector data type and similarity search.
 
@@ -51,12 +57,13 @@ The [query overview](./query-data/overview.md) compares the interfaces.
 
 ## Deploy and Operate
 
-- [Deployments & Administration](./deployments-administration/overview.md) — Kubernetes and bare-metal deployment, capacity planning, WAL modes, monitoring, disaster recovery, and Region operations.
+- [Deploy & Operate](./deployments-administration/overview.md) — Kubernetes and bare-metal deployment, capacity planning, WAL modes, monitoring, disaster recovery, and Region operations.
 - [Migrate to GreptimeDB](./migrate-to-greptimedb/overview.md) — protocol, query, dashboard, and historical-data changes when moving from Prometheus, InfluxDB, Loki, Elasticsearch, or MySQL.
-- [Time Zone](./timezone.md) — how the session time zone affects ingestion and query results.
 
 ## Connect Other Tools
 
+- [Grafana](./integrations/grafana.md) and [vmalert](./integrations/vmalert.md) — dashboards and alerting.
+- [AI agents](../faq-and-others/vibecoding.md) and the [MCP Server](./integrations/mcp.md) — querying GreptimeDB from AI assistants.
 - [Protocols](./protocols/overview.md) — the wire protocols GreptimeDB speaks, and the boundaries of each one.
 - [Integrations](./integrations/overview.md) — Grafana, vmalert, Superset,
   Metabase, Flink, Spark, the MCP Server, and other tools that connect to

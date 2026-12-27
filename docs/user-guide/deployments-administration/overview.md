@@ -6,7 +6,9 @@ description: Running GreptimeDB on your own infrastructure — deployment, confi
 <AnchorAlias id="self-managed-greptimedb-deployment" />
 <AnchorAlias id="greptimedb-architecture" />
 
-# Deployments & Administration
+<AnchorAlias id="deployments--administration" />
+
+# Deploy & Operate
 
 This section covers running GreptimeDB on your own infrastructure. Start with [Architecture](/user-guide/concepts/architecture.md) to see which components you will deploy and operate.
 
