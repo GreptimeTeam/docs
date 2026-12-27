@@ -24,6 +24,8 @@ description: 了解 GreptimeDB 的表协调机制，该机制可检测并修复 
 1. 从[元数据备份](/user-guide/deployments-administration/manage-metadata/restore-backup.md)中恢复集群
 2. 将[待分配表 ID](/user-guide/deployments-administration/maintenance/sequence-management.md) 设置为原集群的待分配表 ID
 
+包括在恢复模式下启动集群在内的完整流程，参见[从元数据快照恢复集群](/user-guide/deployments-administration/manage-metadata/restore-cluster-from-metadata.md)。
+
 ## 修复场景
 
 ### `Table not found` 错误

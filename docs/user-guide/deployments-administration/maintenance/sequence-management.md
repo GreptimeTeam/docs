@@ -6,6 +6,8 @@ description: Guide for maintaining and updating resource IDs in GreptimeDB clust
 
 Resource ID management is primarily used to manually set resource identifiers (such as table IDs) when restoring a cluster from a [Metadata Backup](/user-guide/deployments-administration/manage-metadata/restore-backup.md). This is because the backup file may not contain the latest `next table ID` value, which could lead to resource conflicts or data inconsistencies if not properly reset.
 
+This page describes one step of the recovery. For the complete procedure, see [Recover a Cluster from a Metadata Snapshot](/user-guide/deployments-administration/manage-metadata/restore-cluster-from-metadata.md).
+
 ### Understanding the Relationship Between Table ID and Next Table ID
 
 In GreptimeDB:

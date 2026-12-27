@@ -25,6 +25,8 @@ For reconciliation after a metadata backup restore, complete these steps first:
 1. Restore the cluster from a specific [metadata backup](/user-guide/deployments-administration/manage-metadata/restore-backup.md)
 2. Set the [Next Table ID](/user-guide/deployments-administration/maintenance/sequence-management.md) to the original cluster's next table ID
 
+For the complete procedure, including how to start the cluster in recovery mode, see [Recover a Cluster from a Metadata Snapshot](/user-guide/deployments-administration/manage-metadata/restore-cluster-from-metadata.md).
+
 ## Repair Scenarios
 
 ### `Table not found` Error

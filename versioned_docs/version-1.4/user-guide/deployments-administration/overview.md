@@ -14,10 +14,12 @@ This section covers running GreptimeDB on your own infrastructure. Start with [A
 
 ## Deploy
 
+- [Production Deployment](./production-deployment.md) — topology, a complete Helm example, failure behavior, and the go-live checklist.
 - [Configuration](configuration.md) — protocol, storage, and runtime settings to review before the first deployment.
 - [Deploy on Kubernetes](./deploy-on-kubernetes/overview.md) — deployment through the GreptimeDB Operator.
 - [Capacity Planning](./capacity-plan.md) — sizing compute, memory, and local cache for the expected ingestion rate and query mix.
 - [Authentication](./authentication/overview.md) — not enabled by default.
+- [Security](./security.md) — TLS, exposed ports, and tenant isolation.
 - [Run on Android](run-on-android.md) — for edge deployments on Android devices.
 
 <AnchorAlias id="component-management" />
@@ -29,8 +31,9 @@ This section covers running GreptimeDB on your own infrastructure. Start with [A
 - [Table and Region Operations](./manage-data/overview.md) — table operations, sharding, Region migration and failover, repartition, compaction, and garbage collection.
 - [Metadata Storage](./manage-metadata/overview.md) — the metadata backend the cluster depends on.
 - [Maintenance](./maintenance/maintenance-mode.md) — maintenance mode, recovery mode, table reconciliation, and sequence management.
-- [Upgrade](./upgrade.md) — moving a deployment to a newer version.
-- [Troubleshooting](./troubleshooting.md) — collecting the information needed to diagnose a problem.
+- [Upgrade](./upgrade.md) — version compatibility and breaking changes, and the [upgrade procedure](./upgrade-procedure.md).
+- [Alert Rules](./monitoring/alerts.md) — Prometheus alert rules with thresholds and first checks.
+- [Troubleshooting](./troubleshooting.md) — checks and fixes by symptom and error message.
 
 <AnchorAlias id="disaster-recovery" />
 

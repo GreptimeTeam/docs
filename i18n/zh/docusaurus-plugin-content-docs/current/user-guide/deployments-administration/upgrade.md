@@ -12,6 +12,8 @@ description: 介绍如何将 GreptimeDB 升级到最新版本，包括一些不�
 升级时，请查看当前版本之后、直到目标版本为止的各版本变更。查看中间版本的变更
 不代表必须逐个安装这些版本；实际升级步骤请遵循下方支持的升级路径。
 
+升级命令、组件顺序、验证和回滚方法，请参见[升级步骤](/user-guide/deployments-administration/upgrade-procedure.md)。
+
 完整的版本历史和功能新增，请参见[发行说明](/release-notes/)。
 
 ## 从 v1.3 试用 v1.4
