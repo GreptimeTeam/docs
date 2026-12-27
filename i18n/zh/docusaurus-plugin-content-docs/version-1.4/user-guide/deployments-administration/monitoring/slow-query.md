@@ -3,7 +3,7 @@ keywords: [GreptimeDB 慢查询, 慢查询日志, 慢查询监控, 慢查询配�
 description: 介绍如何在 GreptimeDB 中配置和使用慢查询日志进行监控。
 ---
 
-# 慢查询
+# 慢查询（实验性功能）
 
 GreptimeDB 提供了慢查询日志功能，帮助你发现和修复慢查询。默认情况下，慢查询会输出到系统表 `greptime_private.slow_queries` 中，阈值为 `30s`，采样率为 `1.0`，TTL 为 `90d`。
 
