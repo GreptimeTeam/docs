@@ -174,7 +174,7 @@ datanode:
     num_workers = 8
 ```
 
-You can learn about GreptimeDB configuration options through [config.md](https://github.com/GreptimeTeam/greptimedb/blob/main/config/config.md).
+For all GreptimeDB options, see [Configuration Options](/reference/configuration-options.md).
 
 In addition to using the `${role}.configData` field to inject configuration files, you can also specify corresponding files through `${role}.configFile`, as shown below:
 

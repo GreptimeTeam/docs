@@ -17,5 +17,6 @@ consts = "consts"
 extend-exclude = [
   "pnpm-lock.yaml",
   "*/**/df-functions.md",
+  "**/reference/configuration-options.md",
   "**/*.svg"
 ]

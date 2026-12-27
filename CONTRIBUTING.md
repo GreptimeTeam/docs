@@ -303,6 +303,10 @@ Do not edit generated outputs:
   TypeScript.
 - Generate `docs/reference/sql/functions/df-functions.md` with
   `ruby src/misc/update_functions.rb`, then update the matching localized file.
+- Generate `reference/configuration-options.md` with `pnpm sync-config-reference`
+  after `greptimedbVersion` changes in `variables/`. The version bump workflows
+  run it. Fix option descriptions in the GreptimeDB repository, in
+  `config/*.example.toml`.
 
 ## Backport Nightly changes
 

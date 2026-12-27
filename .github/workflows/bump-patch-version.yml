@@ -32,7 +32,9 @@ jobs:
         uses: peter-evans/create-pull-request@v5
         with:
           commit-message: "version docs to ${{ github.event.inputs.version }}"
-          add-paths: "**/*.ts"
+          add-paths: |
+            **/*.ts
+            **/reference/configuration-options.md
           title: "chore: bump patch version ${{ github.event.inputs.version }}"
           body: |
             This PR updates the docs to version ${{ github.event.inputs.version }}.

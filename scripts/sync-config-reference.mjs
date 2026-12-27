@@ -1,0 +1,140 @@
+// Generates reference/configuration-options.md from config/config.md in the GreptimeDB
+// repository, at the tag set by `greptimedbVersion` in variables/.
+//
+// Usage: node scripts/sync-config-reference.mjs [nightly | <version>]...
+// Without arguments, it updates Nightly and every versioned tree that has the page.
+import { existsSync, readFileSync, readdirSync, writeFileSync } from 'node:fs';
+
+const PAGE = 'reference/configuration-options.md';
+const ZH = 'i18n/zh/docusaurus-plugin-content-docs';
+const SECTIONS = ['Standalone Mode', 'Frontend', 'Metasrv', 'Datanode', 'Flownode'];
+
+const LOCALES = {
+  en: {
+    header: ['Option', 'Type', 'Default', 'Description'],
+    intro: (tag) => `---
+keywords: [configuration reference, configuration options, TOML, standalone, frontend, metasrv, datanode, flownode]
+description: All GreptimeDB configuration options for standalone, Frontend, Metasrv, Datanode, and Flownode, with types and default values.
+---
+
+# Configuration Options
+
+This page lists the configuration options of each component in GreptimeDB \`${tag}\`. It is generated from the [example configuration files](https://github.com/GreptimeTeam/greptimedb/tree/${tag}/config).
+
+Options are grouped by TOML table: \`addr\` under \`http\` is the key \`addr\` in the \`[http]\` table. For how to set options in a file, in environment variables, or with Helm, and for guidance on common options, see [Configuration](/user-guide/deployments-administration/configuration.md).
+`,
+  },
+  zh: {
+    header: ['配置项', '类型', '默认值', '说明'],
+    intro: (tag) => `---
+keywords: [配置参考, 配置项, TOML, 单机版, Frontend, Metasrv, Datanode, Flownode]
+description: GreptimeDB 单机版、Frontend、Metasrv、Datanode 和 Flownode 的全部配置项，包括类型和默认值。
+---
+
+# 配置项参考
+
+本页列出 GreptimeDB \`${tag}\` 各组件的配置项，由[示例配置文件](https://github.com/GreptimeTeam/greptimedb/tree/${tag}/config)生成，说明一栏保留配置文件中的英文注释。
+
+配置项按 TOML 表分组：\`http\` 一节的 \`addr\` 即 \`[http]\` 表中的 \`addr\` 键。如何通过配置文件、环境变量或 Helm 设置配置项，以及常用配置项的使用说明，参见[配置 GreptimeDB](/user-guide/deployments-administration/configuration.md)。
+`,
+  },
+};
+
+// Escapes MDX syntax outside code spans. Upstream uses <br/> for line breaks.
+function escapeMdx(line) {
+  return line
+    .split(/(`[^`]*`)/)
+    .map((part, i) => (i % 2 ? part : part.replace(/<(?!br\/>)|[{}]/g, '\\$&')))
+    .join('');
+}
+
+// Returns component -> rows of { key, type, defaultValue, description }.
+function parseComponents(source) {
+  const components = new Map();
+  let section;
+  for (const line of source.split('\n')) {
+    const heading = line.match(/^#{2,3} (.+)$/);
+    if (heading) {
+      section = heading[1].trim();
+    } else if (line.startsWith('| `')) {
+      const cells = line.trim().slice(1, -1).split(/(?<!\\)\|/).map((cell) => cell.trim());
+      if (cells.length !== 4) throw new Error(`Expected 4 cells: ${line}`);
+      const [key, type, defaultValue, description] = cells;
+      if (!components.has(section)) components.set(section, []);
+      components.get(section).push({ key: key.replaceAll('`', ''), type, defaultValue, description });
+    }
+  }
+  const found = [...components.keys()];
+  if (found.join() !== SECTIONS.join()) {
+    throw new Error(`Unexpected sections in config.md: ${found.join(', ')}`);
+  }
+  return components;
+}
+
+// Groups options by TOML table. A row whose key has nested keys describes the table itself.
+function groupByTable(rows) {
+  const tables = new Map([['', { options: [] }]]);
+  const tableOf = (name) => {
+    if (!tables.has(name)) tables.set(name, { options: [] });
+    return tables.get(name);
+  };
+  for (const row of rows) {
+    if (rows.some(({ key }) => key.startsWith(`${row.key}.`))) {
+      tableOf(row.key).description = row.description;
+    } else {
+      const dot = row.key.lastIndexOf('.');
+      tableOf(row.key.slice(0, Math.max(dot, 0))).options.push({ ...row, key: row.key.slice(dot + 1) });
+    }
+  }
+  return tables;
+}
+
+function render(locale, tag, components) {
+  const { header, intro } = LOCALES[locale];
+  const parts = [intro(tag)];
+  for (const [section, rows] of components) {
+    const component = section.replace(' Mode', '');
+    parts.push(`## ${component}\n`);
+    for (const [table, { description, options }] of groupByTable(rows)) {
+      if (!options.length) continue;
+      if (table) {
+        // Tables repeat across components, so each heading needs an explicit ID.
+        const id = `${component}-${table}`.toLowerCase().replace(/[^a-z0-9]+/g, '-');
+        parts.push(`### \`${table}\` {#${id}}\n`);
+      }
+      if (description && description !== '--') parts.push(`${escapeMdx(description)}\n`);
+      const lines = options.map(
+        (o) => `| \`${o.key}\` | ${o.type} | ${escapeMdx(o.defaultValue)} | ${escapeMdx(o.description)} |`,
+      );
+      parts.push(`| ${header.join(' | ')} |\n| --- | --- | --- | --- |\n${lines.join('\n')}\n`);
+    }
+  }
+  return parts.join('\n');
+}
+
+function treesOf(version) {
+  return version === 'nightly'
+    ? { en: 'docs', zh: `${ZH}/current` }
+    : { en: `versioned_docs/version-${version}`, zh: `${ZH}/version-${version}` };
+}
+
+function defaultVersions() {
+  const versioned = readdirSync('versioned_docs')
+    .filter((dir) => existsSync(`versioned_docs/${dir}/${PAGE}`))
+    .map((dir) => dir.replace('version-', ''));
+  return ['nightly', ...versioned];
+}
+
+const args = process.argv.slice(2);
+for (const version of args.length ? args : defaultVersions()) {
+  const variables = readFileSync(`variables/variables-${version}.ts`, 'utf8');
+  const tag = variables.match(/greptimedbVersion: '([^']+)'/)[1];
+  const url = `https://raw.githubusercontent.com/GreptimeTeam/greptimedb/${tag}/config/config.md`;
+  const response = await fetch(url);
+  if (!response.ok) throw new Error(`${response.status} ${url}`);
+  const components = parseComponents(await response.text());
+  for (const [locale, tree] of Object.entries(treesOf(version))) {
+    writeFileSync(`${tree}/${PAGE}`, render(locale, tag, components));
+    console.log(`${tree}/${PAGE} (${tag})`);
+  }
+}

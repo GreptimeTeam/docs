@@ -718,6 +718,7 @@ const sidebars: SidebarsConfig = {
             },
           ],
         },
+        'reference/configuration-options',
         'reference/sql-tools',
         'reference/time-durations',
         'reference/about-greptimedb-engines',
