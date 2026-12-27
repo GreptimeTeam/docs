@@ -17,7 +17,7 @@ HTTP 协议配置适用于所有 GreptimeDB 组件：`frontend`、`datanode`、`
 下面的示例配置包含了所有协议选项的默认值。
 你可以在配置文件中更改这些值或禁用某些协议。
 例如禁用 OpenTSDB 协议支持，可以将 `enable` 参数设置为 `false`。
-请注意，为了保障数据库的正常工作，无法禁用 HTTP 和 gRPC 协议。
+HTTP 和 gRPC 协议始终启用。
 
 ```toml
 [http]

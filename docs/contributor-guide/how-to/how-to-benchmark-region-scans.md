@@ -79,7 +79,7 @@ Notes:
 - Use either `projection` (indexes) or `projection_names` (column names), not both.
 - `projection_names` uses exact (case-sensitive) column name matching.
 - `filters` should be SQL expressions (not full SQL statements).
-- `series_row_selector` currently supports only `last_row`.
+- `series_row_selector` supports only `last_row`.
 
 ### Query suites with `scan-configs`
 
@@ -130,7 +130,7 @@ The JSON document contains:
 
 | Field | Description |
 | --- | --- |
-| `format_version` | Result format version, currently `1`. |
+| `format_version` | Result format version. The value is `1`. |
 | `started_at_unix_ms` | Benchmark start time in milliseconds since the Unix epoch. |
 | `benchmark` | Scanner, region identifiers, table directory, path type, parallelism, WAL setting, `config_mode` (`single` or `suite`), and run count. |
 | `runs` | Results in execution order, including query names, normalized configs, row and batch counts, setup/scan/total timing, memory sizes, partition statistics, and verbose `scanner_explain` output. |

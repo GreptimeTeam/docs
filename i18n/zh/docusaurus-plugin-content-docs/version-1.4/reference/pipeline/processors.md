@@ -205,7 +205,7 @@ processors:
 
 如上所示，`join` Processor 的配置包含以下字段：
 
-- `fields`: 需要合并的字段名列表。注意，这里每行字段的值需要是 Array 类型，每行字段会单独合并自己数组内的值，所有行的字段不会合并到一起。
+- `fields`: 需要合并的字段名列表。字段的值必须是 Array 类型。处理器分别合并每个字段数组内的值，不会把不同字段合并到一起。
 - `separator`: 合并后的分隔符。
 - `ignore_missing`: 忽略字段不存在的情况。默认为 `false`。如果字段不存在，并且此配置为 false，则会抛出异常。
 
@@ -414,7 +414,7 @@ transform:
 
 ## `simple_extract`
 
-`simple_extract` 处理器提供了一种简单的方法，仅使用键名从 JSON 对象中提取字段。以下是示例配置：
+`simple_extract` 处理器按键名从 JSON 对象中提取字段。以下是示例配置：
 
 ```yaml
 processors:

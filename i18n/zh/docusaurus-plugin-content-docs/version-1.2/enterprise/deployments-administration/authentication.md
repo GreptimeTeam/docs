@@ -23,8 +23,8 @@ GreptimeDB Enterprise 还提供了连接到外部 LDAP 服务器进行身份验�
 server = "127.0.0.1"
 # LDAP 服务端口。
 port = 636
-# 设置为 "ldap" 以使用 LDAP scheme，"ldaps" 以使用 LDAPS。
-# GreptimeDB 和 LDAP 服务之间的连接一开始时是未加密的。连接建立后升级到 TLS。这是 LDAPv3 的 "StartTLS" 标准。
+# "ldaps"：从建立连接起使用 TLS，通常使用端口 636。
+# "ldap"：先建立未加密的连接，在认证之前通过 StartTLS 升级到 TLS，通常使用端口 389。
 scheme = "ldaps"
 
 # LDAP 鉴权模式。`bind = "simple"` 和 `bind = "search"` 只能选择其一。
