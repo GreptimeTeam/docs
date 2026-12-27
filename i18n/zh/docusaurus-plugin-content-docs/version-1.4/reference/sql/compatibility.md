@@ -52,5 +52,5 @@ GreptimeDB 对 SQL 的扩展：
 | `CREATE INDEX` | 在 `CREATE TABLE` 中使用[索引选项](/user-guide/manage-data/data-index.md)，或执行 `ALTER TABLE ... SET ... INDEX`。 |
 | `CREATE MATERIALIZED VIEW` | [`CREATE FLOW`](/user-guide/flow-computation/overview.md)，新数据写入时持续更新结果。 |
 | `FOREIGN KEY` 和 `CHECK` | 在应用中校验，查询时通过公共列 JOIN。 |
-| 多语句事务 | 把相关的行放在同一条 `INSERT` 中写入，每条语句执行后立即生效。`BEGIN` 和 `COMMIT` 可以执行，用于兼容 MySQL 和 PostgreSQL 驱动；`ROLLBACK` 不会撤销已完成的写入。 |
+| 多语句事务 | 需要原子提交的多行数据保留在 OLTP 数据库中。每条语句执行后立即生效。`BEGIN` 和 `COMMIT` 可以执行，用于兼容 MySQL 和 PostgreSQL 驱动；`ROLLBACK` 不会撤销已完成的写入。 |
 | 关联的 `LATERAL` JOIN | 使用窗口函数或关联子查询。 |

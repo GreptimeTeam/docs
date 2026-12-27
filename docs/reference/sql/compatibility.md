@@ -52,5 +52,5 @@ Write string values in single quotes on every connection.
 | `CREATE INDEX` | [Index options](/user-guide/manage-data/data-index.md) in `CREATE TABLE`, or `ALTER TABLE ... SET ... INDEX`. |
 | `CREATE MATERIALIZED VIEW` | [`CREATE FLOW`](/user-guide/flow-computation/overview.md), which keeps the result up to date as data arrives. |
 | `FOREIGN KEY` and `CHECK` | Validate in the application, and join on shared columns at query time. |
-| Multi-statement transactions | Write related rows in one `INSERT`. Each statement takes effect when it runs. `BEGIN` and `COMMIT` are accepted so that MySQL and PostgreSQL drivers work, and `ROLLBACK` leaves completed writes in place. |
+| Multi-statement transactions | Keep rows that must commit together in your OLTP database. Each statement takes effect when it runs. `BEGIN` and `COMMIT` are accepted so that MySQL and PostgreSQL drivers work, and `ROLLBACK` leaves completed writes in place. |
 | Correlated `LATERAL` joins | A window function or a correlated subquery. |
