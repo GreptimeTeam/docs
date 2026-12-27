@@ -54,7 +54,7 @@ select * from information_schema.cluster_info;
 
 ![p99-latencies](/dashboard-p99-latencies.jpg)
 
-你可以通过 `Mito Engine` 区域的 `Write Stall` 面板观察是否有节点出现了 stall（stall 的值长时间超过 0）。
+你可以通过 `Datanode` 区域的 `Write Rejects and Stalls` 面板或 `greptime_mito_write_stalling_count` 指标观察是否有节点出现了 stall（stall 的值长时间超过 0）。
 如果有，则说明节点写入出现了瓶颈。
 
 ![write-stall](/write-stall.jpg)
@@ -103,7 +103,7 @@ DB 写入过程中会估算出当前所有 memtable 的总大小。可以通过 
 
 ## 对象存储耗时
 
-可以通过大盘中的 `OpenDAL` 区域的面板查看对象存储操作的耗时，例如以下面板是对象存储写入操作的响应耗时：
+可以通过大盘中的 `Object Store` 区域的面板查看对象存储操作的耗时，例如以下面板是对象存储写入操作的响应耗时：
 
 ![opendal](/opendal.jpg)
 

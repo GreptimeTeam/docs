@@ -163,10 +163,9 @@ http://<frontend-http-host>:<port>/v1/iceberg
 
 ## 让表可被读取
 
-GreptimeDB 在 flush 时发布 Iceberg 元数据，因此新写入的数据会在下一次 flush（或 compaction）后才出现在导出中。若要立即暴露新写入的行，可手动 flush 表：
+GreptimeDB 在 flush 时发布 Iceberg 元数据，因此新写入的数据会在下一次 flush（或 compaction）后才出现在导出中。若要立即暴露新写入的行，可通过 MySQL 或 PostgreSQL 协议手动 flush 表：
 
 ```sql
--- 通过 MySQL 或 PostgreSQL 协议执行
 admin flush_table('your_table');
 ```
 
@@ -270,8 +269,11 @@ INSERT INTO demo VALUES
   ('2024-01-01 00:00:00', 'h1', 'us', 12.5, 4096.0, 200),
   ('2024-01-01 01:00:00', 'h1', 'us', 88.8, 7000.5, 200),
   ('2024-01-01 02:00:00', 'h2', 'eu', 55.0, 5500.0, 503);
+```
 
--- 为刚写入的行发布 Iceberg 元数据。
+Flush 该表，为这些行发布 Iceberg 元数据：
+
+```sql
 admin flush_table('demo');
 ```
 

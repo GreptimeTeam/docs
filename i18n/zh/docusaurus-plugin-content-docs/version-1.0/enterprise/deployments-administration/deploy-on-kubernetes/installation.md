@@ -352,8 +352,9 @@ auth:
   users:
     # 默认的 admin 用户名，按需修改
     - username: "superuser"
-      # 初始化 admin 账户的密码，按需修改
-      password: "1fa44bbc-5ded-42bd-a3f1-c3621affce63"
+      # 初始化 admin 账户的密码，替换为强密码
+      # 如果不希望在此文件中写入密码，可将用户文件存入 Secret，并设置 `auth.existingSecretName`
+      password: "<strong-password>"
       permission: "admin"       
 
 # 审计日志配置（仅企业版）
@@ -429,7 +430,6 @@ greptimedb-frontend-74999c79cc-rm2fb   2/2     Running   0          17s
 greptimedb-frontend-74999c79cc-zbtdg   2/2     Running   0          17s
 greptimedb-meta-56dc894867-jpt5c       2/2     Running   0          4m29s
 greptimedb-meta-56dc894867-tpw4c       2/2     Running   0          4m29s
-greptimedb-meta-56dc894867-wmh1t       2/2     Running   0          4m29s
 greptimedb-monitor-standalone-0        1/1     Running   0          4m42s
 ```
 </details>

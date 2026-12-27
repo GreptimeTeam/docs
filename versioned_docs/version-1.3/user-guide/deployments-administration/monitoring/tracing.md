@@ -5,7 +5,9 @@ description: Guide on using distributed tracing in GreptimeDB with Jaeger. Inclu
 
 # Tracing
 
-GreptimeDB supports distributed tracing. GreptimeDB exports all collected spans using the gRPC-based OTLP protocol. Users can use [Jaeger](https://www.jaegertracing.io/), [Tempo](https://grafana.com/oss/tempo/) and other OTLP protocol backends that support gRPC to collect the span instrument by GreptimeDB.
+GreptimeDB supports distributed tracing. GreptimeDB exports all collected spans using the OTLP protocol, over HTTP by default. Users can use [Jaeger](https://www.jaegertracing.io/), [Tempo](https://grafana.com/oss/tempo/) and other OTLP protocol backends to collect the span instrument by GreptimeDB.
+
+The default endpoint is `http://localhost:4318/v1/traces`. To export over gRPC, set `otlp_export_protocol = "grpc"` in the `[logging]` section and set `otlp_endpoint` to the gRPC endpoint of the backend, for example `http://localhost:4317`.
 
 In the [logging section](/user-guide/deployments-administration/configuration.md#logging-options) in the configuration, there are descriptions of configuration items related to tracing, [standalone.example.toml](https://github.com/GreptimeTeam/greptimedb/blob/VAR::greptimedbVersion/config/standalone.example.toml) provide a reference configuration in the logging section.
 
@@ -33,7 +35,7 @@ curl --data "false" http://127.0.0.1:4000/debug/enable_trace
 
 [Jaeger](https://www.jaegertracing.io/) is an open source, end-to-end distributed tracing system, originally developed and open sourced by Uber. Its goal is to help developers monitor and debug the request flow in complex microservice architectures.
 
-Jaeger supports gRPC-based OTLP protocol, so GreptimeDB can export trace data to Jaeger. The following tutorial shows you how to deploy and use Jaeger to track GreptimeDB.
+Jaeger supports the OTLP protocol, so GreptimeDB can export trace data to Jaeger. The following tutorial shows you how to deploy and use Jaeger to track GreptimeDB.
 
 ### Step 1: Deploy Jaeger
 
@@ -106,7 +108,7 @@ All tracing within GreptimeDB is classified according to the protocol it is conn
 
 | **protocol** | **request_type**                                                                                                                                                                                                      |
 |--------------|-----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------|
-| grpc         | inserts / query.sql / query.logical_plan / query.prom_range / query.empty / ddl.create_database / ddl.create_table / ddl.alter / ddl.drop_table / ddl.truncate_table / ddl.empty / deletes / row_inserts / row_deletes |
+| grpc         | inserts / query.sql / query.logical_plan / query.prom_range / query.empty / ddl.create_database / ddl.create_table / ddl.alter_table / ddl.drop_table / ddl.truncate_table / ddl.empty / deletes / row_inserts / row_deletes |
 | mysql        |                                                                                                                                                                                                                       |
 | postgres     |                                                                                                                                                                                                                       |
 | otlp         | metrics / traces / logs                                                                                                                                                                                               |

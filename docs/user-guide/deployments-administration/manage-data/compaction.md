@@ -140,13 +140,13 @@ For example, to trigger compaction with a 1-hour window:
 
 ```sql
 ADMIN COMPACT_TABLE(
-    "monitor", 
-    "swcs", 
-    "3600"
+    'monitor',
+    'swcs',
+    '3600'
 );
 
 +------------------------------------------------+
-| ADMIN COMPACT_TABLE("monitor", "swcs", "3600") |
+| ADMIN COMPACT_TABLE('monitor', 'swcs', '3600') |
 +------------------------------------------------+
 |                                              0 |
 +------------------------------------------------+
@@ -159,40 +159,45 @@ SWCS uses `compaction.twcs.max_output_file_size` as its output-file size thresho
 
 Table-level compaction settings override the entire database-level configuration; individual keys are not merged. Without a table override, database settings apply, or built-in defaults if the database has none. Setting `compaction.twcs.max_output_file_size` at the database level also requires `compaction.type = 'twcs'`.
 
-You can also specify the `parallelism` parameter to speed up compaction by processing multiple files concurrently:
+You can also specify the `parallelism` parameter to speed up compaction by processing multiple files concurrently. The following statement uses the default time window:
 
 ```sql
--- SWCS compaction with default time window and parallelism set to 2
-ADMIN COMPACT_TABLE("monitor", "swcs", "parallelism=2");
+ADMIN COMPACT_TABLE('monitor', 'swcs', 'parallelism=2');
+```
 
--- SWCS compaction with custom time window and parallelism
-ADMIN COMPACT_TABLE("monitor", "swcs", "window=1800,parallelism=2");
+To set both the time window and the parallelism:
+
+```sql
+ADMIN COMPACT_TABLE('monitor', 'swcs', 'window=1800,parallelism=2');
 ```
 
 The `parallelism` parameter is also available for regular compaction:
 
 ```sql
--- Regular compaction with parallelism set to 2
-ADMIN COMPACT_TABLE("monitor", "regular", "parallelism=2");
+ADMIN COMPACT_TABLE('monitor', 'regular', 'parallelism=2');
 ```
 
 ### Limit manual compaction to a time range
 
 Both regular and SWCS manual compactions can be limited to a time range by setting `start_time` and `end_time` in the options string:
 
-```sql
--- Regular compaction for a time range
-ADMIN COMPACT_TABLE(
-    "monitor",
-    "regular",
-    "parallelism=2,start_time=2026-01-01T00:00:00Z,end_time=2026-02-01T00:00:00Z"
-);
+Regular compaction:
 
--- SWCS compaction for a time range
+```sql
 ADMIN COMPACT_TABLE(
-    "monitor",
-    "strict_window",
-    "window=3600,start_time=2026-01-01T00:00:00Z,end_time=2026-02-01T00:00:00Z"
+    'monitor',
+    'regular',
+    'parallelism=2,start_time=2026-01-01T00:00:00Z,end_time=2026-02-01T00:00:00Z'
+);
+```
+
+SWCS compaction:
+
+```sql
+ADMIN COMPACT_TABLE(
+    'monitor',
+    'strict_window',
+    'window=3600,start_time=2026-01-01T00:00:00Z,end_time=2026-02-01T00:00:00Z'
 );
 ```
 

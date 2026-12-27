@@ -5,7 +5,9 @@ description: 介绍 GreptimeDB 的分布式链路追踪功能，包括如何使�
 
 # 链路追踪
 
-GreptimeDB 支持分布式链路追踪。GreptimeDB 使用基于 gRPC 的 OTLP 协议导出所有采集到的 Span。您可以使用 [Jaeger](https://www.jaegertracing.io/)、[Tempo](https://grafana.com/oss/tempo/) 等支持基于 gRPC 的 OTLP 协议后端接收 GreptimeDB 采集到的 Span。 
+GreptimeDB 支持分布式链路追踪。GreptimeDB 使用 OTLP 协议导出所有采集到的 Span，默认使用 HTTP。您可以使用 [Jaeger](https://www.jaegertracing.io/)、[Tempo](https://grafana.com/oss/tempo/) 等支持 OTLP 协议的后端接收 GreptimeDB 采集到的 Span。
+
+默认 endpoint 为 `http://localhost:4318/v1/traces`。如需使用 gRPC 导出，请在 `[logging]` 中设置 `otlp_export_protocol = "grpc"`，并将 `otlp_endpoint` 设为后端的 gRPC endpoint，例如 `http://localhost:4317`。
 
 在配置中的 [logging 部分](/user-guide/deployments-administration/configuration.md#logging-选项) 有对 tracing 的相关配置项说明，[standalone.example.toml](https://github.com/GreptimeTeam/greptimedb/blob/VAR::greptimedbVersion/config/standalone.example.toml) 的 logging 部分提供了参考配置项。
 
@@ -31,7 +33,7 @@ curl --data "false" http://127.0.0.1:4000/debug/enable_trace
 
 [Jaeger](https://www.jaegertracing.io/) 是一个开源的、端到端的分布式链路追踪系统，最初由 Uber 开发并开源。它的目标是帮助开发人员监测和调试复杂的微服务架构中的请求流程。
 
-Jaeger 支持基于 gRPC 的 OTLP 协议，所以 GreptimeDB 可以将跟踪数据导出到 Jaeger。以下教程向您展示如何部署和使用 Jaeger 来跟踪 GreptimeDB。
+Jaeger 支持 OTLP 协议，所以 GreptimeDB 可以将跟踪数据导出到 Jaeger。以下教程向您展示如何部署和使用 Jaeger 来跟踪 GreptimeDB。
 
 ### 步骤一：部署 Jaeger
 
@@ -104,7 +106,7 @@ GreptimeDB 根据接入的协议，还有该协议对应的操作，对所有 tr
 
 | **protocol** | **request_type**                                                                                                                                                                                                      |
 |--------------|-----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------|
-| grpc         | inserts / query.sql / query.logical_plan / query.prom_range / query.empty / ddl.create_database / ddl.create_table / ddl.alter / ddl.drop_table / ddl.truncate_table / ddl.empty / deletes / row_inserts / row_deletes |
+| grpc         | inserts / query.sql / query.logical_plan / query.prom_range / query.empty / ddl.create_database / ddl.create_table / ddl.alter_table / ddl.drop_table / ddl.truncate_table / ddl.empty / deletes / row_inserts / row_deletes |
 | mysql        |                                                                                                                                                                                                                       |
 | postgres     |                                                                                                                                                                                                                       |
 | otlp         | metrics / traces / logs                                                                                                                                                                                               |

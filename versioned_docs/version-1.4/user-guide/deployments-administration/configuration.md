@@ -324,7 +324,7 @@ The following table describes the options in detail:
 |            | body_limit           | String  | HTTP max body size, "64MB" by default                                                                                                                                                                                                                                                                                                                                                      |
 |            | enable_cors          | Boolean | Whether to enable HTTP CORS support, true by default. |
 |            | cors_allowed_origins | Array   | Customized allowed origins for HTTP CORS. |
-|            | enable_api_server    | Boolean | Whether to start the dedicated public HTTP API server. This server serves only the `/v1` APIs and `/dashboard`, making it safe to expose to end users. The main HTTP server (`addr`) is intended for internal use. Disabled by default; set to `true` to enable. |
+|            | enable_api_server    | Boolean | Whether to start the dedicated public HTTP API server. This server serves only the `/v1` APIs and `/dashboard`. Configure authentication and TLS before you expose it to end users. See [HTTP endpoints](/reference/http-endpoints.md). The main HTTP server (`addr`) is intended for internal use. Disabled by default; set to `true` to enable. |
 |            | api_server_addr      | String  | The address to bind the dedicated public HTTP API server, `"127.0.0.1:4006"` by default. Only takes effect when `enable_api_server` is `true`. |
 | grpc       |                      |         | gRPC server options                                                                                                                                                                                                                                                                                                                                                                        |
 |            | bind_addr            | String  | The address to bind the gRPC server, "127.0.0.1:4001" by default                                                                                                                                                                                                                                                                                                                           |
@@ -402,13 +402,13 @@ See [Server-side write batching](/user-guide/deployments-administration/performa
 
 ### Query options
 
-The `query` options are valid in standalone, datanode and frontend modes, which controls the query engine's behavior.
+The `query` options are valid in standalone, datanode, frontend and flownode modes, which controls the query engine's behavior.
 
 The following table describes the options in detail:
 
-| Option      | Key     | Type | Description                                                                         |
+| Key         | Type    | Default | Description                                                                         |
 | ----------- | ------- | ---- | ----------------------------------------------------------------------------------- |
-| parallelism | Integer | `0`  | Parallelism of the query engine. Default to 0, which means the number of CPU cores. |
+| parallelism | Integer | `0`  | Parallelism of the query engine. Default to 0, which means the number of CPU cores. The default for flownode is `1`. |
 
 A sample configuration:
 
@@ -646,7 +646,7 @@ GreptimeDB supports four WAL storage options—Local WAL, Remote WAL, Object Sto
 
 ### Logging options
 
-`frontend`, `metasrv`, `datanode` and `standalone` can all configure log and tracing related parameters in the `[logging]` section:
+`frontend`, `metasrv`, `datanode`, `flownode` and `standalone` can all configure log and tracing related parameters in the `[logging]` section:
 
 ```toml
 [logging]
@@ -792,7 +792,6 @@ create_on_flush = "auto"
 create_on_compaction = "auto"
 apply_on_query = "auto"
 mem_threshold_on_create = "auto"
-intermediate_path = ""
 ```
 
 Mito selects the memtable implementation for each Region according to its table options and SST format. When `default_flat_format` is `true`, Regions without an explicit `sst_format` use flat SSTs and the bulk memtable. Configure `memtable.type` as a database or table option; `[region_engine.mito.memtable]` is not an engine setting. See [table options](/reference/sql/create.md#table-options).
@@ -811,7 +810,7 @@ Available options:
 | `global_write_buffer_size`               | String  | Auto          | Global write buffer size for all regions. If not set, it's default to 1/8 of OS memory with a max limitation of 1GB.                                                                                                                                                                                                                                                                                                                                                                               |
 | `global_write_buffer_reject_size`        | String  | Auto          | Global write buffer size threshold to reject write requests. If not set, it's default to 2 times of `global_write_buffer_size`                                                                                                                                                                                                                                                                                                                                                                     |
 | `default_region_write_buffer_size`       | String  | `0`           | Default per-region write buffer stall threshold. For a positive value, GreptimeDB schedules a flush when mutable memtable usage reaches half the value, stalls writes at the value, and rejects writes at twice the value. Setting it to `0` disables the default per-region limit. A table's `write_buffer_size` overrides this value, including an explicit `0` that disables the limit for that table.                                                                                                                                                              |
-| `sst_meta_cache_size`                    | String  | Auto          | Cache size for SST metadata. Setting it to 0 to disable the cache.<br/>If not set, it's default to 1/8 of OS memory with a max limitation of 512MB.                                                                                                                                                                                                                                                                                                                                                |
+| `sst_meta_cache_size`                    | String  | Auto          | Cache size for SST metadata. Setting it to 0 to disable the cache.<br/>Defaults to 1/8 of OS memory, capped at 512MB or 1/64 of OS memory, whichever is larger. |
 | `vector_cache_size`                      | String  | Auto          | Cache size for vectors and arrow arrays. Setting it to 0 to disable the cache.<br/>If not set, it's default to 1/16 of OS memory with a max limitation of 512MB.                                                                                                                                                                                                                                                                                                                                   |
 | `page_cache_size`                        | String  | Auto          | Cache size for pages of SST row groups. Setting it to 0 to disable the cache.<br/>If not set, it's default to 1/8 of OS memory.                                                                                                                                                                                                                                                                                                                                                                    |
 | `write_cache_size`                       | String  | `5GiB`        | Capacity for write cache. If your disk space is sufficient, it is recommended to set it larger.                                                                                                                                                                                                                                                                                                                                                                                                    |
@@ -834,7 +833,6 @@ Available options:
 | `default_flat_format`                | Bool    | `true`       | Whether Regions without an explicit `sst_format` use flat SSTs. Flat SSTs use the bulk memtable.                                                                                                                                                                                                                                                                      |
 | `experimental_compaction_output_parallelism` | Integer | `1` | Parallelism per compaction output, applied separately to input decoding and SST column encoding. Values below `2` disable parallel processing. |
 | `experimental_metadata_aggr` | Bool | `true` | Eligible scalar `COUNT` queries on Mito and Metric Engine tables can use SST metadata when filters cover a whole file and the engine can prove the row count. Other data is scanned. Set to `false` to disable this optimization. |
-| `scan_parallelism`                       | Integer | `0`           | (Deprecated, use `max_concurrent_scan_files` instead) Legacy option for scan parallelism.                                                                                                                                                                                                                                                                                                              |
 | `index`                                  | --      | --            | The options for index in Mito engine.                                                                                                                                                                                                                                                                                                                                                                                                                                                              |
 | `index.build_mode` | String | `sync` | When to build indexes for new SST files.<br/>- `sync`: Build indexes while writing SST files during flush and compaction.<br/>- `async`: Build indexes in the background after the SST files are written. Queries read these files without indexes until the build finishes. |
 | `index.aux_path`                         | String  | `""`          | Auxiliary directory path for the index in the filesystem. This path is used to store intermediate files for creating the index and staging files for searching the index. It defaults to `{data_home}/index_intermediate`. The default name for this directory is `index_intermediate` for backward compatibility. This path contains two subdirectories: `__intm` for storing intermediate files used during index creation, and `staging` for storing staging files used during index searching. |
@@ -849,7 +847,7 @@ Available options:
 | `inverted_index.create_on_compaction`    | String  | `auto`        | Whether to create the index on compaction.<br/>- `auto`: automatically<br/>- `disable`: never                                                                                                                                                                                                                                                                                                                                                                                                      |
 | `inverted_index.apply_on_query`          | String  | `auto`        | Whether to apply the index on query<br/>- `auto`: automatically<br/>- `disable`: never                                                                                                                                                                                                                                                                                                                                                                                                             |
 | `inverted_index.mem_threshold_on_create` | String  | `auto`        | Memory threshold for performing an external sort during index creation.<br/>- `auto`: 1/16 of the system memory<br/>- `unlimited`: disable external sorting, forcing all sorting operations to happen in memory<br/>- A fixed size, such as `64MB` |
-| `inverted_index.intermediate_path`       | String  | `""`          | File system path to store intermediate files for external sorting (default `{data_home}/index_intermediate`).                                                                                                                                                                                                                                                                                                                                                                                      |
+| `inverted_index.intermediate_path`       | String  | `""`          | Deprecated. Use `index.aux_path` instead. |
 
 The default `auto_flush_interval` is 10 minutes. An explicit value in the Mito engine configuration overrides this default; a per-table `auto_flush_interval` overrides the engine setting.
 
@@ -900,7 +898,7 @@ for diagnosis and compaction steps.
 
 ### Specify meta client
 
-The `meta_client` options are valid in `datanode` and `frontend` mode, which specify the Metasrv client information.
+The `meta_client` options are valid in `datanode`, `frontend` and `flownode` mode, which specify the Metasrv client information.
 
 ```toml
 metasrv_addrs = ["127.0.0.1:3002"]
@@ -994,7 +992,6 @@ meta_election_lock_id = 1
 # - `round_robin` (default value)
 # - `lease_based`
 # - `load_based`
-# For details, please see "https://docs.greptime.com/contributor-guide/metasrv/selector".
 selector = "round_robin"
 # Whether to enable region failover.
 # This feature is only available on GreptimeDB running on cluster mode and:

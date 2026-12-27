@@ -22,9 +22,16 @@ In GreptimeDB:
 Under normal circumstances, resource IDs are automatically maintained by the database and require no manual intervention. However, in certain special scenarios (such as restoring a cluster from metadata backup where new tables were created after the backup), the `next table ID` in the backup may lag behind the actual cluster state, requiring manual adjustment.
 
 **How to determine if manual `next table ID` setting is needed:**
-1. Query all table IDs in the current cluster: `SELECT TABLE_ID FROM INFORMATION_SCHEMA.TABLES ORDER BY TABLE_ID DESC LIMIT 1;`
-2. Get the current `next table ID` via API (see interface description below)
-3. If the maximum existing table ID is greater than or equal to the current `next table ID`, you need to manually set the `next table ID` to a larger value, typically the maximum existing table ID plus 1.
+
+Compare the `next table ID` of the restored cluster with the value that the original cluster had reached. `INFORMATION_SCHEMA.TABLES` on the restored cluster lists only the tables in the snapshot, so get the original value as described in step 2.
+
+1. Get the `next table ID` of the restored cluster via API (see [Get next table ID](#get-next-table-id)).
+2. Find the value that the original cluster had reached:
+   - If the original Metasrv is still available, stop DDL operations on the original cluster and get its `next table ID` via the same API.
+   - If the original cluster is not available, list the table directories in the shared storage. Each table with its own data files has a directory named after its table ID, in the form `data/<catalog>/<schema>/<table_id>/` under the storage root. Logical tables of the Metric Engine also use table IDs but have no directory of their own. Take the largest ID found and add a margin that is larger than the number of tables, including logical tables, that may have been created after the backup. Table IDs do not need to be contiguous.
+3. If the value from step 2 is greater than the value from step 1, set the `next table ID` to the value from step 2. Otherwise, no change is needed.
+
+`set-next-id` accepts only a value greater than the current `next table ID` of the restored cluster.
 
 
 
@@ -34,10 +41,24 @@ You can get or set the `next table ID` using Metasrv's HTTP interface at the fol
 
 To safely update the `next table ID`, follow this step-by-step process:
 
-1. **Enable cluster recovery mode** - This prevents new table creation during the update process. See [Cluster Recovery Mode](/user-guide/deployments-administration/maintenance/recovery-mode.md) for more details.
-2. **Set the next table ID** - Use the HTTP interface to set the `next table ID`.
-3. **Restart metasrv nodes** - This ensures the new `next table ID` is properly applied.
-4. **Disable cluster recovery mode** - Resume normal cluster operations.
+1. **Block new procedure submissions** - Pause the Procedure Manager. This rejects newly submitted procedures, including table creation. It does not suspend or cancel procedures that were already accepted, and their child procedures keep running. See [Prevent Metadata Changes](/user-guide/deployments-administration/maintenance/prevent-metadata-changes.md).
+2. **Wait for in-flight procedures to finish** - Poll until no procedure is still in progress:
+
+   ```sql
+   SELECT procedure_id, procedure_type, status
+   FROM INFORMATION_SCHEMA.PROCEDURE_INFO
+   WHERE status IN ('Running', 'Retrying', 'PrepareRollback', 'RollingBack');
+   ```
+
+   Proceed only when this returns no rows. Terminal states such as `Done`, `Failed` and `Poisoned` are not included: their runners have already exited and released their locks, and the rows stay visible until background cleanup removes them. If procedures keep running past the window you allotted, stop here and investigate instead of changing the sequence. See [PROCEDURE_INFO](/reference/sql/information-schema/procedure-info.md).
+3. **Enable cluster recovery mode** - Setting the `next table ID` is only allowed in recovery mode. See [Cluster Recovery Mode](/user-guide/deployments-administration/maintenance/recovery-mode.md) for more details.
+4. **Set the next table ID** - Use the HTTP interface to set the `next table ID`.
+5. **Restart metasrv nodes** - This ensures the new `next table ID` is properly applied. After the restart, confirm that recovery mode is still enabled and that the Procedure Manager is still paused, then verify the new `next table ID`.
+6. **Disable cluster recovery mode** - Then resume the Procedure Manager to return to normal cluster operations.
+
+:::warning
+Recovery mode does not block DDL on its own. It only gates the `set-next-id` endpoint and relaxes Datanode startup checks. Pausing the Procedure Manager is what stops new metadata changes.
+:::
 
 Set the `next table ID` by sending a POST request to the `/admin/sequence/table/set-next-id` endpoint:
 

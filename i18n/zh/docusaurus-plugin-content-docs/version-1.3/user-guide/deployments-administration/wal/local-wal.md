@@ -30,8 +30,8 @@ sync_period = "5s"
 | `purge_threshold` | 触发清理的 WAL 总大小阈值                                                                       | `1GB`             |
 | `purge_interval`  | 触发清理的时间间隔                                                                              | `1m`              |
 | `read_batch_size` | 读取批次大小                                                                                    | `128`             |
-| `sync_write`      | 是否在每次写入日志时调用 fsync                                                                  | `false`           |
-| `sync_period`     | 定期执行 fsync 的时间间隔                                                                       | `5s`              |
+| `sync_write`      | 是否在每次写入落盘（fsync）后再返回成功。设为 `false` 时，如果节点突然宕机，已确认但尚未 fsync 的写入可能丢失 | `false`           |
+| `sync_period`     | 定期执行 fsync 的时间间隔，从 v1.3.1 起生效 | `5s`              |
 
 ## 最佳实践
 

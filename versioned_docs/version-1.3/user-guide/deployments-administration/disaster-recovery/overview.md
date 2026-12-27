@@ -52,7 +52,7 @@ At the same time, the WAL component is pluggable, e.g. using Kafka as the WAL se
 
 ![BR-explain](/BR-explain.svg)
 
-The Backup & Restore (BR) tool can perform a full snapshot backup of databases or tables at a specific time and supports incremental backup.
+The Backup & Restore (BR) tool backs up databases in full or for a specified time range. For new backups, use [Export/Import V2](./export-import-v2.md), which creates verifiable snapshots and resumes interrupted jobs.
 When a cluster encounters a disaster, you can restore the cluster from backup data. Generally speaking, BR is the last resort for disaster recovery.
 
 ## Solutions introduction
@@ -99,7 +99,7 @@ This solution targets zero RPO and a second- or minute-level RTO for a node or A
 
 - Region Failover is **disabled by default** and must be enabled explicitly.
 - The surviving Datanodes need spare capacity to carry the failed node's regions, otherwise failover only moves the overload.
-- The recovery time is dominated by WAL replay: the more regions share one Kafka topic, the more redundant data has to be read before those regions serve again. Read [The recovery time of Region Failover](/user-guide/deployments-administration/manage-data/region-failover.md#the-recovery-time-of-region-failover) for the model behind that.
+- The recovery time depends mainly on WAL replay: how much WAL data has not been flushed, and how many regions share one Kafka topic. For how to shorten it, see [The recovery time of Region Failover](/user-guide/deployments-administration/manage-data/region-failover.md#the-recovery-time-of-region-failover).
 
 Confirm the resulting RPO and RTO with a failure drill. If the region as a whole, the Kafka cluster or the object storage becomes unavailable, you need one of the solutions below, or regular backups kept in another region.
 
@@ -126,7 +126,6 @@ For more information about this solution, see [DR solution based on Active-Activ
 ![Cross-region-single-cluster](/Cross-region-single-cluster.svg)
 
 For medium-to-large scale scenarios requiring zero RPO, this solution is highly recommended. In this deployment architecture, the entire cluster spans across three regions, with each region capable of handling both read and write requests. Data replication is achieved using remote WAL and object storage, both of which must have cross-region DR enabled.
-If Region 1 becomes completely unavailable due to a disaster, the table regions within it will be opened and recovered in the other regions.
 In the event that Region 1 becomes completely unavailable due to a disaster, the table regions within it will be opened and recovered in the other regions. Region 3 serves as a replica to adhere to the majority protocol of Metasrv.
 
 This solution targets region-level fault tolerance, scalable write capability, zero RPO, and a second- or minute-level RTO. Reaching those numbers depends on the whole dependency chain, not on the cluster layout alone:
@@ -145,7 +144,7 @@ In this architecture, GreptimeDB Cluster 1 is deployed in region 1. The BR proce
 
 The DR solution based on BR provides an RPO depending on the backup frequency and an RTO that varies with the size of the data to be restored.
 
-Read [Backup & restore data](./back-up-&-restore-data.md) for details.
+Read [Export and Import Data with Export/Import V2](./export-import-v2.md) for details.
 
 ### Solution Comparison
 
@@ -158,11 +157,12 @@ By comparing these DR solutions, you can decide on the final option based on the
 |  DR solution based on single-region deployment in a single cluster | Single-Region, node and AZ level | 0 | Second or minute level | Medium | The common production baseline for a cluster that lives in one region | Required | Region Failover is disabled by default |
 |  DR solution based on Active-Active Failover | Cross-Region | Depends on pending changes and the failure mode | Depends on external failover | Low | High requirements for availability and reliability in small-to-medium scenarios |  Optional | Commercial feature |
 |  DR solution based on cross-region deployment in a single cluster| Multi-Regions | 0 | Second or minute level | High | High requirements for availability and reliability in medium-to-large scenarios |  Required | |
-|  DR solution based on BR | Single-Region | Backup Interval | Minute or Hour level | Low | Acceptable requirements for availability and reliability | Optional | |
+|  DR solution based on BR | Cross-Region when backups are stored in another region | Backup Interval | Minute or Hour level | Low | Acceptable requirements for availability and reliability | Optional | |
 
 
 ## References
 
+* [Export and Import Data with Export/Import V2](./export-import-v2.md)
 * [Backup & restore data](./back-up-&-restore-data.md)
 * [DR solution based on Active-Active Failover ](/enterprise/deployments-administration/disaster-recovery/dr-solution-based-on-active-active-failover.md)
 * [DR solution based on cross-region deployment in a single cluster](./dr-solution-based-on-cross-region-deployment-in-single-cluster.md)

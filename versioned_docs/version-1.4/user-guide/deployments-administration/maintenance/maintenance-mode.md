@@ -34,6 +34,7 @@ After the cluster is deployed/upgraded, you can disable the maintenance mode.
 When maintenance mode is enabled:
 - Auto Balancing (if enabled) will be paused
 - Region Failover (if enabled) will be paused
+- [GC](/user-guide/deployments-administration/manage-data/gc.md) (if enabled) will be paused, and manual GC requests are rejected
 - Manual region operations are still possible
 - Read and write operations continue to work normally
 - Monitoring and metrics collection continue to function

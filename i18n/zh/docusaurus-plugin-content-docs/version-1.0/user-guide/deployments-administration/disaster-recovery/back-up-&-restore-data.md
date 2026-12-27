@@ -44,8 +44,16 @@ greptime cli data export \
     --s3-secret-access-key <YOUR_S3_SECRET_ACCESS_KEY> \
     --s3-region <YOUR_S3_REGION> \
     --s3-root <YOUR_S3_ROOT> \
-    --s3-endpoint <YOUR_S3_ENDPOINT> 
+    --s3-endpoint <YOUR_S3_ENDPOINT>
 ```
+
+恢复方法请参阅[从 S3 导出恢复](#从-s3-导出恢复)。
+
+:::warning
+导出的每个 `copy_from.sql` 都包含明文的 S3 access key ID 和 secret access key。请使用仅能访问备份位置的专用凭据，并限制备份的读取权限。
+
+如果不希望将 SQL 文件写入 bucket，可以在导出命令中添加 `--ddl-local-dir <LOCAL_DIR>`。CLI 会将包括 `copy_from.sql` 在内的所有 SQL 文件写入该目录。
+:::
 
 ### 使用 Basic Authentication 导出
 如果 GreptimeDB 实例启用了身份认证，请使用 `--auth-basic` 传入凭据：
@@ -67,12 +75,15 @@ greptime cli data export \
 ```
 
 ### 基于时间范围备份
+时间范围导出用于归档或迁移某一时段的数据。范围包含起始时间，不包含结束时间。
+
+数据按时间索引筛选。用于灾难恢复时，请执行完整备份：完整备份还包含时间范围之外的迟到数据、更新和删除结果。
 ```bash
 # 导出指定时间范围内的数据
 greptime cli data export --addr localhost:4000 \
     --output-dir /tmp/backup/timerange \
     --start-time "2024-01-01 00:00:00" \
-    --end-time "2024-01-31 23:59:59"
+    --end-time "2024-02-01 00:00:00"
 ```
 
 ### 指定数据库备份
@@ -123,6 +134,37 @@ greptime cli data import \
     --database '{my_database_name}'
 ```
 
+### 从 S3 导出恢复
+
+`greptime cli data import` 从本地目录读取 SQL 文件。恢复 S3 上的备份时，先用 CLI 导入表结构，再由服务端从 S3 加载数据文件：
+
+1. 下载 SQL 文件。如果导出时使用了 `--ddl-local-dir`，跳过这一步，并在后续步骤中使用该目录。
+
+   ```bash
+   aws s3 cp --recursive s3://<YOUR_S3_BUCKET>/<YOUR_S3_ROOT>/ ./backup-sql/ \
+       --exclude "*" --include "*.sql"
+   ```
+
+2. 导入表结构：
+
+   ```bash
+   greptime cli data import \
+       --addr localhost:4000 \
+       --input-dir ./backup-sql \
+       --target schema
+   ```
+
+3. 逐个数据库加载数据文件。`copy_from.sql` 的第一行是一条被注释的 `COPY DATABASE ... FROM 's3://...'` 语句，包含 S3 路径和凭据。去掉开头的 `-- `，用 SQL 客户端执行该语句，例如：
+
+   ```bash
+   sed -n '1s/^-- //p' ./backup-sql/greptime/<database>/copy_from.sql \
+       | mysql -h 127.0.0.1 -P 4002
+   ```
+
+   如果备份已移动或凭据已轮换，请先更新语句中的路径和 `CONNECTION` 选项再执行。
+
+4. 查询恢复后的表，确认数据完整，然后删除下载的 SQL 文件，因为其中包含凭据。
+
 ## 最佳实践
 
 1. **并行度配置**
@@ -131,11 +173,11 @@ greptime cli data import \
    - 在操作期间监控系统性能
 
 2. **备份策略**
-   - 使用时间范围进行增量数据备份
-   - 定期备份用于灾难恢复
+   - 定期执行完整备份，用于灾难恢复
+   - 使用时间范围归档或迁移某一时段的数据
 
 3. **错误处理**
-   - 使用 `--max-retry` 处理临时异常
+   - 检查命令输出中的 `Success N/M jobs`。部分任务失败时退出码仍为 `0`，只有 `N` 等于 `M` 才表示备份或恢复已完成
    - 保留日志以便故障排除
 
 ## 性能提示
@@ -143,14 +185,6 @@ greptime cli data import \
 1. **导出性能**
    - 对大型数据集使用时间范围
    - 根据 CPU/内存调整并行任务数量
-   - 考虑网络带宽限制
-
-2. **导入性能**
-   - 注意监控数据库资源
-
-1. **导出性能**
-   - 对大型数据集使用时间范围
-   - 根据 CPU/内存调整并行任务
    - 考虑网络带宽限制
 
 2. **导入性能**

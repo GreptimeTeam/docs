@@ -17,24 +17,24 @@ GreptimeDB cluster metrics into it, follow the steps below.
 
 Ensure you have deployed the Prometheus Operator and created a Prometheus instance. For example, you can use [kube-prometheus-stack](https://github.com/prometheus-community/helm-charts/tree/main/charts/kube-prometheus-stack) to deploy the Prometheus stack. Refer to its [official documentation](https://github.com/prometheus-community/helm-charts/tree/main/charts/kube-prometheus-stack) for more details.
 
-When deploying the Prometheus instance, ensure you set the labels used for scraping GreptimeDB cluster metrics.
+The `Prometheus` resource selects the `PodMonitor` resources to scrape by their labels, through `spec.podMonitorSelector`.
 For example, your existing Prometheus instance may contain the following configuration:
 
 ```yaml
 apiVersion: monitoring.coreos.com/v1
-kind: PodMonitor
+kind: Prometheus
 metadata:
-  name: greptime-podmonitor
-  namespace: default
+  name: prometheus
+  namespace: monitoring
 spec:
-  selector:
+  podMonitorSelector:
     matchLabels:
       release: prometheus
   # other configurations...
 ```
 
-When the `PodMonitor` is deployed,
-the Prometheus Operator continuously watches for pods in the `default` namespace that match all labels defined in `spec.selector.matchLabels` (in this example, `release: prometheus`).
+This instance scrapes the pods defined by the `PodMonitor` resources that have the label `release: prometheus`.
+If the GreptimeDB cluster and the Prometheus instance are in different namespaces, set `spec.podMonitorNamespaceSelector` so that it matches the namespace of the GreptimeDB cluster. When it is not set, Prometheus discovers `PodMonitor` resources only in its own namespace.
 
 ## Enable `prometheusMonitor` for GreptimeDB Cluster
 
@@ -52,8 +52,8 @@ prometheusMonitor:
     release: prometheus
 ```
 
-**Important:** The `labels` field value (`release: prometheus`) 
-must match the `matchLabels` field used to create the Prometheus instance,
+**Important:** The `labels` field value (`release: prometheus`)
+is added to the `PodMonitor` resources and must match `spec.podMonitorSelector` of the Prometheus instance,
 otherwise metrics collection won't work properly.
 
 After configuring `prometheusMonitor`,

@@ -119,7 +119,7 @@ Therefore, it is important to carefully choose your TIME INDEX column before cre
 - Timestamp column: GreptimeDB is a time-series database system, a timestamp column must
   be explicitly specified by `TIME INDEX` keyword when creating tables. The data type of
   the timestamp column must be `TIMESTAMP`type.
-- Primary key: The columns in primary key are similar to tags in other other time-series systems like [InfluxDB][1]. The primary key columns with the time index column are used to uniquely define a series of data, which is similar
+- Primary key: The columns in primary key are similar to tags in other time-series systems like [InfluxDB][1]. The primary key columns with the time index column are used to uniquely define a series of data, which is similar
   to time series like [InfluxDB][2].
 - Table options: when creating a table, you can specify a set of table options, click [here](/reference/sql/create.md#table-options) for more details.
 
@@ -131,31 +131,22 @@ GreptimeDB supports a limited set of special characters in table names, but they
 - Any table name containing special characters must be quoted with backquotes.
 - Any table name containing uppercase letters must be quoted with backquotes.
 
-Here are some examples:
+The following statements use valid table names:
+
 ```sql
--- ✅ Ok
 create table a (ts timestamp time index);
-
--- ✅ Ok
 create table a0 (ts timestamp time index);
-
--- 🚫 Invalid table name
-create table 0a (ts timestamp time index);
-
--- 🚫 Invalid table name
-create table -a (ts timestamp time index);
-
--- ✅ Ok
 create table `-a` (ts timestamp time index);
-
--- ✅ Ok
 create table `a@b` (ts timestamp time index);
-
--- 🚫 Invalid table name
-create table memory_HugePages (ts timestamp time index);
-
--- ✅ Ok
 create table `memory_HugePages` (ts timestamp time index);
+```
+
+The following statements use invalid table names and are rejected:
+
+```sql
+create table 0a (ts timestamp time index);
+create table -a (ts timestamp time index);
+create table memory_HugePages (ts timestamp time index);
 ```
 
 
@@ -303,7 +294,7 @@ The `ALTER TABLE` statement also supports adding, removing, and renaming columns
 `DROP TABLE` cannot be undone. Use it with care!
 :::
 
-`DROP TABLE [db.]table` is used to drop the table in `db` or the current database in-use.Drop the table `monitor` in the current database:
+`DROP TABLE [db.]table` is used to drop the table in `db` or the current database in use. Drop the table `monitor` in the current database:
 
 ```sql
 DROP TABLE monitor;

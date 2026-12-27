@@ -13,7 +13,7 @@ description: 介绍如何通过 INFORMATION_SCHEMA 数据库访问系统元数�
 例如查询一张表的所有 Region Id:
 
 ```sql
-SELECT greptime_partition_id FROM PARTITIONS WHERE table_name = 'monitor'
+SELECT greptime_partition_id FROM information_schema.partitions WHERE table_name = 'monitor'
 ```
 
 查询一张表的 region 分布在哪些 datanode 上：

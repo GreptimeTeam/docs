@@ -22,9 +22,16 @@ In GreptimeDB:
 Under normal circumstances, resource IDs are automatically maintained by the database and require no manual intervention. However, in certain special scenarios (such as restoring a cluster from metadata backup where new tables were created after the backup), the `next table ID` in the backup may lag behind the actual cluster state, requiring manual adjustment.
 
 **How to determine if manual `next table ID` setting is needed:**
-1. Query all table IDs in the current cluster: `SELECT TABLE_ID FROM INFORMATION_SCHEMA.TABLES ORDER BY TABLE_ID DESC LIMIT 1;`
-2. Get the current `next table ID` via API (see interface description below)
-3. If the maximum existing table ID is greater than or equal to the current `next table ID`, you need to manually set the `next table ID` to a larger value, typically the maximum existing table ID plus 1.
+
+Compare the `next table ID` of the restored cluster with the value that the original cluster had reached. `INFORMATION_SCHEMA.TABLES` on the restored cluster lists only the tables in the snapshot, so get the original value as described in step 2.
+
+1. Get the `next table ID` of the restored cluster via API (see [Get next table ID](#get-next-table-id)).
+2. Find the value that the original cluster had reached:
+   - If the original Metasrv is still available, stop DDL operations on the original cluster and get its `next table ID` via the same API.
+   - If the original cluster is not available, list the table directories in the shared storage. Each table with its own data files has a directory named after its table ID, in the form `data/<catalog>/<schema>/<table_id>/` under the storage root. Logical tables of the Metric Engine also use table IDs but have no directory of their own. Take the largest ID found and add a margin that is larger than the number of tables, including logical tables, that may have been created after the backup. Table IDs do not need to be contiguous.
+3. If the value from step 2 is greater than the value from step 1, set the `next table ID` to the value from step 2. Otherwise, no change is needed.
+
+`set-next-id` accepts only a value greater than the current `next table ID` of the restored cluster.
 
 
 

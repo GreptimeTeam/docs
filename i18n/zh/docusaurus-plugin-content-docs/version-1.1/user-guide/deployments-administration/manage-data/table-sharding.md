@@ -77,7 +77,7 @@ PARTITION ON COLUMNS (<COLUMN LIST>) (
 下方的示例创建了一个表并基于 `device_id` 列进行分区。
 
 ```SQL
-CREATE TABLE sensor_readings (
+CREATE TABLE sensor_readings_by_device (
   device_id INT16,
   reading_value FLOAT64,
   ts TIMESTAMP DEFAULT current_timestamp(),

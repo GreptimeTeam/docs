@@ -138,13 +138,13 @@ ADMIN COMPACT_TABLE(
 
 ```sql
 ADMIN COMPACT_TABLE(
-    "monitor", 
-    "swcs", 
-    "3600"
+    'monitor',
+    'swcs',
+    '3600'
 );
 
 +------------------------------------------------+
-| ADMIN COMPACT_TABLE("monitor", "swcs", "3600") |
+| ADMIN COMPACT_TABLE('monitor', 'swcs', '3600') |
 +------------------------------------------------+
 |                                              0 |
 +------------------------------------------------+
@@ -157,40 +157,45 @@ SWCS 使用 `compaction.twcs.max_output_file_size` 作为输出文件大小阈�
 
 表级 compaction 配置会覆盖数据库的整组配置，不会按单个键合并。未设置表级配置时，使用数据库配置；数据库未配置时使用内置默认值。在数据库级别设置 `compaction.twcs.max_output_file_size` 时，还须设置 `compaction.type = 'twcs'`。
 
-你还可以指定 `parallelism` 参数来通过并发处理多个文件以加速压缩：
+你还可以指定 `parallelism` 参数来通过并发处理多个文件以加速压缩。以下语句使用默认时间窗口：
 
 ```sql
--- 使用默认时间窗口和并行度为 2 的 SWCS 压缩
-ADMIN COMPACT_TABLE("monitor", "swcs", "parallelism=2");
+ADMIN COMPACT_TABLE('monitor', 'swcs', 'parallelism=2');
+```
 
--- 使用自定义时间窗口和并行度的 SWCS 压缩
-ADMIN COMPACT_TABLE("monitor", "swcs", "window=1800,parallelism=2");
+同时设置时间窗口和并行度：
+
+```sql
+ADMIN COMPACT_TABLE('monitor', 'swcs', 'window=1800,parallelism=2');
 ```
 
 `parallelism` 参数同样适用于常规压缩：
 
 ```sql
--- 并行度为 2 的常规压缩
-ADMIN COMPACT_TABLE("monitor", "regular", "parallelism=2");
+ADMIN COMPACT_TABLE('monitor', 'regular', 'parallelism=2');
 ```
 
 ### 限定手动压缩的时间范围
 
 常规压缩和 SWCS 手动压缩都可以通过在选项字符串中设置 `start_time` 和 `end_time` 来限定时间范围：
 
-```sql
--- 对指定时间范围执行常规压缩
-ADMIN COMPACT_TABLE(
-    "monitor",
-    "regular",
-    "parallelism=2,start_time=2026-01-01T00:00:00Z,end_time=2026-02-01T00:00:00Z"
-);
+常规压缩：
 
--- 对指定时间范围执行 SWCS 压缩
+```sql
 ADMIN COMPACT_TABLE(
-    "monitor",
-    "strict_window",
-    "window=3600,start_time=2026-01-01T00:00:00Z,end_time=2026-02-01T00:00:00Z"
+    'monitor',
+    'regular',
+    'parallelism=2,start_time=2026-01-01T00:00:00Z,end_time=2026-02-01T00:00:00Z'
+);
+```
+
+SWCS 压缩：
+
+```sql
+ADMIN COMPACT_TABLE(
+    'monitor',
+    'strict_window',
+    'window=3600,start_time=2026-01-01T00:00:00Z,end_time=2026-02-01T00:00:00Z'
 );
 ```
 

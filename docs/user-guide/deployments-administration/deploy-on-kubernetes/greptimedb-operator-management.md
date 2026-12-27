@@ -74,7 +74,7 @@ helm search repo greptime/greptimedb-operator
 <summary>Expected Output</summary>
 ```bash
 NAME                             CHART VERSION   APP VERSION     DESCRIPTION
-greptime/greptimedb-operator    0.5.9           0.5.5           The greptimedb-operator Helm chart for Kubernetes.
+greptime/greptimedb-operator    1.3.2           1.4.0-beta.2    The greptimedb-operator Helm chart for Kubernetes.
 ```
 </details>
 
@@ -104,8 +104,8 @@ TEST SUITE: None
 NOTES:
 ***********************************************************************
  Welcome to use greptimedb-operator
- Chart version: 0.5.9
- GreptimeDB Operator version: 0.5.5
+ Chart version: <chart-version>
+ GreptimeDB Operator version: <operator-version>
 ***********************************************************************
 
 Installed components:

@@ -26,11 +26,10 @@ description: 介绍表分片技术及其在 GreptimeDB 中的应用，包括分�
 
 ## 分区
 
-在 GreptimeDB 中，表可以按列值范围进行水平分区。
-目前，GreptimeDB 支持使用 `PARTITION ON COLUMNS` 语法进行范围分区。
+在 GreptimeDB 中，表可以按列值范围或[哈希](#哈希分区)进行水平分区，
+两种方式都使用 `PARTITION ON COLUMNS` 语法。
 
-每个分区仅包含表中的一部分数据，
-并按某些列的值范围进行分组。
+每个分区仅包含表中的一部分数据。
 例如，我们可以在 GreptimeDB 中这样分区一个表：
 
 ```sql
@@ -106,7 +105,7 @@ iceberg_hash("host") >= 1073741824
 下方的示例创建了一个表并基于 `device_id` 列进行分区。
 
 ```SQL
-CREATE TABLE sensor_readings (
+CREATE TABLE sensor_readings_by_device (
   device_id INT16,
   reading_value FLOAT64,
   ts TIMESTAMP DEFAULT current_timestamp(),

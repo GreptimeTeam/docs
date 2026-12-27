@@ -20,7 +20,7 @@ Essentially, GreptimeDB receives Elasticsearch QueryDSL syntax, converts it to G
 | ------------------------------ | ------ | -------------------- |
 | /\{table_name\}/\_search         | POST   | Execute search query |
 | /\{table_name\}/\_async_search   | POST   | Execute search query |
-| /\_resolve/index/\{schema_name\} | POST   | Index document       |
+| /\_resolve/index/\{schema_name\} | POST   | Resolve index names  |
 | /\{table_name\}/\_field_caps     | GET    | Get field info       |
 
 ## Supported Query List

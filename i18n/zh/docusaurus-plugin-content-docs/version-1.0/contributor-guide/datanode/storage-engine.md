@@ -73,17 +73,17 @@ tag-1, ..., tag-m, timestamp -> field-1, ..., field-n
 ```sql
 CREATE TABLE host_metrics (
   host STRING,
-  region STRING,
+  cloud_region STRING,
   ts TIMESTAMP TIME INDEX,
   cpu DOUBLE,
   memory DOUBLE,
-  PRIMARY KEY (host, region)
+  PRIMARY KEY (host, cloud_region)
 );
 ```
 
 Mito 会按 primary key 对行分组，并按时间排序，因此 SST 中的数据在概念上类似于：
 
-| host | region | ts | cpu | memory |
+| host | cloud_region | ts | cpu | memory |
 | --- | --- | --- | --- | --- |
 | host-a | us-east | 10:00 | 0.42 | 7.1 |
 | host-a | us-east | 10:01 | 0.47 | 7.4 |

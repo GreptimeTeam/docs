@@ -156,10 +156,9 @@ ADMIN ADD_REGION_FOLLOWER(<region_id>, <datanode_id>)
 
 同一 Datanode 上不能同时承载同一 Region 的写副本与读副本；且每个 Datanode 对同一 Region 仅能承载一个读副本。
 
-示例：
+例如，在 Datanode `2` 上为 Region `4398046511104` 添加一个读副本：
 
 ```sql
--- 在 Datanode 2 上为 Region 4398046511104 添加一个读副本
 ADMIN ADD_REGION_FOLLOWER(4398046511104, 2);
 ```
 
@@ -176,10 +175,9 @@ ADMIN REMOVE_REGION_FOLLOWER(<region_id>, <datanode_id>)
 - `region_id`：需要移除读副本的 Region ID。
 - `datanode_id`：要移除的读副本所在的 Datanode ID。
 
-示例：
+例如，从 Datanode `2` 上移除 Region `4398046511104` 的读副本：
 
 ```sql
--- 从 Datanode 2 上移除 Region 4398046511104 的读副本
 ADMIN REMOVE_REGION_FOLLOWER(4398046511104, 2);
 ```
 

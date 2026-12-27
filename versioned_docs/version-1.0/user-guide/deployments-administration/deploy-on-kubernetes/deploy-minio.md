@@ -7,6 +7,10 @@ description: A guide to deploying MinIO distributed object storage cluster on Ku
 
 In this guide, you will learn how to deploy a MinIO cluster on Kubernetes using a Helm Chart.
 
+:::note
+The open-source [MinIO repository](https://github.com/minio/minio) is archived and read-only. For new deployments, use a cloud object storage service.
+:::
+
 ## Prerequisites
 
 - Kubernetes >= v1.18.0

@@ -5,7 +5,7 @@ description: Inspect GC, Remote WAL pruning, and table reconciliation events rec
 
 # Maintenance events
 
-Metasrv records GC and Remote WAL pruning events in distributed deployments. Standalone and Metasrv both record table reconciliation events.
+Metasrv records GC, Remote WAL pruning, and table reconciliation events in distributed deployments.
 
 ## GC events
 

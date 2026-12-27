@@ -8,7 +8,7 @@ description: Running GreptimeDB on your own infrastructure — deployment, confi
 
 # Deployments & Administration
 
-This section covers running GreptimeDB on your own infrastructure. Start with [Architecture](/user-guide/concepts/architecture.md) to see which components you will deploy and operate. GreptimeCloud runs the same engine as a managed service, with deployment and maintenance handled for you.
+This section covers running GreptimeDB on your own infrastructure. Start with [Architecture](/user-guide/concepts/architecture.md) to see which components you will deploy and operate.
 
 <AnchorAlias id="configuration-and-deployment" />
 

@@ -23,9 +23,16 @@ description: 介绍如何维护和更新 GreptimeDB 集群中的资源标识（I
 通常情况下，资源标识（ID）由数据库自动维护，无需人工干预。但在某些特殊场景下（如从元数据备份恢复集群，且备份后集群又创建了新表），备份中的`待分配表 ID`可能已经落后于实际集群状态，此时需要手动调整。
 
 **如何判断是否需要手动设置`待分配表 ID`：**
-1. 查询当前集群中所有表的 ID：`SELECT TABLE_ID FROM INFORMATION_SCHEMA.TABLES ORDER BY TABLE_ID DESC LIMIT 1;`
-2. 通过 API 获取当前的`待分配表 ID`（见下方接口说明）
-3. 如果现有表 ID 的最大值大于等于当前的`待分配表 ID`，则需要手动设置`待分配表 ID`为一个更大的值。通常为现有表 ID 的最大值加 1。
+
+将恢复后集群的`待分配表 ID` 与原集群已经达到的值进行比较。恢复后集群的 `INFORMATION_SCHEMA.TABLES` 只包含快照中的表，因此请按第 2 步获取原集群的值。
+
+1. 通过 API 获取恢复后集群的`待分配表 ID`（见[获取待分配的表 ID](#获取待分配的表-id)）。
+2. 确定原集群的`待分配表 ID` 已经增长到多少：
+   - 如果原集群的 Metasrv 仍然可用，先停止原集群上的 DDL 操作，再通过同一 API 获取其`待分配表 ID`。
+   - 如果原集群已不可用，列出共享存储中的表目录。每张拥有独立数据文件的表都有一个以表 ID 命名的目录，在存储根目录下的路径为 `data/<catalog>/<schema>/<table_id>/`。Metric Engine 的逻辑表也占用表 ID，但没有自己的目录。因此，取目录中最大的表 ID，再加上一段余量，余量要大于备份之后可能创建的表的数量（包括逻辑表）。表 ID 不要求连续。
+3. 如果第 2 步得到的值大于第 1 步的值，将`待分配表 ID` 设置为第 2 步的值；否则无需修改。
+
+`set-next-id` 只接受大于恢复后集群当前`待分配表 ID` 的值。
 
 
 你可以通过 Metasrv 的 HTTP 接口获取或设置`待分配的表 ID`：`http://{METASRV}:{HTTP_PORT}/admin/sequence/table/next-id`（获取）和 `http://{METASRV}:{HTTP_PORT}/admin/sequence/table/set-next-id`（设置）。请注意，此接口监听 Metasrv 的 `HTTP_PORT`，默认为 `4000`。

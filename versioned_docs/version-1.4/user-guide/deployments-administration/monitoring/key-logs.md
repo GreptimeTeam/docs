@@ -135,7 +135,10 @@ it is also recommended to monitor the following metasrv log keywords:
 
 ```bash
 // Error level, indicates current leader stepped down, new election will follow. Note the {:?} part is the leader identifier
-"Leader :{:?} step down"
+Leader {:?} stepped down
+
+// The same event in v1.4.0-beta.2 and earlier versions
+Leader :{:?} step down
 ```
 
 #### Region Lease Renewal Failure
@@ -159,8 +162,8 @@ Detects region failures on datanode:
 // A region migration failed
 Failed to wait region migration procedure
 
-// Info level, when maintenance mode is enabled, failover procedure will be skipped
-Maintenance mode is enabled, skip failover
+// Warning level, when maintenance mode is enabled, failover procedure will be skipped. The affected regions will be printed after the colon
+Skipping failover since maintenance mode is enabled. Detected region failures:
 ```
 
 #### Region Migration
@@ -186,19 +189,22 @@ Failed to execute procedure
 When flow creation fails, the failure reason can usually be seen in procedure error logs. Logs may contain the following keywords:
 
 ```bash
-Failed to execute procedure metasrv-procedure:: CreateFlow
+Failed to execute procedure metasrv-procedure::CreateFlow
 ```
 
 ### Datanode
 
 #### Compaction
 
-When compaction starts and ends, datanode will log the following information:
+When a compaction merges SST files, datanode logs the input and output files:
 
 ```bash
-2025-05-16T06:01:08.794415Z  INFO mito2::compaction::task: Compacted SST files, region_id: 4612794875904(1074, 0), input: [FileMeta { region_id: 4612794875904(1074, 0), file_id: FileId(a29500fb-cae0-4f3f-8376-cb3f14653378), time_range: (1686455010000000000::Nanosecond, 1686468410000000000::Nanosecond), level: 0, file_size: 45893329, available_indexes: [], index_file_size: 0, num_rows: 5364000, num_row_groups: 53, sequence: Some(114408000) }, FileMeta { region_id: 4612794875904(1074, 0), file_id: FileId(a31dcb1b-19ae-432f-8482-9e1b7db7b53b), time_range: (1686468420000000000::Nanosecond, 1686481820000000000::Nanosecond), level: 0, file_size: 45900506, available_indexes: [], index_file_size: 0, num_rows: 5364000, num_row_groups: 53, sequence: Some(119772000) }], output: [FileMeta { region_id: 4612794875904(1074, 0), file_id: FileId(5d105ca7-9e3c-4298-afb3-e85baae3b2e8), time_range: (1686455010000000000::Nanosecond, 1686481820000000000::Nanosecond), level: 1, file_size: 91549797, available_indexes: [], index_file_size: 0, num_rows: 10728000, num_row_groups: 105, sequence: Some(119772000) }], window: Some(86400), waiter_num: 0, merge_time: 3.034328293s
+2026-12-27T19:13:42.709951Z  INFO mito2::compaction::compactor: Region 4398046511104(1024, 0) compaction inputs: [4398046511104(1024, 0)/5e0ae723-0f3b-46de-b3ee-4c7b8d2cf0a4,4398046511104(1024, 0)/2a7430f5-9339-4db0-a953-81d73726c6c9], outputs: [f08d0b69-659e-4638-bf4f-e843c05c5071], flat_format: true, metrics: Metrics { write_type: Compaction, iter_source: 87.791µs, write_batch: 112.708µs, update_index: 375ns, upload_parquet: 0ns, upload_puffin: 0ns, compact_memtable: 0ns }
 ```
 
+When a compaction fails, datanode outputs one of the following error logs:
+
 ```bash
-2025-05-16T06:01:08.805366Z  INFO mito2::request: Successfully compacted region: 4612794875904(1074, 0)
+Compaction unit failed, region: {region_id}, plan_id: {plan_id}
+Compaction planning failed for region {region_id}, plan_id: {plan_id}
 ```

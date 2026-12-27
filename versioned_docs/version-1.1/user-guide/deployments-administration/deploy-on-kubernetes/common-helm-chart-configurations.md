@@ -163,7 +163,7 @@ frontend:
 
 ### Injecting Configuration Files
 
-For different Role services, youcan inject custom TOML configuration files through the `${role}.configData` field, as shown below:
+For different Role services, you can inject custom TOML configuration files through the `${role}.configData` field, as shown below:
 
 ```yaml
 datanode:
@@ -223,6 +223,7 @@ GreptimeDB supports three permission modes:
 
 :::note
 Users without an explicit permission mode default to `readwrite`, maintaining backward compatibility.
+:::
 
 ### Logging Configuration
 
@@ -231,7 +232,7 @@ The top-level variable `logging` is used to configure global logging levels, as 
 ```yaml
 # -- Global logging configuration
 logging:
-  # -- The log level for greptimedb, only support "debug", "info", "warn", "debug"
+  # -- The log level for greptimedb, only support "debug", "info", "warn", "error"
   level: "info"
 
   # -- The log format for greptimedb, only support "json" and "text"
@@ -277,11 +278,11 @@ frontend:
 
 ### Enabling Flownode
 
-The Helm Chart does not enable Flownode by default. You can enable Flownode through the `flownode.enabled` field, as shown below:
+The Helm Chart deploys one Flownode by default. If you do not use Flow, disable it through the `flownode.enabled` field, as shown below:
 
 ```yaml
 flownode:
-  enabled: true
+  enabled: false
 ```
 
 Other fields of `flownode` are configured similarly to other Roles, for example:
@@ -669,7 +670,7 @@ To enable Remote WAL, both Metasrv and Datanode must be properly configured. Bef
 remoteWal:
   enabled: true
   kafka:
-    brokerEndpoints: ["kafka.kafka-cluster.svc:9092"]
+    brokerEndpoints: ["kafka.kafka.svc:9092"]
 meta:
   configData: |
     [wal]
@@ -680,5 +681,5 @@ datanode:
   configData: |
     [wal]
     provider = "kafka"
-    overwrite_entry_start_id = true
+    overwrite_entry_start_id = false
 ```

@@ -129,32 +129,22 @@ GreptimeDB 支持在表名中使用有限的特殊字符，但必须遵守以下
 - 任何包含特殊字符的表名都必须用反引号括起来。
 - 任何包含大写字母的表名都必须用反引号括起来。
 
-以下是有效和无效表名的例子：
+以下语句使用有效的表名：
 
 ```sql
--- ✅ Ok
 create table a (ts timestamp time index);
-
--- ✅ Ok
 create table a0 (ts timestamp time index);
-
--- 🚫 Invalid table name
-create table 0a (ts timestamp time index);
-
--- 🚫 Invalid table name
-create table -a (ts timestamp time index);
-
--- ✅ Ok
 create table `-a` (ts timestamp time index);
-
--- ✅ Ok
 create table `a@b` (ts timestamp time index);
-
--- 🚫 Invalid table name
-create table memory_HugePages (ts timestamp time index);
-
--- ✅ Ok
 create table `memory_HugePages` (ts timestamp time index);
+```
+
+以下语句使用无效的表名，会被拒绝：
+
+```sql
+create table 0a (ts timestamp time index);
+create table -a (ts timestamp time index);
+create table memory_HugePages (ts timestamp time index);
 ```
 
 [1]: https://docs.influxdata.com/influxdb/v1.8/concepts/glossary/#tag-key

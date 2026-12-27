@@ -24,11 +24,10 @@ For more information on the relationship between partitions and regions, refer t
 
 ## Partition
 
-In GreptimeDB, a table can be horizontally partitioned by column value ranges.
-Currently, GreptimeDB supports range partitioning with the `PARTITION ON COLUMNS` syntax.
+In GreptimeDB, a table can be horizontally partitioned by ranges of column values or by [hash](#hash-partitioning).
+Both use the `PARTITION ON COLUMNS` syntax.
 
-Each partition includes only a portion of the data from the table, and is
-grouped by some column(s) value range. For example, we can partition a table in GreptimeDB like
+Each partition includes only a portion of the data from the table. For example, we can partition a table in GreptimeDB like
 this:
 
 ```sql
@@ -104,7 +103,7 @@ You can use the MySQL CLI to [connect to GreptimeDB](/user-guide/protocols/mysql
 The following example creates a table and partitions it based on the `device_id` column.
 
 ```SQL
-CREATE TABLE sensor_readings (
+CREATE TABLE sensor_readings_by_device (
     device_id INT16,
     reading_value FLOAT64,
     ts TIMESTAMP DEFAULT current_timestamp(),
@@ -287,4 +286,4 @@ ORDER BY device_id;
 
 ## Inspect a sharded table
 
-GreptimeDB provides severals system table to check DB's state. For table sharding information, you can query [`information_schema.partitions`](/reference/sql/information-schema/partitions.md) which gives the detail of partitions inside one table, and [`information_schema.region_peers`](/reference/sql/information-schema/region-peers.md) which gives the runtime distribution of regions.
+GreptimeDB provides several system tables to check DB's state. For table sharding information, you can query [`information_schema.partitions`](/reference/sql/information-schema/partitions.md) which gives the detail of partitions inside one table, and [`information_schema.region_peers`](/reference/sql/information-schema/region-peers.md) which gives the runtime distribution of regions.

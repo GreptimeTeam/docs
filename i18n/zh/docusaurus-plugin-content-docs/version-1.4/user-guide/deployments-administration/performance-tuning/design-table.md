@@ -131,7 +131,7 @@ Append-only 表会跳过这项工作。
 ```sql
 CREATE TABLE http_logs (
   access_time TIMESTAMP TIME INDEX,
-  application STRING,
+  app_name STRING,
   remote_addr STRING,
   http_status STRING,
   http_method STRING,
@@ -155,19 +155,19 @@ CREATE TABLE http_logs (
 - 大多数查询可以从排序中受益。
 - 你需要通过主键和时间索引对行进行去重（包括删除）。
 
-例如，如果你总是只查询特定应用程序的日志，可以将 `application` 列设为主键（tag）。
+例如，如果你总是只查询特定应用程序的日志，可以将 `app_name` 列设为主键（tag）。
 
 ```sql
-SELECT request FROM http_logs WHERE application = 'greptimedb' AND access_time > now() - '5 minute'::INTERVAL;
+SELECT request FROM http_logs WHERE app_name = 'greptimedb' AND access_time > now() - '5 minute'::INTERVAL;
 ```
 
-应用程序的数量通常是有限的。表 `http_logs_v2` 使用 `application` 作为主键。
+应用程序的数量通常是有限的。表 `http_logs_v2` 使用 `app_name` 作为主键。
 它按应用程序对日志进行排序，因此查询同一应用程序下的日志速度更快，因为它只需要扫描少量行。设置 tag 还能减少磁盘空间，因为它提高了数据的局部性，对压缩更友好。
 
 ```sql
 CREATE TABLE http_logs_v2 (
   access_time TIMESTAMP TIME INDEX,
-  application STRING,
+  app_name STRING,
   remote_addr STRING,
   http_status STRING,
   http_method STRING,
@@ -175,7 +175,7 @@ CREATE TABLE http_logs_v2 (
   user_agent STRING,
   request_id STRING,
   request STRING,
-  PRIMARY KEY(application),
+  PRIMARY KEY(app_name),
 ) with ('append_mode'='true');
 ```
 
@@ -285,7 +285,7 @@ GreptimeDB 通过去重功能实现 `DELETE`，因此 append-only 表目前不�
 - **主键**为每张表提供一种物理排序。它有助于范围扫描和数据局部性，也是去重和删除所必需的。
 - **索引**是辅助结构，可以添加到任意列上，无论该列是 tag 还是 field。它用于加速排序本身无法覆盖的选择性过滤条件（例如高基数列上的点查）。
 
-一个查询可以同时使用主键和索引。例如，当 `application` 是主键且 `request_id` 上有[跳数索引](#跳数索引)时，GreptimeDB 会先用时间范围和 `application` 排序读取较小的数据范围，再用 `request_id` 上的索引定位匹配行。
+一个查询可以同时使用主键和索引。例如，当 `app_name` 是主键且 `request_id` 上有[跳数索引](#跳数索引)时，GreptimeDB 会先用时间范围和 `app_name` 排序读取较小的数据范围，再用 `request_id` 上的索引定位匹配行。
 
 ### 倒排索引
 
@@ -296,7 +296,7 @@ GreptimeDB 支持倒排索引，可以加速对低基数列的过滤。
 ```sql
 CREATE TABLE http_logs_v3 (
   access_time TIMESTAMP TIME INDEX,
-  application STRING,
+  app_name STRING,
   remote_addr STRING,
   http_status STRING,
   http_method STRING INVERTED INDEX,
@@ -304,14 +304,14 @@ CREATE TABLE http_logs_v3 (
   user_agent STRING,
   request_id STRING,
   request STRING,
-  PRIMARY KEY(application),
+  PRIMARY KEY(app_name),
 ) with ('append_mode'='true');
 ```
 
 以下查询可以使用 `http_method` 列上的倒排索引。
 
 ```sql
-SELECT request FROM http_logs_v3 WHERE application = 'greptimedb' AND http_method = 'GET' AND access_time > now() - '5 minute'::INTERVAL;
+SELECT request FROM http_logs_v3 WHERE app_name = 'greptimedb' AND http_method = 'GET' AND access_time > now() - '5 minute'::INTERVAL;
 ```
 
 倒排索引支持以下运算符：
@@ -334,7 +334,7 @@ SELECT request FROM http_logs_v3 WHERE application = 'greptimedb' AND http_metho
 ```sql
 CREATE TABLE http_logs_v4 (
   access_time TIMESTAMP TIME INDEX,
-  application STRING,
+  app_name STRING,
   remote_addr STRING,
   http_status STRING,
   http_method STRING INVERTED INDEX,
@@ -342,14 +342,14 @@ CREATE TABLE http_logs_v4 (
   user_agent STRING,
   request_id STRING SKIPPING INDEX,
   request STRING,
-  PRIMARY KEY(application),
+  PRIMARY KEY(app_name),
 ) with ('append_mode'='true');
 ```
 
 以下查询可以使用跳数索引过滤 `request_id` 列。
 
 ```sql
-SELECT request FROM http_logs_v4 WHERE application = 'greptimedb' AND request_id = '25b6f398-41cf-4965-aa19-e1c63a88a7a9' AND access_time > now() - '5 minute'::INTERVAL;
+SELECT request FROM http_logs_v4 WHERE app_name = 'greptimedb' AND request_id = '25b6f398-41cf-4965-aa19-e1c63a88a7a9' AND access_time > now() - '5 minute'::INTERVAL;
 ```
 
 然而，请注意跳数索引的查询功能通常不如倒排索引丰富。
@@ -363,7 +363,7 @@ SELECT request FROM http_logs_v4 WHERE application = 'greptimedb' AND request_id
 
 ```sql
 CREATE TABLE IF NOT EXISTS `raw_logs` (
-  message STRING NULL FULLTEXT INDEX WITH(analyzer = 'English', case_sensitive = 'false'),
+  `message` STRING NULL FULLTEXT INDEX WITH(analyzer = 'English', case_sensitive = 'false'),
   ts TIMESTAMP(9) NOT NULL,
   TIME INDEX (ts),
 ) with ('append_mode'='true');
