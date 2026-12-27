@@ -29,7 +29,7 @@ SQL 中请考虑以下几点：
    列。时间索引最好设置为数据生成时的自然时间戳，因为它提供了查询数据的最直观方式，以及最佳的查询性能。例如，在 IOT
    场景中，你可以使用传感器采集数据时的时间作为 time index；或者在可观测场景中使用事件的发生时间。
 2. 不建议在此迁移过程中另造一个时间戳用作时间索引，例如使用 `DEFAULT current_timestamp()` 创建的新列。也不建议使用具有随机时间戳的列。
-3. 选择合适的 time index 精度也至关重要。建表后可以用
+3. 建表前确定 time index 的精度。建表后可以用
    [`ALTER TABLE ... MODIFY COLUMN`](/reference/sql/alter.md#修改列类型) 改为更细的精度，不能改为更粗的精度。请根据你的数据集在[这里](/reference/sql/data-types.md#与-mysql-和-postgresql-兼容的数据类型)找到最适合的时间戳类型。
 4. 确定如何标识一行数据。GreptimeDB 的主键与 MySQL 不同，不是唯一性约束。默认情况下，主键和时间索引都相同的数据只保留一行，后写入的覆盖先写入的；没有主键的表，每个时间戳只保留一行。导入数据前，从以下两种方式中选择：
     - 设置主键，使主键加时间索引能够确定一行数据。数据可以更新和删除，重复导入同一行也只保留一行。
@@ -122,4 +122,4 @@ mysql -h127.0.0.1 -P4002 -ugreptime_user -p -e "source /path/to/output.sql"
 
 数据迁移完成后，你可以停止向 MySQL 写入数据，并继续使用 GreptimeDB！
 
-如果您需要更详细的迁移方案或示例脚本，请提供具体的表结构和数据量信息。[GreptimeDB 官方社区](https://github.com/orgs/GreptimeTeam/discussions)将为您提供进一步的支持。欢迎加入 [Greptime Slack](https://greptime.cn/slack) 社区交流。
+如需更详细的迁移方案或示例脚本，请在 [GreptimeDB 官方社区](https://github.com/orgs/GreptimeTeam/discussions)提供表结构和数据量信息，也可以在 [Greptime Slack](https://greptime.cn/slack) 中交流。

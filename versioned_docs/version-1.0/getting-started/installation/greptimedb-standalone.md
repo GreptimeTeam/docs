@@ -38,7 +38,7 @@ You can run GreptimeDB in the standalone mode:
 
 If you have WSL([Windows Subsystem for Linux](https://learn.microsoft.com/en-us/windows/wsl/about)) enabled, you can launch a latest Ubuntu and run GreptimeDB like above!
 
-Otherwise please download the GreptimeDB binary for Windows from the [Download page](https://greptime.com/download), and unzip the downloaded artifact.
+Without WSL, download the GreptimeDB binary for Windows from the [Download page](https://greptime.com/download), and unzip it.
 
 To run GreptimeDB in standalone mode, open a terminal (like Powershell) at the directory where the GreptimeDB binary locates, and execute:
 
