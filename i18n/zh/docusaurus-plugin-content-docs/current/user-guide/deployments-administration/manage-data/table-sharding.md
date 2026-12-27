@@ -143,10 +143,11 @@ PARTITION ON COLUMNS (device_id, area) (
 ## 为已有表分区
 
 你也可以使用 `ALTER TABLE ... PARTITION ON COLUMNS` 为已有的未分区表分区。
-它的语法和创建分区表类似，只是把分区规则添加到已有表上：
+它的语法和创建分区表类似，只是把分区规则添加到已有表上。
+以下示例为未分区的 `sensor_history` 表分区，该表的列与 `sensor_readings` 相同：
 
 ```sql
-ALTER TABLE sensor_readings PARTITION ON COLUMNS (device_id, area) (
+ALTER TABLE sensor_history PARTITION ON COLUMNS (device_id, area) (
   device_id < 100 AND area < 'South',
   device_id < 100 AND area >= 'South',
   device_id >= 100 AND area <= 'East',

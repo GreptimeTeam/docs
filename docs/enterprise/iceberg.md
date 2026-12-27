@@ -363,7 +363,7 @@ date, timestamp). A few things to be aware of, especially in Spark:
   unit without rewriting, and new writes can use the finer precision:
 
   ```sql
-  ALTER TABLE demo MODIFY COLUMN ts TIMESTAMP_US;
+  ALTER TABLE my_table MODIFY COLUMN ts TIMESTAMP_US;
   ```
 
   Narrowing the unit back (for example, microseconds to milliseconds) is not allowed, and widening is not

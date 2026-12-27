@@ -128,8 +128,8 @@ However, you can use `ALTER TABLE ... MODIFY COLUMN` to widen the time index's t
 GreptimeDB supports a limited set of special characters in table names, but they must adhere to the following constraints:
 - A valid GreptimeDB table name must start with a letter (either lowercase or uppercase) or `-` / `_` / `:`.
 - The rest part of table name can be alphanumeric or special characters within: `-` / `_` / `:` / `@` / `#`.
-- Any table name containing special characters must be quoted with backquotes.
-- Any table name containing uppercase letters must be quoted with backquotes.
+- Quote table names that contain special characters. Use backquotes over the MySQL protocol and double quotes over the PostgreSQL protocol.
+- Quote table names that contain uppercase letters in the same way. Unquoted names are converted to lowercase.
 
 The following statements use valid table names:
 
@@ -146,6 +146,11 @@ The following statements use invalid table names and are rejected:
 ```sql
 create table 0a (ts timestamp time index);
 create table -a (ts timestamp time index);
+```
+
+The following statement creates a table named `memory_hugepages`:
+
+```sql
 create table memory_HugePages (ts timestamp time index);
 ```
 

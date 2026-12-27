@@ -127,8 +127,8 @@ GreptimeDB 目前不支持在创建表后将 TIME INDEX 约束更改为其他列
 GreptimeDB 支持在表名中使用有限的特殊字符，但必须遵守以下约束：
 - 有效的 GreptimeDB 表名必须以字母（小写或大写）或 `-` / `_` / `:` 开头。
 - 表名的其余部分可以是字母数字或以下特殊字符：`-` / `_` / `:` / `@` / `#`。
-- 任何包含特殊字符的表名都必须用反引号括起来。
-- 任何包含大写字母的表名都必须用反引号括起来。
+- 包含特殊字符的表名必须加引号：MySQL 协议使用反引号，PostgreSQL 协议使用双引号。
+- 包含大写字母的表名也需要加引号，未加引号的表名会转换为小写。
 
 以下语句使用有效的表名：
 
@@ -145,6 +145,11 @@ create table `memory_HugePages` (ts timestamp time index);
 ```sql
 create table 0a (ts timestamp time index);
 create table -a (ts timestamp time index);
+```
+
+以下语句创建的表名为 `memory_hugepages`：
+
+```sql
 create table memory_HugePages (ts timestamp time index);
 ```
 

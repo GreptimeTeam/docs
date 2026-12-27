@@ -609,14 +609,14 @@ Incorrect comment styling is no longer allowed in MySQL protocol. Comments must 
 
 ```sql
 --- This is a comment
-SELECT * FROM table;
+SELECT * FROM metrics;
 ```
 
 **After:**
 
 ```sql
 -- This is a comment
-SELECT * FROM table;
+SELECT * FROM metrics;
 ```
 
 **Action Required:** Update any SQL scripts or queries that use `---` style comments to use the standard `--` format.

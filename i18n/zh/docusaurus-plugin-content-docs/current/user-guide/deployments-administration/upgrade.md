@@ -576,14 +576,14 @@ MySQL 协议中不再允许不正确的注释样式。注释必须以 `--` 开�
 
 ```sql
 --- 这是一个注释
-SELECT * FROM table;
+SELECT * FROM metrics;
 ```
 
 **之后：**
 
 ```sql
 -- 这是一个注释
-SELECT * FROM table;
+SELECT * FROM metrics;
 ```
 
 **需要的操作：** 更新任何使用 `---` 样式注释的 SQL 脚本或查询，改用标准的 `--` 格式。
