@@ -11,11 +11,11 @@ GreptimeDB runs standard SQL queries over the [MySQL](/user-guide/protocols/mysq
 
 | Area | Supported |
 | --- | --- |
-| [Joins](./join.md) | `INNER`, `LEFT`, `RIGHT`, `FULL`, `CROSS`, `LEFT SEMI`, and `LEFT ANTI` |
+| [Joins](./join.md) | `INNER`, `LEFT`, `RIGHT`, `FULL`, `CROSS`, `LEFT SEMI`, and `LEFT ANTI`; `LATERAL` with `INNER` and `LEFT` |
 | Subqueries | `IN`, `EXISTS`, scalar, and correlated subqueries |
 | [CTEs](./with.md) | `WITH` and `WITH RECURSIVE` |
 | [Window functions](./functions/df-functions.md#window-functions) | Ranking, offset, and aggregate functions with `OVER`, window frames, and `QUALIFY` |
-| Aggregation | `GROUP BY`, `HAVING`, `DISTINCT`, and [aggregate functions](./functions/df-functions.md#aggregate-functions). The PostgreSQL protocol also accepts `ROLLUP`, `GROUPING SETS`, and `FILTER (WHERE ...)` |
+| Aggregation | `GROUP BY`, `HAVING`, `DISTINCT`, and [aggregate functions](./functions/df-functions.md#aggregate-functions). `FILTER (WHERE ...)` is available over PostgreSQL and HTTP; `ROLLUP` and `GROUPING SETS` over PostgreSQL |
 | Set operations | `UNION`, `INTERSECT`, and `EXCEPT` |
 | [Views](/user-guide/query-data/view.md) | `CREATE VIEW` and `DROP VIEW` |
 | Writes | `INSERT`, `INSERT ... SELECT`, [`REPLACE`](./replace.md), [`DELETE`](./delete.md), and [`TRUNCATE`](./truncate.md) |
@@ -49,8 +49,8 @@ Write string values in single quotes on every connection.
 | `CREATE TABLE ... AS SELECT` | [`CREATE TABLE`](./create.md) with a `TIME INDEX`, then `INSERT ... SELECT`. |
 | `UPDATE`, `MERGE`, or `INSERT ... ON CONFLICT` | `INSERT` with the same primary key and timestamp. The new row replaces the old one, or updates only its non-null fields with [`merge_mode='last_non_null'`](./create.md#create-a-table-with-merge-mode). |
 | `UNIQUE` | `PRIMARY KEY` plus `TIME INDEX`, which together identify a row. Set [`append_mode='true'`](./create.md#create-an-append-only-table) to keep every row. |
-| `CREATE INDEX` | [Index options](/user-guide/manage-data/data-index.md) in `CREATE TABLE`, or `ALTER TABLE ... SET ... INDEX`. |
+| `CREATE INDEX` | [Index options](/user-guide/manage-data/data-index.md) in `CREATE TABLE`, or `ALTER TABLE ... MODIFY COLUMN ... SET ... INDEX`. |
 | `CREATE MATERIALIZED VIEW` | [`CREATE FLOW`](/user-guide/flow-computation/overview.md), which keeps the result up to date as data arrives. |
 | `FOREIGN KEY` and `CHECK` | Validate in the application, and join on shared columns at query time. |
 | Multi-statement transactions | Keep rows that must commit together in your OLTP database. Each statement takes effect when it runs. `BEGIN` and `COMMIT` are accepted so that MySQL and PostgreSQL drivers work, and `ROLLBACK` leaves completed writes in place. |
-| Correlated `LATERAL` joins | A window function or a correlated subquery. |
+| `LIMIT`, `OFFSET`, or `HAVING` in a correlated `LATERAL` subquery | `row_number()` to select the top rows of each group, and a `WHERE` filter on the join result instead of `HAVING`. |

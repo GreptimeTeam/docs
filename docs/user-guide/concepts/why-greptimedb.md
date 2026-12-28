@@ -78,7 +78,7 @@ In distributed GreptimeDB deployments configured with shared object storage, per
 GreptimeDB stores compressed columns in object storage. Compared with keeping raw data on block storage such as EBS, storage cost drops by up to 50x. The longer you keep data, the more you save.
 
 :::note
-The 50x figure combines a 5x difference in storage price with a compression ratio of 10x. Logs and metrics typically compress by more than 10x; for example, [etcd logs compress by 27x](./features-that-you-concern.md#what-are-the-compression-rates-of-greptimedb). To measure the ratio of your own data, see [Evaluate with Your Own Data](/getting-started/evaluate-with-your-own-data.md).
+The 50x figure combines a 5x difference in storage price, between io2 and S3 Standard, with a compression ratio of 10x. Compared with gp3, whose price is 3.5x that of S3 Standard, a compression ratio of 15x gives the same result. Logs and metrics typically compress by more than 10x; for example, [etcd logs compress by 27x](./features-that-you-concern.md#what-are-the-compression-rates-of-greptimedb). To measure the ratio of your own data, see [Evaluate with Your Own Data](/getting-started/evaluate-with-your-own-data.md).
 
 Prices per GB-month are the AWS list prices for US East (N. Virginia) in December 2026: $0.023 for [S3 Standard](https://aws.amazon.com/s3/pricing/), and $0.08 (gp3) to $0.125 (io2) for [EBS](https://aws.amazon.com/ebs/pricing/). Compute, cache disks, and object storage requests are not included.
 :::

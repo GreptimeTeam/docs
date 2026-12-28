@@ -37,7 +37,7 @@ Append-only 表保留所有写入的行，主键重复时会新增一行。详�
 
 ## 如何解决高基数问题？
 
-GreptimeDB 为无限基数设计，已在 10 亿基数下完成测试。`trace_id`、用户 ID、容器 ID 这类标识可以作为普通列直接存储和查询。
+GreptimeDB 为无限基数设计，Greptime 已在 10 亿基数下完成内部测试。`trace_id`、用户 ID、容器 ID 这类标识可以作为普通列直接存储和查询。
 
 [OpenAI](https://greptime.cn/blogs/2026-11-04-openai-spark-observability) 用 GreptimeDB 记录每个 Spark task 的指标，每天新增数百万到数千万条时间序列。
 
