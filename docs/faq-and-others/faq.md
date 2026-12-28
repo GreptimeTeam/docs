@@ -60,7 +60,7 @@ In a `system_metrics` table, `host` and `idc` are Tags, `cpu_util` and `memory_u
 
 ### Does GreptimeDB support schemaless data ingestion?
 
-Yes. With gRPC, InfluxDB Line Protocol, OpenTSDB, Prometheus Remote Write, OpenTelemetry, Loki, Splunk HEC, and the Elasticsearch Bulk API, GreptimeDB creates tables and columns on first write. See [Automatic Schema Generation](/user-guide/ingest-data/overview.md#automatic-schema-generation).
+Yes. With gRPC Unary and Stream writes, InfluxDB Line Protocol, OpenTSDB, Prometheus Remote Write, OpenTelemetry, Loki, Splunk HEC, and the Elasticsearch Bulk API, GreptimeDB creates tables and columns on first write. gRPC Bulk writes need an existing table. See [Automatic Schema Generation](/user-guide/ingest-data/overview.md#automatic-schema-generation).
 
 ### How do I set default table options (TTL, append mode, etc.) for auto-created tables?
 

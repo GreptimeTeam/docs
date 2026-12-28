@@ -9,7 +9,7 @@ description: Provides an overview of GreptimeDB, including its data model, archi
 GreptimeDB is an open-source [observability database](./why-greptimedb.md#what-an-observability-database-is). It uses one engine to process metrics, logs, and traces, and supports scalable deployments backed by object storage. The signals share Tag, Timestamp, and Field column semantics, but can remain in separate tables with different schemas and retention policies.
 
 **Start here:**
-- [Why GreptimeDB](./why-greptimedb.md) — What GreptimeDB is, unified processing, storage cost, scaling, and how to evaluate it with your own data
+- [Why GreptimeDB](./why-greptimedb.md) — What GreptimeDB is, unified processing, storage cost, and scaling
 - [Data Model](./data-model.md) — Shared Tag, Timestamp, and Field semantics for metrics, logs, traces, and event data
 - [Architecture](./architecture.md) — Standalone and distributed deployments, compute-storage separation, and component responsibilities
 

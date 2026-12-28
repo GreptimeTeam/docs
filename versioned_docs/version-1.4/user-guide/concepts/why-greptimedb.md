@@ -1,6 +1,6 @@
 ---
 keywords: [open-source observability database, metrics, logs, traces, object storage, compute-storage separation]
-description: Explains why teams evaluate GreptimeDB, how it handles metrics, logs, and traces, what each edition provides, and how to evaluate it with your own data.
+description: Explains why teams evaluate GreptimeDB, how it handles metrics, logs, and traces, and what each edition provides.
 ---
 
 # Why GreptimeDB
@@ -19,7 +19,7 @@ An observability database stores and queries telemetry — metrics, logs, traces
 
 - **One logical model and query engine.** Every signal is a table with [Tag, Timestamp, and Field](./data-model.md) columns. SQL queries any table, and PromQL runs on the same query engine.
 - **Semantics kept from ingestion.** Semantics declared by the ingestion protocol, such as the metric type, unit, and temporality in OTLP, are stored as table options and exposed through the [semantic layer](./semantic-layer.md). The experimental [semantic graph](/user-guide/semantic-layer/semantic-graph.md) derives relationships, such as which services called each other and which Pod ran on which node, from the telemetry of the time window you query.
-- **Physical design per signal.** Prometheus and OTLP metrics go to the Metric Engine, where logical metric tables share a physical table. OTLP traces go to an append-only table partitioned by `trace_id` with skipping indexes. Table options and ingestion hints override these defaults. The storage format does not affect the table schema: a metric has the same columns in Parquet and in the experimental [Narthex format](/user-guide/ingest-data/for-observability/prometheus.md#write-to-narthex), and the same SQL queries work on both.
+- **Physical design per signal.** Prometheus and OTLP metrics go to the Metric Engine, where logical metric tables share a physical table. OTLP traces go to an append-only table partitioned by `trace_id` with skipping indexes. Table options and ingestion hints override these defaults.
 
 For the reasoning behind the term and how it differs from observability platforms and general-purpose analytical databases, read [Observability Database: Should the Database Understand Telemetry?](https://greptime.com/blogs/2026-08-26-what-is-an-observability-database).
 
@@ -79,7 +79,7 @@ GreptimeDB on object storage can cut storage cost by up to 50x, compared with ke
 | Compression | Raw logs and metrics are stored in compressed columns, at about 1/10 of their size. | About 10x |
 | Combined | 5 × 10 | Up to 50x |
 
-Prices are the AWS list prices for US East (N. Virginia) in December 2026, for [S3](https://aws.amazon.com/s3/pricing/) and [EBS](https://aws.amazon.com/ebs/pricing/). The calculation covers data storage, not compute, cache disks, or object storage requests; for your own figure, use the price of your region and volume type and the [compression ratio of your data](#evaluate-with-your-own-data).
+Prices are the AWS list prices for US East (N. Virginia) in December 2026, for [S3](https://aws.amazon.com/s3/pricing/) and [EBS](https://aws.amazon.com/ebs/pricing/). The calculation covers data storage, not compute, cache disks, or object storage requests; for your own figure, use the price of your region and volume type and the [compression ratio of your data](/getting-started/evaluate-with-your-own-data.md).
 
 <AnchorAlias id="easy-to-integrate" />
 <AnchorAlias id="flexible-architecture-from-edge-to-cloud" />
@@ -124,7 +124,7 @@ You run one system and tune each workload separately:
 - [OceanBase Cloud](https://greptime.com/blogs/2025-07-22-user-case-obcloud-log-management-greptimedb) runs 80+ GreptimeDB Enterprise clusters, the largest holding 50 TB. Together they store 300 TB of log and SQL audit data under a seven-day retention period and sustain around 1 GB/s of writes. Overall log storage cost fell by 60%+ after the move from Loki.
 - [Poizon](https://greptime.com/blogs/2025-05-06-poizon-observability-greptimedb-monitoring-use-case) uses Flow to maintain 10-second, 1-minute, and 10-minute rollups from detailed events. Pre-aggregation reduced P99 query latency from seconds to milliseconds.
 
-Benchmark results and their test conditions are listed in [Common Questions](./features-that-you-concern.md#how-is-greptimedbs-performance-compared-to-other-solutions). To size a deployment, [run your own data](#evaluate-with-your-own-data) through GreptimeDB.
+Benchmark results and their test conditions are listed in [Common Questions](./features-that-you-concern.md#how-is-greptimedbs-performance-compared-to-other-solutions). To size a deployment, [run your own data](/getting-started/evaluate-with-your-own-data.md) through GreptimeDB.
 
 ## Agent-Driven Investigation
 
@@ -146,80 +146,9 @@ The useful comparison is usually against the systems already carrying the worklo
 
 The [GreptimeDB comparison hub](https://greptime.com/compare/) links to product-specific pages covering architecture, protocol and query differences, migration paths, and benchmark conditions. Start with the page for the system you run today.
 
-## Evaluate with Your Own Data
-
-Load a log sample whose raw size you know, compare that size with what GreptimeDB stores, and run the queries your team uses. The steps below work on a standalone instance started from the [Quick Start](/getting-started/quick-start.md).
-
-1. Export a representative sample to `sample.ndjson`, one JSON object per line. The commands below expect the fields `ts` (Unix epoch in milliseconds), `service`, `level`, `message`, and `duration_ms`; change the names to match your data. Record the number of lines and bytes:
-
-   ```shell
-   wc -l -c sample.ndjson
-   ```
-
-2. Load the file. The built-in `greptime_identity` pipeline creates an append-only table from the JSON fields:
-
-   ```shell
-   curl -X POST \
-     "http://localhost:4000/v1/ingest?db=public&table=eval_logs&pipeline_name=greptime_identity&custom_time_index=ts;epoch;ms" \
-     -H "Content-Type: application/x-ndjson" \
-     --data-binary @sample.ndjson
-   ```
-
-   The default HTTP request limit is 64 MB. Split a larger sample and send the parts one by one.
-
-3. Flush the table, then read its size in a MySQL client:
-
-   ```sql
-   ADMIN flush_table('eval_logs');
-
-   SELECT
-     sum(r.region_rows) AS row_count,
-     sum(r.sst_size) AS sst_bytes,
-     sum(r.index_size) AS index_bytes
-   FROM information_schema.region_statistics r
-   JOIN information_schema.tables t ON r.table_id = t.table_id
-   WHERE t.table_schema = 'public' AND t.table_name = 'eval_logs';
-   ```
-
-   `row_count` should equal the line count from step 1. Divide the raw byte count by `sst_bytes` to get the compression ratio relative to NDJSON. To compare with your current system, use its disk usage for the same data.
-
-   `index_bytes` is `0` here because the auto-created table has no indexes. To include them, create the table with your production [indexes](/user-guide/manage-data/data-index.md) before loading, and count `sst_bytes` and `index_bytes` together.
-
-4. Run three typical queries: recent rows for one service, a keyword count, and an aggregation over time.
-
-   ```sql
-   SELECT ts, `level`, `message`
-   FROM eval_logs
-   WHERE service = 'checkout'
-   ORDER BY ts DESC
-   LIMIT 100;
-
-   SELECT count(*)
-   FROM eval_logs
-   WHERE matches_term(`message`, 'timeout');
-
-   SELECT
-     date_bin('10 minutes'::INTERVAL, ts) AS time_window,
-     service,
-     count(*) AS row_count,
-     approx_percentile_cont(0.95) WITHIN GROUP (ORDER BY duration_ms) AS p95_ms
-   FROM eval_logs
-   GROUP BY time_window, service
-   ORDER BY time_window, service;
-   ```
-
-   Run each query several times, because later runs can be served from cache. Prefix a query with `EXPLAIN ANALYZE` to see the time spent in each operator.
-
-5. Remove the sample:
-
-   ```sql
-   DROP TABLE eval_logs;
-   ```
-
-For metrics, add GreptimeDB as a second [Prometheus remote write](/user-guide/ingest-data/for-observability/prometheus.md) target and run the same PromQL queries on both systems. To size a cluster, see [Capacity Plan](/user-guide/deployments-administration/capacity-plan.md).
-
 ## Choose a Next Step
 
 - Run the [Quick Start](/getting-started/quick-start.md) to test ingestion and queries locally.
+- [Evaluate with your own data](/getting-started/evaluate-with-your-own-data.md): measure the compression ratio and run typical queries on a sample of your logs.
 - Review the [product comparisons](https://greptime.com/compare/) against your current stack.
 - Use the [migration guides](/user-guide/migrate-to-greptimedb/overview.md) to check protocol, query, dashboard, and historical-data changes before a production cutover.

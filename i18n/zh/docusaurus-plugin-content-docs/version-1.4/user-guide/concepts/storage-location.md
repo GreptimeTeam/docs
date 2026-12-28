@@ -29,15 +29,13 @@ GreptimeDB 部署中包含几类不同的状态：
 | 本地缓存 | 缓存对象存储数据和索引临时数据 | Datanode 或单机实例的本地磁盘 | 可以从持久化数据重建，丢失后不影响数据。 |
 | 进程日志 | GreptimeDB 组件运行日志 | 本地日志目录或配置的日志采集系统 | 数据库恢复不依赖进程日志，可按运维和合规要求留存。 |
 
-按 RPO 和 RTO 选择恢复方案，参见[灾备](/user-guide/deployments-administration/disaster-recovery/overview.md)。
-
 <AnchorAlias id="云存储" />
 
 ## 对象存储与灾备
 
 数据文件在对象存储中时，新的 Datanode 无需复制文件即可打开已有的 Region。完整的恢复方案还包括：用 Remote WAL 保留尚未 flush 的写入、备份元数据，以及为 bucket 开启版本控制或复制。
 
-规划恢复方案时，请同时阅读[灾备](/user-guide/deployments-administration/disaster-recovery/overview.md)和 [WAL 概述](/user-guide/deployments-administration/wal/overview.md)。Noop WAL 在故障后只保留已 flush 的数据，适合可以重新写入的数据。
+按 RPO 和 RTO 选择方案，参见[灾备](/user-guide/deployments-administration/disaster-recovery/overview.md)。WAL 的几种模式参见 [WAL 概述](/user-guide/deployments-administration/wal/overview.md)。
 
 ## 支持的存储后端
 

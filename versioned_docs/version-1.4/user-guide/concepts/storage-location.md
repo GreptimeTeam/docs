@@ -29,15 +29,13 @@ A GreptimeDB deployment contains several kinds of state:
 | Local cache | Cached object-storage data and temporary index data | Datanode or standalone local disk | Disposable and rebuildable from persistent data. It should not be part of the durability boundary. |
 | Process logs | Operational logs from GreptimeDB components | Local logging destination or configured log collector | Not required for database recovery. Retain them according to operational and compliance requirements. |
 
-To choose a recovery plan by RPO and RTO, see [Disaster Recovery](/user-guide/deployments-administration/disaster-recovery/overview.md).
-
 <AnchorAlias id="cloud-storage" />
 
 ## Object Storage and Disaster Recovery
 
 With data files in object storage, a new Datanode can open existing Regions without copying them. A complete recovery plan also includes Remote WAL for unflushed writes, metadata backups, and versioning or replication on the bucket.
 
-For recovery planning, see [Disaster Recovery](/user-guide/deployments-administration/disaster-recovery/overview.md) and the [WAL Overview](/user-guide/deployments-administration/wal/overview.md). Noop WAL keeps only flushed data after a failure. Use it for data that you can ingest again.
+To choose a plan by RPO and RTO, see [Disaster Recovery](/user-guide/deployments-administration/disaster-recovery/overview.md). For the WAL options, see the [WAL Overview](/user-guide/deployments-administration/wal/overview.md).
 
 ## Supported Storage Providers
 

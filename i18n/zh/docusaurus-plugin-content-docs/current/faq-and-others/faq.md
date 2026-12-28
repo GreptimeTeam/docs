@@ -60,7 +60,7 @@ GreptimeDB 用一个引擎存储指标、日志和链路追踪，并用 SQL 和 
 
 ### GreptimeDB 支持无 Schema 写入吗？
 
-支持。使用 gRPC、InfluxDB 行协议、OpenTSDB、Prometheus Remote Write、OpenTelemetry、Loki、Splunk HEC 和 Elasticsearch Bulk API 写入时，GreptimeDB 会在首次写入时创建表和列。详见[自动生成表结构](/user-guide/ingest-data/overview.md#自动生成表结构)。
+支持。使用 gRPC Unary 和 Stream 写入、InfluxDB 行协议、OpenTSDB、Prometheus Remote Write、OpenTelemetry、Loki、Splunk HEC 和 Elasticsearch Bulk API 写入时，GreptimeDB 会在首次写入时创建表和列。gRPC Bulk 写入需要先建表。详见[自动生成表结构](/user-guide/ingest-data/overview.md#自动生成表结构)。
 
 ### 使用自动建表时，如何指定默认的表选项（TTL、append mode 等）？
 
