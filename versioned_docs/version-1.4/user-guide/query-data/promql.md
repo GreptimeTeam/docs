@@ -30,16 +30,15 @@ of these API.
 
 You can use additional query parameter `db` to specify GreptimeDB database name.
 
-For example, the following query will return the CPU usage of the `process_cpu_seconds_total` metric in the `public` database:
+For example, the following query returns the rate of failed payment requests in the [sample data](/getting-started/sample-data.md):
 
 ```shell
 curl -X POST \
-    -H 'Authorization: Basic <base64-encoded-credentials>' \
-    --data-urlencode 'query=irate(process_cpu_seconds_total[1h])' \
-    --data-urlencode 'start=2024-11-24T00:00:00Z' \
-    --data-urlencode 'end=2024-11-25T00:00:00Z' \
-    --data-urlencode 'step=1h' \
-    'http://localhost:4000/v1/prometheus/api/v1/query_range?db=public'
+    --data-urlencode 'query=sum by (job) (rate(http_requests_total{job="payment", code="504"}[5m]))' \
+    --data-urlencode 'start=2026-12-01T00:15:00Z' \
+    --data-urlencode 'end=2026-12-01T00:35:00Z' \
+    --data-urlencode 'step=5m' \
+    'http://localhost:4000/v1/prometheus/api/v1/query_range?db=sample'
 ```
 If authentication is enabled in GreptimeDB, the authentication header is required. Refer to the [authentication documentation](/user-guide/protocols/http.md#authentication) for more details.
 You need to either set it in the HTTP URL query param `db` like the example above, or set it using `--header 'x-greptime-db-name: <database name>'` as HTTP header.
@@ -55,28 +54,13 @@ The output format is compatible with the Prometheus API:
     "resultType": "matrix",
     "result": [
       {
-        "metric": {
-          "job": "node",
-          "instance": "node_exporter:9100",
-          "__name__": "process_cpu_seconds_total"
-        },
+        "metric": { "job": "payment" },
         "values": [
-          [
-            1732618800,
-            "0.0022222222222222734"
-          ],
-          [
-            1732622400,
-            "0.0009999999999999788"
-          ],
-          [
-            1732626000,
-            "0.0029999999999997585"
-          ],
-          [
-            1732629600,
-            "0.002222222222222175"
-          ]
+          [1796084100.0, "0.0"],
+          [1796084400.0, "0.0"],
+          [1796084700.0, "0.5298245614035088"],
+          [1796085000.0, "0.575438596491228"],
+          [1796085300.0, "0.0"]
         ]
       }
     ]
@@ -127,7 +111,19 @@ TQL [EVAL|EVALUATE] (<START>, <END>, <STEP>) <QUERY>
 For example:
 
 ```sql
-TQL EVAL (1676738180, 1676738780, '10s') sum(some_metric)
+TQL EVAL ('2026-12-01 00:10:00Z', '2026-12-01 00:40:00Z', '10m')
+  sum(increase(http_requests_total{job="payment", code="504"}[10m])) AS timeouts;
+```
+
+```text
++-------------------+---------------------+
+| timeouts          | greptime_timestamp  |
++-------------------+---------------------+
+|                 0 | 2026-12-01 00:10:00 |
+|                 0 | 2026-12-01 00:20:00 |
+| 328.2051282051282 | 2026-12-01 00:30:00 |
+|                 0 | 2026-12-01 00:40:00 |
++-------------------+---------------------+
 ```
 
 You can write the above command in all places that support SQL, including the GreptimeDB HTTP API, SDK, PostgreSQL and MySQL client etc.
