@@ -1,0 +1,31 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="840" height="376" viewBox="0 0 840 376" role="img" aria-labelledby="title desc" font-family="-apple-system,BlinkMacSystemFont,'Segoe UI',Inter,'PingFang SC','Noto Sans CJK SC',sans-serif">
+<title id="title">Partitions and Regions</title>
+<desc id="desc">Partition expressions split the rows of a table into partitions. Each partition maps to one Region, and one Datanode can host several Regions of the same table.</desc>
+<defs><marker id="a" markerWidth="7" markerHeight="7" refX="6" refY="3.5" orient="auto-start-reverse"><path d="M0.5,0.5 L6.5,3.5 L0.5,6.5 z" fill="#8B819C"/></marker><marker id="g" markerWidth="7" markerHeight="7" refX="6" refY="3.5" orient="auto-start-reverse"><path d="M0.5,0.5 L6.5,3.5 L0.5,6.5 z" fill="#2A8F57"/></marker></defs>
+<rect x="0.5" y="0.5" width="839" height="375" rx="10" fill="#fff" stroke="#E8E3EE"/>
+<rect x="310" y="24" width="220" height="46" rx="8" fill="#F4EEFE" stroke="#7A2FF2" stroke-width="1.75"/><text x="420.0" y="53.0" text-anchor="middle" font-size="15" font-weight="600" fill="#2E1F47">Table</text>
+<text x="434" y="92" text-anchor="start" font-size="13" font-weight="400" fill="#6B6280">Split rows by partition expressions</text>
+<rect x="40" y="136" width="232" height="62" rx="8" fill="#F7F5F2" stroke="#CFC8DA" stroke-width="1.25"/>
+<text x="156" y="160" text-anchor="middle" font-size="15" font-weight="600" fill="#2E1F47">Partition 0</text>
+<text font-family="ui-monospace,SFMono-Regular,Menlo,Consolas,monospace" x="156" y="184" text-anchor="middle" font-size="12" font-weight="400" fill="#2E1F47">host &lt; 'h'</text>
+<path d="M420 72 L420 108 L156 108 L156 130" fill="none" stroke="#8B819C" stroke-width="1.5" marker-end="url(#a)"/>
+<path d="M156 200 L156 268" fill="none" stroke="#8B819C" stroke-width="1.5" marker-end="url(#a)" marker-start="url(#a)"/>
+<rect x="40" y="274" width="232" height="46" rx="8" fill="#F4EEFE" stroke="#7A2FF2" stroke-width="1.75"/><text x="156.0" y="303.0" text-anchor="middle" font-size="15" font-weight="600" fill="#2E1F47">Region 0</text>
+<rect x="304" y="136" width="232" height="62" rx="8" fill="#F7F5F2" stroke="#CFC8DA" stroke-width="1.25"/>
+<text x="420" y="160" text-anchor="middle" font-size="15" font-weight="600" fill="#2E1F47">Partition 1</text>
+<text font-family="ui-monospace,SFMono-Regular,Menlo,Consolas,monospace" x="420" y="184" text-anchor="middle" font-size="12" font-weight="400" fill="#2E1F47">host &gt;= 'h' AND host &lt; 'p'</text>
+<path d="M420 72 L420 130" fill="none" stroke="#8B819C" stroke-width="1.5" marker-end="url(#a)"/>
+<path d="M420 200 L420 268" fill="none" stroke="#8B819C" stroke-width="1.5" marker-end="url(#a)" marker-start="url(#a)"/>
+<rect x="304" y="274" width="232" height="46" rx="8" fill="#F4EEFE" stroke="#7A2FF2" stroke-width="1.75"/><text x="420.0" y="303.0" text-anchor="middle" font-size="15" font-weight="600" fill="#2E1F47">Region 1</text>
+<rect x="568" y="136" width="232" height="62" rx="8" fill="#F7F5F2" stroke="#CFC8DA" stroke-width="1.25"/>
+<text x="684" y="160" text-anchor="middle" font-size="15" font-weight="600" fill="#2E1F47">Partition 2</text>
+<text font-family="ui-monospace,SFMono-Regular,Menlo,Consolas,monospace" x="684" y="184" text-anchor="middle" font-size="12" font-weight="400" fill="#2E1F47">host &gt;= 'p'</text>
+<path d="M420 72 L420 108 L684 108 L684 130" fill="none" stroke="#8B819C" stroke-width="1.5" marker-end="url(#a)"/>
+<path d="M684 200 L684 268" fill="none" stroke="#8B819C" stroke-width="1.5" marker-end="url(#a)" marker-start="url(#a)"/>
+<rect x="568" y="274" width="232" height="46" rx="8" fill="#F4EEFE" stroke="#7A2FF2" stroke-width="1.75"/><text x="684.0" y="303.0" text-anchor="middle" font-size="15" font-weight="600" fill="#2E1F47">Region 2</text>
+<text x="434" y="238" text-anchor="start" font-size="13" font-weight="400" fill="#6B6280">One to one</text>
+<rect x="24" y="244" width="528" height="92" rx="10" fill="none" stroke="#CFC8DA" stroke-width="1.25" stroke-dasharray="6 5"/>
+<rect x="560" y="244" width="256" height="92" rx="10" fill="none" stroke="#CFC8DA" stroke-width="1.25" stroke-dasharray="6 5"/>
+<text x="288" y="358" text-anchor="middle" font-size="14" font-weight="600" fill="#6B6280">Datanode 1</text>
+<text x="688" y="358" text-anchor="middle" font-size="14" font-weight="600" fill="#6B6280">Datanode 2</text>
+</svg>

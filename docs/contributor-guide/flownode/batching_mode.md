@@ -1,84 +1,60 @@
 ---
-keywords: [batching mode, flow management, Flownode components, Flownode limitations, continuous aggregation]
-description: Overview of Flownode's batching mode, the active execution mode for continuous data aggregation, including its architecture and query execution flow.
+keywords: [batching mode, Flownode, dirty time windows, EVAL INTERVAL, continuous aggregation]
+description: How Flownode tracks time windows with new data, schedules evaluations, and writes the results to the sink table.
 ---
 
 # Batching Mode
 
-This guide provides a brief overview of the batching mode in `flownode`. It's intended for developers who want to understand the internal workings of this mode.
+<AnchorAlias id="overview" />
+<AnchorAlias id="batching-mode" />
 
-## Overview
+In batching mode, Flownode evaluates each Flow as an ordinary query over persisted source data and writes the result to the sink table. When the query groups by a time window, for example with `date_bin`, the query is limited to the windows that received new data. Nearby windows can be merged into one time range.
 
-Flownode periodically executes a user-defined query. When a time window can be identified, it can limit the work to windows affected by writes.
-
-The core idea is to:
-1.  Define a `flow` with a SQL query that aggregates data from a source table into a sink table.
-2.  The query typically includes a time window function (e.g., `date_bin`) on a timestamp column.
-3.  When new data is inserted into the source table, the system marks the corresponding time windows as "dirty."
-4.  A background task runs on its own cadence, consumes the pending dirty windows at its next evaluation, and re-runs the aggregation query for those time ranges.
-5.  The results are then inserted into the sink table, effectively updating the aggregated view.
+Source tables must persist their data, so a table with `ttl = 'instant'` cannot be a source. TQL and SQL without a usable time window require an explicit `EVAL INTERVAL`. See [Manage Flows](/user-guide/flow-computation/manage-flow.md) for the syntax.
 
 ## Architecture
 
-The batching mode consists of several key components that work together to achieve this continuous aggregation. As shown in the diagram below:
-
 ```mermaid
-flowchart TB
-    FE_W["Frontend (write path)"] -->|"DirtyWindowRequests<br/>(timestamps / time ranges)"| ENG["BatchingEngine"]
-    ENG -->|"mark affected windows"| DTW("DirtyTimeWindows<br/>pending ranges per task")
-    DTW -->|"read at next evaluation"| RUN["BatchingTask<br/>schedule or polling cadence"]
-    RUN -.->|"clear processed"| DTW
-    RUN -->|"windowed: INSERT INTO sink SELECT<br/>with time predicates"| FE_Q["Frontend (query path)"]
-    RUN -->|"TQL or unprunable plan:<br/>unfiltered full query"| FE_Q
-    FE_Q -->|"scan"| SRC["Source table"]
-    FE_Q -->|"upsert by time window"| SINK["Sink table"]
+sequenceDiagram
+    participant C as Client
+    participant FE as Frontend
+    participant DN as Datanode
+    participant FN as Flownode
+    C->>FE: INSERT into source table
+    FE->>DN: write rows to source regions
+    FE-)FN: DirtyWindowRequests (table_id, timestamps / time ranges, no rows)
+    Note over FN: BatchingEngine maps timestamps to windows<br/>with TimeWindowExpr and adds them to DirtyTimeWindows
+    loop each evaluation (EVAL INTERVAL or adaptive polling)
+        FN->>FE: INSERT INTO sink SELECT ... WHERE <dirty windows>
+        FE->>DN: scan source regions
+        FE->>DN: write results to sink regions
+        FE-->>FN: done
+        Note over FN: clear processed windows, failed windows stay dirty
+    end
 ```
 
-### `BatchingEngine`
+<AnchorAlias id="batchingengine" />
+<AnchorAlias id="batchingtask" />
+<AnchorAlias id="taskstate-and-dirtytimewindows" />
+<AnchorAlias id="timewindowexpr" />
 
-The `BatchingEngine` is the heart of the batching mode. It's a central component that manages all active flows. Its primary responsibilities are:
-
--   **Task Management**: It maintains a map of `FlowId` to `BatchingTask`. It handles the creation, deletion, and retrieval of these tasks.
--   **Event Dispatching**: When Frontend sends `DirtyWindowRequests` containing source timestamps or time ranges (handled via `handle_mark_dirty_time_window`), the `BatchingEngine` identifies which flows are affected and marks the corresponding windows dirty in each `BatchingTask`. Notifications are best-effort: Frontend drops requests that exceed its pending timestamp limit and only logs RPC failures.
-
-### `BatchingTask`
-
-A `BatchingTask` represents a single, independent data flow. Each task is associated with one `flow` definition and runs in its own asynchronous loop.
-
--   **Configuration (`TaskConfig`)**: This struct holds the immutable configuration for a flow, such as the SQL query, source and sink table names, and time window expression.
--   **State (`TaskState`)**: This contains the dynamic, mutable state of the task, most importantly the `DirtyTimeWindows`.
--   **Execution Loop**: The task runs an infinite loop (`start_executing_loop`) that:
-    1.  Checks for a shutdown signal.
-    2.  Sleeps until its next evaluation time. A task with an evaluation schedule sleeps until the next scheduled time; an adaptive task sleeps for a polling interval derived from the time window size and the minimum refresh duration.
-    3.  Generates a new query plan based on the current set of dirty time windows.
-    4.  Executes the query against the database.
-    5.  Cleans up the processed dirty windows.
-
-### `TaskState` and `DirtyTimeWindows`
-
--   **`TaskState`**: This struct tracks the runtime state of a `BatchingTask`, including the `dirty_time_windows` that determine its pending work.
--   **`DirtyTimeWindows`**: This data structure tracks which time windows have received new data since the last query execution. It stores a set of non-overlapping time ranges. The execution loop uses it to build a `WHERE` clause that selects only the dirty windows from the source table.
-
-### `TimeWindowExpr`
-
-The `TimeWindowExpr` is a helper utility for dealing with time window expressions like `date_bin`.
-
--   **Evaluation**: It can take a timestamp and evaluate the time window expression to determine the start and end of the window that the timestamp falls into.
--   **Window Size**: It can also determine the size (duration) of the time window from the expression.
-
-The same calculation is used to mark dirty windows and generate the source-table filters.
+| Type | Responsibility |
+| --- | --- |
+| [`BatchingEngine`](https://github.com/GreptimeTeam/greptimedb/blob/main/src/flow/src/batching_mode/engine.rs) | Owns the tasks of all Flows and maps dirty-window notifications to the affected tasks. |
+| [`BatchingTask`](https://github.com/GreptimeTeam/greptimedb/blob/main/src/flow/src/batching_mode/task.rs) | Runs the loop of one Flow. `TaskConfig` holds its immutable definition and `TaskState` its runtime state. |
+| [`DirtyTimeWindows`](https://github.com/GreptimeTeam/greptimedb/blob/main/src/flow/src/batching_mode/state.rs) | The set of time ranges that wait to be recomputed. |
+| [`TimeWindowExpr`](https://github.com/GreptimeTeam/greptimedb/blob/main/src/flow/src/batching_mode/time_window.rs) | Evaluates a window expression such as `date_bin`, to map a timestamp to its window. |
+| [`EvalSchedule`](https://github.com/GreptimeTeam/greptimedb/blob/main/src/flow/src/batching_mode/eval_schedule.rs) | Computes the evaluation times of a Flow that has `EVAL INTERVAL`. |
 
 ## Query Execution Flow
 
-Here's a simplified step-by-step walkthrough of how a query is executed in batch mode:
+1. After Frontend writes rows to the source Regions, it sends `DirtyWindowRequests` to Flownode. The requests carry table IDs with timestamps or time ranges, not rows.
+2. `BatchingEngine` maps the timestamps to windows and adds them to the dirty set of each affected task. This does not wake the task.
+3. The task runs at its next evaluation: a scheduled time if the Flow has `EVAL INTERVAL`, or else after a polling interval derived from the window size and the minimum refresh duration.
+4. The task adds the dirty windows to the query as time predicates, such as `(ts >= 't1' AND ts < 't2') OR (ts >= 't3' AND ts < 't4')`, and sends it to Frontend as an `INSERT INTO ... SELECT`.
+5. New results replace the old ones in the sink table, whose key includes the time window.
+6. The task clears the windows that it processed. Windows of a failed query stay dirty for a later evaluation.
 
-1.  **Data Ingestion**: New data is written to a source table.
-2.  **Marking Dirty**: After writing to the source table, `Frontend` sends a best-effort `DirtyWindowRequests` notification carrying the affected timestamps or time ranges (not row data) to `BatchingEngine`. `BatchingEngine` uses the `TimeWindowExpr` associated with each relevant flow to map those timestamps to time windows and adds them to the `DirtyTimeWindows` set in the corresponding `TaskState`. Marking a window dirty does not wake the task.
-3.  **Next Evaluation**: The `BatchingTask`'s execution loop reaches its next evaluation, either at a scheduled time or after its adaptive polling interval, and consumes the pending dirty windows.
-4.  **Plan Generation**: To build the query plan, the task:
-    -   Inspects the `DirtyTimeWindows`.
-    -   Generates a series of `OR`'d `WHERE` clauses (e.g., `(ts >= 't1' AND ts < 't2') OR (ts >= 't3' AND ts < 't4') ...`) that cover the dirty windows.
-    -   Rewrites the original SQL query to include this new filter, ensuring that only the necessary data is processed.
-5.  **Execution**: The modified query plan is sent to the `Frontend` for execution. The database processes the aggregation on the filtered data.
-6.  **Upsert**: The results are inserted into the sink table. The sink table is typically defined with a primary key that includes the time window column, so new results for an existing window will overwrite (upsert) the old ones.
-7.  **State Update**: The `DirtyTimeWindows` set is cleared of the windows that were just processed. The task then goes back to sleep until the next interval.
+TQL flows, and scheduled SQL flows whose plans cannot be pruned safely by dirty windows, run the complete query. For them, the dirty set only signals that work is pending.
+
+Dirty-window notifications are best-effort. Frontend drops notifications that exceed its limit on pending timestamps, and only logs RPC failures. If a notification is lost, the result can stay stale until a later evaluation covers that window.

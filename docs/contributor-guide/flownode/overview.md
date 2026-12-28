@@ -1,22 +1,23 @@
 ---
-keywords: [continuous aggregation, flow management, standalone mode, Flownode components, Flownode limitations]
-description: How Flownode schedules and runs continuous queries in standalone and distributed deployments.
+keywords: [Flownode, continuous aggregation, Flow, batching mode]
+description: The role of Flownode in a GreptimeDB cluster, its components, and where to find the code.
 ---
 
 # Flownode
 
-## Introduction
+<AnchorAlias id="introduction" />
 
+Flownode runs [continuous aggregation](/user-guide/flow-computation/overview.md). Each Flow is a query over one or more source tables whose results are written to a sink table. Flownode stores no table data: it asks Frontend to run the queries and the writes.
 
-`Flownode` provides Flow computation capabilities to the database.
-`Flownode` manages `flows` which are tasks that receive data from the `source` and send data to the `sink`.
+In standalone mode, Flownode runs in the same process as the other components. In a cluster, it is a separate process that communicates over gRPC.
 
-`Flownode` supports both `standalone` and `distributed` mode. In `standalone` mode, `Flownode` runs in the same process as the database. In `distributed` mode, `Flownode` runs in a separate process and communicates with the database through the network.
-
-Flownode runs all flows in [batching mode](./batching_mode.md). It periodically queries persisted source tables and writes the results to sink tables.
+All Flows run in [batching mode](./batching_mode.md): Flownode periodically queries the source tables and writes the results to the sink table.
 
 ## Components
 
-- **Flow Manager**: A central component responsible for managing the lifecycle of all flows.
-- **Task Executor** runs the query for each flow in a `BatchingTask`.
-- **Flow Task**: Represents a single, independent data flow, containing the logic for transforming data from a source to a sink.
+- `FlownodeEngine` receives Flow requests, such as create, drop, and flush, and passes them to the batching engine.
+- `BatchingEngine` manages the running Flows and records which time windows have received new data.
+- `BatchingTask` runs the query of one Flow in its own loop.
+- The heartbeat task reports the node and its Flows to Metasrv.
+
+The code is in [`src/flow`](https://github.com/GreptimeTeam/greptimedb/tree/main/src/flow). Flow metadata and the create and drop procedures are in [`src/common/meta`](https://github.com/GreptimeTeam/greptimedb/tree/main/src/common/meta).

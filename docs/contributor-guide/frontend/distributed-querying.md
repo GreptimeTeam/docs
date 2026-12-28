@@ -7,7 +7,7 @@ description: Describes the process of distributed querying in GreptimeDB, focusi
 
 Frontend and Datanode use the same DataFusion-based query engine. In distributed mode, Frontend adds a planning step that separates work performed by Datanodes from work completed by Frontend.
 
-![Frontend query](/frontend-query.png)
+![Each Region runs a copy of the pushed-down subplan on its Datanode. MergeScan on Frontend collects the Arrow streams, and Frontend runs the remaining operators.](/distributed-query-plan.svg)
 
 ## Dist Planner
 
@@ -18,3 +18,5 @@ Whether an operator can be pushed down depends on the plan shape and the operato
 ## Dist Plan
 
 A remote input is a complete logical subplan, not just a table scan. Frontend serializes the subplan in [Substrait](https://substrait.io) format and sends a Region-specific request to the Datanode that owns the data. The Datanode plans and executes it locally, then streams the result back. Frontend merges the remote streams and executes any operators that were not pushed down.
+
+The planner is in [`src/query/src/dist_plan`](https://github.com/GreptimeTeam/greptimedb/tree/main/src/query/src/dist_plan). Run [`EXPLAIN`](/reference/sql/explain.md) on a query to see which operators are inside `MergeScan`.

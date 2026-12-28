@@ -49,12 +49,13 @@ The statement executor converts DDL into a task. In distributed mode, Metasrv ru
 
 ### Deployment
 
-The following picture shows a typical deployment of GreptimeDB in the cloud. The `Frontend` instances
-form a cluster to serve the requests from clients:
+Frontend instances are stateless, so a cluster can run several of them behind a load balancer. Any instance can serve any request.
 
-![frontend](/frontend.png)
+![Clients connect to Frontend, which gets metadata and routes from Metasrv, sends Region requests to Datanodes, and communicates with Flownode.](/frontend-architecture.svg)
 
 ## Details
+
+The code is in [`src/frontend`](https://github.com/GreptimeTeam/greptimedb/tree/main/src/frontend), [`src/operator`](https://github.com/GreptimeTeam/greptimedb/tree/main/src/operator), and [`src/servers`](https://github.com/GreptimeTeam/greptimedb/tree/main/src/servers).
 
 - [Table Sharding][2]
 - [Distributed Querying][3]

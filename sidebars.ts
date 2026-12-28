@@ -924,7 +924,6 @@ const sidebars: SidebarsConfig = {
                   label: 'Overview',
                 },
                 'contributor-guide/flownode/batching_mode',
-                'contributor-guide/flownode/dataflow',
               ],
             },
             {

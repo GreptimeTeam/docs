@@ -1,21 +1,23 @@
 ---
-keywords: [持续聚合, flow 管理, 单机模式, Flownode 组件, Flownode 限制]
-description: 介绍单机和分布式部署中的 Flownode 如何调度和执行持续查询。
+keywords: [Flownode, 持续聚合, Flow, 批处理模式]
+description: 介绍 Flownode 在 GreptimeDB 集群中的作用、组成部分和代码位置。
 ---
 
 # Flownode
 
-## 简介
+<AnchorAlias id="简介" />
 
-`Flownode` 为数据库提供 Flow 计算能力。
-`Flownode` 管理 `flow`，这些 `flow` 是从 `source` 接收数据并将数据发送到 `sink` 的任务。
+Flownode 负责[持续聚合](/user-guide/flow-computation/overview.md)。每个 Flow 是一条针对源表的查询，结果写入目标表。Flownode 不保存表数据，查询和写入都交给 Frontend 执行。
 
-`Flownode` 支持 `standalone`（单机）和 `distributed`（分布式）两种模式。在 `standalone` 模式下，`Flownode` 与数据库运行在同一进程中。在 `distributed` 模式下，`Flownode` 运行在单独的进程中，并通过网络与数据库通信。
+单机模式下，Flownode 与其他组件运行在同一进程中。集群模式下，它是独立的进程，通过 gRPC 通信。
 
-Flownode 通过[批处理模式](./batching_mode.md)运行所有 Flow，定期查询持久化的源表并将结果写入结果表。
+所有 Flow 都以[批处理模式](./batching_mode.md)运行：Flownode 定期查询源表，再把结果写入目标表。
 
 ## 组件
 
-- **Flow Manager**: 一个负责管理所有 flow生命周期的中心组件。
-- **Task Executor** 通过 `BatchingTask` 执行各个 Flow 的查询。
-- **Flow Task**: 代表一个独立的、单个的数据流，包含将数据从 source 转换为 sink 的逻辑。
+- `FlownodeEngine` 接收创建、删除、flush 等 Flow 请求，并转交给批处理引擎。
+- `BatchingEngine` 管理运行中的 Flow，并记录哪些时间窗口写入了新数据。
+- `BatchingTask` 在各自的循环中执行一个 Flow 的查询。
+- 心跳任务向 Metasrv 上报节点和 Flow 的状态。
+
+代码位于 [`src/flow`](https://github.com/GreptimeTeam/greptimedb/tree/main/src/flow)。Flow 的元数据以及创建和删除流程位于 [`src/common/meta`](https://github.com/GreptimeTeam/greptimedb/tree/main/src/common/meta)。
