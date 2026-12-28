@@ -30,6 +30,8 @@ With shared object storage, [moving a Region](/user-guide/deployments-administra
 - **Scale out**: add Datanodes and migrate Regions to them. If a table has too few Regions, [split its partitions](/user-guide/deployments-administration/manage-data/repartition.md) first.
 - **Recover from a failure**: with Remote WAL, [Region Failover](/user-guide/deployments-administration/manage-data/region-failover.md) can reopen the Regions of a failed Datanode on other Datanodes automatically.
 
+For the steps to scale a production cluster and the effect of each component failure, see [Production Deployment](/user-guide/deployments-administration/production-deployment.md).
+
 ## Components
 
 A cluster has three core components and an optional one for Flow:
