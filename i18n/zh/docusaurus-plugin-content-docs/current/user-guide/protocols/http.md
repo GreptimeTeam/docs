@@ -11,7 +11,7 @@ GreptimeDB 提供了 HTTP API 用于与数据库进行交互。如需查看完�
 
 API 的 Base URL 是 `http(s)://<host>:<port>/`。
 
-- 对于在本地机器上运行的 GreptimeDB 实例，Base URL 是 `http://localhost:4000/`，默认端口配置为 `4000`。你可以在[配置文件](/user-guide/deployments-administration/configuration.md#protocol-options)中更改服务的 host 和 port。
+- 对于在本地机器上运行的 GreptimeDB 实例，Base URL 是 `http://localhost:4000/`，默认端口配置为 `4000`。你可以在[配置文件](/user-guide/deployments-administration/configuration/protocols.md)中更改服务的 host 和 port。
 
 在以下内容中，我们使用 `http://<API-host>/` 作为 Base URL 来演示 API。
 
@@ -176,7 +176,7 @@ curl -X POST \
   - `json`: JSON 对象，`data` 字段是行数组，每行是列名到值的映射
   - `table`: 控制台输出的 ASCII 表格格式
   - `null`: 简洁的纯文本输出，仅显示行数和执行时间，用于评估查询性能。
-- `limit`: 返回的最大行数。可选。
+- `limit`: 每条语句返回的最大行数。可选。适用于 `greptimedb_v1`、`json`、`table` 和 CSV 格式；其他格式请在 SQL 语句中使用 `LIMIT`。
 
 ### Body
 
@@ -470,131 +470,29 @@ curl -X POST \
   http://localhost:4000/v1/sql/parse
 ```
 
+返回内容是解析后的语法树。以下示例只保留通向表名的字段：
+
 ```json
 [
   {
     "Query": {
       "inner": {
-        "with": null,
         "body": {
           "Select": {
-            "select_token": {
-              "token": {
-                "Word": {
-                  "value": "SELECT",
-                  "quote_style": null,
-                  "keyword": "SELECT"
-                }
-              },
-              "span": {
-                "start": {
-                  "line": 1,
-                  "column": 1
-                },
-                "end": {
-                  "line": 1,
-                  "column": 7
-                }
-              }
-            },
-            "optimizer_hint": null,
-            "distinct": null,
-            "select_modifiers": null,
-            "top": null,
-            "top_before_distinct": false,
-            "projection": [
-              {
-                "Wildcard": {
-                  "wildcard_token": {
-                    "token": "Mul",
-                    "span": {
-                      "start": {
-                        "line": 1,
-                        "column": 8
-                      },
-                      "end": {
-                        "line": 1,
-                        "column": 9
-                      }
-                    }
-                  },
-                  "opt_ilike": null,
-                  "opt_exclude": null,
-                  "opt_except": null,
-                  "opt_replace": null,
-                  "opt_rename": null
-                }
-              }
-            ],
-            "exclude": null,
-            "into": null,
             "from": [
               {
                 "relation": {
                   "Table": {
                     "name": [
-                      {
-                        "Identifier": {
-                          "value": "monitor",
-                          "quote_style": null,
-                          "span": {
-                            "start": {
-                              "line": 1,
-                              "column": 15
-                            },
-                            "end": {
-                              "line": 1,
-                              "column": 22
-                            }
-                          }
-                        }
-                      }
-                    ],
-                    "alias": null,
-                    "args": null,
-                    "with_hints": [],
-                    "version": null,
-                    "with_ordinality": false,
-                    "partitions": [],
-                    "json_path": null,
-                    "sample": null,
-                    "index_hints": []
+                      { "Identifier": { "value": "monitor" } }
+                    ]
                   }
-                },
-                "joins": []
+                }
               }
-            ],
-            "lateral_views": [],
-            "prewhere": null,
-            "selection": null,
-            "connect_by": [],
-            "group_by": {
-              "Expressions": [
-                [],
-                []
-              ]
-            },
-            "cluster_by": [],
-            "distribute_by": [],
-            "sort_by": [],
-            "having": null,
-            "named_window": [],
-            "qualify": null,
-            "window_before_qualify": false,
-            "value_table_mode": null,
-            "flavor": "Standard"
+            ]
           }
-        },
-        "order_by": null,
-        "limit_clause": null,
-        "fetch": null,
-        "locks": [],
-        "for_clause": null,
-        "settings": null,
-        "format_clause": null,
-        "pipe_operators": []
-      },
-      "hybrid_cte": null
+        }
+      }
     }
   }
 ]
