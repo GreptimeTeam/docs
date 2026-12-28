@@ -109,13 +109,26 @@ ORDER BY time_window;
 
 ## 换成自己的日志
 
-1. 导出一份有代表性的日志，保存为 `my-logs.ndjson`，每行一个 JSON 对象，并记录行数和字节数：
+1. 导出一份有代表性的日志，保存为 `my-logs.ndjson`，每行一个 JSON 对象，格式如下：
+
+   ```json
+   {"ts":1796083200000,"service":"payment","level":"INFO","message":"payment accepted","duration_ms":87.0}
+   {"ts":1796083201000,"service":"payment","level":"ERROR","message":"provider timeout","duration_ms":3000.5,"trace_id":"abc123"}
+   ```
+
+   - 每行都要有时间字段。只要有一行缺少，整个请求都会被拒绝。
+   - 同一字段在各行中的类型要一致。数值可能带小数时，整数也写成 `87.0`。
+   - 其他字段可以不同，缺少的字段查询时为 `NULL`。
+
+   如果先用几行数据检查格式，应写入另一张表，避免影响后面的行数和大小。
+
+   记录行数和字节数：
 
    ```shell
    wc -l -c my-logs.ndjson
    ```
 
-2. 写入数据。将 `ts` 换成自己的时间字段名，将 `ms` 换成对应的单位。其他时间格式参见 [`custom_time_index`](/reference/pipeline/built-in-pipelines.md#自定义时间索引列)。
+2. 写入数据。将 `ts` 换成自己的时间字段名，将 `ms` 换成对应的单位。ISO 8601 等其他格式参见 [`custom_time_index`](/reference/pipeline/built-in-pipelines.md#自定义时间索引列)。
 
    ```shell
    gzip -c my-logs.ndjson |
