@@ -108,7 +108,7 @@ greptimedbstandalones.greptime.io   2026-04-26T12:43:58Z
 ```
 </details>
 
-GreptimeDB Operator 将会使用 `greptimedbclusters.greptime.io` and `greptimedbstandalones.greptime.io` 这两个 CRD 来管理 GreptimeDB 集群和单机实例。
+GreptimeDB Operator 将会使用 `greptimedbclusters.greptime.io` 和 `greptimedbstandalones.greptime.io` 这两个 CRD 来管理 GreptimeDB 集群和单机实例。
 
 ## 安装 etcd 集群
 
@@ -271,7 +271,7 @@ flownode:
   replicas: 1
 ```
 
-上述配置不适用于严肃的生产环境，请根据自己的需求调整配置。
+上述配置仅用于测试，部署到生产环境前请根据需求调整。
 可参考[配置文档](/user-guide/deployments-administration/deploy-on-kubernetes/common-helm-chart-configurations.md)获取完整的 `values.yaml` 的配置项。
 
 
