@@ -5,17 +5,11 @@ description: GreptimeDB 使用指南的入口，覆盖数据写入、查询、�
 
 # 使用指南
 
-本指南介绍如何使用 GreptimeDB：设计表、写入数据、查询数据、处理数据，以及连接其他工具。这些任务背后的数据模型和架构见[概念](./concepts/overview.md)。初次安装和第一个查询见[快速开始](/getting-started/quick-start.md)。
+本指南介绍如何使用 GreptimeDB：写入数据、查询数据、设计表、处理数据，以及连接其他工具。这些任务背后的数据模型和架构见[概念](./concepts/overview.md)。初次安装和第一个查询见[快速开始](/getting-started/quick-start.md)。
 
 <AnchorAlias id="用户指南" />
 <AnchorAlias id="使用索引加速查询" />
 <AnchorAlias id="处理与描述数据" />
-
-## 设计表
-
-- [表结构设计](./deployments-administration/performance-tuning/design-table.md)——主键、索引、append-only 模式和分区。
-- [数据索引](./manage-data/data-index.md)——倒排索引、跳数索引和全文索引，以及各自适用的场景。
-- [更新、删除与 TTL](./manage-data/overview.md)——覆盖写入、删除数据，以及用 TTL 控制留存。
 
 <AnchorAlias id="根据你的使用场景写入数据" />
 
@@ -44,13 +38,20 @@ description: GreptimeDB 使用指南的入口，覆盖数据写入、查询、�
 
 会话时区对写入和查询结果的影响见[时区](./timezone.md)，各查询接口的对比见[查询数据](./query-data/overview.md)。
 
+## 设计与管理表
+
+多数写入协议会自动创建表和列。需要自行建表，或按负载调整主键、索引和数据保留时间时，参考以下文档。
+
+- [表结构设计](./deployments-administration/performance-tuning/design-table.md)——主键、索引、append-only 模式和分区。
+- [数据索引](./manage-data/data-index.md)——倒排索引、跳数索引和全文索引，以及各自适用的场景。
+- [更新、删除与 TTL](./manage-data/overview.md)——覆盖写入、删除数据，以及用 TTL 控制留存。
+
 <AnchorAlias id="flow-计算" />
 
 ## 处理与建模
 
 - [Flow 计算](./flow-computation/overview.md)——对持续写入的数据做连续聚合，结果写入 sink table。
 - [语义层](./semantic-layer/overview.md)——记录每张表存的是什么，以及数据描述了哪些实体。
-- [向量存储](./vectors/vector-type.md)——向量数据类型与相似度检索。
 
 <AnchorAlias id="从其他数据库迁移到-greptimedb" />
 <AnchorAlias id="管理和部署-greptimedb" />

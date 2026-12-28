@@ -1,6 +1,6 @@
 ---
 keywords: [SQL 数据类型, 字符串类型, 数值类型, 日期和时间类型, 布尔类型, JSON 类型, JSON2]
-description: SQL 数据类型定义了列可以存储的数据类型，包括字符串、二进制、数值、日期和时间、布尔、JSON 和 JSON2 类型。
+description: SQL 数据类型定义了列可以存储的数据类型，包括字符串、二进制、数值、日期和时间、布尔、JSON、JSON2 和向量类型。
 ---
 
 # 数据类型
@@ -323,6 +323,35 @@ CREATE TABLE bools(
 ```sql
 INSERT INTO bools(b, ts) VALUES (TRUE, '2024-01-01 00:00:00'), (FALSE, '2024-01-01 00:00:01');
 ```
+
+## 向量类型
+
+`VECTOR(<dim>)` 存储固定长度的 `Float32` 数组。`<dim>` 是元素个数，必须为正整数，建列后不能更改。
+
+```sql
+CREATE TABLE vecs (
+  ts TIMESTAMP TIME INDEX,
+  vec_col VECTOR(3)
+);
+```
+
+写入时用方括号包围的字符串表示向量，GreptimeDB 会将其转换为列的类型。也可以用 `parse_vec` 显式转换：
+
+```sql
+INSERT INTO vecs (ts, vec_col) VALUES
+('2024-11-18 00:00:01', '[1.0, 2.0, 3.0]');
+
+INSERT INTO vecs (ts, vec_col) VALUES
+('2024-11-18 00:00:02', parse_vec('[4.0, 5.0, 6.0]'));
+```
+
+查询时用 `vec_to_string` 显示向量内容：
+
+```sql
+SELECT ts, vec_to_string(vec_col) FROM vecs;
+```
+
+四则运算、聚合和距离函数见[向量函数](/reference/sql/functions/vector.md)。
 
 ## 与 MySQL 和 PostgreSQL 兼容的数据类型
 

@@ -5,17 +5,11 @@ description: Entry point for running GreptimeDB — ingesting data, querying it,
 
 # Guides
 
-These guides cover working with GreptimeDB: designing tables, getting data in, querying it, processing it, and connecting other tools. For the data model and architecture behind these tasks, see [Concepts](./concepts/overview.md). To install GreptimeDB and run a first query, start with the [Quick Start](/getting-started/quick-start.md).
+These guides cover working with GreptimeDB: getting data in, querying it, designing tables, processing it, and connecting other tools. For the data model and architecture behind these tasks, see [Concepts](./concepts/overview.md). To install GreptimeDB and run a first query, start with the [Quick Start](/getting-started/quick-start.md).
 
 <AnchorAlias id="user-guide" />
 <AnchorAlias id="accelerating-queries-with-indexes" />
 <AnchorAlias id="process-and-describe-data" />
-
-## Design Tables
-
-- [Table design](./deployments-administration/performance-tuning/design-table.md) — primary keys, indexes, append-only mode, and partitioning.
-- [Data Index](./manage-data/data-index.md) — inverted, skipping, and full-text indexes, and when each one pays off.
-- [Update, Delete, and TTL](./manage-data/overview.md) — updating by overwrite, deleting, and expiring data.
 
 <AnchorAlias id="ingesting-data-based-on-your-use-case" />
 
@@ -44,13 +38,20 @@ Logs and traces have their own guides, covering storage and querying beyond the 
 
 [Time Zone](./timezone.md) describes how the session time zone affects ingestion and query results. The [query overview](./query-data/overview.md) compares the interfaces.
 
+## Design and Manage Tables
+
+Most ingestion protocols create tables and columns automatically. Use these guides to create tables yourself, or to change keys, indexes, and retention for your workload.
+
+- [Table design](./deployments-administration/performance-tuning/design-table.md) — primary keys, indexes, append-only mode, and partitioning.
+- [Data Index](./manage-data/data-index.md) — inverted, skipping, and full-text indexes, and when each one pays off.
+- [Update, Delete, and TTL](./manage-data/overview.md) — updating by overwrite, deleting, and expiring data.
+
 <AnchorAlias id="flow-computation" />
 
 ## Process and Model Data
 
 - [Flow](./flow-computation/overview.md) — continuous aggregation from incoming rows into sink tables.
 - [Semantic Layer](./semantic-layer/overview.md) — metadata recording what each table holds and which entities its rows describe.
-- [Vector Storage](./vectors/vector-type.md) — the vector data type and similarity search.
 
 <AnchorAlias id="migrating-to-greptimedb-from-other-databases" />
 <AnchorAlias id="administering-and-deploying-greptimedb" />
