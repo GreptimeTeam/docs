@@ -109,13 +109,26 @@ Run a query several times, because later runs can be served from cache. Prefix i
 
 ## Use your own logs
 
-1. Export a representative sample to `my-logs.ndjson`, one JSON object per line, and record the number of lines and bytes:
+1. Export a representative sample to `my-logs.ndjson`, one JSON object per line, in this form:
+
+   ```json
+   {"ts":1796083200000,"service":"payment","level":"INFO","message":"payment accepted","duration_ms":87.0}
+   {"ts":1796083201000,"service":"payment","level":"ERROR","message":"provider timeout","duration_ms":3000.5,"trace_id":"abc123"}
+   ```
+
+   - Every line has the timestamp field. GreptimeDB rejects a request that contains a line without it.
+   - A field has the same type on every line. If a number can have a fraction, write whole values as `87.0`.
+   - Other fields can differ between lines. A missing field is read back as `NULL`.
+
+   To check the format with a few lines first, load them into a separate table, so that the row count and size in the next steps cover only your file.
+
+   Record the number of lines and bytes:
 
    ```shell
    wc -l -c my-logs.ndjson
    ```
 
-2. Load the file. Replace `ts` with the name of your timestamp field, and `ms` with its unit. For timestamps in other formats, see [`custom_time_index`](/reference/pipeline/built-in-pipelines.md#specify-time-index).
+2. Load the file. Replace `ts` with the name of your timestamp field, and `ms` with its unit. For ISO 8601 and other formats, see [`custom_time_index`](/reference/pipeline/built-in-pipelines.md#specify-time-index).
 
    ```shell
    gzip -c my-logs.ndjson |
