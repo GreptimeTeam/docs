@@ -74,7 +74,7 @@ GreptimeDB 将数据存储在不可变文件（SST 文件）中。
 
 以查询 `PRIMARY KEY (host, region)` 的 `host_metrics` 表为例：
 
-```sql
+```sql no-run
 SELECT ts, cpu
 FROM host_metrics
 WHERE host = 'host-a'
@@ -361,7 +361,7 @@ SELECT request FROM http_logs_v4 WHERE app_name = 'greptimedb' AND request_id = 
 
 例如，`raw_logs` 表在 `message` 字段中存储非结构化日志。
 
-```sql
+```sql only=http,mysql
 CREATE TABLE IF NOT EXISTS `raw_logs` (
   `message` STRING NULL FULLTEXT INDEX WITH(analyzer = 'English', case_sensitive = 'false'),
   ts TIMESTAMP(9) NOT NULL,

@@ -74,7 +74,7 @@ When you run a query, GreptimeDB avoids reading data that cannot match, in incre
 
 Take a query over a `host_metrics` table with `PRIMARY KEY (host, region)` as an example:
 
-```sql
+```sql no-run
 SELECT ts, cpu
 FROM host_metrics
 WHERE host = 'host-a'
@@ -367,7 +367,7 @@ For unstructured log messages that require tokenization and searching by terms, 
 
 For example, the `raw_logs` table stores unstructured logs in the `message` field.
 
-```sql
+```sql only=http,mysql
 CREATE TABLE IF NOT EXISTS `raw_logs` (
   `message` STRING NULL FULLTEXT INDEX WITH(analyzer = 'English', case_sensitive = 'false'),
   ts TIMESTAMP(9) NOT NULL,
