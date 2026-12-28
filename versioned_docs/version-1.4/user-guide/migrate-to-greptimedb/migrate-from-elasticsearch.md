@@ -23,7 +23,7 @@ GreptimeDB stores logs as compressed columns in object storage. Compared with ra
 
 ## Before you start the migration
 
-- [Install GreptimeDB](/getting-started/installation/overview.md), and note the HTTP address, the database name, and the credentials. The examples use `localhost:4000` and the `public` database.
+- [Install GreptimeDB](/getting-started/installation/overview.md), and note the HTTP address, the database name, and the credentials. The examples use `localhost:4000` and the `public` database. They quote column names with backticks. Over the PostgreSQL protocol, use double quotes.
 - List the writers that send documents to Elasticsearch, and the dashboards, alerts, and applications that query it.
 - Export the mapping of each index with `GET /<index>/_mapping`. The mapping is the starting point for the table schema.
 - Decide how much history to import. In many log systems, dual write for one retention period is enough, and no import is needed.
@@ -131,7 +131,7 @@ curl "http://localhost:4000/v1/pipelines/app_logs/ddl?table=app_logs"
 
 Add the options to the generated statement and run it:
 
-```sql
+```sql only=http,mysql
 CREATE TABLE IF NOT EXISTS app_logs (
   ts TIMESTAMP(3) NOT NULL,
   `service` STRING NULL,
@@ -149,7 +149,28 @@ CREATE TABLE IF NOT EXISTS app_logs (
 );
 ```
 
-`_bulk` requests append rows. If an application updates documents by ID, create the table without `append_mode`, and add the ID column to the primary key. A row with the same primary key and timestamp then replaces the previous one. See [Write semantics](/user-guide/ingest-data/write-semantics.md#deduplicating-tables).
+`append_mode = 'true'` keeps every document as its own row, which suits logs. If an application updates documents by ID, follow the next section before you create the table.
+
+### Update documents by ID
+
+GreptimeDB stores the document body and does not store the `_id` in the `_bulk` action metadata. To let a new version of a document replace the previous one, store the ID in a column:
+
+1. Write the ID into the body of every document, for example as `doc_id`. Send updates as complete documents with the `index` action. The `update` and `delete` actions are rejected.
+2. In the pipeline, add `doc_id` to the `select` list, and make it a tag. Use only fields that never change as the other tags. If `level` can change, for example, replace the first `fields` entry in `transform` with:
+
+   ```yaml
+     - fields:
+         - service
+         - doc_id
+       type: string
+       tag: true
+     - field: level
+       type: string
+   ```
+
+3. Generate the DDL again from the changed pipeline, remove `append_mode`, and create the table. The primary key contains the same columns as the tags: ``PRIMARY KEY (`service`, doc_id)``.
+
+A row replaces the previous one when the timestamp and all primary key columns are the same, so an update must keep the original `@timestamp`. Without the ID in the primary key, different documents with the same tags and timestamp are stored as one row. See [Write semantics](/user-guide/ingest-data/write-semantics.md#deduplicating-tables).
 
 ## Write to Elasticsearch and GreptimeDB at the same time
 
@@ -224,7 +245,7 @@ For more collector settings, see [Elasticsearch](/user-guide/ingest-data/for-obs
 
 ### Check the ingested rows
 
-```sql
+```sql only=http,mysql
 SELECT ts, `service`, `level`, `message`
 FROM app_logs
 ORDER BY ts DESC
@@ -240,7 +261,7 @@ Import one time range at a time into a staging table, and copy the rows to `app_
 
 1. Create the staging table:
 
-   ```sql
+   ```sql only=http,mysql
    CREATE TABLE app_logs_import LIKE app_logs;
    ```
 
@@ -284,7 +305,7 @@ Import one time range at a time into a staging table, and copy the rows to `app_
      -d '{"query": {"range": {"@timestamp": {"gte": "2026-12-01T00:00:00Z", "lt": "2026-12-02T00:00:00Z"}}}}'
    ```
 
-   ```sql
+   ```sql only=http,mysql
    SELECT count(*) FROM app_logs_import;
    ```
 
@@ -292,7 +313,7 @@ Import one time range at a time into a staging table, and copy the rows to `app_
 
 5. Copy the rows:
 
-   ```sql
+   ```sql only=http,mysql
    INSERT INTO app_logs (ts, `service`, `level`, `status`, duration_ms, trace_id, `user`, `message`)
    SELECT ts, `service`, `level`, `status`, duration_ms, trace_id, `user`, `message`
    FROM app_logs_import;
@@ -300,7 +321,7 @@ Import one time range at a time into a staging table, and copy the rows to `app_
 
 6. After the `INSERT` succeeds, empty the staging table:
 
-   ```sql
+   ```sql only=http,mysql
    TRUNCATE TABLE app_logs_import;
    ```
 
@@ -308,7 +329,7 @@ Repeat steps 2 to 6 for each time range.
 
 For the range in which dual write started, `app_logs` already contains some of the rows. Replace the `INSERT` in step 5 with a statement that copies only the missing ones:
 
-```sql
+```sql only=http,mysql
 INSERT INTO app_logs (ts, `service`, `level`, `status`, duration_ms, trace_id, `user`, `message`)
 SELECT ts, `service`, `level`, `status`, duration_ms, trace_id, `user`, `message`
 FROM (
@@ -331,9 +352,33 @@ FROM (
 
 `copy_number` numbers log records with identical content, so every record is kept. If an `INSERT` in step 5 was interrupted, keep the staging table, wait until [`SHOW PROCESSLIST`](/reference/sql/show.md#show-processlist) no longer lists it, and use this statement, with the time range of that import in the `WHERE` clause.
 
+For a table that [updates documents by ID](#update-documents-by-id), change the import as follows:
+
+- In `import.conf`, copy the document ID to `doc_id`. Replace the `input` block with the following blocks, and keep the `output` block:
+
+  ```
+  input {
+    elasticsearch {
+      hosts => ["http://elasticsearch:9200"]
+      index => "app-logs"
+      query => '{"query": {"range": {"@timestamp": {"gte": "2026-12-01T00:00:00Z", "lt": "2026-12-02T00:00:00Z"}}}, "sort": ["_doc"]}'
+      docinfo => true
+      docinfo_target => "[@metadata][doc]"
+    }
+  }
+  filter {
+    mutate {
+      replace => { "doc_id" => "%{[@metadata][doc][_id]}" }
+    }
+  }
+  ```
+
+- Add `doc_id` to both column lists in step 5, and use that `INSERT` for every range, including the one in which dual write started. Rows that exist in both tables are stored once.
+- The row that is written last replaces the earlier one. Pause updates to documents in the range from the start of step 3 until step 5 finishes, so that the import does not overwrite a newer version.
+
 Drop the staging table after the last range:
 
-```sql
+```sql only=http,mysql
 DROP TABLE app_logs_import;
 ```
 
@@ -372,7 +417,7 @@ Elasticsearch lowercases text during analysis. Use `lower()` to get the same cas
 
 A log search usually sorts by time instead of by score:
 
-```sql
+```sql only=http,mysql
 SELECT ts, `service`, `message`
 FROM app_logs
 WHERE `level` = 'error'
@@ -412,7 +457,7 @@ curl "http://elasticsearch:9200/app-logs/_search" \
   }'
 ```
 
-```sql
+```sql only=http,mysql
 SELECT date_bin('1 hour'::INTERVAL, ts) AS time_window, count(*) AS total
 FROM app_logs
 WHERE ts >= '2026-12-01T00:00:00Z' AND ts < '2026-12-02T00:00:00Z'

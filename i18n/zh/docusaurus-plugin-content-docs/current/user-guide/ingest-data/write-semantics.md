@@ -49,7 +49,7 @@ Append-only 表不做去重，扫描时没有合并开销，时间戳相同的�
 
 - **由表去重。** 如果每条记录都有唯一 ID，在首次写入前建表，不设置 `append_mode`，并把 ID 加入主键。通过 Pipeline 写入的数据遵循已有表的设置，带 `pipeline_name` 的 Elasticsearch `_bulk` 请求也是如此：
 
-  ```sql
+  ```sql only=http,mysql
   CREATE TABLE audit_events (
     ts TIMESTAMP(9) TIME INDEX,
     event_id STRING,

@@ -248,7 +248,7 @@ SELECT count(*) AS readings, count(DISTINCT device_id) AS devices
 FROM device_readings;
 ```
 
-```sql
+```text
 +----------+---------+
 | readings | devices |
 +----------+---------+
@@ -260,7 +260,7 @@ FROM device_readings;
 SELECT * FROM device_readings ORDER BY ts DESC LIMIT 6;
 ```
 
-```sql
+```text
 +----------+-----------------+-------------+----------+---------+-------------------------+
 | site     | device_id       | temperature | humidity | battery | ts                      |
 +----------+-----------------+-------------+----------+---------+-------------------------+
@@ -293,7 +293,7 @@ WHERE site = 'hangzhou'
 ORDER BY device_id, time_window;
 ```
 
-```sql
+```text
 +-----------------+----------+--------+--------+---------------------+
 | device_id       | readings | avg_t  | max_t  | time_window         |
 +-----------------+----------+--------+--------+---------------------+
@@ -329,7 +329,7 @@ GROUP BY site, device_id
 ORDER BY peak DESC;
 ```
 
-```sql
+```text
 +----------+-----------------+-------+---------------------+
 | site     | device_id       | peak  | above_since         |
 +----------+-----------------+-------+---------------------+
@@ -378,7 +378,7 @@ FROM device_readings_1m
 WHERE time_window < now() - '30 minutes'::INTERVAL;
 ```
 
-```sql
+```text
 +-----------------+---------------------+----------+-----------------+
 | device_id       | time_window         | readings | avg_temperature |
 +-----------------+---------------------+----------+-----------------+
@@ -397,7 +397,7 @@ Flow 计算了一小时前的窗口。脚本发送了 10 条消息，`readings` 
 
 **各冷库温度**（**Time Series**）。插件为每个 `device_id` 绘制一条曲线：
 
-```sql
+```sql no-run
 SELECT time_window AS time, device_id, avg_temperature
 FROM device_readings_1m
 WHERE $__timeFilter(time_window)
@@ -409,7 +409,7 @@ ORDER BY time;
 
 **温度超过 -15 °C 的冷库**（**Table**）：
 
-```sql
+```sql no-run
 SELECT site, device_id,
   max(max_temperature) AS peak,
   min(time_window) AS above_since
@@ -421,7 +421,7 @@ ORDER BY peak DESC;
 
 **每台设备的最新读数**（**Table**）。最久没有上报的设备排在最前面，便于发现电量耗尽或断开连接的设备：
 
-```sql
+```sql no-run
 SELECT site, device_id,
   last_value(temperature ORDER BY ts) AS temperature,
   last_value(battery ORDER BY ts) AS battery,

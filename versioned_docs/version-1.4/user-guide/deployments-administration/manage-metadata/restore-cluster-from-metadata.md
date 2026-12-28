@@ -203,13 +203,13 @@ FROM information_schema.cluster_info;
 
 2. Start the reconciliation of all tables. The statement returns a procedure ID:
 
-   ```sql
+   ```sql no-run
    ADMIN reconcile_catalog();
    ```
 
 3. Wait until the procedure is `Done`:
 
-   ```sql
+   ```sql no-run
    ADMIN procedure_state('<procedure-id>');
    ```
 
@@ -246,7 +246,7 @@ For what reconciliation repairs, see [Table Reconciliation](/user-guide/deployme
 3. Drop the tables that the original cluster had already dropped.
 4. Rename and create the tables that changed after the snapshot. To load a single table from an Export/Import V2 backup, create it with the statement in `schema/ddl/<database>.sql`, and import its files. Run the statement for each chunk directory under `data/<database>/`:
 
-   ```sql
+   ```sql no-run
    COPY <table> FROM 's3://<backup-bucket>/<backup-path>/data/<database>/<chunk>/<table>.parquet'
    WITH (FORMAT = 'parquet')
    CONNECTION (REGION = '<region>', ACCESS_KEY_ID = '<key>', SECRET_ACCESS_KEY = '<secret>');

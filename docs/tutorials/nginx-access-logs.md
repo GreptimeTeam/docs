@@ -316,7 +316,7 @@ Check the table that the pipeline created:
 SHOW CREATE TABLE nginx_access;
 ```
 
-```sql
+```sql only=http,mysql
 CREATE TABLE IF NOT EXISTS `nginx_access` (
   `time` TIMESTAMP(9) NOT NULL,
   `status_code` INT NULL,
@@ -423,7 +423,7 @@ GROUP BY minute
 ORDER BY minute;
 ```
 
-```sql
+```text
 +---------------------+----------+------------+------------+---------+
 | minute              | requests | errors_4xx | errors_5xx | pct_5xx |
 +---------------------+----------+------------+------------+---------+
@@ -452,7 +452,7 @@ GROUP BY status_code, path
 ORDER BY requests DESC;
 ```
 
-```sql
+```text
 +-------------+--------------+----------+---------------------+---------------------+----------+
 | status_code | path         | requests | first_seen          | last_seen           | avg_time |
 +-------------+--------------+----------+---------------------+---------------------+----------+
@@ -485,7 +485,7 @@ GROUP BY path
 ORDER BY p95 DESC;
 ```
 
-```sql
+```text
 +--------------+----------+-------+---------+
 | path         | requests | p95   | slowest |
 +--------------+----------+-------+---------+
@@ -507,7 +507,7 @@ ORDER BY request_time DESC
 LIMIT 5;
 ```
 
-```sql
+```text
 +---------------------+--------------+--------------+---------------+----------------------------------+
 | time                | path         | request_time | upstream_time | request_id                       |
 +---------------------+--------------+--------------+---------------+----------------------------------+
@@ -545,7 +545,7 @@ FROM nginx_access_1m
 ORDER BY time_window, status_code;
 ```
 
-```sql
+```text
 +---------------------+-------------+----------+---------------+------------+-------+
 | time_window         | status_code | requests | slow_requests | bytes_sent | p95   |
 +---------------------+-------------+----------+---------------+------------+-------+
@@ -577,7 +577,7 @@ GROUP BY hour
 ORDER BY hour;
 ```
 
-```sql
+```text
 +---------------------+----------+------+
 | hour                | requests | p95  |
 +---------------------+----------+------+

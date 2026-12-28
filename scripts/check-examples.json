@@ -42,7 +42,10 @@
     "user-guide/logs/fulltext-search.md",
     "user-guide/query-data/view.md",
     "getting-started/sample-data.md",
-    "getting-started/evaluate-with-your-own-data.md"
+    "getting-started/evaluate-with-your-own-data.md",
+    "tutorials/iot-mqtt-downsampling.md",
+    "user-guide/deployments-administration/upgrade-procedure.md",
+    "user-guide/migrate-to-greptimedb/migrate-from-elasticsearch.md"
   ],
   "parse": [
     "reference/pipeline/built-in-pipelines.md",
@@ -91,6 +94,11 @@
     "reference/sql/where.md",
     "reference/sql/with.md",
     "tutorials/k8s-events-monitor.md",
+    "tutorials/nginx-access-logs.md",
+    "tutorials/otel-fault-correlation.md",
+    "user-guide/deployments-administration/manage-metadata/restore-cluster-from-metadata.md",
+    "user-guide/deployments-administration/upgrade/v1-0.md",
+    "user-guide/ingest-data/write-semantics.md",
     "user-guide/concepts/observability-2.md",
     "user-guide/concepts/storage-location.md",
     "user-guide/ingest-data/for-observability/elasticsearch.md",

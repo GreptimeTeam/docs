@@ -49,7 +49,7 @@ Choose one of the following approaches when a resend must not leave extra rows:
 
 - **Deduplicate in the table.** If each record carries a unique ID, create the table without `append_mode` before the first write, and include the ID in the primary key. Data written through a pipeline, including Elasticsearch `_bulk` with `pipeline_name`, follows the settings of the existing table:
 
-  ```sql
+  ```sql only=http,mysql
   CREATE TABLE audit_events (
     ts TIMESTAMP(9) TIME INDEX,
     event_id STRING,

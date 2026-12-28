@@ -264,7 +264,7 @@ mysql -h 127.0.0.1 -P 4002 public
 SHOW TABLES;
 ```
 
-```sql
+```text
 +---------------------------------------------+
 | Tables_in_public                            |
 +---------------------------------------------+
@@ -310,7 +310,7 @@ GROUP BY 1
 ORDER BY 1;
 ```
 
-```sql
+```text
 +---------------------+-----------+--------+
 | time                | succeeded | failed |
 +---------------------+-----------+--------+
@@ -372,7 +372,7 @@ LEFT JOIN errors e ON r.time = e.time
 ORDER BY r.time;
 ```
 
-```sql
+```text
 +---------------------+-----------+--------+------------+---------------+------------+
 | time                | checkouts | p95_ms | conns_used | conns_pending | error_logs |
 +---------------------+-----------+--------+------------+---------------+------------+
@@ -412,7 +412,7 @@ WHERE t.trace_id = (
 ORDER BY t.timestamp;
 ```
 
-```sql
+```text
 +----------------+----------------------------+--------+-------------------+---------------+----------------------------------------------------+
 | span_name      | timestamp                  | ms     | span_status_code  | severity_text | body                                               |
 +----------------+----------------------------+--------+-------------------+---------------+----------------------------------------------------+
@@ -433,7 +433,7 @@ Join the signals once more:
 - `held` lists every `db.query` span with the request it belongs to.
 - The final join matches each wait with the queries that ran during it.
 
-```sql
+```sql only=http,mysql
 WITH
   failed AS (
     SELECT w.trace_id, w.timestamp AS wait_start, w.timestamp_end AS wait_end
@@ -460,7 +460,7 @@ GROUP BY h.request, h.query
 ORDER BY checkouts_blocked DESC;
 ```
 
-```sql
+```text
 +--------------------+------------------------------------------+-------------------+----------+------------+
 | request            | query                                    | checkouts_blocked | requests | avg_hold_s |
 +--------------------+------------------------------------------+-------------------+----------+------------+
@@ -501,7 +501,7 @@ wait
 
 Run the query from [Join the Three Signals by Time](#join-the-three-signals-by-time) again. The new rows show the same report job without its side effect:
 
-```sql
+```text
 +---------------------+-----------+--------+------------+---------------+------------+
 | time                | checkouts | p95_ms | conns_used | conns_pending | error_logs |
 +---------------------+-----------+--------+------------+---------------+------------+

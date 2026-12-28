@@ -23,7 +23,7 @@ GreptimeDB 将日志压缩成列存格式，保存在对象存储中。以原始
 
 ## 迁移之前
 
-- [安装 GreptimeDB](/getting-started/installation/overview.md)，准备好 HTTP 地址、数据库名和用户名密码。本文以 `localhost:4000` 和 `public` 数据库为例。
+- [安装 GreptimeDB](/getting-started/installation/overview.md)，准备好 HTTP 地址、数据库名和用户名密码。本文以 `localhost:4000` 和 `public` 数据库为例。示例中的列名用反引号引用，使用 PostgreSQL 协议时改为双引号。
 - 列出所有向 Elasticsearch 写入文档的程序，以及查询它的仪表盘、告警和应用。
 - 用 `GET /<index>/_mapping` 导出每个索引的 mapping，作为设计表结构的依据。
 - 确定要导入多少历史数据。很多日志系统双写满一个保留周期即可切换，不需要导入。
@@ -131,7 +131,7 @@ curl "http://localhost:4000/v1/pipelines/app_logs/ddl?table=app_logs"
 
 在生成的语句中加入所需选项，然后执行：
 
-```sql
+```sql only=http,mysql
 CREATE TABLE IF NOT EXISTS app_logs (
   ts TIMESTAMP(3) NOT NULL,
   `service` STRING NULL,
@@ -149,7 +149,28 @@ CREATE TABLE IF NOT EXISTS app_logs (
 );
 ```
 
-`_bulk` 请求以追加方式写入。如果应用按 ID 更新文档，建表时去掉 `append_mode`，并把 ID 列加入主键，这样主键和时间戳都相同的新行会替换旧行。详见[写入语义](/user-guide/ingest-data/write-semantics.md#去重表)。
+`append_mode = 'true'` 使每个文档单独保存为一行，适合日志。如果应用按 ID 更新文档，建表前先按下一节调整。
+
+### 按 ID 更新文档
+
+GreptimeDB 保存文档正文，不保存 `_bulk` 操作元数据中的 `_id`。要让文档的新版本替换旧版本，需要把 ID 存为一列：
+
+1. 将 ID 写入每个文档的正文，例如字段 `doc_id`。更新时用 `index` 操作发送完整文档，`update` 和 `delete` 操作会被拒绝。
+2. 在 Pipeline 的 `select` 列表中加入 `doc_id`，并将它设为 Tag。其他 Tag 只使用不会变化的字段。例如，如果 `level` 可能变化，将 `transform` 中第一个 `fields` 项替换为：
+
+   ```yaml
+     - fields:
+         - service
+         - doc_id
+       type: string
+       tag: true
+     - field: level
+       type: string
+   ```
+
+3. 用修改后的 Pipeline 重新生成建表语句，去掉 `append_mode` 后建表。主键与 Pipeline 中的 Tag 一致：``PRIMARY KEY (`service`, doc_id)``。
+
+时间戳和所有主键列都相同时，新行才会替换旧行，因此更新文档时 `@timestamp` 要保持原值。如果主键不包含 ID，Tag 和时间戳相同的不同文档会合并成一行。详见[写入语义](/user-guide/ingest-data/write-semantics.md#去重表)。
 
 ## 双写 Elasticsearch 和 GreptimeDB
 
@@ -224,7 +245,7 @@ setup.template.enabled: false
 
 ### 检查写入的数据
 
-```sql
+```sql only=http,mysql
 SELECT ts, `service`, `level`, `message`
 FROM app_logs
 ORDER BY ts DESC
@@ -240,7 +261,7 @@ Logstash 可以从 Elasticsearch 读出文档，经同一个 Pipeline 写入 Gre
 
 1. 创建暂存表：
 
-   ```sql
+   ```sql only=http,mysql
    CREATE TABLE app_logs_import LIKE app_logs;
    ```
 
@@ -284,7 +305,7 @@ Logstash 可以从 Elasticsearch 读出文档，经同一个 Pipeline 写入 Gre
      -d '{"query": {"range": {"@timestamp": {"gte": "2026-12-01T00:00:00Z", "lt": "2026-12-02T00:00:00Z"}}}}'
    ```
 
-   ```sql
+   ```sql only=http,mysql
    SELECT count(*) FROM app_logs_import;
    ```
 
@@ -292,7 +313,7 @@ Logstash 可以从 Elasticsearch 读出文档，经同一个 Pipeline 写入 Gre
 
 5. 复制数据：
 
-   ```sql
+   ```sql only=http,mysql
    INSERT INTO app_logs (ts, `service`, `level`, `status`, duration_ms, trace_id, `user`, `message`)
    SELECT ts, `service`, `level`, `status`, duration_ms, trace_id, `user`, `message`
    FROM app_logs_import;
@@ -300,7 +321,7 @@ Logstash 可以从 Elasticsearch 读出文档，经同一个 Pipeline 写入 Gre
 
 6. `INSERT` 成功后，清空暂存表：
 
-   ```sql
+   ```sql only=http,mysql
    TRUNCATE TABLE app_logs_import;
    ```
 
@@ -308,7 +329,7 @@ Logstash 可以从 Elasticsearch 读出文档，经同一个 Pipeline 写入 Gre
 
 开始双写的那个时间范围内，`app_logs` 已经有一部分数据。把第 5 步的 `INSERT` 换成下面的语句，只复制缺少的行：
 
-```sql
+```sql only=http,mysql
 INSERT INTO app_logs (ts, `service`, `level`, `status`, duration_ms, trace_id, `user`, `message`)
 SELECT ts, `service`, `level`, `status`, duration_ms, trace_id, `user`, `message`
 FROM (
@@ -331,9 +352,33 @@ FROM (
 
 `copy_number` 为内容完全相同的日志编号，因此每一条都会保留。如果第 5 步的 `INSERT` 中断，保留暂存表，等到 [`SHOW PROCESSLIST`](/reference/sql/show.md#show-processlist) 不再列出它，再使用这条语句，并将 `WHERE` 中的时间改为该次导入的范围。
 
+如果表[按 ID 更新文档](#按-id-更新文档)，导入时做以下调整：
+
+- 在 `import.conf` 中将文档 ID 复制到 `doc_id`。用以下内容替换 `input` 部分，`output` 部分不变：
+
+  ```
+  input {
+    elasticsearch {
+      hosts => ["http://elasticsearch:9200"]
+      index => "app-logs"
+      query => '{"query": {"range": {"@timestamp": {"gte": "2026-12-01T00:00:00Z", "lt": "2026-12-02T00:00:00Z"}}}, "sort": ["_doc"]}'
+      docinfo => true
+      docinfo_target => "[@metadata][doc]"
+    }
+  }
+  filter {
+    mutate {
+      replace => { "doc_id" => "%{[@metadata][doc][_id]}" }
+    }
+  }
+  ```
+
+- 在第 5 步的两个列清单中都加入 `doc_id`。所有时间范围都使用这条 `INSERT`，包括开始双写的那个范围。两张表中都有的行只保存一份。
+- 后写入的行会替换先写入的行。从第 3 步开始到第 5 步完成，暂停更新该时间范围内的文档，避免导入的旧版本覆盖新版本。
+
 全部导入后，删除暂存表：
 
-```sql
+```sql only=http,mysql
 DROP TABLE app_logs_import;
 ```
 
@@ -372,7 +417,7 @@ Elasticsearch 在分词时会把文本转成小写。要得到同样不区分大
 
 搜索日志时通常按时间排序，而不是按评分排序：
 
-```sql
+```sql only=http,mysql
 SELECT ts, `service`, `message`
 FROM app_logs
 WHERE `level` = 'error'
@@ -412,7 +457,7 @@ curl "http://elasticsearch:9200/app-logs/_search" \
   }'
 ```
 
-```sql
+```sql only=http,mysql
 SELECT date_bin('1 hour'::INTERVAL, ts) AS time_window, count(*) AS total
 FROM app_logs
 WHERE ts >= '2026-12-01T00:00:00Z' AND ts < '2026-12-02T00:00:00Z'

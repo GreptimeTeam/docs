@@ -203,13 +203,13 @@ FROM information_schema.cluster_info;
 
 2. 修复所有表的元数据。该语句返回一个 procedure ID：
 
-   ```sql
+   ```sql no-run
    ADMIN reconcile_catalog();
    ```
 
 3. 等待该 procedure 的状态变为 `Done`：
 
-   ```sql
+   ```sql no-run
    ADMIN procedure_state('<procedure-id>');
    ```
 
@@ -246,7 +246,7 @@ FROM information_schema.cluster_info;
 3. 删除原集群中已经删除的表。
 4. 重新执行快照之后的重命名和建表操作。从 Export/Import V2 备份导入单张表时，先用 `schema/ddl/<database>.sql` 中的语句建表，再导入它的数据文件。对 `data/<database>/` 下的每个分块目录各执行一次：
 
-   ```sql
+   ```sql no-run
    COPY <table> FROM 's3://<backup-bucket>/<backup-path>/data/<database>/<chunk>/<table>.parquet'
    WITH (FORMAT = 'parquet')
    CONNECTION (REGION = '<region>', ACCESS_KEY_ID = '<key>', SECRET_ACCESS_KEY = '<secret>');

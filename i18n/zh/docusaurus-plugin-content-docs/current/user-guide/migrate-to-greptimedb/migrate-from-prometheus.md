@@ -110,6 +110,12 @@ func main() {
 	if err != nil {
 		log.Fatalf("-end: %v", err)
 	}
+	if !startTime.Before(endTime) {
+		log.Fatal("-start must be earlier than -end")
+	}
+	if *window < time.Millisecond {
+		log.Fatal("-window must be at least 1ms")
+	}
 
 	total := 0
 	for t := startTime; t.Before(endTime); t = t.Add(*window) {
