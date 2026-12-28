@@ -71,15 +71,13 @@ GreptimeDB 用同一个引擎处理三类信号，并采用共同的 [Tag、Time
 
 ### 存储成本如何计算
 
-以原始数据不压缩、存放在 EBS 等块存储上的成本为基准，GreptimeDB 使用对象存储时，存储成本最高可降 50 倍：
+GreptimeDB 将数据按列压缩后保存在对象存储中。与把原始数据放在 EBS 等块存储上相比，存储成本最高可降 50 倍，数据保留越久，节省越多。
 
-| 因素 | 依据 | 降幅 |
-| --- | --- | --- |
-| 对象存储单价 | S3 Standard 每 GB 每月 0.023 美元；EBS SSD 卷为 0.08 美元（gp3）到 0.125 美元（io2），并按预置容量计费 | 最高 5 倍 |
-| 数据压缩 | 日志和指标按列压缩存储，约为原始大小的 1/10 | 约 10 倍 |
-| 合计 | 5 × 10 | 最高 50 倍 |
+:::note
+50 倍按存储单价相差 5 倍、数据压缩 10 倍计算。日志和指标的压缩率通常在 10 倍以上，例如 [etcd 日志实测为 27 倍](./features-that-you-concern.md#压缩率是多少)。测量自己数据的压缩率，见[用自己的数据评估](/getting-started/evaluate-with-your-own-data.md)。
 
-单价为 2026 年 12 月 AWS 美国东部（弗吉尼亚北部）区域的 [S3](https://aws.amazon.com/s3/pricing/) 和 [EBS](https://aws.amazon.com/ebs/pricing/) 公开价格。计算范围是数据存储费用，不含计算、缓存盘和对象存储请求；代入所在区域和卷类型的单价，以及[自己数据的压缩率](/getting-started/evaluate-with-your-own-data.md)，可以算出自己的降幅。
+单价取 2026 年 12 月 AWS 美国东部（弗吉尼亚北部）区域的公开价格，按每 GB 每月计：[S3 Standard](https://aws.amazon.com/s3/pricing/) 为 0.023 美元，[EBS](https://aws.amazon.com/ebs/pricing/) 为 0.08 美元（gp3）到 0.125 美元（io2）。不含计算、缓存盘和对象存储请求的费用。
+:::
 
 <AnchorAlias id="易于集成" />
 <AnchorAlias id="灵活部署从边缘到云" />

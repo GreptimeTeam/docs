@@ -42,7 +42,7 @@ Installation, ingestion, queries, configuration — answered from this documenta
 
 **Replace three systems with one.** Metrics, logs, and traces go into one engine with native OpenTelemetry support, instead of a separate store, query language, and operational overhead for each signal.
 
-**Pay object-storage prices.** S3, Azure Blob, and GCS are the primary store, and compute scales independently of them. Compared with raw data on block storage such as EBS, storage cost drops by up to 50x: object storage costs about 1/5 as much per GB, and logs and metrics compress to about 1/10 of their raw size. See [how the storage cost adds up](/user-guide/concepts/why-greptimedb.md#how-the-storage-cost-adds-up).
+**Pay object-storage prices.** S3, Azure Blob, and GCS are the primary store, and compute scales independently of them. Compared with raw data on block storage such as EBS, storage cost drops by up to 50x. See [how the storage cost adds up](/user-guide/concepts/why-greptimedb.md#how-the-storage-cost-adds-up).
 
 [OceanBase Cloud](/user-guide/concepts/why-greptimedb.md#what-production-users-report) keeps 300 TB of logs and audit data on GreptimeDB and cut log storage cost by 60%+ after moving from Loki.
 

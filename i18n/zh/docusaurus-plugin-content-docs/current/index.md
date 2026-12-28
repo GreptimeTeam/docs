@@ -42,7 +42,7 @@ import AgentOnboarding from '@site/src/components/AgentOnboarding';
 
 **用一个系统替代三个。** 指标、日志和链路追踪写进同一个引擎，原生支持 OpenTelemetry，不用再为每种信号分别维护存储、查询语言和运维体系。
 
-**成本按对象存储计价。** S3、Azure Blob、GCS 是主存储，计算独立扩展。以原始数据存放在 EBS 等块存储上的成本为基准，存储成本最高可降 50 倍：对象存储单价约为块存储的 1/5，日志和指标压缩后约为原始大小的 1/10。计算方法见[存储成本如何计算](/user-guide/concepts/why-greptimedb.md#存储成本如何计算)。
+**成本按对象存储计价。** S3、Azure Blob、GCS 是主存储，计算独立扩展。以原始数据存放在 EBS 等块存储上的成本为基准，存储成本最高可降 50 倍，计算方法见[存储成本如何计算](/user-guide/concepts/why-greptimedb.md#存储成本如何计算)。
 
 [OceanBase Cloud](/user-guide/concepts/why-greptimedb.md#生产用户公开的数据) 在 GreptimeDB 上存放 300 TB 日志和审计数据，从 Loki 迁移后日志存储成本下降 60%+。
 

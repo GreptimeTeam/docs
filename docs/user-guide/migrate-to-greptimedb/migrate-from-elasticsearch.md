@@ -8,7 +8,7 @@ description: Migrate logs from Elasticsearch to GreptimeDB, including _bulk inge
 This guide explains how to migrate logs from Elasticsearch to GreptimeDB.
 GreptimeDB accepts the Elasticsearch `_bulk` API, so Filebeat, Logstash, Vector, and other clients keep sending logs after you change the endpoint and the index name. Queries move from Query DSL to SQL.
 
-GreptimeDB stores logs as compressed columns in object storage. Compared with raw logs on block storage, storage cost drops by up to 50x: object storage costs about 1/5 as much per GB, and logs compress to about 1/10 of their raw size. See [Why GreptimeDB](/user-guide/concepts/why-greptimedb.md).
+GreptimeDB stores logs as compressed columns in object storage. Compared with raw logs on block storage, storage cost drops by up to 50x. See [Why GreptimeDB](/user-guide/concepts/why-greptimedb.md).
 
 | What you use in Elasticsearch | After migration | What to change |
 | --- | --- | --- |
