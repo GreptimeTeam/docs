@@ -46,7 +46,7 @@ See [Deduplication and append-only](/user-guide/deployments-administration/perfo
 ClickHouse supports table partitioning via the `PARTITION BY` syntax. GreptimeDB provides a similar feature with a different syntax; see the [table sharding](/user-guide/deployments-administration/manage-data/table-sharding.md) documentation for details.
 
 ### TTL
-GreptimeDB supports TTL (Time-to-live) through the table option `ttl`. For more information, please refer to [Manage data retention with TTL policies](/user-guide/manage-data/overview.md#manage-data-retention-with-ttl-policies).
+GreptimeDB supports TTL (Time-to-live) through the table option `ttl`. For more information, please refer to [Manage data retention with TTL policies](/user-guide/manage-data/overview.md#manage-data-retention-with-ttl-policies). Set a TTL that covers the historical data you import; expired rows are deleted.
 
 ### Example Table
 
@@ -59,7 +59,6 @@ CREATE TABLE example (
  metric String,
  value Float64
  ) ENGINE = MergeTree()
- TTL timestamp + INTERVAL 30 DAY
  ORDER BY (timestamp, host, app, metric);
 ```
 
@@ -73,7 +72,7 @@ CREATE TABLE example (
  `value` DOUBLE,
  PRIMARY KEY (host, app, `metric`),
  TIME INDEX (`timestamp`)
- ) with(ttl='30d');
+ );
 ```
 
 `timestamp`, `metric`, and `value`, as well as `service` and `status` in the tables below, are reserved keywords in GreptimeDB, so the statements quote them. Backticks work over HTTP and the MySQL protocol. Over the PostgreSQL protocol, use double quotes instead, for example `"timestamp"`.
@@ -244,10 +243,14 @@ For an append-only table, import into a staging table first, so that a failed im
 CREATE TABLE logs_import LIKE logs;
 COPY logs_import FROM 'logs.csv' WITH (FORMAT = 'CSV');
 SELECT count(*) FROM logs_import;
+```
+
+Compare the count with ClickHouse. If it differs, run `TRUNCATE TABLE logs_import` and import into the staging table again. When the counts match, copy the rows:
+```sql no-run
 INSERT INTO logs SELECT * FROM logs_import;
 ```
 
-Compare the count with ClickHouse before the `INSERT`. If it differs, run `TRUNCATE TABLE logs_import` and import again.
+Run the `INSERT` once: a second run writes every row again. If it fails or the connection is lost, keep the staging table, confirm that the statement is no longer running, and check which rows are already in `logs`. Then copy only the missing rows.
 
 To read local files from another directory, see [Migrate local SQL file access](/user-guide/deployments-administration/migrate-local-sql-file-access.md).
 

@@ -45,7 +45,7 @@ MergeTree 会保留写入的每一行，包括 `ORDER BY` 列取值相同的行�
 ClickHouse 通过 `PARTITION BY` 语法支持分区，GreptimeDB 提供类似能力，语法不同，请参阅[表分片](/user-guide/deployments-administration/manage-data/table-sharding.md)文档。
 
 ### TTL
-GreptimeDB 支持通过表选项 `ttl` 设置生命周期，详见[使用 TTL 策略管理数据存储](/user-guide/manage-data/overview.md#使用-ttl-策略保留数据)。
+GreptimeDB 支持通过表选项 `ttl` 设置生命周期，详见[使用 TTL 策略管理数据存储](/user-guide/manage-data/overview.md#使用-ttl-策略保留数据)。TTL 要覆盖需要导入的历史数据，过期的数据会被删除。
 
 ### 表结构举例
 
@@ -58,7 +58,6 @@ CREATE TABLE example (
  metric String,
  value Float64
 ) ENGINE = MergeTree()
-TTL timestamp + INTERVAL 30 DAY
 ORDER BY (timestamp, host, app, metric);
 ````
 
@@ -73,7 +72,7 @@ CREATE TABLE example (
  `value` DOUBLE,
  PRIMARY KEY (host, app, `metric`),
  TIME INDEX (`timestamp`)
-) with(ttl='30d');
+);
 ```
 
 `timestamp`、`metric`、`value`，以及下文表中的 `service`、`status` 是 GreptimeDB 的保留关键字，建表时需要加引号。HTTP 和 MySQL 协议使用反引号；PostgreSQL 协议使用双引号，例如 `"timestamp"`。
@@ -242,10 +241,15 @@ append-only 表先导入中转表，导入失败时可以重来：
 CREATE TABLE logs_import LIKE logs;
 COPY logs_import FROM 'logs.csv' WITH (FORMAT = 'CSV');
 SELECT count(*) FROM logs_import;
+```
+
+与 ClickHouse 的行数核对。如果不一致，执行 `TRUNCATE TABLE logs_import` 后重新导入中转表。行数一致后，将数据复制到目标表：
+
+```sql no-run
 INSERT INTO logs SELECT * FROM logs_import;
 ```
 
-执行 `INSERT` 前，与 ClickHouse 的行数核对。如果不一致，执行 `TRUNCATE TABLE logs_import` 后重新导入。
+`INSERT` 只执行一次，重复执行会再次写入所有行。如果执行失败或连接中断，保留中转表，确认该语句已不再运行，并检查 `logs` 中已有哪些行，只复制缺少的行。
 
 如需读取其他本地目录中的文件，参阅[迁移本地 SQL 文件访问](/user-guide/deployments-administration/migrate-local-sql-file-access.md)。
 

@@ -41,7 +41,7 @@ SQL 中请考虑以下几点：
 
     ```sql
     CREATE TABLE device_readings (
-      ts TIMESTAMP(3) NOT NULL,
+      ts TIMESTAMP(6) NOT NULL,
       device_id STRING,
       reading_id BIGINT,
       temperature DOUBLE,
@@ -49,6 +49,8 @@ SQL 中请考虑以下几点：
       PRIMARY KEY (device_id)
     );
     ```
+
+    `TIMESTAMP(6)` 可以覆盖 MySQL `DATETIME` 和 `TIMESTAMP` 列的所有精度。精度低于源列时，同一设备截断后时间戳相同的行会互相覆盖，之后再提高列的精度也无法恢复。
 
     如果同一设备在同一时间戳可能上报多条数据，使用 `PRIMARY KEY (device_id, reading_id)`，或者使用 append-only 表。
 

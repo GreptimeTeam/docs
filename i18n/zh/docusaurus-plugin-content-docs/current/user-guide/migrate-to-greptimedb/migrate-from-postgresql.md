@@ -41,7 +41,7 @@ SQL 中请考虑以下几点：
 
     ```sql
     CREATE TABLE device_readings (
-      ts TIMESTAMP(3) NOT NULL,
+      ts TIMESTAMP(6) NOT NULL,
       device_id STRING,
       reading_id BIGINT,
       temperature DOUBLE,
@@ -49,6 +49,8 @@ SQL 中请考虑以下几点：
       PRIMARY KEY (device_id)
     );
     ```
+
+    PostgreSQL 的时间戳精度为微秒，因此 `ts` 使用 `TIMESTAMP(6)`。精度低于源数据时，同一设备截断后时间戳相同的行会互相覆盖，之后再提高列的精度也无法恢复。
 
     如果同一设备在同一时间戳可能上报多条数据，使用 `PRIMARY KEY (device_id, reading_id)`，或者使用 append-only 表。
 
@@ -105,7 +107,7 @@ WHERE ts AT TIME ZONE 'Asia/Shanghai' < '2026-12-01 10:00:00+08'
 命令会输出写入 GreptimeDB 的行数，任意一侧失败时返回非零退出码。如需得到应有的行数，在 PostgreSQL 中用相同的 `WHERE` 条件执行 `SELECT count(*)`。
 
 - **去重表**：复制失败时，重新执行同一条命令。
-- **append-only 表**：先用 `CREATE TABLE events_import LIKE events` 建中转表，把数据复制到中转表，与 PostgreSQL 核对行数，再执行 `INSERT INTO events SELECT * FROM events_import`。复制失败时，执行 `TRUNCATE TABLE events_import` 后重来。
+- **append-only 表**：先用 `CREATE TABLE events_import LIKE events` 建中转表，把数据复制到中转表，与 PostgreSQL 核对行数，再执行 `INSERT INTO events SELECT * FROM events_import`。复制到中转表失败时，执行 `TRUNCATE TABLE events_import` 后重来。`INSERT` 只执行一次，重复执行会再次写入所有行。如果执行失败或连接中断，确认该语句已不再运行，检查 `events` 中已有哪些行，只复制缺少的行。
 
 CSV 格式的选项和限制见 [COPY FROM STDIN](/user-guide/protocols/postgresql-copy-in.md#csv)。
 

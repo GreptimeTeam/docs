@@ -46,7 +46,7 @@ See [Deduplication and append-only](/user-guide/deployments-administration/perfo
 ClickHouse supports table partitioning via the `PARTITION BY` syntax. GreptimeDB provides a similar feature with a different syntax; see the [table sharding](/user-guide/deployments-administration/manage-data/table-sharding.md) documentation for details.
 
 ### TTL
-GreptimeDB supports TTL (Time-to-live) through the table option `ttl`. For more information, please refer to [Manage data retention with TTL policies](/user-guide/manage-data/overview.md#manage-data-retention-with-ttl-policies).
+GreptimeDB supports TTL (Time-to-live) through the table option `ttl`. For more information, please refer to [Manage data retention with TTL policies](/user-guide/manage-data/overview.md#manage-data-retention-with-ttl-policies). Set a TTL that covers the historical data you import; expired rows are deleted.
 
 ### Example Table
 
@@ -59,7 +59,6 @@ CREATE TABLE example (
  metric String,
  value Float64
  ) ENGINE = MergeTree()
- TTL timestamp + INTERVAL 30 DAY
  ORDER BY (timestamp, host, app, metric);
 ```
 
@@ -73,7 +72,7 @@ CREATE TABLE example (
  `value` DOUBLE,
  PRIMARY KEY (host, app, `metric`),
  TIME INDEX (`timestamp`)
- ) with(ttl='30d');
+ );
 ```
 
 `timestamp`, `metric`, and `value`, as well as `service` and `status` in the tables below, are reserved keywords in GreptimeDB, so the statements quote them. Backticks work over HTTP and the MySQL protocol. Over the PostgreSQL protocol, use double quotes instead, for example `"timestamp"`.

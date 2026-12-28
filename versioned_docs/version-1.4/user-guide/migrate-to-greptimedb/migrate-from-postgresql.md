@@ -59,7 +59,7 @@ your create table SQL:
 
     ```sql
     CREATE TABLE device_readings (
-      ts TIMESTAMP(3) NOT NULL,
+      ts TIMESTAMP(6) NOT NULL,
       device_id STRING,
       reading_id BIGINT,
       temperature DOUBLE,
@@ -67,6 +67,9 @@ your create table SQL:
       PRIMARY KEY (device_id)
     );
     ```
+
+    PostgreSQL timestamps have microsecond precision, so `ts` uses `TIMESTAMP(6)`. With a coarser precision, rows of a device
+    whose timestamps become equal overwrite each other, and widening the column later does not restore them.
 
     If a device can report several readings with the same timestamp, use `PRIMARY KEY (device_id, reading_id)` or an
     append-only table.
@@ -129,7 +132,7 @@ WHERE ts AT TIME ZONE 'Asia/Shanghai' < '2026-12-01 10:00:00+08'
 The command prints the number of rows written to GreptimeDB, and returns a non-zero exit code if either side fails. To get the expected number, run `SELECT count(*)` in PostgreSQL with the same `WHERE` condition.
 
 - **Deduplicating table**: if the copy fails, run the same command again.
-- **Append-only table**: copy into a staging table created with `CREATE TABLE events_import LIKE events`, compare its row count with PostgreSQL, and then run `INSERT INTO events SELECT * FROM events_import`. If the copy fails, run `TRUNCATE TABLE events_import` and start again.
+- **Append-only table**: copy into a staging table created with `CREATE TABLE events_import LIKE events`, compare its row count with PostgreSQL, and then run `INSERT INTO events SELECT * FROM events_import`. If the copy into the staging table fails, run `TRUNCATE TABLE events_import` and start again. Run the `INSERT` once: a second run writes every row again. If it fails or the connection is lost, confirm that the statement is no longer running, check which rows are already in `events`, and copy only the missing rows.
 
 For the options and limits of the CSV format, see [COPY FROM STDIN](/user-guide/protocols/postgresql-copy-in.md#csv).
 

@@ -59,7 +59,7 @@ your create table SQL:
 
     ```sql
     CREATE TABLE device_readings (
-      ts TIMESTAMP(3) NOT NULL,
+      ts TIMESTAMP(6) NOT NULL,
       device_id STRING,
       reading_id BIGINT,
       temperature DOUBLE,
@@ -67,6 +67,9 @@ your create table SQL:
       PRIMARY KEY (device_id)
     );
     ```
+
+    PostgreSQL timestamps have microsecond precision, so `ts` uses `TIMESTAMP(6)`. With a coarser precision, rows of a device
+    whose timestamps become equal overwrite each other, and widening the column later does not restore them.
 
     If a device can report several readings with the same timestamp, use `PRIMARY KEY (device_id, reading_id)` or an
     append-only table.
