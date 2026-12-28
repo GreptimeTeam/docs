@@ -38,8 +38,7 @@
     "user-guide/protocols/mysql.md",
     "user-guide/query-data/promql.md",
     "user-guide/semantic-layer/declaring-entities.md",
-    "user-guide/semantic-layer/table-semantics.md",
-    "user-guide/vectors/vector-type.md"
+    "user-guide/semantic-layer/table-semantics.md"
   ],
   "parse": [
     "reference/pipeline/built-in-pipelines.md",
