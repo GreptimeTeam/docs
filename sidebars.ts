@@ -714,6 +714,7 @@ const sidebars: SidebarsConfig = {
           ],
         },
         'reference/sql-tools',
+        'reference/gtctl',
         'reference/time-durations',
         'reference/about-greptimedb-engines',
         'reference/telemetry',
