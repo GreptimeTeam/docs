@@ -9,7 +9,7 @@ description: Describes the TRUNCATE TABLE statement for efficiently removing all
 
 ## Syntax
 
-```sql
+```sql no-run
 TRUNCATE [TABLE] table_name [ WITH (WAIT = ..., TIMEOUT = '...') ]
 ```
 
@@ -27,7 +27,7 @@ Truncate the table `monitor` and wait for completion:
 TRUNCATE TABLE monitor;
 ```
 
-```sql
+```text
 Query OK, 0 rows affected (0.02 sec)
 ```
 

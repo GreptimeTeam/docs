@@ -116,9 +116,9 @@ For dashboards, review the [query cache settings](/user-guide/deployments-admini
 
 ## SQL
 
-GreptimeDB also extends SQL grammar to support PromQL. You can start with the `TQL` (Time-series Query Language) keyword to write parameters and queries. The grammar looks like this:
+GreptimeDB also extends SQL grammar to support PromQL. You can start with the [`TQL`](/reference/sql/tql.md) (Telemetry Query Language) keyword to write parameters and queries. The grammar looks like this:
 
-```sql
+```sql no-run
 TQL [EVAL|EVALUATE] (<START>, <END>, <STEP>) <QUERY>
 ```
 
@@ -180,6 +180,8 @@ The [v1.3.0 release measurements](https://github.com/GreptimeTeam/greptimedb/rel
 Percentages are test-case pass rates, with excluded cases omitted from the denominators; the last column ignores differences only in `__name__`. See the [promql-compat methodology](https://github.com/GreptimeTeam/promql-compat/blob/1203cd8d1abec9934830d913a88fa0a9d014a5d1/README.md#report).
 
 ### Known differences in v1.3.0
+
+v1.4 resolves two of the following differences: date functions with an argument use the sample value, and aggregations without grouping, such as `sum(rate(x[1m]))`, no longer retain `__name__`.
 
 | Query behavior | Example | Difference from Prometheus |
 | --- | --- | --- |

@@ -15,7 +15,7 @@ SELECT * FROM CHARACTER_SETS;
 
 结果如下：
 
-```sql
+```text
 +--------------------+----------------------+---------------+--------+
 | character_set_name | default_collate_name | description   | maxlen |
 +--------------------+----------------------+---------------+--------+

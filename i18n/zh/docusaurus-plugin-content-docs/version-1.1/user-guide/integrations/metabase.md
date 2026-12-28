@@ -26,5 +26,4 @@ description: 介绍如何将 GreptimeDB 添加到 Metabase 作为数据源，包
 - 端口请填写 GreptimeDB 的 Postgres 协议端口 `4003`。
 - 如果没有开启[认证](/user-guide/deployments-administration/authentication/overview.md)，用户名和密码字段
   是可选的。
-- 默认填写 `public` 作为 *数据库名*。如果是使用 GreptimeCloud 的实例，可以从控制
-  台复制数据库名称。
+- 默认填写 `public` 作为 *数据库名*。

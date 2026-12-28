@@ -46,11 +46,7 @@ If you use Vector, configure Remote Write in Vector's configuration file (vector
 ## Data Model
 
 In the [data model](/user-guide/concepts/data-model.md) of GreptimeDB, data is organized into tables with columns for tags, time index, and fields.
-GreptimeDB can be thought of as a multi-value data model,
-automatically grouping multiple Prometheus metrics into corresponding tables.
-This allows for efficient data management and querying.
-
-![Data Model](/PromQL-multi-value-data-model.png)
+Each Prometheus metric is written to its own table, named after the metric. You can query the table with PromQL or SQL.
 
 When the metrics are written into GreptimeDB by remote write endpoint, they will be transformed as
 follows:
@@ -208,8 +204,8 @@ are required to be defined ahead of time.
 
 ## Special labels for ingestion options
 
-:::warning Experimental Feature
-This experimental feature may contain unexpected behavior, have its functionality change in the future.
+:::info Experimental feature
+This feature is experimental. Its syntax and options may change in future releases.
 :::
 
 Normally, the complete dataset of a remote write request is ingested into the database under the same option, for example, a default physical table with metric engine enabled.

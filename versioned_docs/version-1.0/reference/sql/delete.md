@@ -15,6 +15,8 @@ DELETE FROM [db.]table WHERE expr
 
 It removes rows from the table `[db.]table` that satisfies the expression `expr` after `WHERE`. The removed rows are marked immediately and can't be retrieved by all subsequent queries.
 
+Tables created with `append_mode = 'true'` reject `DELETE`. To remove old data from them, set a [TTL policy](/user-guide/manage-data/overview.md#manage-data-retention-with-ttl-policies). To remove all rows, use [`TRUNCATE TABLE`](/reference/sql/truncate.md).
+
 ## Example
 
 For example, there is a table with the primary key `host`:

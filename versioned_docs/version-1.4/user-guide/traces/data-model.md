@@ -5,23 +5,11 @@ description: Covers internals of how trace data is stored in GreptimeDB.
 
 # Trace Data Modeling
 
-:::warning
-
-This section currently in the experimental stage and may be adjusted in future versions.
-
-:::
-
-In this section, we will cover how trace data is modeled in GreptimeDB as
-tables.
-
-We reuse the concept of Pipeline for trace data modeling. However, note that at
-the moment, only built-in pipelines are supported.
+GreptimeDB stores OpenTelemetry traces in ordinary tables, one row per span. A built-in pipeline defines how span fields map to columns. The table is created on the first write.
 
 ## Data Model Versioning
 
-First, the data types and features in GreptimeDB are evolving. For
-forward-compatibility, we use the pipeline name for data model
-versioning. Currently we have the following built-in pipelines for traces:
+The pipeline name identifies the version of the data model. Traces support two built-in pipelines:
 
 - `greptime_trace_v2`: Stores attributes in three fixed `JSON2` columns.
 - `greptime_trace_v1`: Flattens attributes into individual table columns.
@@ -31,9 +19,7 @@ Specify the data model in OpenTelemetry OTLP/HTTP requests with the
 without adding a table column for every attribute key, or `greptime_trace_v1` for
 flattened attribute columns.
 
-We may introduce new data models by adding new available pipeline names. Note
-that a new pipeline may not be compatible with previous ones, so you are
-recommended to use it in a new table.
+Each table uses one data model. To use another pipeline, write to a new table.
 
 ## greptime_trace_v2
 

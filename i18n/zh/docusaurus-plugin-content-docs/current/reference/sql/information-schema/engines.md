@@ -27,13 +27,13 @@ description: ENGINES 表提供关于存储引擎的信息，检查 GreptimeDB �
 
 例如：
 
-```sql
+```sql only=mysql
 SELECT * from INFORMATION_SCHEMA.ENGINES\G
 ```
 
 结果如下：
 
-```sql
+```text
 *************************** 1. row ***************************
       engine: mito
      support: DEFAULT

@@ -13,7 +13,7 @@ DESC REGION_PEERS;
 
 The output is as follows:
 
-```sql
+```text
 +---------------+--------+------+------+---------+---------------+
 | Column        | Type   | Key  | Null | Default | Semantic Type |
 +---------------+--------+------+------+---------+---------------+

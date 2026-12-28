@@ -186,8 +186,7 @@ loki.write "greptimedb" {
 `otelcol.exporter.otlphttp` 默认不会启用批处理。
 当 Alloy 读取突发日志时，例如文件或 Docker 容器中的大量历史积压日志，exporter 队列可能会在记录被充分聚合前就被塞满，从而导致 `sending queue is full` 这类错误。
 
-根据生产环境中的测试反馈，仅启用 exporter 内部的 `sending_queue.batch` 配置，对于突发型日志负载仍然可能不够。
-在 exporter 前增加 `otelcol.processor.batch` 通常是更可靠的做法，因为这样 exporter 接收到的是较大的批次，而不是大量单条日志记录。
+日志写入有突发流量时，请在 exporter 前增加 `otelcol.processor.batch`。这样无论 exporter 内部的 `sending_queue.batch` 如何配置，exporter 收到的都是较大的批次，而不是大量单条日志记录。
 
 如果你通过 OTLP/HTTP 写入日志，建议按以下顺序组织管道：
 

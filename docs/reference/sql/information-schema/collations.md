@@ -15,7 +15,7 @@ SELECT * FROM COLLATIONS;
 
 The output is as follows:
 
-```sql
+```text
 +----------------+--------------------+------+------------+-------------+---------+
 | collation_name | character_set_name | id   | is_default | is_compiled | sortlen |
 +----------------+--------------------+------+------------+-------------+---------+

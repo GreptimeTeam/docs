@@ -37,7 +37,7 @@ DESC TABLE taxi_zone_lookup;
 | service_zone       | String               |      | YES  |                          | FIELD         |
 | greptime_timestamp | TimestampMillisecond | PRI  | NO   | 1970-01-01 00:00:00+0000 | TIMESTAMP     |
 +--------------------+----------------------+------+------+--------------------------+---------------+
-4 rows in set (0.00 sec)
+5 rows in set (0.00 sec)
 ```
 
 :::tip 注意

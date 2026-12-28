@@ -31,7 +31,7 @@ GreptimeDB also provides the following MySQL-compatible string functions:
 
 Extracts the first substring in a string that matches a [regular expression](https://docs.rs/regex/latest/regex/#syntax). Returns `NULL` if no match is found.
 
-```sql
+```sql no-run
 regexp_extract(str, regexp)
 ```
 
@@ -63,7 +63,7 @@ SELECT regexp_extract('no match here', '\d+\.\d+\.\d+');
 
 Returns the position of the first occurrence of substring `substr` in string `str`. Optionally, you can specify a starting position `pos`. Returns 0 if the substring is not found.
 
-```sql
+```sql no-run
 locate(substr, str[, pos])
 ```
 
@@ -90,7 +90,7 @@ SELECT locate('xyz', 'hello world');
 
 Returns the Nth string from a list of strings. Returns `NULL` if N is less than 1, greater than the number of strings, or `NULL`.
 
-```sql
+```sql no-run
 elt(N, str1, str2, str3, ...)
 ```
 
@@ -113,7 +113,7 @@ SELECT elt(0, 'apple', 'banana', 'cherry');
 
 Returns the index (1-based) of the first string that matches `str` in the list. Returns 0 if no match is found or if `str` is `NULL`.
 
-```sql
+```sql no-run
 field(str, str1, str2, str3, ...)
 ```
 
@@ -136,7 +136,7 @@ SELECT field('grape', 'apple', 'banana', 'cherry');
 
 Inserts a substring into a string at a specified position, replacing a specified number of characters.
 
-```sql
+```sql no-run
 insert(str, pos, len, newstr)
 ```
 
@@ -161,7 +161,7 @@ SELECT insert('Quadratic', 3, 100, 'What');
 
 Returns a string consisting of N space characters.
 
-```sql
+```sql no-run
 space(N)
 ```
 
@@ -183,7 +183,7 @@ SELECT concat('hello', space(3), 'world');
 
 Formats a number with thousand separators and a specified number of decimal places.
 
-```sql
+```sql no-run
 format(X, D)
 ```
 
@@ -214,7 +214,9 @@ GreptimeDB provides:
 
 ```sql
 SELECT CLAMP(10, 0, 1);
+```
 
+```text
 +------------------------------------+
 | clamp(Int64(10),Int64(0),Int64(1)) |
 +------------------------------------+
@@ -224,7 +226,9 @@ SELECT CLAMP(10, 0, 1);
 
 ```sql
 SELECT CLAMP(0.5, 0, 1)
+```
 
+```text
 +---------------------------------------+
 | clamp(Float64(0.5),Int64(0),Int64(1)) |
 +---------------------------------------+
@@ -237,7 +241,9 @@ SELECT CLAMP(0.5, 0, 1)
 * `mod(x, y)` to get the remainder of a number divided by another number:
 ```sql
 SELECT mod(18, 4);
+```
 
+```text
 +-------------------------+
 | mod(Int64(18),Int64(4)) |
 +-------------------------+
@@ -357,7 +363,9 @@ select timezone();
 * `isnull(expression)` to check whether an expression is `NULL`:
 ```sql
  SELECT isnull(1);
+```
 
+```text
  +------------------+
 | isnull(Int64(1)) |
 +------------------+
@@ -367,7 +375,9 @@ select timezone();
 
 ```sql
 SELECT isnull(NULL);
+```
 
+```text
 +--------------+
 | isnull(NULL) |
 +--------------+
@@ -382,7 +392,9 @@ SELECT isnull(NULL);
 
 ```sql
 select database();
+```
 
+```text
 +------------+
 | database() |
 +------------+

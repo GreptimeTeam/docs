@@ -346,7 +346,14 @@ Returns a JSON array in string type. Note that the sequence in result coordinate
 is [longitude, latitude] to align with GeoJSON spec.
 
 ```sql
-SELECT json_encode_path(lat, lon, ts);
+SELECT json_encode_path(lat, lon, ts)
+FROM (
+    VALUES
+        (37.77001, -122.3888, '2024-10-04 23:09:30'::TIMESTAMP),
+        (37.76928, -122.3839, '2024-10-04 23:09:31'::TIMESTAMP),
+        (37.76938, -122.3889, '2024-10-04 23:09:32'::TIMESTAMP),
+        (37.7693, -122.382, '2024-10-04 23:09:33'::TIMESTAMP)
+) AS trip (lat, lon, ts);
 ```
 
 Example output:

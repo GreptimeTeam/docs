@@ -5,12 +5,6 @@ description: Introduces additional features to generate more data insights from 
 
 # Extending Trace Data
 
-:::warning
-
-This section currently in the experimental stage and may be adjusted in future versions.
-
-:::
-
 You can also generate derived data from trace. In this chapter, we will show you
 some examples.
 
@@ -31,11 +25,11 @@ quantiles, we will use [uddsketch](https://arxiv.org/abs/2004.08604) for a quick
 estimation of latency at given percentile.
 
 ```sql
-CREATE TABLE "django_http_request_latency" (
-    "span_name" STRING NULL,
-    "latency_sketch" BINARY,
-    "time_window" TIMESTAMP time index,
-    PRIMARY KEY ("span_name")
+CREATE TABLE django_http_request_latency (
+    span_name STRING NULL,
+    latency_sketch BINARY,
+    time_window TIMESTAMP time index,
+    PRIMARY KEY (span_name)
 );
 ```
 
@@ -61,8 +55,8 @@ COMMENT 'Aggregate latency using uddsketch'
 AS
 SELECT
     span_name,
-    uddsketch_state(128, 0.01, "duration_nano") AS "latency_sketch",
-    date_bin('30 seconds'::INTERVAL, "timestamp") as "time_window",
+    uddsketch_state(128, 0.01, duration_nano) AS latency_sketch,
+    date_bin('30 seconds'::INTERVAL, timestamp) AS time_window
 FROM opentelemetry_traces
 WHERE
     scope_name = 'opentelemetry.instrumentation.django'
@@ -80,7 +74,7 @@ can use following SQL to get p90 latency of the each span.
 SELECT
     span_name,
     time_window,
-    uddsketch_calc(0.90, "latency_sketch") AS p90
+    uddsketch_calc(0.90, latency_sketch) AS p90
 FROM
     django_http_request_latency
 ORDER BY

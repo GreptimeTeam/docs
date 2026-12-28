@@ -8,7 +8,7 @@ description: Provides index metadata in a MySQL-compatible shape, including prim
 The `STATISTICS` table provides index metadata in a MySQL-compatible shape. It powers `SHOW INDEX` and returns one row per indexed column for primary keys, time indexes, inverted indexes, fulltext indexes, and skipping indexes.
 
 ```sql
-USE INFORMATION_SCHEMA;
+USE information_schema;
 DESC STATISTICS;
 ```
 

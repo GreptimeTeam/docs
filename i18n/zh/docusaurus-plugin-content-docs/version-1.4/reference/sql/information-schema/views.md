@@ -11,7 +11,7 @@ description: VIEWS 表提供当前用户可见的视图列表及其字段描述�
 DESC TABLE INFORMATION_SCHEMA.VIEWS;
 ```
 
-```sql
+```text
 +----------------------+---------+------+------+---------+---------------+
 | Column               | Type    | Key  | Null | Default | Semantic Type |
 +----------------------+---------+------+------+---------+---------------+

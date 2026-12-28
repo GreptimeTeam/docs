@@ -217,6 +217,10 @@ Place the alias immediately before the exact heading it represents. Keep IDs
 unique within the page. Do not import `AnchorAlias` in a document; it is
 registered globally. Do not add or move an alias only to silence the checker.
 
+For a page title, place the alias after the `#` heading. Docusaurus does not
+detect a title that follows a component, and shows the file name in the sidebar
+and the browser tab instead.
+
 Run both strict link commands after changing links, headings, routes, versions,
 localization, or MDX anchor handling.
 

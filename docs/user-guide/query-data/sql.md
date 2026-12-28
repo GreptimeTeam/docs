@@ -7,9 +7,16 @@ description: Comprehensive guide on querying data in GreptimeDB using SQL, cover
 
 GreptimeDB supports full SQL for querying data from a database.
 
-In this document, we will use the `monitor` table to demonstrate how to query data.
-For instructions on creating the `monitor` table and inserting data into it,
-Please refer to [table management](/user-guide/deployments-administration/manage-data/basic-table-operations.md#create-a-table) and [Ingest Data](/user-guide/ingest-data/for-iot/sql.md).
+The examples use the `monitor` table from [table management](/user-guide/deployments-administration/manage-data/basic-table-operations.md#create-a-table) with the following rows:
+
+```sql
+INSERT INTO monitor (host, ts, cpu, memory) VALUES
+    ('127.0.0.1', 1667446797450, 0.1, 0.4),
+    ('127.0.0.1', 1667446798450, 0.5, 0.2),
+    ('127.0.0.2', 1667446798450, 0.2, 0.3);
+```
+
+If `monitor` already contains other rows, create the table in a new database.
 
 ## Basic query
 
@@ -22,7 +29,7 @@ SELECT * FROM monitor;
 
 The query result looks like the following:
 
-```sql
+```text
 +-----------+---------------------+------+--------+
 | host      | ts                  | cpu  | memory |
 +-----------+---------------------+------+--------+
@@ -40,7 +47,7 @@ For example, you can use the `count()` function to retrieve the total number of 
 SELECT count(*) FROM monitor;
 ```
 
-```sql
+```text
 +-----------------+
 | COUNT(UInt8(1)) |
 +-----------------+
@@ -54,7 +61,7 @@ The `avg()` function returns the average value of a certain field:
 SELECT avg(cpu) FROM monitor;
 ```
 
-```sql
+```text
 +---------------------+
 | AVG(monitor.cpu)    |
 +---------------------+
@@ -73,7 +80,7 @@ SELECT date_part('DOY', '2021-07-01 00:00:00');
 
 Output:
 
-```sql
+```text
 +----------------------------------------------------+
 | date_part(Utf8("DOY"),Utf8("2021-07-01 00:00:00")) |
 +----------------------------------------------------+
@@ -135,7 +142,7 @@ When working with Unix time values, the database treats them based on the type o
 For instance, if the `ts` column in the `monitor` table has a value type of `TimestampMillisecond`,
 you can use the following query to filter the data:
 
-The Unix time value `1667446797000` corresponds to the `TimestampMillisecond` type。
+The Unix time value `1667446797000` corresponds to the `TimestampMillisecond` type.
 
 ```sql
 SELECT * FROM monitor WHERE ts > 1667446797000;
@@ -188,7 +195,7 @@ For example, the following code shows the same `ts` value formatted in the clien
 
 <TabItem value="timezone UTC" label="timezone UTC">
 
-```sql
+```text
 +-----------+---------------------+------+--------+
 | host      | ts                  | cpu  | memory |
 +-----------+---------------------+------+--------+
@@ -200,7 +207,7 @@ For example, the following code shows the same `ts` value formatted in the clien
 
 <TabItem value="timezone +08:00" label="timezone +08:00">
 
-```sql
+```text
 +-----------+---------------------+------+--------+
 | host      | ts                  | cpu  | memory |
 +-----------+---------------------+------+--------+
@@ -290,7 +297,7 @@ FROM monitor;
 
 The result is shown below:
 
-```sql
+```text
 +-----------+---------------------+------------+
 | host      | ts                  | cpu_status |
 +-----------+---------------------+------------+
@@ -312,7 +319,7 @@ The average CPU usage grouped by host:
 SELECT host, avg(cpu) FROM monitor GROUP BY host;
 ```
 
-```sql
+```text
 +-----------+------------------+
 | host      | AVG(monitor.cpu) |
 +-----------+------------------+
@@ -332,7 +339,7 @@ To find the latest point of each time series, you can use `DISTINCT ON` together
 SELECT DISTINCT ON (host) * FROM monitor ORDER BY host, ts DESC;
 ```
 
-```sql
+```text
 +-----------+---------------------+------+--------+
 | host      | ts                  | cpu  | memory |
 +-----------+---------------------+------+--------+
@@ -346,19 +353,16 @@ SELECT DISTINCT ON (host) * FROM monitor ORDER BY host, ts DESC;
 
 GreptimeDB supports [Range Query](/reference/sql/range.md) to aggregate data by time window.
 
-Suppose we have the following data in the [`monitor` table](/user-guide/deployments-administration/manage-data/basic-table-operations.md#create-a-table):
+Insert more rows into the `monitor` table:
 
 ```sql
-+-----------+---------------------+------+--------+
-| host      | ts                  | cpu  | memory |
-+-----------+---------------------+------+--------+
-| 127.0.0.1 | 2023-12-13 02:05:41 |  0.5 |    0.2 |
-| 127.0.0.1 | 2023-12-13 02:05:46 | NULL |   NULL |
-| 127.0.0.1 | 2023-12-13 02:05:51 |  0.4 |    0.3 |
-| 127.0.0.2 | 2023-12-13 02:05:41 |  0.3 |    0.1 |
-| 127.0.0.2 | 2023-12-13 02:05:46 | NULL |   NULL |
-| 127.0.0.2 | 2023-12-13 02:05:51 |  0.2 |    0.4 |
-+-----------+---------------------+------+--------+
+INSERT INTO monitor (host, ts, cpu, memory) VALUES
+    ('127.0.0.1', '2023-12-13 02:05:41', 0.5, 0.2),
+    ('127.0.0.1', '2023-12-13 02:05:46', NULL, NULL),
+    ('127.0.0.1', '2023-12-13 02:05:51', 0.4, 0.3),
+    ('127.0.0.2', '2023-12-13 02:05:41', 0.3, 0.1),
+    ('127.0.0.2', '2023-12-13 02:05:46', NULL, NULL),
+    ('127.0.0.2', '2023-12-13 02:05:51', 0.2, 0.4);
 ```
 
 The following query returns the average CPU usage in a 10-second time range and calculates it every 5 seconds:
@@ -369,18 +373,19 @@ SELECT
     host,
     avg(cpu) RANGE '10s' FILL LINEAR
 FROM monitor
+WHERE ts >= '2023-12-13 00:00:00'
 ALIGN '5s' TO '2023-12-01T00:00:00' BY (host) ORDER BY ts ASC;
 ```
 
 1. `avg(cpu) RANGE '10s' FILL LINEAR` is a Range expression. `RANGE '10s'` specifies that the time range of the aggregation is 10s, and `FILL LINEAR` specifies that if there is no data within a certain aggregation time, use the `LINEAR` method to fill it.
 2. `ALIGN '5s'` specifies the that data statistics should be performed in steps of 5s.
-3. `TO '2023-12-01T00:00:00` specifies the origin alignment time. The default value is Unix time 0.
+3. `TO '2023-12-01T00:00:00` specifies the origin alignment time. The default value is `1970-01-01 00:00:00` in the session time zone.
 4. `BY (host)` specifies the aggregate key. If the `BY` keyword is omitted, the primary key of the data table is used as the aggregate key by default.
 5. `ORDER BY ts ASC` specifies the sorting method of the result set. If you do not specify the sorting method, the order of the results is not guaranteed.
 
 The Response is shown below:
 
-```sql
+```text
 +---------------------+-----------+----------------------------------------+
 | ts                  | host      | AVG(monitor.cpu) RANGE 10s FILL LINEAR |
 +---------------------+-----------+----------------------------------------+
@@ -470,14 +475,13 @@ curl -X POST \
   -H 'authorization: Basic <base64-encoded-credentials>' \
   -H 'Content-Type: application/x-www-form-urlencoded' \
   -d 'sql=select * from monitor' \
-http://localhost:4000/v1/sql?db=public
+'http://localhost:4000/v1/sql?db=public'
 ```
 
 The result is shown below:
 
 ```json
 {
-  "code": 0,
   "output": [
     {
       "records": {

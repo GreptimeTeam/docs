@@ -56,7 +56,7 @@ SELECT
     host, 
     min(val) RANGE '10s',
     max(val) RANGE '10s' FILL LINEAR 
-FROM host_cpu 
+FROM host_val
 ALIGN '5s' BY (host) FILL PREV;
 ```
 `FILL` 有以下几种选项：
@@ -263,7 +263,7 @@ ALIGN '5s';
 `TO` 选项、`RANGE` 选项和 `ALIGN INTERVAL` 共同决定了范围查询的时间窗口。
 请参考[时间范围窗口](/user-guide/query-data/sql.md#时间范围窗口)。
 
-`TO` 选项的默认值为当前查询客户端的时区。如果想要设置时区，请参考 [MySQL 客户端](/user-guide/protocols/mysql.md#时区) 或 [PostgreSQL 客户端](/user-guide/protocols/postgresql.md#时区)文档中的时区设置。其他可用的 `TO` 选项有：
+会话时区为 UTC 时，省略 `TO` 会以 UTC 时间 `1970-01-01 00:00:00` 为对齐原点。会话使用其他时区时，默认的对齐原点不是当地零点。如果要按当地零点对齐，请指定带时区偏移的时间戳，例如 `TO '2023-01-01T00:00:00+08:00'`。其他可用的 `TO` 选项有：
 
 |     TO      |                                描述                                |
 | :---------: | :----------------------------------------------------------------: |
@@ -303,7 +303,7 @@ INSERT INTO host_val VALUES
 
 <Tabs>
 
-<TabItem value="Default to timezone" label="Default to timezone">
+<TabItem value="Default" label="Default">
 
 ```sql
 -- 使用 mysql 协议查询数据库时区，当前处于 UTC 时区
@@ -320,7 +320,7 @@ SELECT @@time_zone;
 
 ```sql
 -- 如果没有指定 `TO` 选项
--- 会使用当前查询指定的时区作为初始的对齐时间
+-- UTC 会话以 UTC 时间 1970-01-01 00:00:00 为对齐原点
 SELECT ts, host, min(val) RANGE '1d' FROM host_val ALIGN '1d';
 ```
 
@@ -725,7 +725,7 @@ SELECT ts, host, (min(val * 2.0) * 2.0) RANGE '10s' FROM host_val ALIGN '5s';
 Range 表达式不允许嵌套，嵌套的 Range 查询是不合法的：
 
 ```sql
-SELECT ts, host, max(min(val) RANGE '10s') RANGE '10s' FROM host_cpu ALIGN '5s';
+SELECT ts, host, max(min(val) RANGE '10s') RANGE '10s' FROM host_val ALIGN '5s';
 
 ERROR 1815 (HY000): Range Query: Nest Range Query is not allowed
 ```

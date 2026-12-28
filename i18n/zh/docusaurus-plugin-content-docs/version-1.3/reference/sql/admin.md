@@ -36,40 +36,40 @@ GreptimeDB 提供了一些管理函数来管理数据库和数据：
 例如：
 ```sql
 -- 刷新表 test --
-admin flush_table("test");
+admin flush_table('test');
 
 -- 丢弃表 test 所有物理 Region 中的未刷盘数据 --
-admin discard_unflushed("test");
+admin discard_unflushed('test');
 
 -- 丢弃指定 Region 中的未刷盘数据 --
 admin discard_unflushed(4398046511104);
 
 -- 为表 test 启动 compaction 任务，默认并行度为 1 --
-admin compact_table("test");
+admin compact_table('test');
 
 -- 启动常规 compaction，并行度设置为 2 --
-admin compact_table("test", "regular", "parallelism=2");
+admin compact_table('test', 'regular', 'parallelism=2');
 
 -- 启动 SWCS compaction，使用默认时间窗口，并行度设置为 2 --
-admin compact_table("test", "swcs", "parallelism=2");
+admin compact_table('test', 'swcs', 'parallelism=2');
 
 -- 启动 SWCS compaction，自定义时间窗口和并行度 --
-admin compact_table("test", "swcs", "window=1800,parallelism=2");
+admin compact_table('test', 'swcs', 'window=1800,parallelism=2');
 
 -- 对左闭右开的时间范围 [start_time, end_time) 启动常规 compaction --
-admin compact_table("test", "regular", "start_time=2026-01-01T00:00:00Z,end_time=2026-02-01T00:00:00Z");
+admin compact_table('test', 'regular', 'start_time=2026-01-01T00:00:00Z,end_time=2026-02-01T00:00:00Z');
 
 -- 对指定时间范围启动 SWCS compaction --
-admin compact_table("test", "strict_window", "window=3600,start_time=2026-01-01T00:00:00Z,end_time=2026-02-01T00:00:00Z");
+admin compact_table('test', 'strict_window', 'window=3600,start_time=2026-01-01T00:00:00Z,end_time=2026-02-01T00:00:00Z');
 
 -- 在新增或修改索引后，为已有 SST 文件补建索引 --
-admin build_index("test");
+admin build_index('test');
 
 -- 对已删除的表进行垃圾回收 --
-admin gc_table("test");
+admin gc_table('test');
 
 -- 对已删除的表进行垃圾回收（启用全量文件扫描）--
-admin gc_table("test", true);
+admin gc_table('test', true);
 
 -- 对指定 Region 进行垃圾回收 --
 admin gc_regions(1, 2, 3);
@@ -78,7 +78,7 @@ admin gc_regions(1, 2, 3);
 admin gc_regions(1, 2, 3, true);
 
 -- 永久 purge 一个 soft-dropped table --
-admin purge_table("test");
+admin purge_table('test');
 ```
 
 ## 丢弃未刷盘数据
@@ -111,7 +111,7 @@ Metric Engine 逻辑表不支持该操作，因为多个逻辑表共享相同的
 当表元数据要求的索引在部分 SST 文件上还不存在时，可以用 `admin build_index` 手动为已有数据文件构建索引。典型场景包括：给已有列新增索引、迁移索引功能可用之前写入的数据、上一次索引构建失败后重试。
 
 ```sql
-admin build_index("table_name");
+admin build_index('table_name');
 ```
 
 该函数只接受一个字符串参数。表名可以是未限定名，也可以是完整限定名；未限定名按当前查询上下文解析。
@@ -121,20 +121,20 @@ admin build_index("table_name");
 ```sql
 CREATE TABLE logs (
     ts TIMESTAMP TIME INDEX,
-    message TEXT
+    log_message TEXT
 );
 
 INSERT INTO logs VALUES
     (1, 'The quick brown fox jumps over the lazy dog'),
     (2, 'The quick brown fox jumps over the lazy cat');
 
-admin flush_table("logs");
+admin flush_table('logs');
 
-ALTER TABLE logs MODIFY COLUMN message SET FULLTEXT INDEX;
+ALTER TABLE logs MODIFY COLUMN log_message SET FULLTEXT INDEX;
 
-admin build_index("logs");
+admin build_index('logs');
 
-SELECT message FROM logs WHERE matches_term(message, 'fox');
+SELECT log_message FROM logs WHERE matches_term(log_message, 'fox');
 ```
 
 `admin build_index` 会向表的所有 Region 下发构建请求。每个 Region 只为索引元数据与当前表元数据不一致的 SST 文件构建索引，已经具备所需索引元数据的文件会被跳过，因此重复执行是安全的。该命令目前返回受影响行数。

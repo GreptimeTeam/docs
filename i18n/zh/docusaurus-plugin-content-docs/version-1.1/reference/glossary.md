@@ -74,13 +74,6 @@ GreptimeDB 分布式架构中的查询处理层，作为客户端连接的入口
 
 ---
 
-## G
-
-### GreptimeCloud
-GreptimeDB 的全托管云服务，提供 serverless 自动扩展的数据库即服务（DBaaS）能力。GreptimeCloud 通过自动扩展、按量付费、企业级安全和无缝云边协同部署等特性消除运维开销，非常适合寻求无忧可观测性数据库解决方案的组织。
-
----
-
 ## I
 
 ### IoT Cloud (物联网云平台)

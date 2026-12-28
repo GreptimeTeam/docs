@@ -3,9 +3,9 @@ keywords: [视图, SQL 视图, 创建视图, 更新视图, 删除视图, 显示�
 description: 介绍了视图的定义、使用示例、更新、显示定义、列出视图和删除视图的方法。
 ---
 
-<AnchorAlias id="view" />
-
 # 视图
+
+<AnchorAlias id="view" />
 
 在 SQL 中，视图（View）是基于 SQL 语句的结果集的虚拟表。
 它包含与真实的表一样的行和列。
@@ -36,7 +36,7 @@ SELECT * FROM cpu_monitor;
 
 结果示例：
 
-```sql
+```text
 +------+-----------+---------------------+
 | cpu  | host      | ts                  |
 +------+-----------+---------------------+
@@ -57,7 +57,7 @@ SELECT * FROM cpu_monitor WHERE host = '127.0.0.2';
 
 结果示例：
 
-```sql
+```text
 +------+-----------+---------------------+
 | cpu  | host      | ts                  |
 +------+-----------+---------------------+
@@ -98,7 +98,7 @@ CREATE OR REPLACE VIEW memory_monitor AS
 SHOW CREATE VIEW cpu_monitor;
 ```
 
-```sql
+```text
 +-------------+--------------------------------------------------------------+
 | View        | Create View                                                  |
 +-------------+--------------------------------------------------------------+
@@ -110,7 +110,7 @@ SHOW CREATE VIEW cpu_monitor;
 
 使用 `SHOW VIEWS` 语句查找所有视图：
 
-```sql
+```text
 > SHOW VIEWS;
 
 +----------------+
@@ -123,7 +123,7 @@ SHOW CREATE VIEW cpu_monitor;
 
 当然，像 `SHOW TABLES` 一样，它也支持 `LIKE` 和 `WHERE`：
 
-```sql
+```text
 > SHOW VIEWS like 'cpu%';
 +-------------+
 | Views       |

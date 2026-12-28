@@ -7,7 +7,7 @@ description: 提供从 manifest 中获取的 SST（排序字符串表）文件�
 
 `SSTS_MANIFEST` 表提供从清单中收集的 SST（排序字符串表）文件信息。此表显示每个 SST 文件的详细信息，包括文件路径、大小、级别、时间范围和行数。
 ```sql
-USE INFORMATION_SCHEMA;
+USE information_schema;
 DESC SSTS_MANIFEST;
 ```
 

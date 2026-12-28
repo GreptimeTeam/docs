@@ -110,7 +110,7 @@ otelcol.exporter.otlphttp "greptimedb_logs" {
       coalesce(sys.env("GREPTIME_PORT"), "4000") + "/v1/otlp/"
     headers = {
       "X-Greptime-DB-Name"          = coalesce(sys.env("GREPTIME_DB"), "public"),
-      "X-Greptime-Log-Table-Name"   = coalesce(sys.env("GREPTIME_LOG_TABLE_NAME"), "demo_logs"),
+      "X-Greptime-Log-Table-Name"   = coalesce(sys.env("GREPTIME_LOG_TABLE_NAME"), "otlp_demo_logs"),
       "X-Greptime-Log-Extract-Keys" = "filename,log.file.name,loki.attribute.labels",
     }
     auth = otelcol.auth.basic.credentials.handler
@@ -125,7 +125,7 @@ otelcol.exporter.otlphttp "greptimedb_logs" {
 
 - `GREPTIME_HOST`: GreptimeDB 主机地址，例如 `localhost`。
 - `GREPTIME_DB`: GreptimeDB 数据库名称，默认是 `public`。
-- `GREPTIME_LOG_TABLE_NAME`: 目标日志表名，默认为 `demo_logs`。
+- `GREPTIME_LOG_TABLE_NAME`: 目标日志表名，默认为 `otlp_demo_logs`。
 - `GREPTIME_USERNAME` 和 `GREPTIME_PASSWORD`: GreptimeDB 的[鉴权认证信息](/user-guide/deployments-administration/authentication/static.md)。
 - `X-Greptime-Log-Extract-Keys`: 从 OTLP 日志属性中提取的键。详情请参阅 [OTLP/HTTP API 文档](/user-guide/ingest-data/for-observability/opentelemetry.md#otlphttp-api-1)。
 
@@ -192,8 +192,7 @@ loki.write "greptimedb" {
 `otelcol.exporter.otlphttp` 默认不会启用批处理。
 当 Alloy 读取突发日志时，例如文件或 Docker 容器中的大量历史积压日志，exporter 队列可能会在记录被充分聚合前就被塞满，从而导致 `sending queue is full` 这类错误。
 
-根据生产环境中的测试反馈，仅启用 exporter 内部的 `sending_queue.batch` 配置，对于突发型日志负载仍然可能不够。
-在 exporter 前增加 `otelcol.processor.batch` 通常是更可靠的做法，因为这样 exporter 接收到的是较大的批次，而不是大量单条日志记录。
+日志写入有突发流量时，请在 exporter 前增加 `otelcol.processor.batch`。这样无论 exporter 内部的 `sending_queue.batch` 如何配置，exporter 收到的都是较大的批次，而不是大量单条日志记录。
 
 如果你通过 OTLP/HTTP 写入日志，建议按以下顺序组织管道：
 

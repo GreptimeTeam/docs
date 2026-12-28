@@ -21,28 +21,36 @@ description: 分步指南，指导如何从 ClickHouse 迁移到 GreptimeDB，�
 
 ### 时间索引
 - ClickHouse 的表未必有 time index 字段，迁移时需明确选择业务主要的时间字段作为时间索引，并在 GreptimeDB 建表时指定，如日志记录时间/链路追踪时间等。
-- 时间精度（秒、毫秒、微秒等）应按实际需求选定，且一旦设定不可更改。
+- 时间精度（秒、毫秒、微秒等）应按实际需求选定。建表后可以用 [`ALTER TABLE ... MODIFY COLUMN`](/reference/sql/alter.md#修改列类型) 改为更细的精度，不能改为更粗的精度。
 
 ### 主键与宽表建议
-- 主键：类似 ClickHouse 的 `order by`，去掉时间戳列；但不建议包含 log_id、user_id 或 UUID 等高基数字段，以避免主键膨胀、写放大和低效查询。
+- 主键：类似 ClickHouse 的 `order by`，去掉时间戳列；log_id、user_id、UUID 等标识建议存为 field 列并建立跳数索引，过滤开销比放进主键更低。
 - 宽表 vs 多表：同一个观测点采集多种指标时建议采用宽表，有助于提升批量写入效率和压缩比。
+
+### 去重
+MergeTree 会保留写入的每一行，包括 `ORDER BY` 列取值相同的行。GreptimeDB 默认对主键和时间索引都相同的数据只保留一行，后写入的覆盖先写入的。按表的用途选择：
+
+- **指标**：使用默认行为，并把标识一条时间序列的列都放进主键。重复写入同一采样点不会增加行数。
+- **日志、链路追踪和事件**：设置 `'append_mode' = 'true'`，创建 append-only 表。多行数据可能具有相同的主键和时间戳，append-only 表会全部保留。append-only 表不支持 `DELETE`，过期数据用 TTL 清理。
+
+详见[去重和 Append-Only 表](/user-guide/deployments-administration/performance-tuning/design-table.md#去重和-append-only)。
 
 ### 索引规划
 - 倒排索引：为低基数列建立索引，提高筛选效率。
 - 跳数索引：按需使用，适用于稀疏值或大表中偶尔查询的特定值。
-- 全文索引：按需使用，适用于字符串字段的文本检索，避免在高基数或高变动字段上建立无用索引。
+- 全文索引：用于按关键词检索的文本，例如日志正文。按 ID 精确查找时使用跳数索引。
 - 更多信息详见[数据索引](/user-guide/manage-data/data-index.md)。
 
 ### 表分区
 ClickHouse 通过 `PARTITION BY` 语法支持分区，GreptimeDB 提供类似能力，语法不同，请参阅[表分片](/user-guide/deployments-administration/manage-data/table-sharding.md)文档。
 
 ### TTL
-GreptimeDB 支持通过表选项 `ttl` 设置生命周期，详见[使用 TTL 策略管理数据存储](/user-guide/manage-data/overview.md#使用-ttl-策略保留数据)。
+GreptimeDB 支持通过表选项 `ttl` 设置生命周期，详见[使用 TTL 策略管理数据存储](/user-guide/manage-data/overview.md#使用-ttl-策略保留数据)。TTL 要覆盖需要导入的历史数据，过期的数据会被删除。
 
 ### 表结构举例
 
 ClickHouse 表：
-```sql
+```sql no-run
 CREATE TABLE example (
  timestamp DateTime,
  host String,
@@ -50,25 +58,26 @@ CREATE TABLE example (
  metric String,
  value Float64
 ) ENGINE = MergeTree()
-TTL timestamp + INTERVAL 30 DAY
 ORDER BY (timestamp, host, app, metric);
 ````
 
 GreptimeDB 推荐表结构：
 
-```sql
+```sql only=http,mysql
 CREATE TABLE example (
  `timestamp` TIMESTAMP NOT NULL,
  host STRING,
  app STRING INVERTED INDEX,
- metric STRING INVERTED INDEX,
+ `metric` STRING INVERTED INDEX,
  `value` DOUBLE,
- PRIMARY KEY (host, app, metric),
+ PRIMARY KEY (host, app, `metric`),
  TIME INDEX (`timestamp`)
-) with(ttl='30d');
+);
 ```
 
-> 主键及时间索引的选型应结合业务数据量及查询场景慎重设计。如果 host 基数很大（如百万级监控主机），可不做主键，改为跳数索引。
+`timestamp`、`metric`、`value`，以及下文表中的 `service`、`status` 是 GreptimeDB 的保留关键字，建表时需要加引号。HTTP 和 MySQL 协议使用反引号；PostgreSQL 协议使用双引号，例如 `"timestamp"`。
+
+> 主键及时间索引的选型应结合业务数据量及查询场景慎重设计。该表的主键需要保留 `host`，否则不同主机上其余主键列和时间戳都相同的数据会互相覆盖。
 
 ### 典型日志表迁移
 
@@ -76,7 +85,7 @@ CREATE TABLE example (
 
 ClickHouse 日志表结构：
 
-```sql
+```sql no-run
 CREATE TABLE logs
  (
  timestamp      DateTime,
@@ -97,11 +106,11 @@ CREATE TABLE logs
 -   主键：`host`, `service`（常用过滤/聚合字段）
 -   字段列：`log_message`, `trace_id`, `span_id`（高基数、唯一标识或原始内容）
 
-```sql
+```sql only=http,mysql
 CREATE TABLE logs (
  `timestamp` TIMESTAMP NOT NULL,
  host STRING,
- service STRING,
+ `service` STRING,
  log_level STRING,
  log_message STRING FULLTEXT INDEX WITH (
         backend = 'bloom',
@@ -110,9 +119,9 @@ CREATE TABLE logs (
     ),
  trace_id STRING SKIPPING INDEX,
  span_id STRING SKIPPING INDEX,
- PRIMARY KEY (host, service),
+ PRIMARY KEY (host, `service`),
  TIME INDEX (`timestamp`)
-);
+) WITH ('append_mode' = 'true');
 ```
 
 **说明：**
@@ -128,7 +137,7 @@ CREATE TABLE logs (
 
 ClickHouse 链路表结构设计：
 
-```sql
+```sql no-run
 CREATE TABLE traces (
  timestamp DateTime,
  trace_id String,
@@ -149,10 +158,10 @@ GreptimeDB 推荐表结构：
 -   主键：`service`, `operation`（常用过滤/聚合属性）
 -   字段列：`trace_id`, `span_id`, `parent_span_id`, `duration`, `tags`（高基数或 Map 字段）
 
-```sql
+```sql only=http,mysql
 CREATE TABLE traces (
  `timestamp` TIMESTAMP NOT NULL,
- service STRING,
+ `service` STRING,
  operation STRING,
  `status` STRING,
  trace_id STRING SKIPPING INDEX,
@@ -160,14 +169,14 @@ CREATE TABLE traces (
  parent_span_id STRING SKIPPING INDEX,
  duration DOUBLE,
  tags STRING,    -- 如为结构化 JSON 可原样存储，必要时用 Pipeline 展开字段
- PRIMARY KEY (service, operation),
+ PRIMARY KEY (`service`, operation),
  TIME INDEX (`timestamp`)
-);
+) WITH ('append_mode' = 'true');
 ```
 
 **说明：**
 
--   `service` 与 `operation` 作为主键，便于链路调度和按服务聚合。
+-   `service` 与 `operation` 作为主键，便于按服务或操作过滤和聚合。
 -   `trace_id`、`span_id`、`parent_span_id` 用跳数索引，不作为主键。
 -   高基数字段仅作普通字段，便于写入效率；`tags` 推荐用字符串或 json，复杂属性可结合 [ETL Pipeline](/user-guide/logs/use-custom-pipelines.md) 展开。
 -   若业务量极大可考虑多表分区（如多服务场景区分）。
@@ -195,15 +204,15 @@ CREATE TABLE traces (
     
 
 ```sh
-clickhouse client --query="SELECT * FROM example WHERE timestamp < '2024-04-26 00:00:00' INTO OUTFILE 'example.csv' FORMAT CSVWithNames"
+clickhouse client --date_time_output_format=iso --query="SELECT * FROM example WHERE timestamp < toDateTime('2024-04-26 00:00:00', 'UTC') INTO OUTFILE 'example.csv' FORMAT CSVWithNames"
 ```
 
-导出的 CSV 内容类似：
+ISO 格式按 UTC 输出时间，不受 ClickHouse 列或服务器时区的影响。导出的 CSV 内容类似：
 
 ```csv
 "timestamp","host","app","metric","value"
-"2024-04-25 10:00:00","host01","nginx","cpu_usage",12.7
-"2024-04-25 10:00:00","host02","redis","cpu_usage",8.4
+"2024-04-25T10:00:00Z","host01","nginx","cpu_usage",12.7
+"2024-04-25T10:00:00Z","host02","redis","cpu_usage",8.4
 ...
 ```
 
@@ -211,11 +220,38 @@ clickhouse client --query="SELECT * FROM example WHERE timestamp < '2024-04-26 0
 
 > 需先在 GreptimeDB 创建好目标表。
 
-支持 SQL 命令批量导入，或用 [REST API](/user-guide/protocols/http.md#post-sql-语句) 分批导入大数据量。 可用 [`COPY FROM` 命令](/reference/sql/copy.md#copy-from)：
+支持 SQL 命令批量导入，或用 [REST API](/user-guide/protocols/http.md#post-sql-语句) 分批导入大数据量。 可用 [`COPY FROM` 命令](/reference/sql/copy.md#copy-from)。
 
-```sql
-  COPY example FROM "/path/to/example.csv" WITH (FORMAT = 'CSV');
+单机部署时，将文件放到 GreptimeDB 数据目录下的 `copy` 目录（`<data_home>/copy`），用相对路径引用：
+
+```sql no-run
+COPY example FROM 'example.csv' WITH (FORMAT = 'CSV');
 ```
+
+集群部署时，先将文件上传到对象存储，再从对象存储导入：
+
+```sql no-run
+COPY example FROM 's3://<bucket>/example.csv' WITH (FORMAT = 'CSV')
+CONNECTION (REGION = '<region>', ACCESS_KEY_ID = '<access-key-id>', SECRET_ACCESS_KEY = '<secret-access-key>');
+```
+
+append-only 表先导入中转表，导入失败时可以重来：
+
+```sql no-run
+CREATE TABLE logs_import LIKE logs;
+COPY logs_import FROM 'logs.csv' WITH (FORMAT = 'CSV');
+SELECT count(*) FROM logs_import;
+```
+
+与 ClickHouse 的行数核对。如果不一致，执行 `TRUNCATE TABLE logs_import` 后重新导入中转表。行数一致后，将数据复制到目标表：
+
+```sql no-run
+INSERT INTO logs SELECT * FROM logs_import;
+```
+
+`INSERT` 只执行一次，重复执行会再次写入所有行。如果执行失败或连接中断，保留中转表，确认该语句已不再运行，并检查 `logs` 中已有哪些行，只复制缺少的行。
+
+如需读取其他本地目录中的文件，参阅[迁移本地 SQL 文件访问](/user-guide/deployments-administration/migrate-local-sql-file-access.md)。
 
 或转换为标准 INSERT 语句分批导入。
 
@@ -223,8 +259,27 @@ clickhouse client --query="SELECT * FROM example WHERE timestamp < '2024-04-26 0
 验证与流量切换
 -------
 
--   导入完成后，使用 GreptimeDB 查询接口与 ClickHouse 进行数据对比。
--   校验数据及监控无误后，可正式切换业务写入到 GreptimeDB，并关闭双写。
+按小时对比两边的行数。在 ClickHouse 中执行：
+
+```sql no-run
+SELECT toStartOfHour(timestamp, 'UTC') AS h, count(), uniqExact((timestamp, host, app, metric))
+FROM example
+GROUP BY h
+ORDER BY h;
+```
+
+在 GreptimeDB 中执行：
+
+```sql no-run
+SELECT date_trunc('hour', `timestamp`) AS h, count(*)
+FROM example
+GROUP BY h
+ORDER BY h;
+```
+
+对于 append-only 表，将 `count(*)` 与 `count()` 对比；对于去重表，将 `count(*)` 与主键加时间索引列的 `uniqExact` 结果对比。
+
+切换读流量期间保持双写。读流量全部切换到 GreptimeDB 后，再停止写入 ClickHouse。
 
 
 常见问题与优化建议
@@ -240,11 +295,11 @@ clickhouse client --query="SELECT * FROM example WHERE timestamp < '2024-04-26 0
 
 ### 高基数字段如何处理？
 
-避免作为主键，直接存为字段，必要时分表拆分。
+存为 field 列，并建立[跳数索引](/user-guide/manage-data/data-index.md#跳数索引)用于点查。需要按该字段排序或去重时，再将其加入主键。
 
 ### 宽表如何规划？
 
 每个监控对象（采集端）建议聚合到单表，如 `host_metrics` 专表存储服务器所有指标。
 
 
-如果您需要更详细的迁移方案或示例脚本，请提供具体表结构和数据量信息。[GreptimeDB 官方社区](https://github.com/orgs/GreptimeTeam/discussions)将为您提供进一步支持。欢迎加入 [Greptime Slack](http://greptime.com/slack) 交流。
+如需更详细的迁移方案或示例脚本，请在 [GreptimeDB 官方社区](https://github.com/orgs/GreptimeTeam/discussions)提供表结构和数据量信息，也可以在 [Greptime Slack](https://greptime.cn/slack) 中交流。

@@ -12,7 +12,7 @@ current catalog, including flows that have not reported statistics yet.
 DESC TABLE INFORMATION_SCHEMA.FLOW_STATISTICS;
 ```
 
-```sql
+```text
 +---------------------+----------------------+------+------+---------+---------------+
 | Column              | Type                 | Key  | Null | Default | Semantic Type |
 +---------------------+----------------------+------+------+---------+---------------+

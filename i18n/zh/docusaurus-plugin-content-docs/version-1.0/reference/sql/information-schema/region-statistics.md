@@ -7,7 +7,7 @@ description: REGION_STATISTICS 表提供关于某个 Region 统计信息的详�
 
 `REGION_STATISTICS` 表提供了关于某个 Region 统计信息的详细数据，包括总行数、磁盘大小等。这些统计信息都是近似值。
 ```sql
-USE INFORMATION_SCHEMA;
+USE information_schema;
 DESC REGION_STATISTICS;
 ```
 
@@ -52,7 +52,7 @@ DESC REGION_STATISTICS;
 获取某张表的 Region 统计信息如下：
 
 ```sql
-SELECT r.* FROM REGION_STATISTICS r LEFT JOIN TABLES t on r.table_id = t.table_id \
+SELECT r.* FROM REGION_STATISTICS r LEFT JOIN TABLES t on r.table_id = t.table_id
 WHERE t.table_name = 'system_metrics';
 ```
 

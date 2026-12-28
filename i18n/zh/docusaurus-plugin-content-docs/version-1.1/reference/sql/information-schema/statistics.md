@@ -8,7 +8,7 @@ description: 以兼容 MySQL 的形式提供索引元数据，包括主键、时
 `STATISTICS` 表以兼容 MySQL 的形式提供索引元数据。它为 `SHOW INDEX` 提供底层数据，并且会为主键、时间索引、倒排索引、全文索引和 `SKIPPING INDEX` 中的每个被索引列返回一行。
 
 ```sql
-USE INFORMATION_SCHEMA;
+USE information_schema;
 DESC STATISTICS;
 ```
 

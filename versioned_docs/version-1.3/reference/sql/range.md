@@ -263,8 +263,8 @@ The `TO` keyword specifies the origin time point to which the range query is ali
 `TO` option along with `RANGE` option and `ALIGN INTERVAL` determine the time range windows.
 Please refer to [Time Range Window](/user-guide/query-data/sql.md#time-range-window) for details.
 
-The default value of the `TO` option is the current query client timezone. To set the timezone,
-please refer to [MySQL client](/user-guide/protocols/mysql.md#time-zone) or [PostgreSQL client](/user-guide/protocols/postgresql.md#time-zone).
+In a UTC session, omitting `TO` aligns windows to `1970-01-01 00:00:00` UTC.
+In a session with another time zone, the default origin differs from local midnight. To align windows to local midnight, specify a timestamp with an offset, such as `TO '2023-01-01T00:00:00+08:00'`.
 Other valid `TO` options are:
 
 |     TO      |                                     DESCRIPTION                                      |
@@ -306,7 +306,7 @@ The query results by each `TO` options shown below:
 
 <Tabs>
 
-<TabItem value="Default to timezone" label="Default to timezone">
+<TabItem value="Default" label="Default">
 
 ```sql
 -- Querying the database timezone using the MySQL protocol, currently in the UTC timezone
@@ -323,7 +323,7 @@ SELECT @@time_zone;
 
 ```sql
 -- If we do not specify the `TO` keyword,
--- the timezone will be used as the default origin alignment time. 
+-- a UTC session aligns windows to 1970-01-01 00:00:00 UTC.
 SELECT ts, host, min(val) RANGE '1d' FROM host_val ALIGN '1d';
 ```
 

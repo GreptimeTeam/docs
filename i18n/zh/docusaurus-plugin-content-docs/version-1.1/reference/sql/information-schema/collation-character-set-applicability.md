@@ -8,7 +8,7 @@ description: 介绍了 GreptimeDB 中排序规则与字符集的适用性，包�
 `COLLATION_CHARACTER_SET_APPLICABILITY` 表示了每个排序规则适用的字符集。
 
 ```sql
-USE INFORMATION_SCHEMA;
+USE information_schema;
 
 SELECT * FROM COLLATION_CHARACTER_SET_APPLICABILITY;
 ```

@@ -16,12 +16,14 @@ SHOW [FULL] DATABASES;
 ```
 
 ```sql
-+----------+
-| Database |
-+----------+
-| public   |
-+----------+
-1 row in set (0.01 sec)
++--------------------+
+| Database           |
++--------------------+
+| greptime_private   |
+| information_schema |
+| public             |
++--------------------+
+3 rows in set (0.01 sec)
 ```
 
 展示名称符合 `LIKE` 模式的数据库：
@@ -44,14 +46,14 @@ SHOW FULL DATABASES;
 ```
 
 ```sql
-+--------------------+-------------+
-| Database           | Options     |
-+--------------------+-------------+
-| greptime_private   |             |
-| information_schema |             |
-| public             |             |
-| test               | ttl='7days' |
-+--------------------+-------------+
++--------------------+---------------+
+| Database           | Options       |
++--------------------+---------------+
+| greptime_private   |               |
+| information_schema |               |
+| public             |               |
+| test               | 'ttl'='7days' |
++--------------------+---------------+
 ```
 
 ## SHOW CREATE DATABASE
@@ -83,12 +85,12 @@ SHOW TABLES;
 ```
 
 ```sql
-+---------+
-| Tables  |
-+---------+
-| numbers |
-| scripts |
-+---------+
++------------------+
+| Tables_in_public |
++------------------+
+| monitor          |
+| system_metrics   |
++------------------+
 2 rows in set (0.00 sec)
 ```
 
@@ -107,7 +109,7 @@ SHOW TABLES like '%prometheus%';
 根据 `where` 表达式展示表：
 
 ```sql
-SHOW TABLES FROM test WHERE Tables='numbers';
+SHOW TABLES FROM test WHERE Tables='monitor';
 ```
 
 ## SHOW FULL TABLES
@@ -123,17 +125,17 @@ SHOW FULL TABLES;
 ```
 
 ```sql
-+---------+------------+
-| Tables  | Table_type |
-+---------+------------+
-| monitor | BASE TABLE |
-| numbers | TEMPORARY  |
-+---------+------------+
++------------------+------------+
+| Tables_in_public | Table_type |
++------------------+------------+
+| monitor          | BASE TABLE |
+| system_metrics   | BASE TABLE |
++------------------+------------+
 2 rows in set (0.00 sec)
 ```
 
-* `Tables`: 表的名称
-* `Table_type`: 表的类型，例如 `BASE_TABLE`, `TEMPORARY` 和 `VIEW` 等等。
+* `Tables_in_<数据库名>`: 表的名称。在 `WHERE` 子句中使用列名 `Tables`
+* `Table_type`: 表的类型，包括 `BASE TABLE`、`LOCAL TEMPORARY` 和 `VIEW`
 
 同样也支持 `like` 和 `where` 查询：
 
@@ -142,11 +144,11 @@ SHOW FULL TABLES FROM public like '%mo%';
 ```
 
 ```sql
-+---------+------------+
-| Tables  | Table_type |
-+---------+------------+
-| monitor | BASE TABLE |
-+---------+------------+
++------------------+------------+
+| Tables_in_public | Table_type |
++------------------+------------+
+| monitor          | BASE TABLE |
++------------------+------------+
 1 row in set (0.01 sec)
 ```
 
@@ -155,12 +157,13 @@ SHOW FULL TABLES WHERE Table_type='BASE TABLE';
 ```
 
 ```sql
-+---------+------------+
-| Tables  | Table_type |
-+---------+------------+
-| monitor | BASE TABLE |
-+---------+------------+
-1 row in set (0.01 sec)
++------------------+------------+
+| Tables_in_public | Table_type |
++------------------+------------+
+| monitor          | BASE TABLE |
+| system_metrics   | BASE TABLE |
++------------------+------------+
+2 rows in set (0.01 sec)
 ```
 
 ## SHOW CREATE TABLE
@@ -193,9 +196,7 @@ SHOW CREATE TABLE system_metrics;
 )
 
 ENGINE=mito
-WITH(
-  regions = 1
-) |
+ |
 +----------------+------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------+
 ```
 
@@ -381,15 +382,15 @@ SHOW INDEX FROM monitor;
 列出表中的所有索引：
 
 ```sql
-+---------+------------+------------+--------------+-------------+-----------+-------------+----------+--------+------+----------------------------+---------+---------------+---------+------------+
-| Table   | Non_unique | Key_name   | Seq_in_index | Column_name | Collation | Cardinality | Sub_part | Packed | Null | Index_type                 | Comment | Index_comment | Visible | Expression |
-+---------+------------+------------+--------------+-------------+-----------+-------------+----------+--------+------+----------------------------+---------+---------------+---------+------------+
-| monitor |          1 | PRIMARY    |            1 | host        | A         |        NULL |     NULL |   NULL | YES  | greptime-inverted-index-v1 |         |               | YES     |       NULL |
-| monitor |          1 | TIME INDEX |            1 | ts          | A         |        NULL |     NULL |   NULL | NO   | greptime-inverted-index-v1 |         |               | YES     |       NULL |
-+---------+------------+------------+--------------+-------------+-----------+-------------+----------+--------+------+----------------------------+---------+---------------+---------+------------+
++---------+------------+------------+--------------+-------------+-----------+-------------+----------+--------+------+-------------------------+---------+---------------+---------+------------+
+| Table   | Non_unique | Key_name   | Seq_in_index | Column_name | Collation | Cardinality | Sub_part | Packed | Null | Index_type              | Comment | Index_comment | Visible | Expression |
++---------+------------+------------+--------------+-------------+-----------+-------------+----------+--------+------+-------------------------+---------+---------------+---------+------------+
+| monitor |          1 | PRIMARY    |            1 | host        | A         |        NULL |     NULL |   NULL | YES  | greptime-primary-key-v1 |         |               | YES     |       NULL |
+| monitor |          1 | TIME INDEX |            1 | ts          | A         |        NULL |     NULL |   NULL | NO   |                         |         |               | YES     |       NULL |
++---------+------------+------------+--------------+-------------+-----------+-------------+----------+--------+------+-------------------------+---------+---------------+---------+------------+
 ```
 
-这是 `INFORMATION_SCHEMA.TABLE_CONSTRAINTS` 的扩展。
+这是 `INFORMATION_SCHEMA.STATISTICS` 的扩展。
 
 列出表中的所有列：
 

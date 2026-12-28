@@ -91,6 +91,26 @@ See the detailed guidance in
 [`Links and anchors`](CONTRIBUTING.md#links-and-anchors), and
 [`Variables and generated files`](CONTRIBUTING.md#variables-and-generated-files).
 
+## Writing principles
+
+- Describe GreptimeDB neutrally and concretely, and lead readers to its
+  strengths. Start with what it does and how to use it, and support claims with
+  runnable examples, query results, published benchmarks, or customer cases.
+- Do not write defensively or belittle the product. Leave out blanket
+  disclaimers, "results may vary", "test before production", and limitations
+  that do not affect the reader's task. State design goals and measured results
+  directly.
+- State a condition when ignoring it could lose data, expose a service, fail an
+  operation, or break a migration. Put it before the step it affects, together
+  with the approach that works.
+- Label a feature experimental or beta only when the applicable release marks
+  it so, and label that feature rather than the whole chapter.
+- Write plain, professional engineering prose for the page's readers:
+  application developers, SREs, evaluators, or enterprise customers. User
+  scenarios may be more vivid. Avoid marketing language and filler.
+- Write Chinese pages as natural technical Chinese from the same facts, not as a
+  sentence-by-sentence translation.
+
 ## Checks before a PR
 
 Always run `git diff --check` and review the complete diff for unintended

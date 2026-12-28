@@ -39,7 +39,7 @@ Text logs and traces need more than a write protocol. See [Logs](/user-guide/log
 
 GreptimeDB creates the table and adds columns as data arrives, so no table has to be defined in advance.
 
-All protocols and integrations support this except [SQL](./for-iot/sql.md), [Apache Flink](/user-guide/integrations/flink.md), and [Apache Spark](/user-guide/integrations/spark.md).
+All protocols and integrations support this except [SQL](./for-iot/sql.md), gRPC Bulk Write, [Apache Flink](/user-guide/integrations/flink.md), and [Apache Spark](/user-guide/integrations/spark.md).
 
 ## Next Steps
 

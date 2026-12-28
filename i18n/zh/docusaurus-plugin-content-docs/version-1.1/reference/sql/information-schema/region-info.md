@@ -8,7 +8,7 @@ description: REGION_INFO 表提供 Region 的运行时和 manifest 元数据，�
 `REGION_INFO` 表提供 Region 的运行时和 manifest 元数据。你可以使用该表查看 Region 的角色和状态、是否可写、序列号、manifest 版本、Region 选项、SST 格式以及上报该 Region 的 Datanode。
 
 ```sql
-USE INFORMATION_SCHEMA;
+USE information_schema;
 DESC REGION_INFO;
 ```
 

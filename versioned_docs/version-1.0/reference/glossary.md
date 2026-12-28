@@ -74,13 +74,6 @@ GreptimeDB's real-time stream processing system that enables continuous, increme
 
 ---
 
-## G
-
-### GreptimeCloud
-The fully managed cloud service offering of GreptimeDB that provides serverless, auto-scaling database-as-a-service (DBaaS) capabilities. GreptimeCloud eliminates operational overhead with features like automatic scaling, pay-as-you-go pricing, enterprise-grade security, and seamless cloud-to-edge deployment, making it ideal for organizations seeking a hassle-free observability database solution.
-
----
-
 ## I
 
 ### IoT Cloud

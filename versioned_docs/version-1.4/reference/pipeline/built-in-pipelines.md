@@ -42,7 +42,7 @@ For example, if we have the following json data:
 
 We'll merge the schema for each row of this batch to get the final schema. Note that nested objects are automatically flattened into separate columns (e.g., `object.a`, `object.b`), and arrays are converted to JSON strings. The table schema will be:
 
-```sql
+```text
 mysql> desc pipeline_logs;
 +--------------------+---------------------+------+------+---------+---------------+
 | Column             | Type                | Key  | Null | Default | Semantic Type |
@@ -62,7 +62,7 @@ mysql> desc pipeline_logs;
 
 The data will be stored in the table as follows:
 
-```sql
+```text
 mysql> select * from pipeline_logs;
 +------+------------+---------+----------+----------+-------+---------+-----------+----------------------------+
 | age  | is_student | name    | object.a | object.b | score | company | array     | greptime_timestamp         |
@@ -104,7 +104,7 @@ With the configuration above, the resulting table will correctly use the specifi
 ```sql
 DESC pipeline_logs;
 ```
-```sql
+```text
 +--------+-----------------+------+------+---------+---------------+
 | Column | Type            | Key  | Null | Default | Semantic Type |
 +--------+-----------------+------+------+---------+---------------+

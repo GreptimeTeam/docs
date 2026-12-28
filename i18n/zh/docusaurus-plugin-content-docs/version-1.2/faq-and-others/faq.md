@@ -61,7 +61,7 @@ GreptimeDB 针对可观测性和时序工作负载做了专门优化，与通用
 
 GreptimeDB 使用三种语义列类型：**Tag**、**Timestamp** 和 **Field**。
 
-- **Tag** 列用于标识时间序列。具有相同 Tag 值的行属于同一条时间序列。Tag 列默认加入主键索引，查询过滤快。在 SQL 中通过 `PRIMARY KEY` 声明。
+- **Tag** 列用于标识时间序列。具有相同 Tag 值的行属于同一条时间序列。在 SQL 中通过 `PRIMARY KEY` 声明。数据按主键排序，按主键的前几列过滤更快。[倒排索引](/user-guide/manage-data/data-index.md#倒排索引)不会自动创建，可以按需添加。
 - **Field** 列存储实际测量值（数值、字符串等）。Field 列默认不建索引，但可以按需添加[索引](/user-guide/manage-data/data-index.md)。
 - **Timestamp** 是时间索引，每张表必须有且仅有一个。
 
@@ -189,7 +189,7 @@ GreptimeDB 支持三种 Grafana 数据源接入方式：
 GreptimeDB 提供以下迁移指南：
 
 - **从 InfluxDB 迁移**：Line Protocol 和数据迁移
-- **从 Prometheus 迁移**：Remote Write 和历史数据迁移
+- **从 Prometheus 迁移**：Remote Write 写入和 PromQL 查询
 - **从 ClickHouse 迁移**：表结构和数据迁移
 - **从 MySQL/PostgreSQL 迁移**：基于 SQL 的迁移
 
@@ -259,7 +259,7 @@ GreptimeDB 提供数据导出和导入工具，支持全库备份与恢复，包
 
 ### 能否在单机模式和集群模式之间迁移数据？
 
-可以。使用 [`COPY TO`](/reference/sql/copy.md) 从单机模式导出表数据，再用 [`COPY FROM`](/reference/sql/copy.md) 导入到集群（反过来也一样）。数据以 Parquet 格式导出，可以存放在本地或对象存储（S3、GCS）中。
+可以。使用 [`COPY TO`](/reference/sql/copy.md) 从单机模式导出表数据，再用 [`COPY FROM`](/reference/sql/copy.md) 导入到集群（反过来也一样）。数据以 Parquet 格式导出。将数据存放在两端都能访问的对象存储（S3、GCS）中；集群模式的 `COPY` 只读写对象存储。
 
 ### WAL 目录越来越大，正常吗？
 
@@ -333,7 +333,7 @@ ORDER BY files DESC;
 
 不用担心数据库或表的数量太多。GreptimeDB 的分布式架构可以水平扩展——表会切分成 Region 分布到各个 datanode 上，表和 Region 数量增长时加 datanode 即可。表的数量没有硬性上限，性能主要取决于主键设计而非表数量（参见[扩展能力](#greptimedb-的扩展能力如何)）。
 
-**访问控制**：开源版不强制数据库或表级别的租户隔离——内置[认证](/user-guide/deployments-administration/authentication/overview.md)会对每个 catalog 和 schema 授权，权限检查只区分读/写，不检查具体访问哪张表，因此一个只读用户仍然能查询任意租户的数据。开源版需要在应用层自行实现租户隔离（或通过独立部署）。企业版 / GreptimeCloud 提供 RBAC 和 ACL 来实现真正的租户级访问控制。
+**访问控制**：企业版通过 [RBAC 和 ACL](/enterprise/user.md) 在数据库和表级别隔离租户。开源版的[认证](/user-guide/deployments-administration/authentication/overview.md)为每个用户授予所有数据库的只读、只写或读写权限，租户隔离由应用层实现，或为每个租户单独部署。
 
 ### 有哪些灾备方案？
 
@@ -393,13 +393,14 @@ Key: /__procedure_poison/table/<table_id>
 
 GreptimeDB 暴露 Prometheus 兼容的监控指标，并提供健康检查端点。监控配置和故障排查指南参见[监控概述](/user-guide/deployments-administration/monitoring/overview.md)。
 
-## 开源版 vs 企业版 vs 云服务
+<AnchorAlias id="开源版-vs-企业版-vs-云服务" />
+
+## 开源版 vs 企业版
 
 ### 各版本有什么区别？
 
 - **开源版**：完整的分布式系统、多协议支持、基础认证。
 - **企业版**：在开源版基础上增加 CBO 查询优化、双活容灾、自动扩缩容和索引、RBAC/LDAP 集成、7×24 技术支持。
-- **GreptimeCloud**：全托管方案，为生产工作负载提供资源和性能保障、可预测的定价、SLA 保障。
 
 详细功能对比参见[价格与功能](https://greptime.cn/pricing#differences)。
 

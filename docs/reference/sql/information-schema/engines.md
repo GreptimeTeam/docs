@@ -26,13 +26,13 @@ The `ENGINES` table has the following columns:
 
 For example:
 
-```sql
+```sql only=mysql
 SELECT * from INFORMATION_SCHEMA.ENGINES\G
 ```
 
 The output is as follows:
 
-```sql
+```text
 *************************** 1. row ***************************
       engine: mito
      support: DEFAULT

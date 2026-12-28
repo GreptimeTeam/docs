@@ -39,32 +39,32 @@ HLL 返回估计值，而非精确计数。其相对标准误差约为 `1.04 / s
 创建存储原始数据的 `access_log` 表，以及每个 10 秒窗口存储一个二进制 HLL 状态的 `access_log_10s` 表。`BINARY` 状态列保存后续计算计数和聚合所需的 sketch。
 ```sql
 CREATE TABLE access_log (
-    `url` STRING,
+    page_url STRING,
     user_id BIGINT,
     ts TIMESTAMP TIME INDEX,
-    PRIMARY KEY (`url`, `user_id`)
+    PRIMARY KEY (page_url, user_id)
 );
 
 CREATE TABLE access_log_10s (
-    `url` STRING,
+    page_url STRING,
     time_window timestamp time INDEX,
     state BINARY,
-    PRIMARY KEY (`url`)
+    PRIMARY KEY (page_url)
 );
 ```
 
 将一些示例数据插入到 `access_log` 中：
 ```sql
 INSERT INTO access_log VALUES
-        ("/dashboard", 1, "2025-03-04 00:00:00"),
-        ("/dashboard", 1, "2025-03-04 00:00:01"),
-        ("/dashboard", 2, "2025-03-04 00:00:05"),
-        ("/dashboard", 2, "2025-03-04 00:00:10"),
-        ("/dashboard", 2, "2025-03-04 00:00:13"),
-        ("/dashboard", 4, "2025-03-04 00:00:15"),
-        ("/not_found", 1, "2025-03-04 00:00:10"),
-        ("/not_found", 3, "2025-03-04 00:00:11"),
-        ("/not_found", 4, "2025-03-04 00:00:12");
+        ('/dashboard', 1, '2025-03-04 00:00:00'),
+        ('/dashboard', 1, '2025-03-04 00:00:01'),
+        ('/dashboard', 2, '2025-03-04 00:00:05'),
+        ('/dashboard', 2, '2025-03-04 00:00:10'),
+        ('/dashboard', 2, '2025-03-04 00:00:13'),
+        ('/dashboard', 4, '2025-03-04 00:00:15'),
+        ('/not_found', 1, '2025-03-04 00:00:10'),
+        ('/not_found', 3, '2025-03-04 00:00:11'),
+        ('/not_found', 4, '2025-03-04 00:00:12');
 ```
 
 将数据按 10 秒窗口分组，并为每个 URL 和窗口存储一个 HLL 状态。`date_bin` 将每行数据归入对应窗口，`hll` 聚合该分组中的用户 ID：
@@ -73,13 +73,13 @@ INSERT INTO access_log VALUES
 INSERT INTO
     access_log_10s
 SELECT
-    `url`,
-    date_bin("10s" :: INTERVAL, ts) AS time_window,
-    hll(`user_id`) AS state
+    page_url,
+    date_bin('10s' :: INTERVAL, ts) AS time_window,
+    hll(user_id) AS state
 FROM
     access_log
 GROUP BY
-    `url`,
+    page_url,
     time_window;
 -- 结果类似：
 -- Query OK, 3 rows affected (0.05 sec)
@@ -87,11 +87,11 @@ GROUP BY
 从每个已存储的状态中读取近似去重计数。对于数据量很小的分组，精确计数可能更合适，因为 HLL 面向高基数场景并返回估计值：
 ```sql
 -- 使用 `hll_count` 查询 `access_log_10s` 中的近似数据，请注意对于小型数据集，结果可能不是很准确。
-SELECT `url`, `time_window`, hll_count(state) FROM access_log_10s;
+SELECT page_url, time_window, hll_count(state) FROM access_log_10s;
 
 -- 结果如下：
 -- +------------+---------------------+---------------------------------+
--- | url        | time_window         | hll_count(access_log_10s.state) |
+-- | page_url   | time_window         | hll_count(access_log_10s.state) |
 -- +------------+---------------------+---------------------------------+
 -- | /dashboard | 2025-03-04 00:00:00 |                               2 |
 -- | /dashboard | 2025-03-04 00:00:10 |                               2 |
@@ -103,18 +103,18 @@ SELECT `url`, `time_window`, hll_count(state) FROM access_log_10s;
 ```sql
 -- 使用 `hll_merge` 合并 HyperLogLog 状态，将 10 秒的数据聚合到 1 分钟级别。
 SELECT
-    `url`,
-    date_bin('1 minute' :: INTERVAL, `time_window`) AS time_window_1m,
+    page_url,
+    date_bin('1 minute' :: INTERVAL, time_window) AS time_window_1m,
     hll_count(hll_merge(state)) as uv_per_min
 FROM
     access_log_10s
 GROUP BY
-    `url`,
-    date_bin('1 minute' :: INTERVAL, `time_window`);
+    page_url,
+    date_bin('1 minute' :: INTERVAL, time_window);
 
 -- 结果如下：
 -- +------------+---------------------+------------+
--- | url        | time_window_1m      | uv_per_min |
+-- | page_url   | time_window_1m      | uv_per_min |
 -- +------------+---------------------+------------+
 -- | /dashboard | 2025-03-04 00:00:00 |          3 |
 -- | /not_found | 2025-03-04 00:00:00 |          3 |
@@ -180,20 +180,20 @@ UDDSketch 可以在有限内存中快速计算近似分位数。内存使用和�
 首先创建用于存储原始数据的基表 `percentile_base`，以及用于存储 5 秒时间窗口内 UDDSketch 状态的 `percentile_5s` 表。`percentile_state` 列以 `BINARY` 格式存储 sketch，后续查询可以直接计算或合并分位数，而无需扫描原始表。
 ```sql
 CREATE TABLE percentile_base (
-    `id` INT PRIMARY KEY,
-    `value` DOUBLE,
-    `ts` timestamp(0) time index
+    sample_id INT PRIMARY KEY,
+    sample_value DOUBLE,
+    ts timestamp(0) time index
 );
 
 CREATE TABLE percentile_5s (
-    `percentile_state` BINARY,
-    `time_window` timestamp(0) time index
+    percentile_state BINARY,
+    time_window timestamp(0) time index
 );
 ```
 
 向 `percentile_base` 插入一些示例数据：
 ```sql
-INSERT INTO percentile_base (`id`, `value`, `ts`) VALUES
+INSERT INTO percentile_base (sample_id, sample_value, ts) VALUES
     (1, 10.0, 1),
     (2, 20.0, 2),
     (3, 30.0, 3),
@@ -212,8 +212,8 @@ INSERT INTO percentile_base (`id`, `value`, `ts`) VALUES
 INSERT INTO
     percentile_5s
 SELECT
-    uddsketch_state(128, 0.01, `value`) AS percentile_state,
-    date_bin('5 seconds' :: INTERVAL, `ts`) AS time_window
+    uddsketch_state(128, 0.01, sample_value) AS percentile_state,
+    date_bin('5 seconds' :: INTERVAL, ts) AS time_window
 FROM
     percentile_base
 GROUP BY
@@ -226,11 +226,11 @@ GROUP BY
 
 ```sql
 SELECT
-    ROUND(uddsketch_rank(5, `percentile_state`), 2) AS below_min_rank,
-    ROUND(uddsketch_rank(55, `percentile_state`), 2) AS middle_rank,
-    ROUND(uddsketch_rank(110, `percentile_state`), 2) AS above_max_rank
+    ROUND(uddsketch_rank(5, percentile_state), 2) AS below_min_rank,
+    ROUND(uddsketch_rank(55, percentile_state), 2) AS middle_rank,
+    ROUND(uddsketch_rank(110, percentile_state), 2) AS above_max_rank
 FROM (
-    SELECT uddsketch_state(128, 0.01, `value`) AS percentile_state
+    SELECT uddsketch_state(128, 0.01, sample_value) AS percentile_state
     FROM percentile_base
 );
 
@@ -247,7 +247,7 @@ FROM (
 -- 查询 percentile_5s 以获取近似第 99 百分位数
 SELECT
     time_window,
-    uddsketch_calc(0.99, `percentile_state`) AS p99
+    uddsketch_calc(0.99, percentile_state) AS p99
 FROM
     percentile_5s;
 
@@ -264,8 +264,8 @@ FROM
 ```sql
 -- 此外，我们可以通过使用 `uddsketch_merge` 合并 UDDSketch 状态，将 5 秒的数据聚合到 1 分钟级别。
 SELECT
-    date_bin('1 minute' :: INTERVAL, `time_window`) AS time_window_1m,
-    uddsketch_calc(0.99, uddsketch_merge(128, 0.01, `percentile_state`)) AS p99
+    date_bin('1 minute' :: INTERVAL, time_window) AS time_window_1m,
+    uddsketch_calc(0.99, uddsketch_merge(128, 0.01, percentile_state)) AS p99
 FROM
     percentile_5s
 GROUP BY
@@ -318,8 +318,8 @@ GROUP BY
 
 ```sql
 CREATE TABLE welford_raw (
-    id INT PRIMARY KEY,
-    value DOUBLE,
+    sample_id INT PRIMARY KEY,
+    sample_value DOUBLE,
     ts TIMESTAMP TIME INDEX
 );
 
@@ -341,13 +341,13 @@ CREATE TABLE welford_minute_states (
 
 INSERT INTO welford_minute_states (minute_ts, state)
 SELECT
-    date_bin(INTERVAL '1 minute', ts) AS minute_ts,
-    stddev_pop_state(value) AS state
+    date_bin('1 minute'::INTERVAL, ts) AS minute_ts,
+    stddev_pop_state(sample_value) AS state
 FROM welford_raw
 GROUP BY minute_ts;
 
 WITH direct AS (
-    SELECT stddev_pop(value) AS stddev
+    SELECT stddev_pop(sample_value) AS stddev
     FROM welford_raw
     WHERE ts >= '2024-01-01 00:01:00'
       AND ts <  '2024-01-01 00:04:00'

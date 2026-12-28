@@ -9,7 +9,7 @@ description: CAST 用于将一个数据类型的表达式转换为另一个数�
 
 ## Syntax
 
-```sql
+```sql no-run
 CAST (expression AS data_type)
 ```
 
@@ -26,7 +26,7 @@ CAST (expression AS data_type)
  SELECT CAST('123' AS INT) ;
  ```
 
-```sql
+```text
 +-------------+
 | Utf8("123") |
 +-------------+

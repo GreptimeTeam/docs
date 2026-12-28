@@ -33,7 +33,7 @@ The view name is `cpu_monitor`, and the query statement after `AS` is the SQL st
 SELECT * FROM cpu_monitor;
 ```
 
-```sql
+```text
 +------+-----------+---------------------+
 | cpu  | host      | ts                  |
 +------+-----------+---------------------+
@@ -52,7 +52,7 @@ Query view by `WHERE`:
 SELECT * FROM cpu_monitor WHERE host = '127.0.0.2';
 ```
 
-```sql
+```text
 +------+-----------+---------------------+
 | cpu  | host      | ts                  |
 +------+-----------+---------------------+
@@ -93,7 +93,7 @@ Shows the `CREATE VIEW` statement that creates the named view by `SHOW CREATE VI
 SHOW CREATE VIEW cpu_monitor;
 ```
 
-```sql
+```text
 +-------------+--------------------------------------------------------------+
 | View        | Create View                                                  |
 +-------------+--------------------------------------------------------------+
@@ -105,7 +105,7 @@ SHOW CREATE VIEW cpu_monitor;
 
 `SHOW VIEWS` statement to find all the views:
 
-```sql
+```text
 > SHOW VIEWS;
 
 +----------------+
@@ -118,7 +118,7 @@ SHOW CREATE VIEW cpu_monitor;
 
 of course, just like `SHOW TABLES`, it supports `LIKE` and `WHERE`:
 
-```sql
+```text
 > SHOW VIEWS like 'cpu%';
 +-------------+
 | Views       |

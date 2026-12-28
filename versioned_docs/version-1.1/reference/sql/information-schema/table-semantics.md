@@ -30,7 +30,7 @@ CREATE TABLE my_metrics (
 `signal_type`, `source`, `pipeline`, and `metadata_quality` are promoted to dedicated columns. The remaining semantic keys are folded into the `semantic_options` JSON string, with the `greptime.semantic.` prefix removed from each key. Because the promoted fields are regular columns, you can filter on them directly.
 
 ```sql
-USE INFORMATION_SCHEMA;
+USE information_schema;
 DESC TABLE_SEMANTICS;
 ```
 

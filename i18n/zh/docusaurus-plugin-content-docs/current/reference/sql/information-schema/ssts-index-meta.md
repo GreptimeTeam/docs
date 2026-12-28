@@ -13,7 +13,7 @@ DESC SSTS_INDEX_META;
 
 输出如下：
 
-```sql
+```text
 +-----------------+--------+-----+------+---------+---------------+
 | Column          | Type   | Key | Null | Default | Semantic Type |
 +-----------------+--------+-----+------+---------+---------------+
@@ -96,7 +96,7 @@ GROUP BY index_type;
 
 输出样例：
 
-```sql
+```text
 mysql> SELECT * FROM INFORMATION_SCHEMA.SSTS_INDEX_META LIMIT 1\G;
 *************************** 1. row ***************************
       table_dir: data/greptime/public/1814/

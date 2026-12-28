@@ -513,7 +513,7 @@ Example:
 
 ```sql
 CREATE TABLE vectors (
-    ts TIMESTAMP,
+    ts TIMESTAMP TIME INDEX,
     vec_col VECTOR(3)
 );
 

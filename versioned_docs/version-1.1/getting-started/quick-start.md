@@ -55,7 +55,6 @@ We'll create three tables to simulate a real scenario: gRPC latency metrics, app
 ### Metrics table
 
 ```sql
--- Metrics: gRPC call latency in milliseconds
 CREATE TABLE grpc_latencies (
   ts TIMESTAMP TIME INDEX,
   host STRING,
@@ -72,7 +71,6 @@ CREATE TABLE grpc_latencies (
 ### Logs table
 
 ```sql
--- Logs: application error logs
 CREATE TABLE app_logs (
   ts TIMESTAMP TIME INDEX,
   host STRING,
@@ -89,7 +87,6 @@ CREATE TABLE app_logs (
 ### Traces table
 
 ```sql
--- Traces: request spans
 CREATE TABLE traces (
   ts TIMESTAMP TIME INDEX,
   trace_id STRING SKIPPING INDEX,

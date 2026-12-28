@@ -16,9 +16,6 @@ The base URL of API is `http(s)://{{host}}:{{port}}/`.
   the base URL is `http://localhost:4000/`.
   You can change the server host and port in the [configuration](/user-guide/deployments-administration/configuration.md#protocol-options) file.
 
-- For GreptimeCloud, the base URL is `https://{{host}}/`.
-  You can find the host in 'Connection Information' at the GreptimeCloud console.
-
 In the following sections, we use `http://{{API-host}}/` as the base URL to demonstrate the API usage.
 
 ## Common headers
@@ -82,29 +79,24 @@ Supported hints:
 | --- | --- | --- | --- |
 | `auto_create_table` | Boolean | `true` | Whether to automatically create the table if it does not exist when inserting data. |
 | `ttl` | Duration string | None | Sets the [time-to-live](/user-guide/manage-data/overview.md#manage-data-retention-with-ttl-policies) for the table, e.g. `7d`, `24h`. Expired data will be automatically purged. |
-| `append_mode` | Boolean | `false` | Enables [append-only mode](/reference/sql/create.md#create-an-append-only-table) for the table, which disables deduplication by primary key and supports duplicate rows. |
+| `append_mode` | Boolean | `false` | Enables [append-only mode](/reference/sql/create.md#create-an-append-only-table) for the table, which disables deduplication by primary key and supports duplicate rows. InfluxDB line protocol writes ignore this hint: create the table with `append_mode = 'true'` before ingestion. |
 | `merge_mode` | String | None | Sets the [merge mode](/reference/sql/create.md#create-a-table-with-merge-mode) for the table, e.g. `last_non_null`, `last_row`. |
 | `physical_table` | String | None | Specifies the physical table name for the [metric engine](/contributor-guide/datanode/metric-engine.md). |
 | `skip_wal` | Boolean | `false` | Skips WAL (Write-Ahead Log) writes for the table. |
 | `sst_format` | String | None | Sets the SST (Sorted String Table) file format for the table. Valid values: `flat`, `primary_key`. |
 
-For example, the following request sets TTL and append mode for auto-created tables:
+For example, the following request sets TTL for auto-created tables:
 
 ```bash
 curl -X POST \
 -H 'Authorization: Basic {{authentication}}' \
--H 'x-greptime-hints: ttl=7d, append_mode=true' \
--H 'Content-Type: application/x-www-form-urlencoded' \
--d 'sql=INSERT INTO my_table VALUES (...)' \
-http://localhost:4000/v1/sql
+-H 'x-greptime-hints: ttl=7d' \
+--data-binary 'my_table,host=host1 cpu=1.2' \
+'http://localhost:4000/v1/influxdb/write?db=public'
 ```
 
 
 ## Admin APIs
-
-:::tip NOTE
-These endpoint cannot be used in GreptimeCloud.
-:::
 
 Please refer to the [Admin APIs](/reference/http-endpoints.md#admin-apis) documentation for more information.
 
@@ -139,7 +131,7 @@ http://{{API-host}}/v1/sql
   - `influxdb_v1`: [influxdb query
     API](https://docs.influxdata.com/influxdb/v1/tools/api/#query-http-endpoint)
     compatible format. Additional parameters:
-    - `epoch`: `[ns,u,µ,ms,s,m,h]`, returns epoch timestamps with the specified
+    - `epoch`: `[ns,u,µ,ms,s]`, returns epoch timestamps with the specified
       precision
   - `csv`: outputs as comma-separated values
   - `csvWithNames`: outputs as comma-separated values with a column names header
@@ -174,7 +166,7 @@ curl -X POST \
   -H 'Authorization: Basic {{authorization if exists}}' \
   -H 'Content-Type: application/x-www-form-urlencoded' \
   -d 'sql=INSERT INTO monitor VALUES ("127.0.0.1", 1667446797450, 0.1, 0.4), ("127.0.0.2", 1667446798450, 0.2, 0.3), ("127.0.0.1", 1667446798450, 0.5, 0.2)' \
-  http://localhost:4000/v1/sql?db=public
+  'http://localhost:4000/v1/sql?db=public'
 ```
 
 The response will contain the number of affected rows:
@@ -193,7 +185,7 @@ curl -X POST \
   -H 'Authorization: Basic {{authorization if exists}}' \
   -H 'Content-Type: application/x-www-form-urlencoded' \
   -d "sql=SELECT * FROM monitor" \
-  http://localhost:4000/v1/sql?db=public
+  'http://localhost:4000/v1/sql?db=public'
 ```
 
 The response will contain the queried data in JSON format:
@@ -301,7 +293,7 @@ curl -X POST \
   -H 'Authorization: Basic {{authorization if exists}}' \
   -H 'Content-Type: application/x-www-form-urlencoded' \
   -d "sql=SELECT * FROM monitor" \
-  http://localhost:4000/v1/sql?db=public&format=table
+  'http://localhost:4000/v1/sql?db=public&format=table'
 ```
 
 Output
@@ -322,7 +314,7 @@ curl -X POST \
   -H 'Authorization: Basic {{authorization if exists}}' \
   -H 'Content-Type: application/x-www-form-urlencoded' \
   -d "sql=SELECT * FROM monitor" \
-  http://localhost:4000/v1/sql?db=public&format=csvWithNames
+  'http://localhost:4000/v1/sql?db=public&format=csvWithNames'
 ```
 
 Output:
@@ -339,7 +331,7 @@ curl -X POST \
   -H 'Authorization: Basic {{authorization if exists}}' \
   -H 'Content-Type: application/x-www-form-urlencoded' \
   -d "sql=SELECT * FROM monitor" \
-  http://localhost:4000/v1/sql?db=public&format=csvWithNamesAndTypes
+  'http://localhost:4000/v1/sql?db=public&format=csvWithNamesAndTypes'
 ```
 
 Output:
@@ -360,7 +352,7 @@ curl -X POST \
   -H 'Authorization: Basic {{authorization if exists}}' \
   -H 'Content-Type: application/x-www-form-urlencoded' \
   -d "sql=SELECT * FROM monitor" \
-  http://localhost:4000/v1/sql?db=public&format=influxdb_v1&epoch=ms
+  'http://localhost:4000/v1/sql?db=public&format=influxdb_v1&epoch=ms'
 ```
 
 ```json
@@ -572,7 +564,7 @@ The input parameters are similar to the [`range_query`](https://prometheus.io/do
   - `influxdb_v1`: [influxdb query
     API](https://docs.influxdata.com/influxdb/v1/tools/api/#query-http-endpoint)
     compatible format. Additional parameters:
-    - `epoch`: `[ns,u,µ,ms,s,m,h]`, returns epoch timestamps with the specified
+    - `epoch`: `[ns,u,µ,ms,s]`, returns epoch timestamps with the specified
       precision
   - `csv`: outputs as comma-separated values
   - `csvWithNames`: outputs as comma-separated values with a column names header

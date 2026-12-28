@@ -5,15 +5,7 @@ description: Introducing GreptimeDB's built-in support for managing tracing data
 
 # Traces
 
-:::warning
-
-This section currently in the experimental stage and may be adjusted in future versions.
-
-:::
-
-Native support for Trace data is introduced since GreptimeDB v0.14. In this
-section we will cover from basic ingestion and query steps, to advanced
-internals of data modeling.
+GreptimeDB ingests OpenTelemetry traces over OTLP/HTTP and queries them with SQL or the Jaeger query API. Traces share the engine with metrics and logs, so one SQL query can join them.
 
 - [Ingestion and Query](./read-write.md)
 - [Trace Data Modeling in GreptimeDB](./data-model.md)

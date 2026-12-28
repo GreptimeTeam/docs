@@ -18,7 +18,7 @@ DESC PROCESS_LIST;
 
 The output is as follows:
 
-```sql
+```text
 +-----------------+----------------------+------+------+---------+---------------+
 | Column          | Type                 | Key  | Null | Default | Semantic Type |
 +-----------------+----------------------+------+------+---------+---------------+
@@ -52,7 +52,7 @@ You can also use `SHOW [FULL] PROCESSLIST` statement as an alternative to queryi
 # Terminating a query
 When identified a running query from `PROCESS_LIST` table, you can terminate the query using `KILL <PROCESS_ID>` statement, where the `<PROCESS_ID>` is the `id` field in `PROCESS_LIST` table.
 
-```sql
+```text
 mysql> select * from process_list;
 +-----------------------+----------+--------------------+----------------------------+------------------------+---------------------+----------------------------+-----------------+
 | id                    | catalog  | schemas            | query                      | client                 | frontend            | start_timestamp            | elapsed_time    |

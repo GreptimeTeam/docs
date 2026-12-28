@@ -504,7 +504,7 @@ SELECT vec_dot_product('[1.0, 2.0, 3.0]', '[2.0, 1.0, 4.0]');
 
 ```sql
 CREATE TABLE vectors (
-    ts TIMESTAMP,
+    ts TIMESTAMP TIME INDEX,
     vec_col VECTOR(3)
 );
 

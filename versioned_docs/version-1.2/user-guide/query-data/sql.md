@@ -135,7 +135,7 @@ When working with Unix time values, the database treats them based on the type o
 For instance, if the `ts` column in the `monitor` table has a value type of `TimestampMillisecond`,
 you can use the following query to filter the data:
 
-The Unix time value `1667446797000` corresponds to the `TimestampMillisecond` type。
+The Unix time value `1667446797000` corresponds to the `TimestampMillisecond` type.
 
 ```sql
 SELECT * FROM monitor WHERE ts > 1667446797000;
@@ -374,7 +374,7 @@ ALIGN '5s' TO '2023-12-01T00:00:00' BY (host) ORDER BY ts ASC;
 
 1. `avg(cpu) RANGE '10s' FILL LINEAR` is a Range expression. `RANGE '10s'` specifies that the time range of the aggregation is 10s, and `FILL LINEAR` specifies that if there is no data within a certain aggregation time, use the `LINEAR` method to fill it.
 2. `ALIGN '5s'` specifies the that data statistics should be performed in steps of 5s.
-3. `TO '2023-12-01T00:00:00` specifies the origin alignment time. The default value is Unix time 0.
+3. `TO '2023-12-01T00:00:00` specifies the origin alignment time. In a UTC session, the default value is Unix time 0.
 4. `BY (host)` specifies the aggregate key. If the `BY` keyword is omitted, the primary key of the data table is used as the aggregate key by default.
 5. `ORDER BY ts ASC` specifies the sorting method of the result set. If you do not specify the sorting method, the order of the results is not guaranteed.
 
@@ -421,7 +421,7 @@ When the query resolution is less than the time range window, the metrics data w
 
 ### Align to specific timestamp
 
-The alignment times default based on the time zone of the current SQL client session.
+In a UTC session, the default origin alignment time is Unix time 0. In a session with another time zone, specify a timestamp with an offset to align to local midnight.
 You can change the origin alignment time to any timestamp you want. For example, use `NOW` to align to the current time:
 
 ```sql
@@ -470,14 +470,13 @@ curl -X POST \
   -H 'authorization: Basic <base64-encoded-credentials>' \
   -H 'Content-Type: application/x-www-form-urlencoded' \
   -d 'sql=select * from monitor' \
-http://localhost:4000/v1/sql?db=public
+'http://localhost:4000/v1/sql?db=public'
 ```
 
 The result is shown below:
 
 ```json
 {
-  "code": 0,
   "output": [
     {
       "records": {

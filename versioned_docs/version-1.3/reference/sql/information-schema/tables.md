@@ -82,12 +82,9 @@ The following statements are equivalent:
 
 ```sql
 SELECT table_name FROM INFORMATION_SCHEMA.TABLES
-  WHERE table_schema = '<db_name>'
-  [AND table_name LIKE 'monitor']
+  WHERE table_schema = 'public' AND table_name LIKE 'monitor';
 
-SHOW TABLES
-  FROM db_name
-  [LIKE 'monitor']
+SHOW TABLES FROM public LIKE 'monitor';
 ```
 
 The description of columns in the `TABLES` table is as follows:

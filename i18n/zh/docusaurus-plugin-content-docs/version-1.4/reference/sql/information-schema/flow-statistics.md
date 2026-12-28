@@ -12,7 +12,7 @@ description: FLOW_STATISTICS 表提供 Flow 的运行统计信息，包括启动
 DESC TABLE INFORMATION_SCHEMA.FLOW_STATISTICS;
 ```
 
-```sql
+```text
 +---------------------+----------------------+------+------+---------+---------------+
 | Column              | Type                 | Key  | Null | Default | Semantic Type |
 +---------------------+----------------------+------+------+---------+---------------+

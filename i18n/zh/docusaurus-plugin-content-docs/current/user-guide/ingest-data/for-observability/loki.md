@@ -14,7 +14,7 @@ description: 介绍如何使用 Loki 将日志数据发送到 GreptimeDB，包�
 * **URL**: `http{s}://<host>/v1/loki/api/v1/push`
 * **Headers**:
   * `X-Greptime-DB-Name`: `<dbname>`
-  * `Authorization`: `Basic` 认证，这是一个 Base64 编码的 `<username>:<password>` 字符串。更多信息，请参考 [认证](https://docs.greptime.com/user-guide/deployments-administration/authentication/static/) 和 [HTTP API](https://docs.greptime.com/user-guide/protocols/http#authentication)。
+  * `Authorization`: `Basic` 认证，这是一个 Base64 编码的 `<username>:<password>` 字符串。更多信息，请参考 [认证](/user-guide/deployments-administration/authentication/static.md) 和 [HTTP API](/user-guide/protocols/http.md#鉴权)。
   * `X-Greptime-Log-Table-Name`: `<table_name>`（可选）- 存储日志的表名。如果未提供，默认表名为 `loki_logs`。
 
 GreptimeDB 支持 Loki Push API 的以下两种负载编码：
@@ -61,6 +61,9 @@ loki.write "greptime_loki" {
 
 ```sql
 SELECT * FROM loki_demo_logs;
+```
+
+```text
 +----------------------------+------------------------+---------------------+--------------+-------+----------+
 | greptime_timestamp         | line                   | structured_metadata | filename     | from  | job      |
 +----------------------------+------------------------+---------------------+--------------+-------+----------+
@@ -77,6 +80,9 @@ Loki 日志数据模型根据以下规则映射到 GreptimeDB 数据模型：
 
 ```sql
 DESC loki_demo_logs;
+```
+
+```text
 +---------------------+---------------------+------+------+---------+---------------+
 | Column              | Type                | Key  | Null | Default | Semantic Type |
 +---------------------+---------------------+------+------+---------+---------------+
@@ -103,6 +109,9 @@ DESC loki_demo_logs;
 
 ```sql
 DESC loki_demo_logs;
+```
+
+```text
 +---------------------+---------------------+------+------+---------+---------------+
 | Column              | Type                | Key  | Null | Default | Semantic Type |
 +---------------------+---------------------+------+------+---------+---------------+
@@ -116,8 +125,11 @@ DESC loki_demo_logs;
 6 rows in set (0.00 sec)
 ```
 
-```sql
+```sql only=mysql
 SHOW CREATE TABLE loki_demo_logs\G
+```
+
+```text
 *************************** 1. row ***************************
        Table: loki_demo_logs
 Create Table: CREATE TABLE IF NOT EXISTS `loki_demo_logs` (
@@ -251,15 +263,14 @@ docker run --rm \
 日志处理完成后，您可以验证它们是否已成功摄取和解析。数据库日志将显示摄取活动。
 
 使用 MySQL 客户端查询表以查看解析的日志数据：
-```sql
+```text
 mysql> show tables;
 +-----------+
 | Tables    |
 +-----------+
 | loki_logs |
-| numbers   |
 +-----------+
-2 rows in set (0.00 sec)
+1 row in set (0.00 sec)
 
 mysql> select * from loki_logs limit 1 \G
 *************************** 1. row ***************************

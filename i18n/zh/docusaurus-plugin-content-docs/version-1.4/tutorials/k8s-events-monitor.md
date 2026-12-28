@@ -47,7 +47,7 @@ Vector 没有采集 Kubernetes 事件的 source，
   部署方法请参考[部署 GreptimeDB 集群](/user-guide/deployments-administration/deploy-on-kubernetes/deploy-greptimedb-cluster.md)。
 
 本指南假设 GreptimeDB 集群名为 `greptimedb`，部署在 `greptime-cluster` 命名空间，
-与[使用 Prometheus 和 GreptimeDB 监控 Kubernetes 指标](k8s-metrics-monitor.md)一致。
+与[使用 Prometheus 和 GreptimeDB 监控 Kubernetes 指标](k8s-metrics-monitor.md#安装-greptimedb)一致，安装命令见该文档。
 Kubernetes 集群内的 frontend 服务地址为：
 
 ```text
@@ -254,7 +254,7 @@ mysql -h 127.0.0.1 -P 4002
 SHOW CREATE TABLE k8s_events;
 ```
 
-```sql
+```sql only=http,mysql
 CREATE TABLE IF NOT EXISTS `k8s_events` (
   `timestamp` TIMESTAMP(9) NOT NULL,
   `k8s_namespace` STRING NULL,
@@ -294,7 +294,7 @@ ORDER BY timestamp DESC
 LIMIT 5;
 ```
 
-```sql
+```text
 +----------------------------+---------------+-------------+---------------------------+--------+-------------------------------------------------------------+
 | timestamp                  | k8s_namespace | object_kind | object_name               | reason | note                                                        |
 +----------------------------+---------------+-------------+---------------------------+--------+-------------------------------------------------------------+
@@ -318,7 +318,7 @@ GROUP BY reason, object_kind
 ORDER BY notifications DESC;
 ```
 
-```sql
+```text
 +--------+-------------+---------------+
 | reason | object_kind | notifications |
 +--------+-------------+---------------+
@@ -336,7 +336,7 @@ GROUP BY minute, k8s_namespace
 ORDER BY minute;
 ```
 
-```sql
+```text
 +---------------------+---------------+---------------+
 | minute              | k8s_namespace | notifications |
 +---------------------+---------------+---------------+
@@ -346,7 +346,7 @@ ORDER BY minute;
 
 使用[全文搜索](/user-guide/logs/fulltext-search.md)检索事件消息：
 
-```sql
+```sql only=mysql
 SELECT timestamp, object_name, note
 FROM k8s_events
 WHERE note @@ 'Back-off'
@@ -354,7 +354,7 @@ ORDER BY timestamp DESC
 LIMIT 3;
 ```
 
-```sql
+```text
 +----------------------------+---------------------------+-----------------------------------------------+
 | timestamp                  | object_name               | note                                          |
 +----------------------------+---------------------------+-----------------------------------------------+
@@ -373,7 +373,7 @@ WHERE object_name = 'bad-image-66c6f97bd-mtm6v'
 ORDER BY timestamp;
 ```
 
-```sql
+```text
 +----------------------------+-----------+-------+----------------------------------------------------------------------------------+
 | timestamp                  | reason    | count | note                                                                             |
 +----------------------------+-----------+-------+----------------------------------------------------------------------------------+

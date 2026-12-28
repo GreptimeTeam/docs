@@ -87,7 +87,7 @@ curl -X POST \
 
 ## SQL
 
-GreptimeDB 还扩展了 SQL 语法以支持 PromQL。可以用 `TQL`（Time-series Query Language）为关键字开始写入参数和进行查询。该语法如下：
+GreptimeDB 还扩展了 SQL 语法以支持 PromQL。可以用 [`TQL`](/reference/sql/tql.md)（Telemetry Query Language）为关键字开始写入参数和进行查询。该语法如下：
 
 ```sql
 TQL [EVAL|EVALUATE] (<START>, <END>, <STEP>) <QUERY>

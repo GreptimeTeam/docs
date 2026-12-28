@@ -211,7 +211,7 @@ Create a table that stores the data in Google Cloud Storage:
 CREATE TABLE IF NOT EXISTS temperatures(
   ts TIMESTAMP TIME INDEX,
   temperature DOUBLE DEFAULT 10,
-) with(ttl='7d', storage="Gcs");
+) with(ttl='7d', storage='Gcs');
 ```
 
 #### Create a table with custom compaction options
@@ -339,8 +339,8 @@ CREATE TABLE greptime_physical_table (
 )
 engine = metric
 with (
-    "physical_metric_table" = "",
-    "index.type" = "skipping",
+    'physical_metric_table' = '',
+    'index.type' = 'skipping',
 );
 ```
 
@@ -456,9 +456,9 @@ CREATE EXTERNAL TABLE [IF NOT EXISTS] [db.]table_name
 
 | Option     | Description                                                                     | Required     |
 | ---------- | ------------------------------------------------------------------------------- | ------------ |
-| `LOCATION` | External files locations, e.g., `s3://<bucket>[<path>]`, `/<path>/[<filename>]` | **Required** |
+| `LOCATION` | External files locations, e.g., `s3://<bucket>[<path>]`, `[<path>/]<filename>`. Local files are available in standalone deployments, and paths resolve against `storage.copy_root`. See [Migrate Local SQL File Access](/user-guide/deployments-administration/migrate-local-sql-file-access.md). | **Required** |
 | `FORMAT`   | Target file(s) format, e.g., JSON, CSV, Parquet, ORC                            | **Required** |
-| `PATTERN`  | Use regex to match files. e.g., `*_today.parquet`                               | Optional     |
+| `PATTERN`  | Regular expression that selects files by name, e.g., `.*_today\.parquet`                               | Optional     |
 
 #### S3
 
@@ -482,7 +482,7 @@ For nested JSON objects, omitting column definitions allows them to be inferred 
 You can create an external table without columns definitions, the column definitions will be automatically inferred:
 
 ```sql
-CREATE EXTERNAL TABLE IF NOT EXISTS city WITH (location='/var/data/city.csv',format='csv');
+CREATE EXTERNAL TABLE IF NOT EXISTS city WITH (location='city.csv',format='csv');
 ```
 
 In this example, we did not explicitly define the columns of the table. To satisfy the requirement that the external table must specify a **Time Index** column, the `CREATE EXTERNAL TABLE` statement will infer the Time Index column according to the following rules:
@@ -501,7 +501,7 @@ CREATE EXTERNAL TABLE city (
             memory float64,
             TIME INDEX (ts),
             PRIMARY KEY(host)
-) WITH (location='/var/data/city.csv', format='csv');
+) WITH (location='city.csv', format='csv');
 ```
 
 In this example, we explicitly defined the `ts` column as the Time Index column. If there is no suitable Time Index column in the file, you can also create a placeholder column and add a `DEFAULT expr` constraint.

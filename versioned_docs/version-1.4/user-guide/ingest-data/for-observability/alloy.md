@@ -38,7 +38,7 @@ For details on the data model transformation from Prometheus to GreptimeDB, refe
 
 ## OpenTelemetry
 
-GreptimeDB can also be configured as OpenTelemetry collector.
+Alloy sends OpenTelemetry data to GreptimeDB over OTLP/HTTP with the `otelcol.exporter.otlphttp` component.
 
 ### Metrics
 
@@ -110,7 +110,7 @@ otelcol.exporter.otlphttp "greptimedb_logs" {
       coalesce(sys.env("GREPTIME_PORT"), "4000") + "/v1/otlp/"
     headers = {
       "X-Greptime-DB-Name"          = coalesce(sys.env("GREPTIME_DB"), "public"),
-      "X-Greptime-Log-Table-Name"   = coalesce(sys.env("GREPTIME_LOG_TABLE_NAME"), "demo_logs"),
+      "X-Greptime-Log-Table-Name"   = coalesce(sys.env("GREPTIME_LOG_TABLE_NAME"), "otlp_demo_logs"),
       "X-Greptime-Log-Extract-Keys" = "filename,log.file.name,loki.attribute.labels",
     }
     auth = otelcol.auth.basic.credentials.handler
@@ -125,7 +125,7 @@ otelcol.exporter.otlphttp "greptimedb_logs" {
 
 - `GREPTIME_HOST`: GreptimeDB host address, such as `localhost`.
 - `GREPTIME_DB`: GreptimeDB database name, default is `public`.
-- `GREPTIME_LOG_TABLE_NAME`: Target log table name, default is `demo_logs`.
+- `GREPTIME_LOG_TABLE_NAME`: Target log table name, default is `otlp_demo_logs`.
 - `GREPTIME_USERNAME` and `GREPTIME_PASSWORD`: The [authentication credentials](/user-guide/deployments-administration/authentication/static.md) for GreptimeDB.
 - `X-Greptime-Log-Extract-Keys`: Keys extracted from OTLP log attributes. See the [OTLP/HTTP API documentation](/user-guide/ingest-data/for-observability/opentelemetry.md#otlphttp-api-1) for details.
 
@@ -192,8 +192,7 @@ This configuration tails `/tmp/foo.txt`, adds two static labels, and sends the l
 `otelcol.exporter.otlphttp` does not enable batching by default.
 When Alloy reads a burst of logs, such as a large backlog from files or Docker containers, the exporter queue can fill before enough records are grouped together, which leads to errors like `sending queue is full`.
 
-Based on the behavior reported in production testing, enabling the exporter's internal `sending_queue.batch` block alone may still be insufficient for bursty log workloads.
-Putting `otelcol.processor.batch` in front of the exporter is a more reliable pattern for logs because the exporter receives larger bundled batches instead of many individual log records.
+For bursty log workloads, put `otelcol.processor.batch` in front of the exporter. The exporter then receives large batches instead of many individual log records, in addition to any batching configured in its internal `sending_queue.batch` block.
 
 If you use OTLP/HTTP for logs, we recommend this order:
 

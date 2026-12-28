@@ -360,7 +360,7 @@ ALIGN '5s' TO '2023-12-01T00:00:00' BY (host) ORDER BY ts ASC;
 
 1. `avg(cpu) RANGE '10s' FILL LINEAR` 是一个 Range 表达式。`RANGE '10s'` 指定了聚合的时间范围为 10s，`FILL LINEAR` 指定了如果某个点没有数据，使用 `LINEAR` 方法来填充。
 2. `ALIGN '5s'` 指定了查询的步频为 5s。
-3. `TO '2023-12-01T00:00:00` 指定了原始对齐时间。默认值为 Unix 时间 0。
+3. `TO '2023-12-01T00:00:00` 指定了原始对齐时间。会话时区为 UTC 时，默认值为 Unix 时间 0。
 4. `BY (host)` 指定了聚合的键。如果省略 `BY` 关键字，那么默认使用数据表的主键作为聚合键。
 5. `ORDER BY ts ASC` 指定了结果集的排序方法。如果不指定排序方法，结果集的顺序是不确定的。
 
@@ -404,7 +404,7 @@ ALIGN '5s' TO '2023-12-01T00:00:00' BY (host) ORDER BY ts ASC;
 
 ### 对齐到特定时间戳
 
-对齐时间默认基于当前 SQL 客户端会话的时区。
+会话时区为 UTC 时，默认的初始对齐时间是 Unix 时间 0。会话使用其他时区时，指定带时区偏移的时间戳即可对齐到当地零点。
 你可以将初始对齐时间设置为任何你想要的时间戳。例如，使用 `NOW` 将对齐到当前时间：
 
 ```sql
@@ -451,14 +451,13 @@ curl -X POST \
   -H 'authorization: Basic <base64-encoded-credentials>' \
   -H 'Content-Type: application/x-www-form-urlencoded' \
   -d 'sql=select * from monitor' \
-http://localhost:4000/v1/sql?db=public
+'http://localhost:4000/v1/sql?db=public'
 ```
 
 结果如下：
 
 ```json
 {
-  "code": 0,
   "output": [
     {
       "records": {

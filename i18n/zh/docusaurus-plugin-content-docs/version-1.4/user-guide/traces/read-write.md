@@ -5,12 +5,6 @@ description: 介绍 GreptimeDB 中的 Trace 的数据写入和查询。
 
 # 写入与查询
 
-:::warning
-
-本章内容目前仍处于实验阶段，在未来的版本中可能会有所调整。
-
-:::
-
 本节我们将从 Trace 数据的写入和查询开始使用 GreptimeDB.
 
 GreptimeDB 并未为 Trace 数据引入新的协议，而是尽可能使用以后的广泛接受的协议。
@@ -61,7 +55,7 @@ receivers:
 
 exporters:
   otlp_http:
-    endpoint: "http://greptimedb:4000/v1/otlp" # GreptimeDB 的 OTLP 路径
+    endpoint: "http://127.0.0.1:4000/v1/otlp" # GreptimeDB 的 OTLP 地址
     headers:
       x-greptime-pipeline-name: "greptime_trace_v2"
       #authorization: "Basic <base64(username:password)>"
@@ -93,7 +87,7 @@ service:
 ```yaml
 exporters:
   otlp_http:
-    endpoint: "http://greptimedb:4000/v1/otlp"
+    endpoint: "http://127.0.0.1:4000/v1/otlp"
     headers:
       x-greptime-pipeline-name: "greptime_trace_v1"
       x-greptime-trace-table-name: "opentelemetry_traces_v1"
@@ -178,7 +172,7 @@ Trace 数据可以通过 SQL 查询。默认情况下，Trace 数据写入 `open
 OpenTelemetry 属性键通常包含点号。请用双引号包住完整的键名，将其作为字面键读取，
 而不是嵌套路径：
 
-```sql
+```sql only=http,postgres
 SELECT * FROM public.opentelemetry_traces LIMIT 10;
 
 SELECT
@@ -194,6 +188,8 @@ ORDER BY timestamp DESC
 LIMIT 20;
 ```
 
+以上写法适用于 HTTP API 和 PostgreSQL。使用 MySQL 客户端时改用反引号：``span_attributes.`http.request.method` ``。
+
 例如，`span_attributes."http.request.method"` 读取键 `http.request.method`，而
 `span_attributes.http.request.method` 读取嵌套对象。v1 中的
 `"span_attributes.http.request.method"` 表示打平后的表列，不适用于 v2。
@@ -204,7 +200,7 @@ LIMIT 20;
 
 使用上面的 `greptime_trace_v1` 配置时，属性被打平为独立的列：
 
-```sql
+```sql only=mysql
 SELECT * FROM public.opentelemetry_traces_v1 \G
 ```
 

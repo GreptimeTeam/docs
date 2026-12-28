@@ -118,9 +118,9 @@ curl -G 'http://localhost:4000/v1/prometheus/api/v1/query' \
 
 ## SQL
 
-GreptimeDB 还扩展了 SQL 语法以支持 PromQL。可以用 `TQL`（Time-series Query Language）为关键字开始写入参数和进行查询。该语法如下：
+GreptimeDB 还扩展了 SQL 语法以支持 PromQL。可以用 [`TQL`](/reference/sql/tql.md)（Telemetry Query Language）为关键字开始写入参数和进行查询。该语法如下：
 
-```sql
+```sql no-run
 TQL [EVAL|EVALUATE] (<START>, <END>, <STEP>) <QUERY>
 ```
 
@@ -182,6 +182,8 @@ PromQL 查询支持浮点样本和原生直方图样本。浮点指标使用时�
 百分比为测试用例通过率，排除项不计入分母；最后一列仅忽略 `__name__` 差异。测试方法见 [promql-compat README](https://github.com/GreptimeTeam/promql-compat/blob/1203cd8d1abec9934830d913a88fa0a9d014a5d1/README.md#report)。
 
 ### v1.3.0 已知差异
+
+下表中有两项在 v1.4 中已经解决：带参数的日期函数使用样本值；不带分组的聚合（例如 `sum(rate(x[1m]))`）不再保留 `__name__`。
 
 | 查询行为 | 示例 | 与 Prometheus 的差异 |
 | --- | --- | --- |

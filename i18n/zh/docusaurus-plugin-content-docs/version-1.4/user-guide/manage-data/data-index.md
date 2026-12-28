@@ -5,32 +5,26 @@ description: 了解 GreptimeDB 支持的各类索引，包括倒排索引、跳�
 
 # 数据索引
 
-GreptimeDB 提供了多种索引机制来提升查询性能。作为数据库中的核心组件，索引通过建立高效的数据检索路径，显著优化了数据的查询操作。
+索引让查询跳过不可能匹配的数据。本页介绍 GreptimeDB 的索引类型、各自适用的查询，以及如何为表添加索引。
 
 ## 概述
 
-在 GreptimeDB 中，索引是在表创建时定义的，其设计目的是针对不同的数据类型和查询模式来优化查询性能。目前支持的索引类型包括：
+| 索引 | 适用的列 | 支持的条件 |
+| --- | --- | --- |
+| [倒排索引](#倒排索引) | 低基数列 | `=`、`IN`、范围比较、正则匹配 |
+| [跳数索引](#跳数索引) | `trace_id` 等高基数列 | `=`、`IN` |
+| [全文索引](#全文索引) | 日志内容等文本列 | 词项和短语搜索 |
 
-- 倒排索引（Inverted Index）
-- 跳数索引（Skipping Index）
-- 全文索引（Fulltext Index）
-
-需要说明的是，本章节重点讨论数据值索引。虽然主键（PRIMARY KEY）和 TIME INDEX 也在某种程度上具有索引的特性，但不在本章讨论范围内。
+索引是可选的，可以在建表时定义，也可以[之后添加](#修改索引)，Tag 列和 Field 列都支持。主键和时间索引决定数据的排序方式，参见 [GreptimeDB 如何存储和读取数据](/user-guide/deployments-administration/performance-tuning/design-table.md#greptimedb-如何存储和读取数据)。
 
 ## 索引类型
 
 ### 倒排索引
 
-倒排索引主要用于优化 Tag 列的查询效率。它通过在唯一值和对应数据行之间建立映射关系，实现对特定标签值的快速定位。
-
-Tag 列不会被自动建立倒排索引，
-你需要考虑以下使用场景手动为 Tag 列建立倒排索引：
-- 基于标签值的数据查询
-- 字符串列的过滤操作
-- Tag 列的精确查询
+倒排索引记录列中每个不同的值出现在哪些行，适合经常用于过滤的低基数列，例如地域、状态码和日志级别。Tag 列不会自动建立倒排索引，查询经常按某个 Tag 过滤、而该列不在主键最前面时，可以为它添加。
 
 示例：
-```sql
+```sql only=http,mysql
 CREATE TABLE monitoring_data (
     host STRING INVERTED INDEX,
     `region` STRING PRIMARY KEY INVERTED INDEX,
@@ -39,7 +33,7 @@ CREATE TABLE monitoring_data (
 );
 ```
 
-需要注意的是，当列的基数非常大时，倒排索引可能会带来较高的维护成本，导致内存占用增加和索引体积膨胀。这种情况下，建议考虑使用跳数索引作为替代方案。
+高基数列使用[跳数索引](#跳数索引)，占用的内存和存储更少。
 
 JSON2 也支持为显式声明 type hint 的子路径建立倒排索引，在路径类型后添加
 `INVERTED INDEX` 即可：
@@ -58,14 +52,14 @@ CREATE TABLE indexed_logs (
 
 ### 跳数索引
 
-跳数索引是专为列式存储系统（如 GreptimeDB）优化设计的索引类型。它通过维护数据块内值域范围的元数据，使查询引擎能够在进行范围查询时快速跳过不相关的数据块。与其他索引相比，跳数索引的存储开销相对较小。
+跳数索引为每个数据块保存一个 Bloom filter。查询用 `=` 或 `IN` 过滤该列时，查询引擎会跳过不可能包含目标值的数据块。跳数索引的体积比倒排索引小，适合高基数列。`>`、`<` 等范围比较使用倒排索引。
 
 **适用场景：**
 - 数据分布稀疏的场景，例如日志中的 MAC 地址
 - 在大规模数据集中查询出现频率较低的值
 
 示例：
-```sql
+```sql only=http,mysql
 CREATE TABLE sensor_data (
     `domain` STRING PRIMARY KEY,
     device_id STRING SKIPPING INDEX,
@@ -81,7 +75,7 @@ CREATE TABLE sensor_data (
 
 例如：
 
-```sql
+```sql only=http,mysql
 CREATE TABLE sensor_data (
     `domain` STRING PRIMARY KEY,
     device_id STRING SKIPPING INDEX WITH(type='BLOOM', granularity=1024, false_positive_rate=0.01),
@@ -90,7 +84,7 @@ CREATE TABLE sensor_data (
 );
 ```
 
-然而，跳数索引无法处理复杂的过滤条件，并且其过滤性能通常不如倒排索引或全文索引。
+跳数索引支持 `=`、`IN`，以及用 `OR` 连接的等值条件。
 
 JSON2 支持为显式声明 type hint 的子路径创建 Bloom filter 跳数索引。在路径类型
 后添加 `SKIPPING INDEX`，也可以附加
@@ -100,7 +94,7 @@ JSON2 支持为显式声明 type hint 的子路径创建 Bloom filter 跳数索�
 
 ### 全文索引
 
-全文索引专门用于优化字符串列的文本搜索操作。它支持基于词的匹配和文本搜索功能，能够实现对文本内容的高效检索。你可以使用灵活的关键词、短语或模式匹配来查询文本数据。
+全文索引把字符串列的内容切分为词项，按关键词、短语或模式搜索时，只读取可能匹配的数据。
 
 **适用场景：**
 - 文本内容搜索
@@ -108,7 +102,7 @@ JSON2 支持为显式声明 type hint 的子路径创建 Bloom filter 跳数索�
 - 大规模文本过滤
 
 示例：
-```sql
+```sql only=http,mysql
 CREATE TABLE logs (
     `message` STRING FULLTEXT INDEX,
     `level` STRING PRIMARY KEY,
@@ -216,7 +210,7 @@ ADMIN BUILD_INDEX('logs');
 
 **创建带全文索引的表**
 
-```sql
+```sql only=http,mysql
 -- 使用 Bloom 后端（大多数情况推荐）
 CREATE TABLE logs (
     `timestamp` TIMESTAMP(9) TIME INDEX,
@@ -227,7 +221,7 @@ CREATE TABLE logs (
     )
 );
 
--- Using Tantivy backend for matches() queries
+-- 使用 Tantivy 后端，用于 matches() 查询
 CREATE TABLE logs (
     `timestamp` TIMESTAMP(9) TIME INDEX,
     `message` STRING FULLTEXT INDEX WITH (
@@ -262,21 +256,14 @@ SET FULLTEXT INDEX WITH (
 
 ## 修改索引
 
-你可以随时通过`ALTER TABLE`语句来更改列的索引类型，阅读[文档](/reference/sql/alter.md#alter-table)以获取更多信息。
+使用 `ALTER TABLE` 添加、修改或删除列的索引，参见 [ALTER TABLE](/reference/sql/alter.md#alter-table)。要为已有数据构建新添加的索引，执行 `ADMIN build_index('<table_name>')`。
 
 ## 最佳实践
 
-1. 根据实际的数据特征和查询模式选择合适的索引类型
-2. 只为频繁出现在 WHERE 子句中的列创建索引
-3. 在查询性能、写入性能和资源消耗之间寻找平衡
-4. 定期监控索引使用情况并持续优化索引策略
+1. 先不添加额外的索引，常用的过滤条件不够快时再添加。
+2. 为经常出现在 `WHERE` 中、且不在主键最前面的列建索引。
+3. 用 `EXPLAIN ANALYZE VERBOSE` 执行查询，检查索引跳过了多少数据。
 
 ## 性能考虑
 
-索引虽然能够显著提升查询性能，但也会带来一定开销：
-
-- 需要额外的存储空间维护索引结构
-- 索引维护会影响数据刷新和压缩性能
-- 索引缓存会占用系统内存
-
-建议根据具体应用场景和性能需求，合理规划索引策略。
+索引需要额外的存储空间，会增加 flush 和 compaction 的工作量，索引缓存也占用内存。查询用不到的索引可以删除。

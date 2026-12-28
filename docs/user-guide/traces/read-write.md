@@ -5,12 +5,6 @@ description: Covers basics of trace data ingestion and query in GreptimeDB.
 
 # Ingestion and Query
 
-:::warning
-
-This section currently in the experimental stage and may be adjusted in future versions.
-
-:::
-
 In this section, we will get started with trace data in GreptimeDB from
 ingestion and query.
 
@@ -66,7 +60,7 @@ receivers:
 
 exporters:
   otlp_http:
-    endpoint: "http://greptimedb:4000/v1/otlp" # Replace greptimedb with your setup
+    endpoint: "http://127.0.0.1:4000/v1/otlp" # GreptimeDB OTLP endpoint
     headers:
       x-greptime-pipeline-name: "greptime_trace_v2"
       #authorization: "Basic <base64(username:password)>"
@@ -100,7 +94,7 @@ keep the receivers and service configuration:
 ```yaml
 exporters:
   otlp_http:
-    endpoint: "http://greptimedb:4000/v1/otlp"
+    endpoint: "http://127.0.0.1:4000/v1/otlp"
     headers:
       x-greptime-pipeline-name: "greptime_trace_v1"
       x-greptime-trace-table-name: "opentelemetry_traces_v1"
@@ -189,7 +183,7 @@ the `x-greptime-trace-table-name` header.
 OpenTelemetry attribute keys often contain dots. Quote the entire key to read
 it as a literal JSON key rather than a nested path:
 
-```sql
+```sql only=http,postgres
 SELECT * FROM public.opentelemetry_traces LIMIT 10;
 
 SELECT
@@ -205,6 +199,8 @@ ORDER BY timestamp DESC
 LIMIT 20;
 ```
 
+The query uses the quoting of the HTTP API and PostgreSQL. In a MySQL client, use backticks: ``span_attributes.`http.request.method` ``.
+
 For example, `span_attributes."http.request.method"` reads the key
 `http.request.method`, while `span_attributes.http.request.method` reads nested
 objects. The v1 form `"span_attributes.http.request.method"` names a flattened
@@ -217,7 +213,7 @@ for more examples. Events and links continue to use the
 For the `greptime_trace_v1` configuration above, attributes are flattened into
 individual columns:
 
-```sql
+```sql only=mysql
 SELECT * FROM public.opentelemetry_traces_v1 \G
 ```
 

@@ -162,7 +162,7 @@ dbname = "<dbname>"
 username = "<username>"
 password = "<password>"
 # The table name in GreptimeDB, if it doesn't exist, it will be created automatically
-table = "demo_logs"
+table = "demo_text_logs"
 # The custom pipeline name that you created
 pipeline_name = "your_custom_pipeline"
 ```

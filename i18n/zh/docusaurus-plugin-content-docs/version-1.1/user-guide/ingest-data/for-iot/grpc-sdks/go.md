@@ -6,7 +6,7 @@ description: 介绍如何使用 GreptimeDB 提供的 Go Ingest SDK 写入数据�
 # Go
 
 GreptimeDB 提供了用于高吞吐量数据写入的 ingester 库。
-它使用 gRPC 协议，支持自动生成表结构，无需在写入数据前创建表。
+它使用 gRPC 协议，支持自动生成表结构：普通写入和流式写入会自动建表，[Bulk 写入](#bulk-写入)需要先建表。
 更多信息请参考 [自动生成表结构](/user-guide/ingest-data/overview.md#自动生成表结构)。
 
 GreptimeDB 提供的 Go Ingest SDK 是一个轻量级、并发安全的库，使用起来非常简单。
@@ -220,7 +220,7 @@ cpuMetrics := []CpuMetric{
         CpuUser:     0.10,
         CpuSys:      0.12,
         Ts:          time.Now(),
-    }
+    },
 }
 ```
 
@@ -237,7 +237,7 @@ log.Printf("affected rows: %d\n", resp.GetAffectedRows().GetValue())
 当你需要插入大量数据时，例如导入历史数据，流式插入是非常有用的。
 
 ```go
-err := streamClient.StreamWriteObject(context.Background(), cpuMetrics, memMetrics)
+err := cli.StreamWriteObject(ctx, cpuMetrics)
 ```
 
 在所有数据写入完毕后关闭流式写入。
@@ -259,65 +259,87 @@ GreptimeDB 支持使用 [JSON 类型数据](/reference/sql/data-types.md#json-ty
 然后使用 `struct` 或 `map` 插入 JSON 数据。
 
 ```go
+// 存放 JSON 数据的结构体
+type Attributes struct {
+    Location string `json:"location"`
+    Action   string `json:"action"`
+}
+
 sensorReadings, err := table.New("sensor_readings")
-// 此处省略了创建其他列的代码
-// ...
+if err != nil {
+    // 处理错误
+}
+sensorReadings.AddTagColumn("id", types.STRING)
+sensorReadings.AddTimestampColumn("ts", types.TIMESTAMP_MILLISECOND)
 // 将列类型指定为 JSON
 sensorReadings.AddFieldColumn("attributes", types.JSON)
 
-// 使用 struct 插入 JSON 数据
-type Attributes struct {
-    Location string `json:"location"`
-    Action   string `json:"action"`
+attributes := Attributes{Location: "factory-1", Action: "running"}
+err = sensorReadings.AddRow("sensor-1", time.Now(), attributes)
+if err != nil {
+    // 处理错误
 }
-attributes := Attributes{ Location: "factory-1" }
-sensorReadings.AddRow(<other-column-values>... , attributes)
 
-// 以下省略了写入数据的代码
-// ...
+resp, err := cli.Write(ctx, sensorReadings)
 ```
 
-在 [高级 API](#高级-api) 中，你可以使用 `greptime:"field;column:details;type:json"` 标签将列类型指定为 JSON。
+在 [高级 API](#高级-api) 中，你可以使用 `greptime:"field;column:attributes;type:json"` 标签将列类型指定为 JSON。该结构体字段的类型为 `string`，需要先用 `encoding/json` 包的 `json.Marshal` 编码数据。
 
 ```go
-type SensorReadings struct {
-    // 此处省略了创建其他列的代码
-    // ...
+type SensorReading struct {
+    ID         string    `greptime:"tag;column:id;type:string"`
+    Ts         time.Time `greptime:"timestamp;column:ts;type:timestamp;precision:millisecond"`
     // 将列类型指定为 JSON
-    Attributes string `greptime:"field;column:details;type:json"`
-    // ...
+    Attributes string    `greptime:"field;column:attributes;type:json"`
 }
 
-// 使用 struct 插入 JSON 数据
-type Attributes struct {
-    Location string `json:"location"`
-    Action   string `json:"action"`
-}
-attributes := Attributes{ Action: "running" }
-sensor := SensorReadings{
-    // ...
-    Attributes: attributes,
+func (SensorReading) TableName() string {
+    return "sensor_readings"
 }
 
-// 以下省略了写入数据的代码
-// ...
+// 将结构体编码为 JSON 字符串
+attributes, err := json.Marshal(Attributes{Location: "factory-1", Action: "running"})
+if err != nil {
+    // 处理错误
+}
+sensorReadings := []SensorReading{
+    {
+        ID:         "sensor-1",
+        Ts:         time.Now(),
+        Attributes: string(attributes),
+    },
+}
+
+resp, err := cli.WriteObject(ctx, sensorReadings)
 ```
 
 请参考 SDK 仓库中的 [示例](https://github.com/GreptimeTeam/greptimedb-ingester-go/tree/main/examples/jsondata) 获取插入 JSON 数据的可执行代码。
 
 ## Bulk 写入
 
-当你需要批量导入数据并且要求高吞吐写入时，可以使用 Bulk Write API。它专为批量导入的场景设计，能够高效地写入大规模数据。
+需要高吞吐导入大量数据时，可以使用 Bulk Write API。每次调用 `BulkWrite` 会将一张表的数据编码为 Arrow 格式，作为一个批次发送。
 
-通过在客户端使用 Arrow IPC 编码将多个表或对象聚合，并在一次 gRPC 请求中发送，与常规 Write API 相比，可以显著减少网络开销并提升整体写入性能。
+Bulk Write 不会自动建表。请先用 SQL 或普通写入创建目标表。
+
+以下示例写入这张表：
+
+```sql
+CREATE TABLE cpu_metric_bulk (
+  host STRING,
+  ts TIMESTAMP(3) TIME INDEX,
+  cpu_user DOUBLE,
+  cpu_sys DOUBLE,
+  PRIMARY KEY (host)
+);
+```
 
 ### 添加数据
 
-你可以构建的数据对象添加到批量写入器中。
+构建要写入的数据：
 
 ```go
 // 构建 CPU 指标表
-cpuMetric, err := table.New("cpu_metric")
+cpuMetric, err := table.New("cpu_metric_bulk")
 if err != nil {
     // 处理错误
 }

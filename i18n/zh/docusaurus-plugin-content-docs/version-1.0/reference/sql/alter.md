@@ -91,8 +91,8 @@ ALTER TABLE [db.]table
     | MODIFY COLUMN name type
     | MODIFY COLUMN name SET DEFAULT value
     | MODIFY COLUMN name DROP DEFAULT
-    | MODIFY COLUMN name SET FULLTEXT INDEX [WITH <options>]
-    | MODIFY COLUMN name UNSET FULLTEXT INDEX
+    | MODIFY COLUMN name SET {FULLTEXT | INVERTED | SKIPPING} INDEX [WITH <options>]
+    | MODIFY COLUMN name UNSET {FULLTEXT | INVERTED | SKIPPING} INDEX
     | SPLIT PARTITION (<expr>) INTO (<expr_list>)
     | MERGE PARTITION (<expr_list>)
     | RENAME name
@@ -271,7 +271,7 @@ ALTER TABLE monitor MODIFY COLUMN host SET INVERTED INDEX;
 启用列的全文索引：
 
 ```sql
-ALTER TABLE monitor MODIFY COLUMN load_15 SET FULLTEXT INDEX WITH (analyzer = 'English', case_sensitive = 'false', backend = 'bloom');
+ALTER TABLE monitor MODIFY COLUMN log_text SET FULLTEXT INDEX WITH (analyzer = 'English', case_sensitive = 'false', backend = 'bloom');
 ```
 
 在启用列的全文索引时，可以使用 `FULLTEXT INDEX WITH` 指定以下选项：
@@ -319,7 +319,7 @@ ALTER TABLE monitor_pk MODIFY COLUMN host UNSET SKIPPING INDEX;
 移除全文索引：
 
 ```sql
-ALTER TABLE monitor MODIFY COLUMN load_15 UNSET FULLTEXT INDEX;
+ALTER TABLE monitor MODIFY COLUMN log_text UNSET FULLTEXT INDEX;
 ```
 
 修改列的全文索引选项时，列的数据类型必须是字符串类型。

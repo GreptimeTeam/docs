@@ -61,7 +61,7 @@ GreptimeDB 针对可观测性和时序工作负载做了专门优化，与通用
 
 GreptimeDB 使用三种语义列类型：**Tag**、**Timestamp** 和 **Field**。
 
-- **Tag** 列用于标识时间序列。具有相同 Tag 值的行属于同一条时间序列。Tag 列默认加入主键索引，查询过滤快。在 SQL 中通过 `PRIMARY KEY` 声明。
+- **Tag** 列用于标识时间序列。具有相同 Tag 值的行属于同一条时间序列。在 SQL 中通过 `PRIMARY KEY` 声明。数据按主键排序，按主键的前几列过滤更快。[倒排索引](/user-guide/manage-data/data-index.md#倒排索引)不会自动创建，可以按需添加。
 - **Field** 列存储实际测量值（数值、字符串等）。Field 列默认不建索引，但可以按需添加[索引](/user-guide/manage-data/data-index.md)。
 - **Timestamp** 是时间索引，每张表必须有且仅有一个。
 
@@ -189,7 +189,7 @@ GreptimeDB 支持三种 Grafana 数据源接入方式：
 GreptimeDB 提供以下迁移指南：
 
 - **从 InfluxDB 迁移**：Line Protocol 和数据迁移
-- **从 Prometheus 迁移**：Remote Write 和历史数据迁移
+- **从 Prometheus 迁移**：Remote Write 写入和 PromQL 查询
 - **从 ClickHouse 迁移**：表结构和数据迁移
 - **从 MySQL/PostgreSQL 迁移**：基于 SQL 的迁移
 
@@ -365,13 +365,14 @@ Key: /__procedure_poison/table/<table_id>
 
 GreptimeDB 暴露 Prometheus 兼容的监控指标，并提供健康检查端点。监控配置和故障排查指南参见[监控概述](/user-guide/deployments-administration/monitoring/overview.md)。
 
-## 开源版 vs 企业版 vs 云服务
+<AnchorAlias id="开源版-vs-企业版-vs-云服务" />
+
+## 开源版 vs 企业版
 
 ### 各版本有什么区别？
 
 - **开源版**：完整的分布式系统、多协议支持、基础认证。
 - **企业版**：在开源版基础上增加 CBO 查询优化、双活容灾、自动扩缩容和索引、RBAC/LDAP 集成、7×24 技术支持。
-- **GreptimeCloud**：全托管方案，为生产工作负载提供资源和性能保障、可预测的定价、SLA 保障。
 
 详细功能对比参见[价格与功能](https://greptime.cn/pricing#differences)。
 
