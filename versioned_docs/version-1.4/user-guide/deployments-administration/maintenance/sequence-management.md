@@ -41,6 +41,8 @@ Compare the `next table ID` of the restored cluster with the value that the orig
 
 You can get or set the `next table ID` using Metasrv's HTTP interface at the following endpoints: `http://{METASRV}:{HTTP_PORT}/admin/sequence/table/next-id` (to get) and `http://{METASRV}:{HTTP_PORT}/admin/sequence/table/set-next-id` (to set). This interface listens on Metasrv's `HTTP_PORT`, which defaults to `4000`.
 
+Send every `POST` request on this page to the leader Metasrv. `GET /admin/leader` identifies the leader by its advertised gRPC address; use the HTTP address of that node. Any other node returns HTTP `503` with error code `1012`. `GET` requests for the state succeed on every node, so they do not show whether a node is the leader.
+
 ### Set next table ID
 
 To safely update the `next table ID`, follow this step-by-step process:
@@ -57,8 +59,8 @@ To safely update the `next table ID`, follow this step-by-step process:
    Proceed only when this returns no rows. Terminal states such as `Done`, `Failed` and `Poisoned` are not included: their runners have already exited and released their locks, and the rows stay visible until background cleanup removes them. If procedures keep running past the window you allotted, stop here and investigate instead of changing the sequence. See [PROCEDURE_INFO](/reference/sql/information-schema/procedure-info.md).
 3. **Enable cluster recovery mode** - Setting the `next table ID` is only allowed in recovery mode. See [Cluster Recovery Mode](/user-guide/deployments-administration/maintenance/recovery-mode.md) for more details.
 4. **Set the next table ID** - Use the HTTP interface to set the `next table ID`.
-5. **Restart metasrv nodes** - This ensures the new `next table ID` is properly applied. After the restart, confirm that recovery mode is still enabled and that the Procedure Manager is still paused, then verify the new `next table ID`.
-6. **Disable cluster recovery mode** - Then resume the Procedure Manager to return to normal cluster operations.
+5. **Restart metasrv nodes** - This ensures the new `next table ID` is properly applied. After the restart, wait until a leader is elected, and find it again with `GET /admin/leader`. On the leader, confirm that recovery mode is still enabled and that the Procedure Manager is still paused, then verify the new `next table ID`.
+6. **Disable cluster recovery mode** - Then resume the Procedure Manager to return to normal cluster operations. If a request returns error code `1012`, find the leader and send the request again.
 
 :::warning
 Recovery mode does not block DDL on its own. It only gates the `set-next-id` endpoint and relaxes Datanode startup checks. Pausing the Procedure Manager is what stops new metadata changes.

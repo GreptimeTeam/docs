@@ -41,6 +41,8 @@ description: 介绍如何维护和更新 GreptimeDB 集群中的资源标识（I
 
 你可以通过 Metasrv 的 HTTP 接口获取或设置`待分配的表 ID`：`http://{METASRV}:{HTTP_PORT}/admin/sequence/table/next-id`（获取）和 `http://{METASRV}:{HTTP_PORT}/admin/sequence/table/set-next-id`（设置）。请注意，此接口监听 Metasrv 的 `HTTP_PORT`，默认为 `4000`。
 
+本页的所有 `POST` 请求都要发送给 leader Metasrv。`GET /admin/leader` 返回 leader 的 gRPC 地址，请使用该节点的 HTTP 地址。其他节点会返回 HTTP `503` 和错误码 `1012`。查询状态的 `GET` 请求在任何节点上都能成功，不能用来判断该节点是否为 leader。
+
 ### 设置待分配的表 ID
 
 要安全地更新`待分配的表 ID`，请按照以下步骤操作：
@@ -57,8 +59,8 @@ description: 介绍如何维护和更新 GreptimeDB 集群中的资源标识（I
    查询返回空结果后方可继续。`Done`、`Failed`、`Poisoned` 等终态不在筛选范围内：这些 procedure 已经执行结束并释放了锁，只是记录会保留到后台清理为止。若等待超出预期仍有 procedure 在运行，请停止操作排查原因，不要继续修改 sequence。参见 [PROCEDURE_INFO](/reference/sql/information-schema/procedure-info.md)。
 3. **启用集群恢复模式** - 设置`待分配的表 ID`只允许在恢复模式下进行。详情请参阅[集群恢复模式](/user-guide/deployments-administration/maintenance/recovery-mode.md)。
 4. **设置待分配的表 ID** - 通过 HTTP 接口设置`待分配的表 ID`。
-5. **重启 metasrv 节点** - 这确保新的`待分配的表 ID`被正确设置。重启后先确认恢复模式与 Procedure Manager 的暂停状态均未改变，再验证新的`待分配的表 ID`。
-6. **禁用集群恢复模式** - 随后恢复 Procedure Manager，集群回归正常运行。
+5. **重启 metasrv 节点** - 这确保新的`待分配的表 ID`被正确设置。重启后等待选出 leader，用 `GET /admin/leader` 重新确认 leader。在 leader 上先确认恢复模式与 Procedure Manager 的暂停状态均未改变，再验证新的`待分配的表 ID`。
+6. **禁用集群恢复模式** - 随后恢复 Procedure Manager，集群回归正常运行。如果请求返回错误码 `1012`，请重新确认 leader 并再次发送。
 
 :::warning
 恢复模式本身并不阻止 DDL，它只是 `set-next-id` 接口的前置条件，同时放宽 Datanode 的启动检查。真正阻止新元数据变更的是暂停 Procedure Manager。
