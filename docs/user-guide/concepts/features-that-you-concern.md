@@ -37,7 +37,7 @@ Parse log lines into columns with a [Pipeline](/user-guide/logs/use-custom-pipel
 
 ## How does GreptimeDB address the high cardinality issue?
 
-GreptimeDB is designed for unbounded cardinality and has been tested at a cardinality of 1 billion. Identifiers such as `trace_id`, user IDs, and container IDs can be stored and queried as ordinary columns.
+GreptimeDB is designed for unbounded cardinality, and Greptime has tested it at a cardinality of 1 billion. Identifiers such as `trace_id`, user IDs, and container IDs can be stored and queried as ordinary columns.
 
 [OpenAI](https://greptime.com/blogs/2026-11-04-openai-spark-observability) records metrics for every Spark task in GreptimeDB, which adds millions to tens of millions of time series a day.
 
