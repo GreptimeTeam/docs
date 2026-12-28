@@ -53,14 +53,14 @@ GreptimeDB stores metrics, logs, and traces in one engine and queries them with 
 
 ### What's the difference between Tag and Field columns?
 
-- **Tag** columns identify a time series. They form the `PRIMARY KEY` and set the sort order of the data, so filters on leading primary key columns read less data.
+- **Tag** columns identify a time series, or group related records such as the logs of one service. They form the `PRIMARY KEY` and set the sort order of the data, so filters on leading primary key columns read less data.
 - **Field** columns hold the measured values or attributes.
 
 In a `system_metrics` table, `host` and `idc` are Tags, `cpu_util` and `memory_util` are Fields, and `ts` is the time index that every table has. You can add an [index](/user-guide/manage-data/data-index.md) to both kinds of columns. See [Data Model](/user-guide/concepts/data-model.md) and the [Schema Design Guide](/user-guide/deployments-administration/performance-tuning/design-table.md).
 
 ### Does GreptimeDB support schemaless data ingestion?
 
-Yes. With gRPC, InfluxDB Line Protocol, OpenTSDB, Prometheus Remote Write, OpenTelemetry, Loki, and the Elasticsearch Bulk API, GreptimeDB creates tables and columns on first write. See [Automatic Schema Generation](/user-guide/ingest-data/overview.md#automatic-schema-generation).
+Yes. With gRPC, InfluxDB Line Protocol, OpenTSDB, Prometheus Remote Write, OpenTelemetry, Loki, Splunk HEC, and the Elasticsearch Bulk API, GreptimeDB creates tables and columns on first write. See [Automatic Schema Generation](/user-guide/ingest-data/overview.md#automatic-schema-generation).
 
 ### How do I set default table options (TTL, append mode, etc.) for auto-created tables?
 
@@ -264,7 +264,7 @@ Give each tenant its own [database](/reference/sql/create.md#create-database). E
 
 Control access in one of three ways:
 
-- **Application layer**: route each tenant's requests to its database in your service. Open-source [user permissions](/user-guide/deployments-administration/authentication/static.md#permission-modes) are read-only, write-only, or read-write across all databases, so do not hand database credentials to tenants.
+- **Application layer**: route each tenant's requests to its database in your service. Open-source [user permissions](/user-guide/deployments-administration/authentication/static.md#permission-modes) are read-only, write-only, or read-write across all databases, so keep the database credentials in your service.
 - **Separate deployments**: run one GreptimeDB instance per tenant.
 - **GreptimeDB Enterprise**: grant each user access to specific databases and tables with [RBAC and ACLs](/enterprise/user.md).
 
