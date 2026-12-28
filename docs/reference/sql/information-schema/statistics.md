@@ -130,4 +130,4 @@ The description of columns in the `STATISTICS` table is as follows:
 - `index_comment`: User-facing index comments. Currently an empty string.
 - `is_visible`: Whether the index is visible. The value is currently always `YES`.
 - `expression`: The indexed expression for functional indexes. Currently `NULL`.
-- `greptime_index_type`: The GreptimeDB internal index type identifier: `dense` or `sparse` for primary keys, `inverted`, `fulltext_bloom` or `fulltext_tantivy`, and `bloom_filter` for skipping indexes. It is empty for the time index.
+- `greptime_index_type`: The GreptimeDB internal index type identifier: `dense` or `sparse` for primary keys, `inverted`, `fulltext_bloom` or `fulltext_inverted`, and `bloom_filter` for skipping indexes. It is empty for the time index.

@@ -112,9 +112,7 @@ CREATE TABLE logs (
 #### Configuration Options
 
 JSON2 also supports `FULLTEXT INDEX` on subpaths with explicit `STRING` type
-hints. Both backends and the options below apply to these paths. Use
-`matches_term` or eligible `LIKE` predicates with `bloom`, and `matches()` with
-`tantivy`. See
+hints. Both backends and the options below apply to these paths. See
 [Full-text indexes on subpaths](/user-guide/logs/json2.md#full-text-indexes-on-subpaths).
 
 When creating or modifying a full-text index, you can specify the following options using `FULLTEXT INDEX WITH`:
@@ -122,15 +120,15 @@ When creating or modifying a full-text index, you can specify the following opti
 - `analyzer`: Sets the language analyzer for the full-text index
   - Supported values: `English`, `Chinese`
   - Default: `English`
-  - On the `bloom` backend, both settings use word boundaries aligned with `matches_term` and adjacent Han-character pairs (bigrams). Chinese text does not require a different analyzer. The `tantivy` backend uses the selected language analyzer.
+  - Both settings use word boundaries aligned with `matches_term` and adjacent Han-character pairs (bigrams). Chinese text does not require a different analyzer.
 
 - `case_sensitive`: Determines whether the full-text index is case-sensitive
   - Supported values: `true`, `false`
   - Default: `false`
-  - This setting does not change the matching semantics of `matches_term` or `LIKE`. `matches_term(lower(column), ...)` and `lower(column) LIKE ...` can use the Bloom full-text index only when `case_sensitive=false`.
+  - This setting does not change the matching semantics of `matches_term` or `LIKE`. `matches_term(lower(column), ...)` and `lower(column) LIKE ...` can use the full-text index only when `case_sensitive=false`.
 
 - `backend`: Sets the backend for the full-text index
-  - Supported values: `bloom`, `tantivy`
+  - Supported values: `bloom`, `inverted`. `tantivy` is accepted as another name for `inverted`, and `SHOW CREATE TABLE` displays `tantivy`.
   - Default: `bloom`
 
 - `granularity`: (For `bloom` backend) The number of rows covered by each Bloom filter. A smaller granularity typically means fewer candidate rows for a sparse present term when no other false positive occurs, but makes the index larger and makes a false positive more likely to keep a row group; a larger granularity keeps the index small and prunes absent terms more reliably, and at the size of a row group it trades a whole row group of candidate rows for each group that survives. See [Choosing a granularity](#choosing-a-granularity).
@@ -229,30 +227,22 @@ The index sizes below come from Greptime's testing. Actual sizes depend on the d
      - Original data: ~10GB
      - Bloom index: ~1GB
 
-2. **Tantivy Backend**
+2. **Inverted Backend**
    - Best for: High-selectivity queries (e.g., unique values like TraceID)
    - Features:
-     - Uses inverted index for fast exact matching
-     - Excellent performance for high-selectivity queries
+     - Records the rows that contain each term, so it can skip individual rows
    - Limitations:
-     - Higher storage overhead (close to original data size)
-     - Slower performance for low-selectivity queries
-   - Storage Cost Example:
-     - Original data: ~10GB
-     - Tantivy index: ~10GB
+     - Higher storage overhead than the Bloom backend
 
-| Backend | Queries that use the index |
-| --- | --- |
-| `bloom` | `matches_term` and `LIKE` predicates with extractable index terms. The index skips blocks that cannot match; remaining rows are evaluated against the original predicate. |
-| `tantivy` | `matches()` queries. `matches_term` does not use the Tantivy index and executes by scanning. |
+Both backends serve `matches_term`, `matches()`, and the `LIKE` and regular expression predicates from which index terms can be extracted. The index skips data that cannot match, and the remaining rows are evaluated against the original predicate.
 
 #### Performance Comparison
 
-Index effectiveness depends on the predicate and the distribution of terms across data blocks. Predicates without extractable index terms do not use Bloom full-text pruning. Use `EXPLAIN ANALYZE VERBOSE` to inspect index pruning. The `rg_fulltext_filtered` and `rows_fulltext_filtered` metrics report the row groups and rows skipped by the full-text index. A query can use the index without skipping any rows if all indexed blocks contain candidate matches.
+Index effectiveness depends on the predicate and the distribution of terms across data blocks. Predicates without extractable index terms do not use full-text pruning. Use `EXPLAIN ANALYZE VERBOSE` to inspect index pruning. The `rg_fulltext_filtered` and `rows_fulltext_filtered` metrics report the row groups and rows skipped by the full-text index. A query can use the index without skipping any rows if all indexed blocks contain candidate matches.
 
 #### LIKE queries
 
-The Bloom full-text index supports case-sensitive, non-negated `LIKE` predicates with the default backslash (`\`) escape character. The pattern must contain a complete term or Han bigram that every matching value contains. For example:
+Full-text indexes support case-sensitive, non-negated `LIKE` predicates with the default backslash (`\`) escape character. The pattern must contain a complete term or Han bigram that every matching value contains. For example:
 
 ```sql
 SELECT * FROM logs WHERE message LIKE '%disk quota exceeded%';
@@ -261,7 +251,7 @@ SELECT * FROM logs WHERE lower(message) LIKE '%disk quota exceeded%';
 ```
 
 The first pattern contains the complete middle term `quota`; the second contains the Han bigram `手机`. The third pattern requires `case_sensitive=false` on the index.
-`LIKE '%error%'` has no guaranteed word boundaries and does not use Bloom full-text pruning. `ILIKE` and `NOT LIKE` do not use this index either.
+`LIKE '%error%'` has no guaranteed word boundaries and does not use full-text pruning. `ILIKE` and `NOT LIKE` do not use the index either.
 These restrictions affect index use, not query results.
 
 #### Rebuild Bloom full-text indexes after upgrading
@@ -289,11 +279,11 @@ CREATE TABLE logs (
     )
 );
 
--- Using Tantivy backend for matches() queries
+-- Using the inverted backend for high-selectivity queries
 CREATE TABLE logs (
     `timestamp` TIMESTAMP(9) TIME INDEX,
     `message` STRING FULLTEXT INDEX WITH (
-        backend = 'tantivy',
+        backend = 'inverted',
         analyzer = 'English',
         case_sensitive = 'false'
     )
@@ -318,7 +308,7 @@ MODIFY COLUMN message
 SET FULLTEXT INDEX WITH (
     analyzer = 'English',
     case_sensitive = 'false',
-    backend = 'tantivy'
+    backend = 'inverted'
 );
 ```
 
