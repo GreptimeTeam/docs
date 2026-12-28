@@ -586,4 +586,9 @@ meta:
     provider = "kafka"
     replication_factor = 3
     auto_prune_interval = "30m"
+datanode:
+  configData: |
+    [wal]
+    provider = "kafka"
+    overwrite_entry_start_id = true
 ```
