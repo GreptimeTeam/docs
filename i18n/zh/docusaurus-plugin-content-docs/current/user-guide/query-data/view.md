@@ -23,133 +23,148 @@ description: 介绍了视图的定义、使用示例、更新、显示定义、�
 
 ## 视图示例
 
+本节的示例使用[样例数据](/getting-started/sample-data.md)。加载数据并连接 `sample` 数据库后即可执行。
+
 ```sql
-CREATE VIEW cpu_monitor AS
-    SELECT cpu, host, ts FROM monitor;
+CREATE VIEW payment_errors AS
+  SELECT ts, message, duration_ms, trace_id
+  FROM logs
+  WHERE service = 'payment' AND level = 'ERROR';
 ```
 
-这个视图的名称是 `cpu_monitor`，在 `AS` 之后的查询语句是用于呈现数据的 SQL 语句。查询视图：
+每次查询 `payment_errors` 视图时，都会执行 `AS` 之后的语句：
 
 ```sql
-SELECT * FROM cpu_monitor;
+SELECT ts, message, duration_ms FROM payment_errors ORDER BY ts LIMIT 3;
 ```
 
-结果示例：
-
-```sql
-+------+-----------+---------------------+
-| cpu  | host      | ts                  |
-+------+-----------+---------------------+
-|  0.5 | 127.0.0.1 | 2023-12-13 02:05:41 |
-|  0.3 | 127.0.0.1 | 2023-12-13 02:05:46 |
-|  0.4 | 127.0.0.1 | 2023-12-13 02:05:51 |
-|  0.3 | 127.0.0.2 | 2023-12-13 02:05:41 |
-|  0.2 | 127.0.0.2 | 2023-12-13 02:05:46 |
-|  0.2 | 127.0.0.2 | 2023-12-13 02:05:51 |
-+------+-----------+---------------------+
+```text
++-------------------------+-------------------------------------------------+-------------+
+| ts                      | message                                         | duration_ms |
++-------------------------+-------------------------------------------------+-------------+
+| 2026-12-01 00:20:00.805 | payment error: provider timeout order_id=795262 |        3091 |
+| 2026-12-01 00:20:01.525 | payment error: provider timeout order_id=302616 |        3005 |
+| 2026-12-01 00:20:02.245 | payment error: provider timeout order_id=985676 |        3079 |
++-------------------------+-------------------------------------------------+-------------+
 ```
 
-通过 `WHERE` 查询视图：
+用 `WHERE` 过滤视图：
 
 ```sql
-SELECT * FROM cpu_monitor WHERE host = '127.0.0.2';
+SELECT count(*) FROM payment_errors WHERE duration_ms > 3150;
 ```
 
-结果示例：
-
-```sql
-+------+-----------+---------------------+
-| cpu  | host      | ts                  |
-+------+-----------+---------------------+
-|  0.3 | 127.0.0.2 | 2023-12-13 02:05:41 |
-|  0.2 | 127.0.0.2 | 2023-12-13 02:05:46 |
-|  0.2 | 127.0.0.2 | 2023-12-13 02:05:51 |
-+------+-----------+---------------------+
+```text
++----------+
+| count(*) |
++----------+
+|       73 |
++----------+
 ```
 
-创建一个从两个表联合查询数据的视图：
+视图可以关联多张表和其他视图。下面的视图关联了 trace 和支付错误：
 
 ```sql
-CREATE VIEW app_cpu_monitor AS
-    SELECT cpu, latency, host, ts FROM monitor LEFT JOIN app_monitor
-    ON monitor.host = app_monitor.host AND monitor.ts = app_monitor.ts
+CREATE VIEW failed_checkouts AS
+  SELECT t.timestamp AS ts, t.trace_id, t.duration_nano / 1000000 AS checkout_ms, e.message
+  FROM opentelemetry_traces t
+  JOIN payment_errors e ON t.trace_id = e.trace_id
+  WHERE t.span_name = 'POST /checkout';
 ```
 
-然后可以像查询一个单表数据一样查询这个视图：
+像查询单张表一样查询这个视图：
 
 ```sql
-SELECT * FROM app_cpu_monitor WHERE host = 'host1'
+SELECT ts, checkout_ms, message
+FROM failed_checkouts
+ORDER BY checkout_ms DESC, ts
+LIMIT 3;
+```
+
+```text
++-------------------------+-------------+-------------------------------------------------+
+| ts                      | checkout_ms | message                                         |
++-------------------------+-------------+-------------------------------------------------+
+| 2026-12-01 00:26:39.360 |        3263 | payment error: provider timeout order_id=770192 |
+| 2026-12-01 00:27:16.080 |        3259 | payment error: provider timeout order_id=502264 |
+| 2026-12-01 00:26:12.320 |        3252 | payment error: provider timeout order_id=994241 |
++-------------------------+-------------+-------------------------------------------------+
 ```
 
 ## 更新视图
 
-使用 `CREATE OR REPLACE VIEW` 来更新视图，如果视图不存在，则会创建：
+使用 `CREATE OR REPLACE VIEW` 修改视图。视图不存在时会创建：
 
 ```sql
-CREATE OR REPLACE VIEW memory_monitor AS
-    SELECT memory, host, ts FROM monitor;
+CREATE OR REPLACE VIEW payment_errors AS
+  SELECT ts, message, duration_ms, status, trace_id
+  FROM logs
+  WHERE service = 'payment' AND level = 'ERROR';
 ```
 
 ## 显示视图定义
 
-通过 `SHOW CREATE VIEW view_name` 语句来显示创建视图的 `CREATE VIEW` 语句：
+`SHOW CREATE VIEW` 返回创建视图的语句。
 
 ```sql
-SHOW CREATE VIEW cpu_monitor;
-```
-
-```sql
-+-------------+--------------------------------------------------------------+
-| View        | Create View                                                  |
-+-------------+--------------------------------------------------------------+
-| cpu_monitor | CREATE VIEW cpu_monitor AS SELECT cpu, host, ts FROM monitor |
-+-------------+--------------------------------------------------------------+
+SHOW CREATE VIEW payment_errors;
 ```
 
 ## 列出视图
 
-使用 `SHOW VIEWS` 语句查找所有视图：
+`SHOW VIEWS` 列出数据库中的视图：
 
 ```sql
-> SHOW VIEWS;
+SHOW VIEWS;
+```
 
+```text
++------------------+
+| Views            |
++------------------+
+| failed_checkouts |
+| payment_errors   |
++------------------+
+```
+
+与 `SHOW TABLES` 一样，支持 `LIKE` 和 `WHERE`：
+
+```sql
+SHOW VIEWS LIKE 'payment%';
+```
+
+```text
 +----------------+
 | Views          |
 +----------------+
-| cpu_monitor    |
-| memory_monitor |
+| payment_errors |
 +----------------+
 ```
 
-当然，像 `SHOW TABLES` 一样，它也支持 `LIKE` 和 `WHERE`：
-
 ```sql
-> SHOW VIEWS like 'cpu%';
-+-------------+
-| Views       |
-+-------------+
-| cpu_monitor |
-+-------------+
-1 row in set (0.02 sec)
+SHOW VIEWS WHERE Views = 'failed_checkouts';
+```
 
-> SHOW VIEWS WHERE Views = 'memory_monitor';
-+----------------+
-| Views          |
-+----------------+
-| memory_monitor |
-+----------------+
+```text
++------------------+
+| Views            |
++------------------+
+| failed_checkouts |
++------------------+
 ```
 
 ## 删除视图
 
-使用 `DROP VIEW` 语句删除视图：
+使用 `DROP VIEW` 删除视图：
 
 ```sql
-DROP VIEW cpu_monitor;
-```  
+DROP VIEW failed_checkouts;
 
-如果希望在视图不存在时不报错，可以使用：
+DROP VIEW payment_errors;
+```
+
+视图不存在时，`DROP VIEW IF EXISTS` 也会执行成功：
 
 ```sql
-DROP VIEW IF EXISTS test;
+DROP VIEW IF EXISTS payment_errors;
 ```

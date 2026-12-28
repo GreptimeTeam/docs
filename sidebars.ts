@@ -42,6 +42,7 @@ const sidebars: SidebarsConfig = {
             'tutorials/k8s-events-monitor',
           ],
         },
+        'getting-started/sample-data',
         'getting-started/evaluate-with-your-own-data',
       ],
     },

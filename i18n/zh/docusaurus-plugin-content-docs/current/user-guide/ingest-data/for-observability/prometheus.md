@@ -49,6 +49,25 @@ remote_write:
 禁用 WAL 后，进程重启会导致尚未刷盘的数据丢失。
 详情请参阅[为单个写入请求禁用 WAL](/user-guide/protocols/http.md#为单个写入请求禁用-wal)。
 
+### 确认数据已写入
+
+重启 Prometheus 或重新加载配置。收到首批样本后，GreptimeDB 会为每个指标创建一张表。Prometheus 会为每个采集目标写入 `up` 指标，可以在 URL 指定的数据库中查询它：
+
+```sql
+SELECT * FROM up ORDER BY greptime_timestamp DESC LIMIT 2;
+```
+
+```text varies
++-------------------------+----------------+----------------+------------+
+| greptime_timestamp      | greptime_value | instance       | job        |
++-------------------------+----------------+----------------+------------+
+| 2026-12-28 04:41:59.710 |              1 | localhost:9090 | prometheus |
+| 2026-12-28 04:41:57.706 |              1 | localhost:9090 | prometheus |
++-------------------------+----------------+----------------+------------+
+```
+
+如果提示表不存在，在 Prometheus 日志中搜索 `remote`。写入失败的日志包含请求的 URL 和 GreptimeDB 返回的错误。
+
 ### Remote Read 标签匹配
 
 从 v1.3.1 开始，Prometheus Remote Read 要求标签列为字符串类型，时间戳列和样本值列除外。存在其他非字符串列时，请求返回错误。
