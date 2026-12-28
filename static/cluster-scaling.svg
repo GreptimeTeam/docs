@@ -1,0 +1,39 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="840" height="384" viewBox="0 0 840 384" role="img" aria-labelledby="title desc" font-family="-apple-system,BlinkMacSystemFont,'Segoe UI',Inter,'PingFang SC','Noto Sans CJK SC',sans-serif">
+<title id="title">Scaling a cluster</title>
+<desc id="desc">Each table is split into Regions that are distributed across Datanodes. After a Datanode is added, some Regions move to it, and the data files stay in shared object storage.</desc>
+<defs><marker id="a" markerWidth="7" markerHeight="7" refX="6" refY="3.5" orient="auto-start-reverse"><path d="M0.5,0.5 L6.5,3.5 L0.5,6.5 z" fill="#8B819C"/></marker></defs>
+<rect x="0.5" y="0.5" width="839" height="383" rx="10" fill="#fff" stroke="#E8E3EE"/>
+<rect x="220" y="24" width="400" height="54" rx="8" fill="#fff" stroke="#CFC8DA" stroke-width="1.25"/><text x="420.0" y="47.0" text-anchor="middle" font-size="16" font-weight="600" fill="#2E1F47">Frontend</text><text x="420.0" y="68.0" text-anchor="middle" font-size="13" font-weight="400" fill="#6B6280">Routes reads and writes, merges results</text>
+<path d="M270 80 L270 98 L117 98 L117 120" fill="none" stroke="#8B819C" stroke-width="1.5" marker-end="url(#a)"/>
+<rect x="24" y="126" width="186" height="136" rx="8" fill="#F4EEFE" stroke="#7A2FF2" stroke-width="1.75"/>
+<text x="117" y="150" text-anchor="middle" font-size="15" font-weight="600" fill="#2E1F47">Datanode 1</text>
+<rect x="38" y="164" width="158" height="36" rx="8" fill="#fff" stroke="#CFC8DA" stroke-width="1.25"/>
+<text x="117" y="187" text-anchor="middle" font-size="14" font-weight="500" fill="#2E1F47">Region 1</text>
+<rect x="38" y="210" width="158" height="36" rx="8" fill="#fff" stroke="#CFC8DA" stroke-width="1.25"/>
+<text x="117" y="233" text-anchor="middle" font-size="14" font-weight="500" fill="#2E1F47">Region 2</text>
+<path d="M117 264 L117 296" fill="none" stroke="#8B819C" stroke-width="1.5" marker-end="url(#a)" marker-start="url(#a)"/>
+<path d="M370 80 L370 98 L319 98 L319 120" fill="none" stroke="#8B819C" stroke-width="1.5" marker-end="url(#a)"/>
+<rect x="226" y="126" width="186" height="136" rx="8" fill="#F4EEFE" stroke="#7A2FF2" stroke-width="1.75"/>
+<text x="319" y="150" text-anchor="middle" font-size="15" font-weight="600" fill="#2E1F47">Datanode 2</text>
+<rect x="240" y="164" width="158" height="36" rx="8" fill="#fff" stroke="#CFC8DA" stroke-width="1.25"/>
+<text x="319" y="187" text-anchor="middle" font-size="14" font-weight="500" fill="#2E1F47">Region 3</text>
+<rect x="240" y="210" width="158" height="36" rx="8" fill="#fff" stroke="#CFC8DA" stroke-width="1.25"/>
+<text x="319" y="233" text-anchor="middle" font-size="14" font-weight="500" fill="#2E1F47">Region 4</text>
+<path d="M319 264 L319 296" fill="none" stroke="#8B819C" stroke-width="1.5" marker-end="url(#a)" marker-start="url(#a)"/>
+<path d="M470 80 L470 98 L521 98 L521 120" fill="none" stroke="#8B819C" stroke-width="1.5" marker-end="url(#a)"/>
+<rect x="428" y="126" width="186" height="136" rx="8" fill="#F4EEFE" stroke="#7A2FF2" stroke-width="1.75"/>
+<text x="521" y="150" text-anchor="middle" font-size="15" font-weight="600" fill="#2E1F47">Datanode 3</text>
+<rect x="442" y="164" width="158" height="36" rx="8" fill="#fff" stroke="#CFC8DA" stroke-width="1.25"/>
+<text x="521" y="187" text-anchor="middle" font-size="14" font-weight="500" fill="#2E1F47">Region 5</text>
+<rect x="442" y="210" width="158" height="36" rx="8" fill="#fff" stroke="#CFC8DA" stroke-width="1.25" stroke-dasharray="5 4"/>
+<text x="521" y="233" text-anchor="middle" font-size="14" font-weight="500" fill="#A79FB3">Region 6</text>
+<path d="M521 264 L521 296" fill="none" stroke="#8B819C" stroke-width="1.5" marker-end="url(#a)" marker-start="url(#a)"/>
+<path d="M570 80 L570 98 L723 98 L723 120" fill="none" stroke="#8B819C" stroke-width="1.5" marker-end="url(#a)"/>
+<rect x="630" y="126" width="186" height="136" rx="8" fill="#F4EEFE" stroke="#7A2FF2" stroke-width="1.75" stroke-dasharray="5 4"/>
+<text x="723" y="150" text-anchor="middle" font-size="15" font-weight="600" fill="#2E1F47">New Datanode</text>
+<rect x="644" y="164" width="158" height="36" rx="8" fill="#fff" stroke="#CFC8DA" stroke-width="1.25"/>
+<text x="723" y="187" text-anchor="middle" font-size="14" font-weight="500" fill="#2E1F47">Region 6</text>
+<path d="M723 264 L723 296" fill="none" stroke="#8B819C" stroke-width="1.5" marker-end="url(#a)" marker-start="url(#a)"/>
+<path d="M602 228 L621 228 L621 182 L640 182" fill="none" stroke="#8B819C" stroke-width="1.5" marker-end="url(#a)"/>
+<rect x="24" y="302" width="792" height="58" rx="8" fill="#F7F5F2" stroke="#CFC8DA" stroke-width="1.25"/><text x="420.0" y="327.0" text-anchor="middle" font-size="16" font-weight="600" fill="#2E1F47">Object storage</text><text x="420.0" y="348.0" text-anchor="middle" font-size="13" font-weight="400" fill="#6B6280">Shared by all Datanodes. Data files stay in place when a Region moves</text>
+</svg>

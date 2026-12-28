@@ -25,28 +25,26 @@ Metrics、logs、traces 最初分别建设，是因为它们回答的问题和�
 
 ### 什么是宽事件？
 
-例如，一次 POST 请求对应的事件可以包含用户与订阅信息、数据库与缓存操作、HTTP 属性、执行结果和耗时：
+例如，AI agent 执行的每一步，无论是调用模型还是调用工具，都可以记录为一条事件，包含这一步所属的 session、使用的模型、token 用量、耗时和结果：
 
 ```json
 {
-  "timestamp": "2026-08-12T08:15:30Z",
-  "method": "POST",
-  "path": "/articles",
-  "service": "articles",
+  "timestamp": "2026-12-01T08:15:30.120Z",
+  "session_id": "sess-8f3a21",
+  "user_id": "u-1024",
+  "agent": "support-agent",
+  "step_id": 1,
+  "operation": "chat",
+  "model": "model-a",
+  "input_tokens": 1850,
+  "output_tokens": 96,
+  "duration_ms": 1240,
   "outcome": "ok",
-  "status_code": 201,
-  "duration": 268,
-  "user": {
-    "id": "fdc4ddd4-8b30-4ee9-83aa-abd2e59e9603",
-    "subscription": { "plan": "free", "trial": true }
-  },
-  "db": {
-    "query": "INSERT INTO articles (...)"
-  },
-  "cache": { "operation": "write" },
   "trace_id": "4bf92f3577b34da6a3ce929d0e0e4736"
 }
 ```
+
+HTTP 请求、订单处理等业务操作也可以用同样的方式记录。
 
 凭证、个人数据、查询参数、prompt 和请求正文应在写入前过滤或脱敏。
 
@@ -57,7 +55,7 @@ Metrics、logs、traces 最初分别建设，是因为它们回答的问题和�
 
 在这种思路下，一条宽事件可以形成多种视图：
 
-- 按状态和时间窗口聚合成 metric；
+- 按模型和时间窗口聚合成 token 用量、错误数等 metric；
 - 作为包含事件详情的日志检索；
 - 通过 trace ID 和 span ID 展示为 trace 或 span。
 
@@ -67,9 +65,34 @@ Metrics、logs、traces 最初分别建设，是因为它们回答的问题和�
 
 ## AI Agent 为什么需要细粒度上下文
 
-观测 AI 应用时，往往需要关联模型请求、响应、工具调用、延迟、token 用量、评估结果和应用状态。如果 instrumentation 采集了这些内容，结构化事件可以把上下文保留下来，供后续查询。
+排查 AI 应用的问题，需要把模型调用、工具调用、延迟、token 用量、评估结果和应用状态联系起来。每一步都记录为事件后，把同一个 session 的事件按时间排列，就能看到 agent 的执行过程。下面的查询还原一次退款会话：
 
-Session ID、会话 ID 等高基数标识可以直接作为普通列存储。根据要回答的问题确定字段、留存周期，以及 prompt 和响应的脱敏规则。
+```sql
+SELECT
+  step_id, operation, coalesce(tool, model) AS target,
+  input_tokens, output_tokens, duration_ms, outcome, error
+FROM agent_events
+WHERE session_id = 'sess-8f3a21'
+ORDER BY timestamp;
+```
+
+```text
++---------+--------------+--------------+--------------+---------------+-------------+---------+---------+
+| step_id | operation    | target       | input_tokens | output_tokens | duration_ms | outcome | error   |
++---------+--------------+--------------+--------------+---------------+-------------+---------+---------+
+|       1 | chat         | model-a      |         1850 |            96 |        1240 | ok      | NULL    |
+|       2 | execute_tool | get_order    |         NULL |          NULL |          85 | ok      | NULL    |
+|       3 | chat         | model-a      |         2210 |            88 |        1105 | ok      | NULL    |
+|       4 | execute_tool | refund_order |         NULL |          NULL |        5000 | error   | timeout |
+|       5 | chat         | model-a      |         2390 |           102 |        1310 | ok      | NULL    |
+|       6 | execute_tool | refund_order |         NULL |          NULL |         420 | ok      | NULL    |
+|       7 | chat         | model-a      |         2560 |           140 |        1580 | ok      | NULL    |
++---------+--------------+--------------+--------------+---------------+-------------+---------+---------+
+```
+
+第一次调用 `refund_order` 在 5 秒后超时，agent 重试后成功。`session_id` 是普通的高基数列，所有用户的 session 都可以保存在同一张表中。
+
+其他字段、留存周期，以及 prompt 和响应的脱敏规则，根据要回答的问题确定。
 
 [表语义层](./semantic-layer.md)可以说明每张表代表的内容，让 agent 和工具不必根据列名猜测 signal type、source 或 metric type。
 
@@ -94,20 +117,23 @@ GreptimeDB 使用普通的时间索引表保存宽事件。Pipeline、SQL 和 Fl
 
 Pipeline 和 Flow 处理不同阶段。Pipeline 在写入时解析、转换和补充日志，输出结构化的多列数据；如果这些字段保留了一次操作或业务事件的上下文，每一行就可以作为宽事件。Flow 可以在这些事件行持续写入时进行聚合，生成供仪表板和告警使用的 metrics 表。
 
-![Pipeline 可以在写入阶段处理日志，Flow 可以把持续写入的事件行聚合到派生 metrics 表。](/optional-pipeline-flow.zh.svg)
+![日志或事件可以直接写入事件表，也可以先经过 Pipeline。事件表用 SQL 做明细分析，Flow 可以把新写入的事件聚合到指标表，供仪表盘和告警使用。](/optional-pipeline-flow.zh.svg)
 
-例如，Flow 可以从事件表派生状态指标：
+例如，用 Flow 统计每个模型每分钟的调用次数和 token 用量：
 
 ```sql
-CREATE FLOW http_status_count
-SINK TO status_metrics
+CREATE FLOW agent_token_usage
+SINK TO agent_token_usage_1m
 AS
 SELECT
-  status_code,
-  COUNT(*) AS count,
+  model,
+  COUNT(*) AS calls,
+  SUM(input_tokens) AS input_tokens,
+  SUM(output_tokens) AS output_tokens,
   date_bin('1 minute'::INTERVAL, timestamp) AS time_window
-FROM access_logs
-GROUP BY status_code, time_window;
+FROM agent_events
+WHERE operation = 'chat'
+GROUP BY model, time_window;
 ```
 
 已存储的事件仍可用于详细的 SQL 分析，sink 表则高效支持固定的仪表板和告警。

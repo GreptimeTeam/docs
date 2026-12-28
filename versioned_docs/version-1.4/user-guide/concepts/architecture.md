@@ -13,7 +13,7 @@ For why real-time monitoring and historical analysis can share this storage and 
 
 ## High-level Architecture
 
-![GreptimeDB distributed architecture, showing data paths, control paths, and storage responsibilities.](/greptimedb-distributed-architecture.svg)
+![Clients connect to the Frontend, which uses metadata from Metasrv to send reads and writes to Datanodes. Datanodes record writes in the WAL and store data files in object storage.](/greptimedb-distributed-architecture.svg)
 
 ## Components
 

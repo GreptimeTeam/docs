@@ -312,25 +312,27 @@ A metric query becomes an aggregation:
 | --- | --- |
 | `sum by (level) (count_over_time({app="api"}[1h]))` | `` SELECT `level`, count(*) AS total FROM loki_app_logs WHERE app = 'api' AND greptime_timestamp > now() - '1 hour'::INTERVAL GROUP BY `level` `` |
 | `topk(3, sum by (path) (count_over_time({app="api"} \| json [1h])))` | `SELECT json_get_string(parse_json(line), 'path') AS path, count(*) AS total FROM loki_app_logs WHERE app = 'api' AND greptime_timestamp > now() - '1 hour'::INTERVAL GROUP BY path ORDER BY total DESC LIMIT 3` |
-| `quantile_over_time(0.95, {app="api"} \| json \| unwrap duration_ms [1h])` | `SELECT approx_percentile_cont(json_get_float(parse_json(line), 'duration_ms'), 0.95) AS p95 FROM loki_app_logs WHERE app = 'api' AND greptime_timestamp > now() - '1 hour'::INTERVAL` |
+| `quantile_over_time(0.95, {app="api"} \| json \| unwrap duration_ms [1h]) by (level)` | `` SELECT `level`, approx_percentile_cont(json_get_float(parse_json(line), 'duration_ms'), 0.95) AS p95 FROM loki_app_logs WHERE app = 'api' AND greptime_timestamp > now() - '1 hour'::INTERVAL GROUP BY `level` `` |
 | `sum(count_over_time({app="api", level="error"}[1h])) / sum(count_over_time({app="api"}[1h]))` | `` SELECT count(CASE WHEN `level` = 'error' THEN 1 END)::DOUBLE / count(*) AS error_ratio FROM loki_app_logs WHERE app = 'api' AND greptime_timestamp > now() - '1 hour'::INTERVAL `` |
 
-For a query over time, such as `sum by (level) (rate({app="api"} |= "timeout" [5m]))`, group the rows with `date_bin`:
+For a query over time, such as `sum by (level) (rate({app="api"} |= "timeout" [5m]))` with a step of one minute, use a [range query](/reference/sql/range.md). `RANGE` is the window of the LogQL query, and `ALIGN` is its step:
 
 ```sql only=http,mysql
 SELECT
-  date_bin('5 minutes'::INTERVAL, greptime_timestamp) AS time_window,
+  greptime_timestamp,
   `level`,
-  count(*) / 300.0 AS logs_per_second
+  count(*) RANGE '5m' / 300.0 AS logs_per_second
 FROM loki_app_logs
 WHERE app = 'api'
   AND line LIKE '%timeout%'
   AND greptime_timestamp > now() - '1 hour'::INTERVAL
-GROUP BY time_window, `level`
-ORDER BY time_window, `level`;
+ALIGN '1m' BY (`level`)
+ORDER BY greptime_timestamp, `level`;
 ```
 
-`date_bin` labels each window with its start time, and LogQL uses the end time. Shift one of the results by the window length when you compare the two charts.
+A range query labels each window with its start time, and LogQL uses the end time. Shift one of the results by the window length when you compare the two charts.
+
+To count each row in only one window, group the rows with `date_bin('5 minutes'::INTERVAL, greptime_timestamp)` instead.
 
 To speed up searches in `line`, add a full-text index:
 
@@ -413,16 +415,47 @@ Import one time range at a time through a staging table, so that you can check e
 
 3. Compare the row count with the source. If the counts differ, run `TRUNCATE TABLE loki_app_logs_import` and replay the range again.
 
-4. Copy the rows that are older than the start of dual write, and empty the staging table. Replace the timestamp with your start time in UTC:
+4. Copy the rows that are older than the start of dual write. Replace the timestamp with your start time in UTC, and keep the `Z` suffix so that the session time zone does not change it:
 
    ```sql
    INSERT INTO loki_app_logs
    SELECT * FROM loki_app_logs_import
-   WHERE greptime_timestamp < '2026-12-15 08:00:00';
+   WHERE greptime_timestamp < '2026-12-15T08:00:00Z';
+   ```
+
+5. After the `INSERT` succeeds, empty the staging table:
+
+   ```sql
    TRUNCATE TABLE loki_app_logs_import;
    ```
 
-Repeat steps 2 to 4 for each time range, and then drop the staging table.
+If the `INSERT` in step 4 fails or the connection is lost, some or all of the rows can already be in `loki_app_logs`. Keep the staging table and run the following statement, which copies only the missing rows and can be repeated. List all columns of your table:
+
+```sql
+INSERT INTO loki_app_logs (greptime_timestamp, line, structured_metadata, app, `level`)
+SELECT greptime_timestamp, line, structured_metadata, app, `level`
+FROM (
+  SELECT greptime_timestamp, line, structured_metadata, app, `level`,
+    row_number() OVER (
+      PARTITION BY greptime_timestamp, line, structured_metadata, app, `level`
+      ORDER BY greptime_timestamp
+    ) AS copy_number
+  FROM loki_app_logs_import
+  WHERE greptime_timestamp < '2026-12-15T08:00:00Z'
+  EXCEPT
+  SELECT greptime_timestamp, line, structured_metadata, app, `level`,
+    row_number() OVER (
+      PARTITION BY greptime_timestamp, line, structured_metadata, app, `level`
+      ORDER BY greptime_timestamp
+    ) AS copy_number
+  FROM loki_app_logs
+  WHERE greptime_timestamp < '2026-12-15T08:00:00Z'
+) AS missing_rows;
+```
+
+`copy_number` numbers log records with identical content, so every record is kept. For a large table, add the start of the imported range to both `WHERE` clauses.
+
+Repeat steps 2 to 5 for each time range, and then drop the staging table.
 
 ### Cut over reads and writes
 
