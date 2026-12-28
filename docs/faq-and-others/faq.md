@@ -332,6 +332,8 @@ Key: /__procedure_poison/table/<table_id>
 
 Each component exposes Prometheus-compatible metrics and a health check endpoint. See [Monitoring](/user-guide/deployments-administration/monitoring/overview.md) for dashboards and [Troubleshooting](/user-guide/deployments-administration/troubleshooting.md) for common problems.
 
+<AnchorAlias id="open-source-vs-enterprise" />
+
 ## Open Source and Enterprise
 
 <AnchorAlias id="open-source-vs-enterprise-vs-cloud" />

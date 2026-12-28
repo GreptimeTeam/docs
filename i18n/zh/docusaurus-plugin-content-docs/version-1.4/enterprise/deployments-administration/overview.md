@@ -7,6 +7,8 @@ description: GreptimeDB 企业版的部署指南，包括鉴权认证、Kubernet
 
 GreptimeDB 企业版支持开源版[部署与管理](/user-guide/deployments-administration/overview.md)文档中的全部功能。本章介绍企业版增加的能力。
 
+<AnchorAlias id="配置与部署" />
+
 ## 安装与升级
 
 - [在 Kubernetes 上部署 GreptimeDB 企业版](./deploy-on-kubernetes/overview.md)：获取镜像、配置许可证，并用 Helm 启动集群。
@@ -32,6 +34,8 @@ GreptimeDB 企业版支持开源版[部署与管理](/user-guide/deployments-adm
 ## 监控
 
 - [监控](./monitoring/overview.md)：检查数据库状态，监控企业版指标和日志。
+
+<AnchorAlias id="灾难恢复" />
 
 ## 备份与灾难恢复
 

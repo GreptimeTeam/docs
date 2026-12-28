@@ -28,6 +28,8 @@ With at least two replicas of Metasrv and Frontend, the cluster continues to ser
 4. Back up the [metadata](/user-guide/deployments-administration/disaster-recovery/back-up-&-restore-meta-data.md) and the [data](/enterprise/deployments-administration/backup.md).
 5. Rehearse the upgrade on a test cluster that is restored from the backup. Contact Greptime for a license for the test cluster.
 
+<AnchorAlias id="upgrade-cluster-with-greptimedb-operator" />
+
 ## Upgrade a cluster with GreptimeDB Operator
 
 1. Upgrade [GreptimeDB Operator](/user-guide/deployments-administration/deploy-on-kubernetes/greptimedb-operator-management.md) first, if the new cluster chart requires it.
@@ -59,6 +61,8 @@ With at least two replicas of Metasrv and Frontend, the cluster continues to ser
 
    For how the Operator uses maintenance mode during the rollout, see [Upgrade a cluster with GreptimeDB Operator](/user-guide/deployments-administration/upgrade-procedure.md#upgrade-a-cluster-with-greptimedb-operator).
 5. If you run [remote Compactors](./remote-compaction.md), set `compactor.image.tag` in `workers.yaml` to the same version, and upgrade that release.
+
+<AnchorAlias id="upgrading-cluster-without-greptimedb-operator" />
 
 ## Upgrade a cluster without the Operator
 

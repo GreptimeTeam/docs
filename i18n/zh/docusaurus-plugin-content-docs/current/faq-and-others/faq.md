@@ -332,6 +332,8 @@ Key: /__procedure_poison/table/<table_id>
 
 每个组件都提供 Prometheus 兼容的监控指标和健康检查端点。仪表盘配置见[监控](/user-guide/deployments-administration/monitoring/overview.md)，常见问题的处理见[故障排查](/user-guide/deployments-administration/troubleshooting.md)。
 
+<AnchorAlias id="开源版-vs-企业版" />
+
 ## 开源版与企业版
 
 <AnchorAlias id="开源版-vs-企业版-vs-云服务" />

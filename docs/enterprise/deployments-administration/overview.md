@@ -7,6 +7,8 @@ description: Comprehensive deployment guide for GreptimeDB Enterprise, covering 
 
 GreptimeDB Enterprise supports everything in the open-source [Deployments & Administration](/user-guide/deployments-administration/overview.md) guides. The pages in this section cover the capabilities that Enterprise adds.
 
+<AnchorAlias id="configuration-and-deployment" />
+
 ## Install and upgrade
 
 - [Deploy GreptimeDB Enterprise on Kubernetes](./deploy-on-kubernetes/overview.md): obtain the image, configure the license, and start a cluster with Helm.
@@ -32,6 +34,8 @@ GreptimeDB Enterprise supports everything in the open-source [Deployments & Admi
 ## Monitoring
 
 - [Monitoring](./monitoring/overview.md): check the database status, and monitor Enterprise metrics and logs.
+
+<AnchorAlias id="disaster-recovery" />
 
 ## Backup and disaster recovery
 

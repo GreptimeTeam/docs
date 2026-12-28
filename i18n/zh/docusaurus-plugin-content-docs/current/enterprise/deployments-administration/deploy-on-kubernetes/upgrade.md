@@ -28,6 +28,8 @@ Metasrv 和 Frontend 都有至少两个副本时，集群在滚动升级期间�
 4. 备份[元数据](/user-guide/deployments-administration/disaster-recovery/back-up-&-restore-meta-data.md)和[数据](/enterprise/deployments-administration/backup.md)。
 5. 用备份恢复出一个测试集群，在测试集群上演练升级。测试集群的许可证请联系 Greptime 获取。
 
+<AnchorAlias id="直接升级" />
+
 ## 使用 GreptimeDB Operator 升级集群
 
 1. 如果新版集群 chart 有要求，先升级 [GreptimeDB Operator](/user-guide/deployments-administration/deploy-on-kubernetes/greptimedb-operator-management.md)。
@@ -59,6 +61,8 @@ Metasrv 和 Frontend 都有至少两个副本时，集群在滚动升级期间�
 
    Operator 在升级期间如何使用维护模式，参见[使用 GreptimeDB Operator 升级集群](/user-guide/deployments-administration/upgrade-procedure.md#使用-greptimedb-operator-升级集群)。
 5. 如果部署了[远程 Compactor](./remote-compaction.md)，将 `workers.yaml` 中的 `compactor.image.tag` 改为相同版本，并升级对应的 release。
+
+<AnchorAlias id="不使用-greptimedb-operator-升级集群" />
 
 ## 不使用 Operator 升级集群
 

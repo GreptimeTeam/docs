@@ -139,18 +139,3 @@ EXPLAIN ANALYZE SELECT * FROM foo ORDER BY ts;
 ```
 
 可以看到输出的结果中 "`other_ranges`" 大于 0。
-
-若使用 `VERBOSE`：
-
-```sql
-EXPLAIN ANALYZE VERBOSE SELECT * FROM foo ORDER BY ts;
-```
-
-还有类似如下的输出：
-
-```plaintext
-extension_ranges: [LeaderMemtableRange{leader: Peer { id: 1, addr: "192.168.50.189:14101" }, num_rows: 2, time_range: (1::Millisecond, 2::Millisecond)
-```
-
-这在从 Leader Region 读时是没有的。
-

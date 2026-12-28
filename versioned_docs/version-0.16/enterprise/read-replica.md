@@ -138,16 +138,4 @@ How to verify the reads are really executed by Follower Replicas? We can use the
 EXPLAIN ANALYZE SELECT * FROM foo ORDER BY ts;
 ```
 
-A non-zero "`other_ranges`" in the output confirms that Follower Region does handle the reads. If using the `VERBOSE` mode:
-
-```sql
-EXPLAIN ANALYZE VERBOSE SELECT * FROM foo ORDER BY ts;
-```
-
-There is more detailed output like this:
-
-```plaintext
-extension_ranges: [LeaderMemtableRange{leader: Peer { id: 1, addr: "192.168.50.189:14101" }, num_rows: 2, time_range: (1::Millisecond, 2::Millisecond)
-```
-
-Which can't be found if the reads are executed by Leader Replicas.
+A non-zero "`other_ranges`" in the output confirms that Follower Region does handle the reads.
