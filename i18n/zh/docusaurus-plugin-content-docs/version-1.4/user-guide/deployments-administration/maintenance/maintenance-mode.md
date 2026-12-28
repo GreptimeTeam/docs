@@ -17,7 +17,7 @@ description: 介绍如何管理 GreptimeDB 集群维护模式，以便在防止�
 ## 何时使用维护模式
 
 ### 使用 GreptimeDB Operator
-如果你使用 GreptimeDB Operator 升级集群，你不需要手动启用维护模式。Operator 会自动处理。
+启用 Region Failover 时，GreptimeDB Operator 会在升级过程中重启 Datanode 期间开启维护模式，完成后关闭。如果启用了 [GC](/user-guide/deployments-administration/manage-data/gc.md) 但没有启用 Region Failover，请在升级前手动开启维护模式，升级完成后再关闭，参见[升级步骤](/user-guide/deployments-administration/upgrade-procedure.md#使用-greptimedb-operator-升级集群)。
 
 ### 不使用 GreptimeDB Operator
 当不使用 GreptimeDB Operator 升级集群时，**在以下情况下必须手动启用 Metasrv 的维护模式**：
@@ -103,6 +103,7 @@ curl -X GET http://localhost:4000/admin/maintenance/status
    - 验证 Metasrv 是否正在运行且可访问
    - 检查你是否具有正确的权限
    - 确保 HTTP 端口正确
+   - 如果返回 HTTP `503` 和 `The requested meta node is not leader`，将请求发送到 Metasrv leader
 
 ### 最佳实践
 

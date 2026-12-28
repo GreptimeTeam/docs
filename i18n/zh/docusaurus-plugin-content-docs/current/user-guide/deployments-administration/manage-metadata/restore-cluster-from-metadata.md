@@ -18,10 +18,10 @@ description: 从元数据快照恢复 GreptimeDB 集群的完整步骤，包括�
 | 向已有表写入数据 | 数据保留，未 flush 的行会从 Kafka 回放 |
 | 新增列 | 由表元数据修复恢复，列中的数据也保留 |
 | 重命名表 | 表名变回旧名，需要重新执行重命名 |
-| 删除表 | 表重新出现在列表中，查询会失败，需要再次删除 |
+| 删除表 | 表重新出现在列表中，需要再次删除 |
 | 新建表 | 恢复后的集群中没有该表，需要重新建表，并从[数据备份](/user-guide/deployments-administration/disaster-recovery/export-import-v2.md)导入数据 |
 
-每次批量执行 DDL 之后生成一份快照，可以减少恢复后需要补做的操作。
+每次批量执行 DDL（包括重分区）之后生成一份快照，可以减少恢复后需要补做的操作。
 
 ## 准备工作
 
@@ -243,8 +243,16 @@ FROM information_schema.cluster_info;
    ```
 
 2. 查询重要表的最新数据，并将一段固定时间范围内的行数与记录进行比较。
-3. 删除原集群中已经删除的表。查询这些表会返回 `RegionId ... not found` 错误。
-4. 重新执行快照之后的重命名和建表操作，并从数据备份导入新建表的数据。
+3. 删除原集群中已经删除的表。
+4. 重新执行快照之后的重命名和建表操作。从 Export/Import V2 备份导入单张表时，先用 `schema/ddl/<database>.sql` 中的语句建表，再导入它的数据文件。对 `data/<database>/` 下的每个分块目录各执行一次：
+
+   ```sql
+   COPY <table> FROM 's3://<backup-bucket>/<backup-path>/data/<database>/<chunk>/<table>.parquet'
+   WITH (FORMAT = 'parquet')
+   CONNECTION (REGION = '<region>', ACCESS_KEY_ID = '<key>', SECRET_ACCESS_KEY = '<secret>');
+   ```
+
+   `import-v2` 按数据库导入。这里使用 `COPY`，避免向已有数据的 append-only 表写入重复行。
 
 ## 第 9 步：恢复服务
 

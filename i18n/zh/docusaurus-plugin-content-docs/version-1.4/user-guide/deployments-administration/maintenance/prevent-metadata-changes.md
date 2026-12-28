@@ -23,7 +23,7 @@ description: 管理 GreptimeDB 暂停元数据变更的指南，用于安全执�
 - Region Failover (如果启用)
 - Region Balancer (如果启用)
 
-你在启用暂停元数据变更功能后尝试执行这些操作时，可能会看到错误消息。对于 Region 调度操作，你可以启用 [集群维护模式](/user-guide/deployments-administration/maintenance/maintenance-mode.md) 来临时暂时它们。
+你在启用暂停元数据变更功能后尝试执行这些操作时，可能会看到错误消息。对于 Region 调度操作，你可以启用 [集群维护模式](/user-guide/deployments-administration/maintenance/maintenance-mode.md) 来临时停止它们。
 
 ## 管理 Procedure Manager
 Procedure Manager 可以通过 Metasrv 的 HTTP 接口暂停和恢复：`http://{METASRV}:{HTTP_PORT}/admin/procedure-manager/pause` 和 `http://{METASRV}:{HTTP_PORT}/admin/procedure-manager/resume`。请注意，此接口监听 Metasrv 的 `HTTP_PORT`，默认为 `4000`。

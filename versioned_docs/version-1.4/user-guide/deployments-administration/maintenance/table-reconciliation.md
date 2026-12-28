@@ -33,20 +33,19 @@ For the complete procedure, including how to start the cluster in recovery mode,
 
 After a cluster is restored from specific metadata, write and query operations may encounter `Table not found` errors.
 
-- **Scenario 1**: The original cluster created new tables after the metadata backup, causing the new table metadata to not be included in the backup. This results in `Table not found` errors when querying these new tables. In this case, the new created table will be lost, and you must to manually set the [Next Table ID](/user-guide/deployments-administration/maintenance/sequence-management.md) to ensure that the restored cluster won't fail to create tables due to table ID conflicts when creating new tables.
+- **Scenario 1**: The original cluster created new tables after the metadata backup, causing the new table metadata to not be included in the backup. This results in `Table not found` errors when querying these new tables. The restored cluster does not contain these tables. Create them again and load their data from a data backup, and set the [Next Table ID](/user-guide/deployments-administration/maintenance/sequence-management.md) so that new tables do not reuse their IDs.
 
-- **Scenario 2**: The original cluster renamed existing tables after the metadata backup. In this case, the new table names will be lost.
+- **Scenario 2**: The original cluster renamed existing tables after the metadata backup. The tables have their old names. Rename them again.
 
 ### `Empty region directory` Error
 
-After a cluster is restored from specific metadata, starting the Datanode may result in an `Empty region directory` error. This usually occurs because the original cluster deleted tables (executed `DROP TABLE`) after the metadata backup, causing the deleted table metadata to not be included in the backup, resulting in this error when starting the Datanode. For this situation, you need to enable [Recovery Mode](/user-guide/deployments-administration/maintenance/recovery-mode.md) after starting Metasrv when starting the cluster to ensure the Datanode can start normally.
+After a cluster is restored from specific metadata, starting the Datanode may result in an `Empty region directory` error. This usually occurs because the original cluster deleted tables (executed `DROP TABLE`) after the metadata backup. The backup still contains these tables, but their data files no longer exist. Enable [Recovery Mode](/user-guide/deployments-administration/maintenance/recovery-mode.md) after Metasrv starts and before you start Datanode. After the cluster starts, execute `DROP TABLE` again for these tables.
 
-- **Mito Engine tables**: Table metadata cannot be repaired, you need to manually execute the `DROP TABLE` command to delete the non-existent table.
-- **Metric Engine tables**: Table metadata can be repaired, you need to manually execute the `ADMIN reconcile_table('table_name')` command to repair the table metadata.
+Reconciliation creates a missing Metric Engine logical table again in its physical table, so a logical table that was dropped after the backup becomes readable again. Drop it as well if you no longer need it.
 
 ### `No field named` Error
 
-After a cluster is restored from specific metadata, write and query operations may encounter `No field named` errors. This usually occurs because the original cluster deleted columns (executed `DROP COLUMN`) after the metadata backup, causing the deleted column metadata to not be included in the backup, resulting in this error when querying these deleted columns. For this situation, you need to manually execute the `ADMIN reconcile_table('table_name')` command to repair the table metadata.
+After a cluster is restored from specific metadata, write and query operations may encounter `No field named` errors. This usually occurs because the original cluster deleted columns (executed `DROP COLUMN`) after the metadata backup. The backup still contains these columns, but the regions no longer have them. For this situation, you need to manually execute the `ADMIN reconcile_table('table_name')` command to repair the table metadata.
 
 ### `schema has a different type` Error
 
@@ -58,7 +57,7 @@ After a cluster is restored from specific metadata, write and query operations m
 
 ### Missing Column Indexes
 
-After a cluster is restored from specific metadata, write and query operations may run normally, but `SHOW CREATE TABLE`/`SHOW INDEX FROM [table_name]` shows that certain columns don't include expected indexes. This occurs because the original cluster modified indexes (executed `MODIFY INDEX [column_name] SET [index_type] INDEX`) after the metadata backup, causing the index change metadata to not be included in the backup. For this situation, you need to manually execute the `ADMIN reconcile_table('table_name')` command to repair the table metadata.
+After a cluster is restored from specific metadata, write and query operations may run normally, but `SHOW CREATE TABLE`/`SHOW INDEX FROM [table_name]` shows that certain columns don't include expected indexes. This occurs because the original cluster modified indexes (executed `MODIFY COLUMN [column_name] SET [index_type] INDEX`) after the metadata backup, causing the index change metadata to not be included in the backup. For this situation, you need to manually execute the `ADMIN reconcile_table('table_name')` command to repair the table metadata.
 
 ### Primary key order after adding a column
 
