@@ -186,7 +186,7 @@ mkdir -p /path/to/export
 
 ```shell
 influx_inspect export \
-  -database <db-name> \ 
+  -database <db-name> \
   -end <end-time> \
   -lponly \
   -datadir /var/lib/influxdb/data \

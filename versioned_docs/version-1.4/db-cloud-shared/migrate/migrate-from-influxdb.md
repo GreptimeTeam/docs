@@ -20,7 +20,7 @@ DESC TABLE measurement_name;
 SHOW CREATE TABLE measurement_name;
 ```
 
-Confirm that the column types and primary key columns match your expectations, especially when measurements contain high-cardinality tags. If you need a different schema, [create the table manually](/user-guide/deployments-administration/manage-data/basic-table-operations.md#create-a-table) before importing data.
+Confirm that the column types and primary key columns match your expectations, especially when measurements contain high-cardinality tags. If you need a different schema, [create the table manually](/user-guide/deployments-administration/manage-data/basic-table-operations.md#create-a-table) before importing data. Set `'merge_mode' = 'last_non_null'` on the table. The InfluxDB export writes one line per field, and this mode combines the fields of a point into one row.
 
 ## Database connection information
 
@@ -166,6 +166,7 @@ It is not a transaction across both databases: a write can succeed on one side a
 writes, retry each destination independently, and reconcile the two before switching over. Check that a row is actually missing before replaying it — an [append-only table](/user-guide/manage-data/overview.md#avoid-updating-data-by-creating-table-with-append_mode-option) keeps duplicate rows rather than merging them.
 By utilizing InfluxDB's [client libraries](#client-libraries),
 you can set up two client instances - one for GreptimeDB and another for InfluxDB.
+Set the timestamp in the application and send the same point to both databases.
 For guidance on writing data to GreptimeDB using the InfluxDB line protocol, please refer to the [Ingest Data](#ingest-data) section.
 
 If retaining all historical data isn't necessary,

@@ -94,7 +94,7 @@ with GreptimeDB. If a complete migration of all historical data is needed, pleas
 
 The command below exports the tables in full, including rows that dual-write has already delivered to GreptimeDB. Use it
 as-is only when the destination table deduplicates on its primary key and time index. Otherwise, import it into a staging
-table and copy across only the rows below the cutoff, or add `--where` on a time column to the export — note that
+database and copy across only the rows below the cutoff, or add `--where` on a time column to the export — note that
 `--where` applies to every table in the dump, so tables that do not share that column have to be exported separately.
 
 [mysqldump](https://dev.mysql.com/doc/refman/8.4/en/mysqldump.html) is a commonly used tool to export data from MySQL.
@@ -102,11 +102,15 @@ Using it, we can export the data that can be later imported into GreptimeDB dire
 two databases, `db1` and `db2` from MySQL, we can use the following command:
 
 ```bash
-mysqldump -h127.0.0.1 -P3306 -umysql_user -p --compact -cnt --skip-extended-insert --databases db1 db2 > /path/to/output.sql
+mysqldump -h127.0.0.1 -P3306 -umysql_user -p --compact -cnt --skip-extended-insert --no-tablespaces --skip-tz-utc --databases db1 db2 > /path/to/output.sql
 ```
 
 Replace the `-h`, `-P` and `-u` flags with the appropriate values for your MySQL server. The `--databases` flag is used
 to specify the databases to be exported. The output will be written to the `/path/to/output.sql` file.
+
+`--skip-tz-utc` exports `TIMESTAMP` and `DATETIME` values in the time zone of the MySQL server. `--where` conditions use the same time zone.
+
+To import into a staging database, export one database at a time without `--databases`, and add `-D <staging_database>` to the import command. With `--databases`, the file contains `USE` statements that select the original database.
 
 The content in the `/path/to/output.sql` file should be like this:
 
@@ -129,17 +133,41 @@ GreptimeDB. Continuing the above example, say the data is exported to file `/pat
 following command to import the data into GreptimeDB:
 
 ```bash
-mysql -h127.0.0.1 -P4002 -ugreptime_user -p -e "source /path/to/output.sql"
+mysql -h127.0.0.1 -P4002 -ugreptime_user -p --init-command="SET time_zone='+08:00'" -e "source /path/to/output.sql"
 ```
 
 Replace the `-h`, `-P` and `-u` flags with the appropriate values for your GreptimeDB server. The `source` command is
 used to execute the SQL commands in the `/path/to/output.sql` file. Add `-vvv` to see the detailed execution results for
 debugging purpose.
 
-To summarize, data migration steps can be illustrate as follows:
+Set `time_zone` to the time zone of the MySQL server, `+08:00` in this example. During dual write, send timestamps with the precision of the MySQL column, so that both copies of a row have the same timestamp. A `DATETIME` or `TIMESTAMP` column without a precision stores whole seconds.
+
+The following diagram shows the migration steps:
 
 ![migrate mysql data steps](/migration-mysql.jpg)
 
-After the data migration is completed, you can stop writing data to MySQL and continue using GreptimeDB exclusively!
+### Validate the data and switch over
+
+Before you stop writing to MySQL, compare the row count, the non-null count, and the value range of each column per hour in both databases. In MySQL:
+
+```sql
+SELECT DATE_FORMAT(ts, '%Y-%m-%d %H:00:00') AS h, count(*), count(temperature), min(temperature), max(temperature)
+FROM device_readings
+GROUP BY h
+ORDER BY h;
+```
+
+In GreptimeDB:
+
+```sql
+SELECT date_trunc('hour', ts) AS h, count(*), count(temperature), min(temperature), max(temperature)
+FROM device_readings
+GROUP BY h
+ORDER BY h;
+```
+
+Set the same `time_zone` in both sessions.
+
+Keep dual write on while you switch reads to GreptimeDB, so that you can return to MySQL at any time. After all reads use GreptimeDB, stop writing to MySQL.
 
 If you need a more detailed migration plan or example scripts, please provide the specific table structure and data volume. The [GreptimeDB official community](https://github.com/orgs/GreptimeTeam/discussions) will offer further support. Welcome to join the [Greptime Slack](http://greptime.com/slack).

@@ -70,6 +70,7 @@ writeApi.useDefaultTags({ region: 'west' })
 const point1 = new Point('temperature')
   .tag('sensor_id', 'TLM01')
   .floatField('value', 24.0)
+  .timestamp(new Date())
 writeApi.writePoint(point1)
 
 // The write API buffers points into batches, so nothing is sent until the
@@ -88,6 +89,8 @@ try {
 <TabItem value="Python" label="Python">
 
 ```python
+from datetime import datetime, timezone
+
 import influxdb_client
 from influxdb_client.client.write_api import SYNCHRONOUS
 
@@ -105,7 +108,7 @@ client = influxdb_client.InfluxDBClient(
 # Write script
 write_api = client.write_api(write_options=SYNCHRONOUS)
 
-p = influxdb_client.Point("my_measurement").tag("location", "Prague").field("temperature", 25.3)
+p = influxdb_client.Point("my_measurement").tag("location", "Prague").field("temperature", 25.3).time(datetime.now(timezone.utc))
 write_api.write(bucket=bucket, org=org, record=p)
 
 ```

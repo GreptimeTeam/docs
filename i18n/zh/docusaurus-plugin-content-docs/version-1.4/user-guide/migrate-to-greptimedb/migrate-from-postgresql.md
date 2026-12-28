@@ -73,77 +73,49 @@ GreptimeDB，请参考[写入数据](/user-guide/ingest-data/for-iot/sql.md)部�
 若无需保留所有历史数据，你可以双写一段时间以积累业务所需的最新数据，然后停止向 PostgreSQL 写入数据并仅使用
 GreptimeDB。如果需要完整迁移所有历史数据，请按照接下来的步骤操作。
 
-### 从 PostgreSQL 导出数据
+<AnchorAlias id="从-postgresql-导出数据" />
+<AnchorAlias id="将数据导入-greptimedb" />
 
-`pg_dump` 导出的是一份一致快照，但这份快照同样包含双写已经送到 GreptimeDB 的数据，下面的命令也不例外。
-只有目标表能按主键和时间索引去重时，才可以直接照用。否则请显式导出历史窗口，例如逐表执行
-`COPY (SELECT ... WHERE ts < '<cutoff>') TO ...`。
+### 复制历史数据
 
-[pg_dump](https://www.postgresql.org/docs/current/app-pgdump.html) 是一个常用的、从 PostgreSQL 导出数据的工具。使用
-pg_dump，我们可以从 PostgreSQL 中导出后续可直接导入到 GreptimeDB 的数据。例如，如果我们想要从 PostgreSQL 的 database
-`postgres` 中导出以 `db` 开头的 schema，我们可以使用以下命令：
+以双写开始的时间作为 cutoff，逐表复制这个时间之前的数据：
 
 ```bash
-pg_dump -h127.0.0.1 -p5432 -Upostgres -ax --column-inserts -n 'db*' postgres | grep -v "^SE" > /path/to/output.sql
+set -o pipefail
+psql -h127.0.0.1 -p5432 -Upostgres -d postgres -v ON_ERROR_STOP=1 -c "COPY (
+  SELECT ts AT TIME ZONE 'UTC', device_id, reading_id, temperature
+  FROM device_readings
+  WHERE ts < '2026-12-01 10:00:00+08'
+) TO STDOUT WITH (FORMAT csv)" \
+| psql -h127.0.0.1 -p4003 -d public -v ON_ERROR_STOP=1 -c "COPY device_readings (ts, device_id, reading_id, temperature) FROM STDIN WITH (FORMAT csv)"
 ```
 
-替换 `-h`、`-p` 和 `-U` 参数为 PostgreSQL 服务的正确值。`-n` 参数用于指定要导出的 schema。数据库 `postgres` 被放在了 `pg_dump` 命令的最后。注意这里我们将
-pg_dump 的输出经过了一个特殊的 `grep` 命令以过滤掉不需要的 `SET` 和 `SELECT` 行。最终输出将写入 `/path/to/output.sql`
-文件。
+将 `-h`、`-p`、`-U` 和 `-d` 替换为 PostgreSQL 和 GreptimeDB 的实际连接信息。`COPY` 的列顺序要与 `SELECT` 一致。
 
-`/path/to/output.sql` 文件应该具有如下内容：
+GreptimeDB 按会话时区解析不带时区的时间，默认为 UTC。`AT TIME ZONE 'UTC'` 把 `timestamptz` 列转换为 UTC 时间。如果是 `timestamp` 列，先指明数据所用的时区：`ts AT TIME ZONE 'Asia/Shanghai' AT TIME ZONE 'UTC'`。
 
-```plaintext
-~ ❯ cat /path/to/output.sql
+两条 `psql` 命令都会输出复制的行数，任意一侧失败时，整条命令返回非零退出码。
 
---
--- PostgreSQL database dump
---
+- **去重表**：复制失败时，重新执行同一条命令。
+- **append-only 表**：先用 `CREATE TABLE events_import LIKE events` 建中转表，把数据复制到中转表并核对行数，再执行 `INSERT INTO events SELECT * FROM events_import`。复制失败时，执行 `TRUNCATE TABLE events_import` 后重来。
 
--- Dumped from database version 16.4 (Debian 16.4-1.pgdg120+1)
--- Dumped by pg_dump version 16.4
+CSV 格式的选项和限制见 [COPY FROM STDIN](/user-guide/protocols/postgresql-copy-in.md#csv)。
 
-
---
--- Data for Name: foo; Type: TABLE DATA; Schema: db1; Owner: postgres
---
-
-INSERT INTO db1.foo (ts, a) VALUES ('2024-10-31 00:00:00', 1);
-INSERT INTO db1.foo (ts, a) VALUES ('2024-10-31 00:00:01', 2);
-INSERT INTO db1.foo (ts, a) VALUES ('2024-10-31 00:00:01', 3);
-INSERT INTO ...
-
-
---
--- Data for Name: foo; Type: TABLE DATA; Schema: db2; Owner: postgres
---
-
-INSERT INTO db2.foo (ts, b) VALUES ('2024-10-31 00:00:00', '1');
-INSERT INTO db2.foo (ts, b) VALUES ('2024-10-31 00:00:01', '2');
-INSERT INTO db2.foo (ts, b) VALUES ('2024-10-31 00:00:01', '3');
-INSERT INTO ...
-
-
---
--- PostgreSQL database dump complete
---
-```
-
-### 将数据导入 GreptimeDB
-
-”[psql -- PostgreSQL interactive terminal](https://www.postgresql.org/docs/current/app-psql.html)“可用于将数据导入
-GreptimeDB。继续上面的示例，假设数据导出到文件 `/path/to/output.sql`，那么我们可以使用以下命令将数据导入 GreptimeDB：
-
-```bash
-psql -h127.0.0.1 -p4003 -d public -f /path/to/output.sql
-```
-
-替换 `-h` 和 `-p` 参数为你的 GreptimeDB 服务的值。psql 命令中的 `-d` 参数用于指定数据库，该参数不能省略，`-d` 的值 `public` 是 GreptimeDB 默认使用的数据库。你还可以添加 `-a` 以查看详细的执行结果，或使用 `-s` 进入单步执行模式。
-
-总结一下，数据迁移步骤如下图所示：
+数据迁移步骤如下图所示：
 
 ![migrate postgresql data steps](/migration-postgresql.jpg)
 
-数据迁移完成后，你可以停止向 PostgreSQL 写入数据，并继续使用 GreptimeDB！
+### 核对数据并切换
+
+停止写入 PostgreSQL 之前，按小时对比两边的行数，以及各列的非空数量和取值范围：
+
+```sql
+SELECT date_trunc('hour', ts) AS h, count(*), count(temperature), min(temperature), max(temperature)
+FROM device_readings
+GROUP BY h
+ORDER BY h;
+```
+
+切换读流量期间保持双写，这样随时可以切回 PostgreSQL。读流量全部切换到 GreptimeDB 后，再停止写入 PostgreSQL。
 
 如需更详细的迁移方案或示例脚本，请在 [GreptimeDB 官方社区](https://github.com/orgs/GreptimeTeam/discussions)提供表结构和数据量信息，也可以在 [Greptime Slack](https://greptime.cn/slack) 中交流。
