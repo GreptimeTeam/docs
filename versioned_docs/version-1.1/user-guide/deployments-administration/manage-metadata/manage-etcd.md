@@ -270,7 +270,7 @@ spec:
           - "etcd-recover.etcd-cluster.svc.cluster.local:2379"
 ```
 
-Then complete the [metadata restore](/user-guide/deployments-administration/manage-metadata/restore-backup.md#restore) from step 2: restart the GreptimeDB cluster, with Recovery Mode if tables may have been dropped after the snapshot, set the next table ID, and reconcile the tables. The next table ID in an etcd snapshot can be outdated.
+Then complete the [metadata restore](/user-guide/deployments-administration/manage-metadata/restore-backup.md#restore) with the steps that follow the import: restart the GreptimeDB cluster, with Recovery Mode if tables may have been dropped after the snapshot, set the next table ID, and reconcile the tables. The next table ID in an etcd snapshot can be outdated.
 
 The backup CronJob of the `etcd` release still takes snapshots of the old cluster. Configure backups for `etcd-recover` before you remove the old cluster.
 

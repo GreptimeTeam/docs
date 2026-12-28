@@ -272,7 +272,7 @@ spec:
           - "etcd-recover.etcd-cluster.svc.cluster.local:2379"
 ```
 
-然后从第 2 步开始完成[元数据恢复](/user-guide/deployments-administration/manage-metadata/restore-backup.md#恢复)：重启 GreptimeDB 集群（快照之后可能删除过表时，需要开启恢复模式）、设置待分配表 ID，并修复表元数据。etcd 快照中的待分配表 ID 可能已经过期。
+然后完成[元数据恢复](/user-guide/deployments-administration/manage-metadata/restore-backup.md#恢复)中导入之后的步骤：重启 GreptimeDB 集群（快照之后可能删除过表时，需要开启恢复模式）、设置待分配表 ID，并修复表元数据。etcd 快照中的待分配表 ID 可能已经过期。
 
 `etcd` release 的备份 CronJob 仍会对旧集群做快照。移除旧集群之前，请为 `etcd-recover` 配置备份。
 
