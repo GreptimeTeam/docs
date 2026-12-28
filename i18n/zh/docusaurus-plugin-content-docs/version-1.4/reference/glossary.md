@@ -152,7 +152,7 @@ Prometheus 用于查询时序数据的语言。GreptimeDB 提供 PromQL 查询�
 ## R
 
 ### Read Replica (读副本)
-GreptimeDB Enterprise 为表增加只读 Follower Region 的功能，用于扩展读取能力，降低 Leader Region 的查询压力。Leader 和 Follower 共享对象存储中的 SST 文件：Leader 同步 SST 元数据，Follower 在读取最新数据时从 Leader 获取尚未 flush 的数据。通过 Datanode 分组可以把 Leader 和 Follower 部署到不同节点，隔离读写负载、缩短查询响应时间、支持跨地域访问并提高读取可用性。参见[读副本](/enterprise/read-replicas/overview.md)。
+GreptimeDB Enterprise 为表增加只读 Follower Region 的功能，用于扩展读取能力，降低 Leader Region 的查询压力。Leader 和 Follower 共享对象存储中的数据文件。通过 Datanode 分组可以把 Leader 和 Follower 部署到不同节点，隔离读写负载、缩短查询响应时间、支持跨地域访问并提高读取可用性。参见[读副本](/enterprise/read-replicas/overview.md)。
 
 ### Region (区域)
 表的水平分区，也是存储、调度和迁移的基本单位。每个 Region 由一台 Datanode 承载，把 Region 分布到更多 Datanode 即可扩展集群。

@@ -154,7 +154,7 @@ The query language used by Prometheus for time-series data. GreptimeDB provides 
 ## R
 
 ### Read Replica
-An Enterprise feature that adds read-only Follower Regions to a table to scale read workloads and reduce query load on Leader Regions. Leader and Follower Regions share SST files in object storage; the leader synchronizes SST metadata, and followers fetch unflushed data from the leader when serving current reads. Datanode groups can place leaders and followers on different nodes to isolate read and write workloads, improve query response time, support geographically distributed access, and improve read availability. See [Read Replicas](/enterprise/read-replicas/overview.md).
+An Enterprise feature that adds read-only Follower Regions to a table to scale read workloads and reduce query load on Leader Regions. Leader and Follower Regions share data files in object storage. Datanode groups can place leaders and followers on different nodes to isolate read and write workloads, improve query response time, support geographically distributed access, and improve read availability. See [Read Replicas](/enterprise/read-replicas/overview.md).
 
 ### Region
 A horizontal partition of a table, and the unit of storage, scheduling, and migration. Each Region is hosted by a Datanode. A cluster scales out by distributing Regions over more Datanodes.
