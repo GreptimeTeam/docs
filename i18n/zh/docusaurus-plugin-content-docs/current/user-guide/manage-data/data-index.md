@@ -240,7 +240,9 @@ CREATE TABLE logs (
         case_sensitive = 'false'
     )
 );
+```
 
+```sql no-run
 -- 使用 Inverted 后端，用于高选择性查询
 CREATE TABLE logs (
     `timestamp` TIMESTAMP(9) TIME INDEX,
