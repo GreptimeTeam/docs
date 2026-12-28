@@ -8,7 +8,7 @@ description: 10 分钟上手 GreptimeDB——从数据写入到 metrics、logs�
 
 开始之前，请确保已[安装 GreptimeDB](./installation/overview.md)。
 
-本指南用 SQL 带你体验 GreptimeDB 的核心能力——从数据写入到 metrics、logs、traces 跨信号关联查询。SQL 同时也是 GreptimeDB 的管理入口，用于建表、设置 TTL 策略、配置索引等。
+本指南用 SQL 建表，写入指标、日志和链路追踪数据，并用一条查询关联三种信号。SQL 同时也是 GreptimeDB 的管理入口，用于建表、设置 TTL 策略、配置索引等。
 
 :::tip 已经在用 Prometheus、OpenTelemetry、Loki 或 ES？
 可以直接用现有工具写入数据，不需要手动建表（GreptimeDB 会[自动建表](/user-guide/ingest-data/overview.md#自动生成表结构)）：
@@ -128,7 +128,7 @@ INSERT INTO grpc_latencies (ts, host, method_name, latency) VALUES
 
 ### 异常阶段（20:00:10 之后）
 
-`host1` 延迟开始剧烈波动，偶尔飙到几千毫秒：
+`host1` 的延迟开始大幅波动，最高达到几千毫秒：
 
 <details>
 <summary>点击展开 INSERT 语句</summary>
@@ -295,11 +295,11 @@ ORDER BY host, ts;
 8 rows in set (0.06 sec)
 ```
 
-Range Query 是 GreptimeDB 做时间窗口聚合的利器，详见[文档](/reference/sql/range.md)。
+时间窗口聚合的完整语法见 [Range Query](/reference/sql/range.md)。
 
 ### 关联 Metrics、Logs 和 Traces
 
-统一数据库的真正威力在这里。一条查询同时关联 p95 延迟、错误日志数和慢 Trace Span——跨三种信号类型：
+三种信号都存放在 GreptimeDB 中，用一条 SQL 就能关联。下面的查询按主机和 5 秒窗口关联 p95 延迟、错误日志数和慢 Span：
 
 ```sql
 WITH
@@ -361,7 +361,7 @@ ORDER BY m.ts, m.host;
 8 rows in set (0.02 sec)
 ```
 
-结论很清晰：**`20:00:10` – `20:00:15` 窗口内，`host1` 的 p95 延迟飙到 4200ms，出现 10 条错误日志，4 个慢 Span（最慢 4250ms）。`host2` 全程正常。** 在传统三支柱架构下，这个关联分析需要在 Prometheus、Loki、Jaeger 之间来回切换。用 GreptimeDB，一条查询搞定。
+**从 `20:00:10` 开始的 5 秒内，`host1` 的 p95 延迟为 4200 ms，有 10 条错误日志和 4 个慢 Span（最慢 4250 ms），`host2` 正常。** 一条 SQL 就覆盖了三种信号，不需要在 Prometheus、Loki、Jaeger 之间切换。
 
 ### 用 PromQL 查询
 

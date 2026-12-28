@@ -5,35 +5,50 @@ description: GreptimeDB 单机与分布式架构概览，包括组件职责，�
 
 # 架构
 
-GreptimeDB 可以作为一个 standalone 进程运行，也可以组成分布式集群。Standalone 使用配置的本地存储或对象存储；分布式部署可以使用共享对象存储，把持久化数据文件与计算节点分离，分别调整计算和存储容量。
+GreptimeDB 可以单机运行，也可以组成分布式集群。两种方式使用相同的 SQL、PromQL 和写入协议，都可以把数据文件保存在对象存储中，存储容量不受计算节点限制。
 
-对象存储不是系统中唯一的状态。WAL 记录已接收的写入，Metasrv 管理集群 metadata 和 Region 路由，本地磁盘可以缓存远端数据。可用性和 failover 取决于 WAL 模式、Metasrv 部署、Region 放置、共享存储和可用 Datanode 等配置。
+| 部署方式 | 适用场景 |
+| --- | --- |
+| 单机 | 一个节点能承担全部负载：开发测试、边缘设备，以及中小规模的生产系统 |
+| [双活互备](/enterprise/deployments-administration/disaster-recovery/overview.md)（企业版） | 两个节点互为备份，适合中小规模或边缘端部署，无需搭建分布式集群 |
+| 分布式集群 | 负载超过单个节点，或者需要横向扩展计算能力，并在节点故障后自动恢复 |
 
 关于实时监控与历史分析为什么可以共用这套存储和查询基础，参见[为什么选择 GreptimeDB](./why-greptimedb.md#实时监控与历史分析共用一套系统)。
 
 ## 高层架构
 
-![GreptimeDB 分布式架构，包括数据路径、控制路径和各类存储的职责。](/greptimedb-distributed-architecture.zh.svg)
+![客户端访问 Frontend，Frontend 根据 Metasrv 的元数据把读写请求发给 Datanode。Datanode 把写入记录到 WAL，把数据文件保存到对象存储。](/greptimedb-distributed-architecture.zh.svg)
+
+## 数据如何分布
+
+一张表有一个或多个 Region，每个 Region 保存表的一部分数据，[分区规则](/user-guide/deployments-administration/manage-data/table-sharding.md)决定每一行属于哪个 Region。在集群中，一张表的 Region 分布在不同的 Datanode 上，共同承担写入和查询。
+
+![示例：一张分区表有六个 Region，分布在三个 Datanode 上。增加一个 Datanode 后，Region 6 迁移到新节点，数据文件仍保存在共享对象存储中。](/cluster-scaling.zh.svg)
+
+使用共享对象存储时，把 Region [迁移](/user-guide/deployments-administration/manage-data/region-migration.md)到另一个 Datanode 不需要复制数据文件。集群的扩容和故障恢复都以此为基础：
+
+- **扩容**：增加 Datanode，再把 Region 迁移过去。表的 Region 数量不足时，先[拆分分区](/user-guide/deployments-administration/manage-data/repartition.md)。
+- **故障恢复**：配合 Remote WAL，[Region Failover](/user-guide/deployments-administration/manage-data/region-failover.md) 可以在其他 Datanode 上自动重新打开故障节点的 Region。
 
 ## 组件
 
-分布式模式包含三个核心组件，以及一个可选的 Flow 运行时：
+集群包含三个核心组件，以及用于 Flow 的可选组件：
 
-- [**Metasrv**](/contributor-guide/metasrv/overview.md)：管理 catalog、schema、table、Region 路由、procedure 和调度 metadata。
-- [**Frontend**](/contributor-guide/frontend/overview.md)：接收客户端协议请求，执行鉴权和分布式查询规划，并根据 Metasrv metadata 转发读写请求。
-- [**Datanode**](/contributor-guide/datanode/overview.md)：承载 Region，执行读写，记录 WAL，运行 compaction，并把数据文件持久化到配置的本地或对象存储后端。
-- [**Flownode（可选）**](/contributor-guide/flownode/overview.md)：运行 [Flow](/user-guide/flow-computation/overview.md)任务，持续计算并把派生数据物化到 sink table。
+- **Frontend**：接收各种[客户端协议](/user-guide/protocols/overview.md)的请求，负责鉴权、规划分布式查询和转发读写。Frontend 无状态，可以随时增减。
+- **Datanode**：承载 Region，执行读写，记录 [WAL](/user-guide/deployments-administration/wal/overview.md)，并把数据文件保存到配置的[存储位置](./storage-location.md)。
+- **Metasrv**：管理表定义、Region 位置等[元数据](/user-guide/deployments-administration/manage-metadata/overview.md)，并在 Datanode 之间调度 Region。
+- **Flownode（可选）**：运行 [Flow](/user-guide/flow-computation/overview.md) 任务，持续计算并把派生数据写入 sink table。
 
-Standalone 模式由一个 GreptimeDB 进程提供这些数据库能力，不需要分别部署各组件。
+单机模式由一个 GreptimeDB 进程提供这些数据库能力，不需要分别部署各组件。
 
 ## 工作方式
 
-下面描述分布式模式的处理路径。Standalone 在同一个进程中完成相应的数据库操作。
+下面描述分布式模式的处理路径。单机模式在同一个进程中完成相应的数据库操作。
 
 ### 写入路径
 
 1. 客户端通过支持的写入协议发送数据。
-2. Frontend 从 Metasrv metadata 中解析 table 和 Region 路由。
+2. Frontend 根据 Metasrv 中的元数据确定表和 Region 的路由。
 3. Frontend 拆分请求，把数据行转发到承载目标 Region 的 Datanode。
 4. Datanode 写入内存和配置的 [WAL](/user-guide/deployments-administration/wal/overview.md)，之后在达到 flush 条件时，最终将不可变数据文件写入表指定的[存储后端](./storage-location.md)。
 
@@ -41,7 +56,7 @@ Standalone 模式由一个 GreptimeDB 进程提供这些数据库能力，不需
 
 1. 客户端提交 SQL、PromQL，或明确支持的查询 API，例如 Jaeger 兼容接口。
 2. Frontend 规划查询，并把任务下发到承载相关 Region 的 Datanode。
-3. Datanode 读取内存数据和持久化文件，在适用时使用本地 cache 加速，并通过数据裁剪和索引执行查询，返回部分结果。
+3. Datanode 读取内存数据和持久化文件，在适用时使用本地缓存加速，并通过数据裁剪和索引执行查询，返回部分结果。
 4. Frontend 合并结果并返回客户端。
 
 ### Flow 路径（可选）
