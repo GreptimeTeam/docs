@@ -71,15 +71,13 @@ In distributed GreptimeDB deployments configured with shared object storage, per
 
 ### How the storage cost adds up
 
-GreptimeDB on object storage can cut storage cost by up to 50x, compared with keeping the raw, uncompressed data on block storage such as EBS:
+GreptimeDB stores compressed columns in object storage. Compared with keeping raw data on block storage such as EBS, storage cost drops by up to 50x. The longer you keep data, the more you save.
 
-| Factor | Basis | Reduction |
-| --- | --- | --- |
-| Object storage price | S3 Standard costs $0.023 per GB-month. EBS SSD volumes cost $0.08 (gp3) to $0.125 (io2) and are billed on provisioned capacity. | Up to 5x |
-| Compression | Raw logs and metrics are stored in compressed columns, at about 1/10 of their size. | About 10x |
-| Combined | 5 × 10 | Up to 50x |
+:::note
+The 50x figure combines a 5x difference in storage price with a compression ratio of 10x. Logs and metrics typically compress by more than 10x; for example, [etcd logs compress by 27x](./features-that-you-concern.md#what-are-the-compression-rates-of-greptimedb). To measure the ratio of your own data, see [Evaluate with Your Own Data](/getting-started/evaluate-with-your-own-data.md).
 
-Prices are the AWS list prices for US East (N. Virginia) in December 2026, for [S3](https://aws.amazon.com/s3/pricing/) and [EBS](https://aws.amazon.com/ebs/pricing/). The calculation covers data storage, not compute, cache disks, or object storage requests; for your own figure, use the price of your region and volume type and the [compression ratio of your data](/getting-started/evaluate-with-your-own-data.md).
+Prices per GB-month are the AWS list prices for US East (N. Virginia) in December 2026: $0.023 for [S3 Standard](https://aws.amazon.com/s3/pricing/), and $0.08 (gp3) to $0.125 (io2) for [EBS](https://aws.amazon.com/ebs/pricing/). Compute, cache disks, and object storage requests are not included.
+:::
 
 <AnchorAlias id="easy-to-integrate" />
 <AnchorAlias id="flexible-architecture-from-edge-to-cloud" />
