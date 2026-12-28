@@ -13,7 +13,7 @@ description: GreptimeDB SQL 语句.
 
 * [ADMIN](./admin.md)
 * [ALTER](./alter.md)
-* [ANSI Compatibility](./compatibility.md)
+* [SQL 兼容性](./compatibility.md)
 * [CASE](./case.md)
 * [CAST](./cast.md)
 * [COPY](./copy.md)

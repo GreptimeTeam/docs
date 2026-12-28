@@ -68,9 +68,9 @@ Vector 使用 gRPC 与 GreptimeDB 进行通信，因此 Vector sink 的默认端
 
 ### 使用 InfluxDB 行协议格式
 
-可以使用 `influx` sink 来写入指标数据。我们推荐使用 v2 版本的 InfluxDB 行协议格式。
+可以使用 `influxdb_metrics` sink 来写入指标数据。我们推荐使用 v2 版本的 InfluxDB 行协议格式。
 
-以下是一个使用 `influx` sink 写入宿主机指标的示例配置：
+以下是一个使用 `influxdb_metrics` sink 写入 Vector 内部指标的示例配置：
 
 ```toml
 # sample.toml
@@ -91,14 +91,14 @@ token = ""
 
 - `type`: InfluxDB 行协议的值为 `influxdb_metrics`.
 - `bucket`: GreptimeDB 中的 database 名称。
-- `org`: GreptimeDB 中的组织名称（需置空）。
+- `org`: InfluxDB 的组织名称。GreptimeDB 不使用该字段，留空即可。
 - `token`: 用于身份验证的令牌（需置空）。由于 Influx 行协议的 token 有特殊形式，必须以 `Token ` 开头。这和 GreptimeDB 的鉴权方式有所不同，且目前不兼容。如果使用的是含有鉴权的 GreptimeDB 实例，请使用 `greptimedb_metrics`。
 
 更多细节请参考 [InfluxDB Line Protocol 文档](../for-iot/influxdb-line-protocol.md) 了解如何使用 InfluxDB Line Protocol 将数据写入到 GreptimeDB。
 
 ### 使用 Prometheus Remote Write 协议
 
-以下是一个使用 Prometheus Remote Write 协议写入宿主机指标的示例配置：
+以下是一个使用 Prometheus Remote Write 协议写入 Vector 内部指标的示例配置：
 
 ```toml
 # sample.toml

@@ -17,7 +17,7 @@ GreptimeDB 可以按列的哈希值对表进行分区，即 `iceberg_hash` 分�
 这四个函数都是不可变的，只产生值或文本：它们都不会创建或修改分区。
 
 :::note 可用版本
-本页函数及 `iceberg_hash` 分区规则目前仅在 Nightly 版本中提供，不包含在 GreptimeDB v1.3.0 和 v1.3.1 中。
+本页函数及 `iceberg_hash` 分区规则需要 GreptimeDB v1.4 或更高版本。
 :::
 
 ## Iceberg 哈希
@@ -34,7 +34,7 @@ SQL 函数与分区规则规划器共用同一实现，因此 `SELECT iceberg_ha
 SELECT iceberg_hash('iceberg'), iceberg_hash(34), iceberg_hash(NULL);
 ```
 
-```sql
+```text
 +-------------------------------+-------------------------+--------------------+
 | iceberg_hash(Utf8("iceberg")) | iceberg_hash(Int64(34)) | iceberg_hash(NULL) |
 +-------------------------------+-------------------------+--------------------+
@@ -54,7 +54,7 @@ SELECT iceberg_hash('iceberg'), iceberg_hash(34), iceberg_hash(NULL);
 SELECT iceberg_hash_bounds(2), iceberg_hash_bounds(4);
 ```
 
-```sql
+```text
 +-------------------------------+-------------------------------+
 | iceberg_hash_bounds(Int64(2)) | iceberg_hash_bounds(Int64(4)) |
 +-------------------------------+-------------------------------+
@@ -74,7 +74,7 @@ SELECT iceberg_hash_bounds(2), iceberg_hash_bounds(4);
 SELECT iceberg_hash_breakpoints('iceberg', 'a', 'iceberg');
 ```
 
-```sql
+```text
 +---------------------------------------------------------------------+
 | iceberg_hash_breakpoints(Utf8("iceberg"),Utf8("a"),Utf8("iceberg")) |
 +---------------------------------------------------------------------+
@@ -94,7 +94,7 @@ SELECT iceberg_hash_breakpoints('iceberg', 'a', 'iceberg');
 SELECT iceberg_hash_ranges_sql('host-name', 4);
 ```
 
-```sql
+```text
 +-----------------------------------------------------------------------------+
 | iceberg_hash_ranges_sql(Utf8("host-name"),Int64(4))                         |
 +-----------------------------------------------------------------------------+
@@ -113,7 +113,7 @@ SELECT iceberg_hash_ranges_sql('host-name', 4);
 SELECT iceberg_hash_ranges_sql('host', 4);
 ```
 
-```sql
+```sql no-run
 iceberg_hash("host") < -1073741824,
 iceberg_hash("host") >= -1073741824 AND iceberg_hash("host") < 0,
 iceberg_hash("host") >= 0 AND iceberg_hash("host") < 1073741824,
@@ -136,7 +136,7 @@ PARTITION ON COLUMNS (host) (
 
 如果希望围绕特定值而不是等宽来划分桶，可以用 `iceberg_hash_breakpoints(...)` 计算这些值的哈希，再把每个返回的哈希值依次作为上界，并补充最后一条不设上界的规则。例如，上面输出的两个断点可以生成以下三条规则：
 
-```sql
+```sql no-run
 iceberg_hash(host) < 1009084850,
 iceberg_hash(host) >= 1009084850 AND iceberg_hash(host) < 1210000089,
 iceberg_hash(host) >= 1210000089
@@ -150,5 +150,5 @@ iceberg_hash(host) >= 1210000089
 
 :::warning 限制
 - 只有 `STRING` 和整数列可以哈希；其他类型会在执行时报错，与分区规则中的行为一致。
-- 对被哈希分区列的过滤条件不会裁剪 region。形如 `WHERE host = 'x'` 的查询会扫描所有哈希区间；只有其他列上的条件才会裁剪。
+- 只有哈希分区列与同类型字面量的等值条件（如 `WHERE host = 'x'`）会裁剪哈希区间，region `0` 和接收 `NULL` 值的 region 始终会被扫描。哈希分区列上的其他条件，如范围比较、`IN` 列表和 `OR`，会扫描所有哈希区间。
 :::

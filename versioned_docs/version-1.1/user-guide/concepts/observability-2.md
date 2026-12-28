@@ -69,7 +69,7 @@ This is a useful mental model, not a requirement that every signal must be recon
 
 AI applications often need to relate model requests, responses, tool calls, latency, token use, evaluations, and application state. A structured event can keep this context queryable when the instrumentation captures it.
 
-The same trade-offs apply as in other workloads: prompts and responses can be large or sensitive, session identifiers create high cardinality, and incomplete instrumentation produces incomplete context. Teams should choose fields, retention periods, and redaction rules based on the questions they need to answer.
+The same trade-offs apply as in other workloads: prompts and responses can be large or sensitive, and incomplete instrumentation produces incomplete context. Teams should choose fields, retention periods, and redaction rules based on the questions they need to answer.
 
 The [table semantic layer](./semantic-layer.md) can describe what each table represents so that agents and tools do not have to infer signal type, source, or metric type from column names.
 
@@ -117,7 +117,7 @@ The stored events remain available for detailed SQL queries, while the sink tabl
 The wide-event approach changes where you pay for flexibility:
 
 - **Wider events increase data volume.** More fields and repeated context consume ingestion bandwidth and storage, even with columnar compression.
-- **High cardinality and long retention increase cost.** Keep only useful dimensions, and set retention independently for raw and derived data.
+- **Long retention increases storage.** Set retention independently for raw and derived data.
 - **Complete context depends on instrumentation quality.** Missing identifiers, inconsistent schemas, or poor propagation cannot be repaired by the database.
 - **Native metrics still fit fixed aggregations.** Counters, gauges, histograms, recording rules, dashboards, and alerts usually do not need a raw event behind every sample.
 

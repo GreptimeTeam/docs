@@ -8,7 +8,7 @@ description: Provides information about databases, including details about each 
 The `SCHEMATA` table provides information about databases. The table data is equivalent to the result of the `SHOW DATABASES` statement.
 
 ```sql
-USE INFORMATION_SCHEMA;
+USE information_schema;
 DESC SCHEMATA;
 ```
 

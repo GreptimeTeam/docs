@@ -5,14 +5,7 @@ description: 介绍 GreptimeDB 中的 Trace 数据支持
 
 # Traces
 
-:::warning
-
-本章内容目前仍处于实验阶段，在未来的版本中可能会有所调整。
-
-:::
-
-GreptimeDB 0.14 中加入了 Trace 数据的原生支持。本节内容我们将介绍 Trace 数据读写，
-和数据建模等高级主题。
+GreptimeDB 通过 OTLP/HTTP 接收 OpenTelemetry Trace，并支持用 SQL 和 Jaeger 查询接口查询。Trace 与指标、日志共用同一个引擎，可以在一条 SQL 中关联查询。
 
 - [写入与查询](./read-write.md)
 - [GreptimeDB 中的 Trace 数据建模](./data-model.md)

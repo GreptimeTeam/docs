@@ -45,7 +45,7 @@ WHERE observed_at >= now() - INTERVAL '15' MINUTE;
 
 实体 id 渲染的是值，不是列名。因此在 trace 表里叫 `service_name`、在 metric 表里叫 `job` 的同一个 service 是同一个节点，前提是两列的取值相同。
 
-下面的行来自单张指标表 `graph_app_metrics`，它声明了 `service`（以 `env` 列作为 scope）、`service.instance`、`host`，以及由 `service_name` 加 `host` 标识的 `process`：
+下面的行来自单张指标表 `graph_app_metrics`，它声明了 `service`（以 `env` 列作为 scope）、由 `service_name` 加 `instance` 标识的 `service.instance`、`host`，以及由 `service_name` 加 `host` 标识的 `process`：
 
 ```sql
 SELECT entity_type, entity_id, entity_id_attrs, scope, descriptive, source_tables
@@ -55,14 +55,14 @@ ORDER BY entity_type, entity_id;
 ```
 
 ```sql
-+------------------+-----------+-------------------------------------+---------+-------------------+------------------------------+
-| entity_type      | entity_id | entity_id_attrs                     | scope   | descriptive       | source_tables                |
-+------------------+-----------+-------------------------------------+---------+-------------------+------------------------------+
-| host             | h1        | {"host":"h1"}                       |         |                   | ["public.graph_app_metrics"] |
-| process          | cart,h1   | {"host":"h1","service_name":"cart"} |         | {"env":"us-east"} | ["public.graph_app_metrics"] |
-| service          | cart      | {"service_name":"cart"}             | us-east |                   | ["public.graph_app_metrics"] |
-| service.instance | cart-0    | {"instance":"cart-0"}               |         |                   | ["public.graph_app_metrics"] |
-+------------------+-----------+-------------------------------------+---------+-------------------+------------------------------+
++------------------+-------------+---------------------------------------------+---------+-------------------+------------------------------+
+| entity_type      | entity_id   | entity_id_attrs                             | scope   | descriptive       | source_tables                |
++------------------+-------------+---------------------------------------------+---------+-------------------+------------------------------+
+| host             | h1          | {"host":"h1"}                               |         |                   | ["public.graph_app_metrics"] |
+| process          | cart,h1     | {"host":"h1","service_name":"cart"}         |         | {"env":"us-east"} | ["public.graph_app_metrics"] |
+| service          | cart        | {"service_name":"cart"}                     | us-east |                   | ["public.graph_app_metrics"] |
+| service.instance | cart,cart-0 | {"instance":"cart-0","service_name":"cart"} |         |                   | ["public.graph_app_metrics"] |
++------------------+-------------+---------------------------------------------+---------+-------------------+------------------------------+
 ```
 
 `source_tables` 保存的是供后续查询使用的表名，SQL 不会自动解引用；直接查询这些表即可取到该实体的遥测数据。

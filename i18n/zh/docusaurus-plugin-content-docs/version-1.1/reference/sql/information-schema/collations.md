@@ -8,7 +8,7 @@ description: 介绍了 GreptimeDB 中字符集的排序规则，包括排序规�
 `COLLATIONS` 提供了每个字符集的排序规则信息。
 
 ```sql
-USE INFORMATION_SCHEMA;
+USE information_schema;
 
 SELECT * FROM COLLATIONS;
 ```

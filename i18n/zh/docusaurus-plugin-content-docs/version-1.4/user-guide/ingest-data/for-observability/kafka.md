@@ -163,7 +163,7 @@ dbname = "<dbname>"
 username = "<username>"
 password = "<password>"
 # GreptimeDB 中的表名，如果不存在，将自动创建
-table = "demo_logs"
+table = "demo_text_logs"
 # 你创建的自定义管道名称
 pipeline_name = "your_custom_pipeline"
 ```

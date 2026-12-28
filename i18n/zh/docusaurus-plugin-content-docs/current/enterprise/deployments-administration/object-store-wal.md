@@ -17,11 +17,10 @@ description: 介绍如何在 GreptimeDB 企业版集群中配置对象存储 WAL
 
 ## 工作方式
 
-- 每个 Datanode 在 `<prefix>/datanodes/<node_id>/epochs/0/` 下写入和回收自己的 WAL。所有 Datanode 使用同一个对象存储位置和 `prefix`。
-- Region 移动时，新 Datanode 从原 Datanode 的目录读取该 Region 尚未 flush 的写入，即 WAL 尾部。Metasrv 负责协调租约、迁移和故障切换。如果原 Datanode 没有完成交接，Metasrv 会等它的租约过期，再由另一个 Datanode 接管。使用默认的 `heartbeat_interval` 时，租约为 10 秒。
-- 移动完成后，数据 Region 立即接受写入，并在后台回放 WAL 尾部。回放完成之前，该 Region 拒绝读取。
-- Metric Engine 表的元数据 Region 恢复完成后才可写，因此没有后台回放。如果无法读取原 Datanode 的 WAL，该 Region 就无法移动：有计划的迁移会回滚；Datanode 故障之后，物理表的这个 Region 会一直不可用，直到可以读取该 WAL。这种情况下，`ADMIN discard_pending_tails` 不起作用。
-- 新 Datanode 回放完 WAL 尾部后，原 Datanode 在后台删除对应的 WAL 数据，每 60 秒检查一次。
+- 所有 Datanode 的 WAL 存放在同一个对象存储位置，并使用相同的 `prefix`。
+- Region 移动时，新 Datanode 从对象存储恢复该 Region 尚未 flush 的写入，即 WAL 尾部。Datanode 发生故障后，要等它的租约过期，另一个 Datanode 才会接管。使用默认的 `heartbeat_interval` 时，租约为 10 秒。
+- 移动完成后，数据 Region 立即接受写入；WAL 尾部回放完成之前，该 Region 拒绝读取。
+- 对于 Metric Engine 表，存放元数据的 Region 恢复完成后才可写。如果无法读取它的 WAL，该 Region 就无法移动：有计划的迁移会回滚；Datanode 故障之后，物理表的这个 Region 会一直不可用，直到可以读取该 WAL。这种情况下，`ADMIN discard_pending_tails` 不起作用。
 
 ## 配置
 
@@ -118,7 +117,7 @@ table <table> uses the object-store WAL; use region migration instead
 
 ## 恢复元数据快照
 
-**把元数据快照恢复到使用对象存储 WAL 的集群之前，请先联系 Greptime 技术支持。** 快照记录了生成时每个 Region 的 Leader 在哪个 Datanode 上。如果之后 Region 移动过，恢复后该 Region 可能无法打开，错误中包含 `does not hold the history of region`，即使已经 flush 也是如此；尚未 flush 的写入还可能丢失。不要按错误提示设置 `accept_missing_history`。
+**把元数据快照恢复到使用对象存储 WAL 的集群之前，请先联系 Greptime 技术支持。** 快照记录了生成时每个 Region 的 Leader 在哪个 Datanode 上。如果之后 Region 移动过，恢复后该 Region 可能无法打开，即使已经 flush 也是如此；尚未 flush 的写入还可能丢失。即使错误信息中有相关提示，也不要设置 `accept_missing_history`。
 
 ## 已知限制
 
@@ -139,7 +138,7 @@ table <table> uses the object-store WAL; use region migration instead
 - **拒绝读取**：查询失败，返回可重试的错误 `Region <region_id> still has WAL tails to recover`。有计划的迁移之后，这段时间通常很短；故障切换之后，可能持续几秒到几分钟。只要查询涉及的任意一个 Region 受影响，整个查询就会失败，[读副本](/enterprise/read-replicas/overview.md)上的查询也是如此。Metric Engine 的多个指标可以共用一个物理 Region；如果它受影响，其中任何指标的查询只要读取该 Region 就会失败。客户端应当重试。迁移状态为 `Done` 时，Region 已接受写入，但可能仍然拒绝读取。要确认能否读取，请执行一个会读取该 Region 的查询；`information_schema` 不显示回放状态。
 - **拒绝部分操作**：`TRUNCATE`、`ADMIN discard_unflushed`、大多数 `ALTER TABLE` 操作、[soft-drop](/enterprise/soft-drop.md) 和 repartition 会失败，并返回可重试的错误。修改表选项，以及添加可为空且没有默认值的列，仍然可以执行。
 - **暂停 Compaction 和 GC**：该 Region 不执行 Compaction，SST 文件数量会增加。`ADMIN compact_table` 会返回成功，但不会对它执行 Compaction。GC 也不清理它的孤儿文件。
-- **回放持续失败**：读取会一直被拒绝，原 Datanode 的 WAL 也无法完全回收。此时 `greptime_mito_tail_replay_failure_total` 增长，Datanode 日志中出现 `Failed to replay the pending WAL tails of region`。GreptimeDB 会持续重试，请排除故障原因，例如缺少权限。如果 WAL 已无法恢复，参见下一节。
+- **回放持续失败**：读取会一直被拒绝，原 Datanode 的 WAL 也无法完全回收。此时 `greptime_mito_tail_replay_failure_total` 增长。GreptimeDB 会持续重试，请排除故障原因，例如缺少权限。如果 WAL 已无法恢复，参见下一节。
 
 ### 丢弃无法回放的 WAL 尾部
 
@@ -149,15 +148,14 @@ table <table> uses the object-store WAL; use region migration instead
 
 :::
 
-1. 在该 Region 当前 Leader 所在 Datanode 的日志中，找到 `Failed to replay the pending WAL tails of region`。日志中的 Region 形如 `4398046511104(1024, 0)`，括号前的数字就是 Region ID。
-2. 在该错误的原因中，找到写入这段 WAL 尾部的节点，例如 `Failed to read the WAL of node 1 for region 4398046511104(1024, 0)`。不要使用 `region_peers` 中的节点 ID，它显示的是 Region 现在所在的节点。如果错误原因中没有节点，请不要猜测，也不要丢弃任何内容，请联系 Greptime 技术支持。
-3. 丢弃该节点为这个 Region 写入的 WAL 尾部。Region ID 和节点 ID 必须来自同一条错误：
+1. 将该 Region 当前 Leader 所在 Datanode 的日志提供给 Greptime 技术支持，确认 WAL 确实无法恢复，并确认应使用的 Region ID 和节点 ID。不要使用 `region_peers` 中的节点 ID，它显示的是 Region 现在所在的节点。
+2. 丢弃该节点为这个 Region 写入的 WAL 尾部：
 
    ```sql
    ADMIN discard_pending_tails(<region_id>, <node_id>);
    ```
 
-该 Region 必须是可写的 Leader，否则该语句会失败。该语句返回丢弃的 WAL 尾部数量，没有匹配时返回 0。一个 Region 可能有来自多个节点的 WAL 尾部；如果回放仍然失败，请再次查看日志。
+该 Region 必须是可写的 Leader，否则该语句会失败。该语句返回丢弃的 WAL 尾部数量，没有匹配时返回 0。一个 Region 可能有来自多个节点的 WAL 尾部；如果回放仍然失败，请再次联系 Greptime 技术支持。
 
 如果传入表名，例如 `ADMIN discard_pending_tails('my_table', 1)`，该语句会丢弃节点 1 在这张表的**所有** Region 中写入的 WAL 尾部，包括仍然可以回放的部分。如果返回错误，部分 Region 可能已经完成丢弃。该语句不接受 Metric Engine 的逻辑表；对物理表或物理 Region 执行时，会影响共享它的所有逻辑表。
 

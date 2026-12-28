@@ -9,7 +9,7 @@ description: 介绍保留表定义并高效删除全部数据行的 `TRUNCATE TA
 
 ## 语法
 
-```sql
+```sql no-run
 TRUNCATE [TABLE] table_name [ WITH (WAIT = ..., TIMEOUT = '...') ]
 ```
 
@@ -27,7 +27,7 @@ TRUNCATE [TABLE] table_name [ WITH (WAIT = ..., TIMEOUT = '...') ]
 TRUNCATE TABLE monitor;
 ```
 
-```sql
+```text
 Query OK, 0 rows affected (0.02 sec)
 ```
 

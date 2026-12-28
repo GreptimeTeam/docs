@@ -20,7 +20,7 @@ DESC TABLE measurement_name;
 SHOW CREATE TABLE measurement_name;
 ```
 
-确认列类型和主键列符合预期，尤其是 measurement 包含高基数 tag 时。如果需要使用不同的表结构，请在导入数据前[手动创建表](/user-guide/deployments-administration/manage-data/basic-table-operations.md#创建表)。
+确认列类型和主键列符合预期，尤其是 measurement 包含高基数 tag 时。如果需要使用不同的表结构，请在导入数据前[手动创建表](/user-guide/deployments-administration/manage-data/basic-table-operations.md#创建表)，并设置 `'merge_mode' = 'last_non_null'`。InfluxDB 导出的数据每行只有一个字段，这种模式会把同一个点的各个字段合并到一行。
 
 ## 数据库连接信息
 
@@ -113,8 +113,9 @@ GROUP BY
 ```flux [Flux]
 from(bucket: "public")
   |> range(start: -24h)
-  |> filter(fn: (r) => r._measurement == "monitor")
-  |> aggregateWindow(every: 1h, fn: max)
+  |> filter(fn: (r) => r._measurement == "monitor" and r._field == "cpu")
+  |> group(columns: ["host"])
+  |> aggregateWindow(every: 1h, fn: max, timeSrc: "_start")
 ```
 
 在 GreptimeDB SQL 中，类似的查询为：
@@ -128,13 +129,13 @@ FROM
     monitor
 WHERE
     greptime_timestamp > NOW() - '24 hours'::INTERVAL
-ALIGN '1h' TO NOW BY (host)
+ALIGN '1h' BY (host)
 ORDER BY greptime_timestamp DESC;
 ```
 
 在该 SQL 查询中，
 `RANGE` 子句确定了 `MAX(cpu)` 聚合函数的时间窗口，
-而 `ALIGN` 子句设置了时间序列数据的对齐时间。
+而 `ALIGN` 子句设置步长，并将窗口对齐到整点，与 `GROUP BY time(1h)` 一致。
 有关按时间窗口分组的更多详细信息，请参考[按时间窗口聚合数据](/user-guide/query-data/sql.md#按时间窗口聚合数据)文档。
 
 在 PromQL 中，类似的查询为：
@@ -167,6 +168,7 @@ max_over_time(monitor{__field__="cpu"}[1h])
 双写让两套系统并行运行，便于切流前做对比。它并不是跨两个数据库的事务：同一次写入可能一边成功、一边失败，
 因此需要记录失败的写入、对两个目标分别重试，并在切换前核对两边数据。重试前先确认数据确实没有落库——[append-only 表](/user-guide/manage-data/overview.md#通过创建带有-append_mode-选项的表来避免更新数据)保留重复行，不做合并。
 当使用 InfluxDB 的[客户端库](#client-libraries)时，你可以建立两个客户端实例，一个用于 GreptimeDB，另一个用于 InfluxDB。
+在应用中设置时间戳，并把同一个点写入两个数据库。
 有关如何使用 InfluxDB 行协议将数据写入 GreptimeDB 的操作，请参考[写入数据](#write-data)部分。
 
 如果无需保留所有历史数据，
@@ -186,7 +188,7 @@ mkdir -p /path/to/export
 
 ```shell
 influx_inspect export \
-  -database <db-name> \ 
+  -database <db-name> \
   -end <end-time> \
   -lponly \
   -datadir /var/lib/influxdb/data \
@@ -312,4 +314,4 @@ ORDER BY row_count DESC;
 
 逐步切换读流量期间应保持双写。只有上述检查和应用关键查询均符合预期后，才能停止向 InfluxDB 写入数据。
 
-如果您需要更详细的迁移方案或示例脚本，请提供具体的表结构和数据量信息。[GreptimeDB 官方社区](https://github.com/orgs/GreptimeTeam/discussions)将为您提供进一步的支持。欢迎加入 [Greptime Slack](http://greptime.com/slack) 社区交流。
+如需更详细的迁移方案或示例脚本，请在 [GreptimeDB 官方社区](https://github.com/orgs/GreptimeTeam/discussions)提供表结构和数据量信息，也可以在 [Greptime Slack](https://greptime.cn/slack) 中交流。

@@ -15,7 +15,7 @@ GreptimeDB 的组件默认都会输出 INFO 级别的日志到以下位置：
 - 标准输出
 - GreptimeDB 当前工作目录下的 `greptimedb_data/logs` 目录
 
-日志文件的输出目录也可以通过配置文件的 `[logging]` 小节或者启动参数 `--log_dir` 修改：
+日志文件的输出目录也可以通过配置文件的 `[logging]` 小节或者启动参数 `--log-dir` 修改：
 
 ```toml
 [logging]
@@ -155,8 +155,8 @@ Detects region failures on datanode:
 // 某一个 region 迁移失败
 Failed to wait region migration procedure
 
-// Info 级别，当维护模式打开时，failover procedure 会被跳过。
-Maintenance mode is enabled, skip failover
+// Warn 级别，当维护模式打开时，failover procedure 会被跳过，冒号后面会打印出相关的 region
+Skipping failover since maintenance mode is enabled. Detected region failures:
 ```
 
 #### Region 迁移
@@ -182,7 +182,7 @@ Failed to execute procedure
 在创建 flow 失败时，通常在 procedure 的错误日志中可以看到失败的原因。日志可能包含以下关键字
 
 ```bash
-Failed to execute procedure metasrv-procedure:: CreateFlow
+Failed to execute procedure metasrv-procedure::CreateFlow
 ```
 
 ### Datanode

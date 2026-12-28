@@ -57,21 +57,21 @@ request, one slow request, and one failed request:
 INSERT INTO application_logs
 VALUES
     (
-        1,
+        '2026-12-01 00:00:01',
         'checkout',
         'INFO',
         'request completed',
         '{"trace_id":"8f3a1c","user":{"id":1001,"name":"Alice"},"http":{"method":"POST","path":"/v1/orders","status":200},"items":[{"name":"book"}],"latency_ms":42.8}'
     ),
     (
-        2,
+        '2026-12-01 00:00:02',
         'checkout',
         'WARN',
         'slow request',
         '{"trace_id":"8f3a1d","user":{"id":1002,"name":"Bob"},"http":{"method":"POST","path":"/v1/orders","status":200},"items":[{"name":"pen"}],"latency_ms":386.4}'
     ),
     (
-        3,
+        '2026-12-01 00:00:03',
         'checkout',
         'ERROR',
         'request failed',
@@ -105,9 +105,9 @@ The query result is:
 
 | ts | app_name | trace_id | user_name | status | latency_ms | error |
 | --- | --- | --- | --- | --- | --- | --- |
-| 1970-01-01 00:00:00.001 | checkout | 8f3a1c | Alice | 200 | 42.8 | NULL |
-| 1970-01-01 00:00:00.002 | checkout | 8f3a1d | Bob | 200 | 386.4 | NULL |
-| 1970-01-01 00:00:00.003 | checkout | 8f3a1e | NULL | 500 | 71.2 | true |
+| 2026-12-01 00:00:01 | checkout | 8f3a1c | Alice | 200 | 42.8 | NULL |
+| 2026-12-01 00:00:02 | checkout | 8f3a1d | Bob | 200 | 386.4 | NULL |
+| 2026-12-01 00:00:03 | checkout | 8f3a1e | NULL | 500 | 71.2 | true |
 
 You can also select the complete JSON2 value:
 

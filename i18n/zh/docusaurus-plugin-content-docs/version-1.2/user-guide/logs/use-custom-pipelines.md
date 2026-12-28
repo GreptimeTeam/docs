@@ -121,7 +121,7 @@ curl -X "POST" \
 成功执行后，将创建一个名为 `nginx_pipeline` 的 pipeline 并返回以下结果：
 
 ```json
-{"name":"nginx_pipeline","version":"2024-06-27 12:02:34.257312110Z"}.
+{"pipelines":[{"name":"nginx_pipeline","version":"2024-06-27 12:02:34.257312110"}],"execution_time_ms":15}
 ```
 
 你可以为同一个 pipeline 名称创建多个版本。

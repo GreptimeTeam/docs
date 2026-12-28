@@ -27,8 +27,10 @@ Model Context Protocol (MCP) is a standard protocol that allows AI assistants to
 Install the GreptimeDB MCP Server using pip:
 
 ```bash
-pip install greptimedb-mcp-server
+pip install 'greptimedb-mcp-server>=0.6.2'
 ```
+
+Version 0.6.2 fixes a vulnerability that allowed write statements to bypass the read-only check. Upgrade earlier versions with the same command. See the [release notes](https://github.com/GreptimeTeam/greptimedb-mcp-server/releases/tag/v0.6.2).
 
 ## Configuration
 
@@ -46,12 +48,11 @@ To integrate with Claude Desktop, add the following configuration to your `claud
 {
   "mcpServers": {
     "greptimedb": {
-      "command": "python",
-      "args": ["-m", "greptimedb_mcp_server"],
+      "command": "greptimedb-mcp-server",
       "env": {
         "GREPTIMEDB_HOST": "localhost",
         "GREPTIMEDB_PORT": "4002",
-        "GREPTIMEDB_USERNAME": "your_username",
+        "GREPTIMEDB_USER": "your_username",
         "GREPTIMEDB_PASSWORD": "your_password",
         "GREPTIMEDB_DATABASE": "your_database"
       }

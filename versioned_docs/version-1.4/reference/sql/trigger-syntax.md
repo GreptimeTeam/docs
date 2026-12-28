@@ -16,7 +16,7 @@ This feature is only available in the GreptimeDB Enterprise database.
 
 The syntax for creating a Trigger:
 
-```sql
+```sql no-run
 CREATE TRIGGER [IF NOT EXISTS] <trigger_name>
         ON (<query_expression>) EVERY <interval_expression>
         [LABELS (<label_name>=<label_val>, ...)]
@@ -186,7 +186,7 @@ SHOW TRIGGERS LIKE 'load%';
 
 Show triggers by `where` condition:
 
-```sql
+```sql no-run
 SHOW TRIGGERS WHERE <condition>;
 ```
 
@@ -200,7 +200,7 @@ SHOW TRIGGERS WHERE name = 'load1_monitor';
 
 To show the Trigger's definition:
 
-```sql
+```sql no-run
 SHOW CREATE TRIGGER <trigger-name>;
 ```
 
@@ -214,7 +214,7 @@ SHOW CREATE TRIGGER load1_monitor;
 
 To delete a trigger, use the following `DROP TRIGGER` clause:
 
-```sql
+```sql no-run
 DROP TRIGGER [IF EXISTS] <trigger-name>;
 ```
 

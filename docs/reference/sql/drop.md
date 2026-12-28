@@ -23,7 +23,7 @@ GreptimeDB Enterprise provides the [Query Guard](/enterprise/deployments-adminis
 
 ### Syntax
 
-```sql
+```sql no-run
 DROP DATABASE [ IF EXISTS ] db_name
 ```
 
@@ -51,7 +51,7 @@ Without soft-drop, `DROP TABLE` cannot be undone. Use it with care!
 
 ### Syntax
 
-```sql
+```sql no-run
 DROP TABLE [ IF EXISTS ] table_name
 ```
 
@@ -79,7 +79,7 @@ This feature is only available in the GreptimeDB Enterprise database.
 
 ### Syntax
 
-```sql
+```sql no-run
 UNDROP TABLE table_name
 ```
 
@@ -91,20 +91,20 @@ UNDROP TABLE table_name
 
 Restore the table `monitor` in the current database:
 
-```sql
+```sql no-run
 UNDROP TABLE monitor;
 ```
 
 Restore a table by its fully qualified name:
 
-```sql
+```sql no-run
 UNDROP TABLE greptime.public.monitor;
 ```
 
 
 ## DROP FLOW
 
-```sql
+```sql no-run
 DROP FLOW [ IF EXISTS ] flow_name;
 ```
 
@@ -121,7 +121,7 @@ Query OK, 0 rows affected (0.00 sec)
 
 ## DROP VIEW
 
-```sql
+```sql no-run
 DROP VIEW [ IF EXISTS ] view_name;
 ```
 

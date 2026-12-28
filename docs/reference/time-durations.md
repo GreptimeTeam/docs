@@ -14,7 +14,7 @@ For more information on using time durations, please refer to:
 
 A time duration is expressed as a string composed of concatenated time spans,
 each represented by a sequence of decimal numbers followed by a unit suffix.
-These suffixes are case-insensitive and support both singular and plural forms. For example, `1hour 12min 5s`.
+Suffixes are case-sensitive: `m` means minutes and `M` means months. Long forms can be singular or plural. For example, `1hour 12min 5s`.
 
 Each time span consists of an integer and a suffix.
 The supported suffixes are:
@@ -30,7 +30,6 @@ The supported suffixes are:
 - `months`, `month`, `M`: defined as 30.44 days
 - `years`, `year`, `y`: defined as 365.25 days
 
-Appending a decimal integer with one of the above units represents the equivalent number of seconds as a bare float literal.
 Examples:
 
 - `1s`: Equivalent to 1 second
@@ -41,7 +40,7 @@ Examples:
 The following examples are invalid:
 
 - `0xABm`: Hexadecimal numbers are not supported
-- `1.5h`: Floating point numbers are not supported
+- `1.5h`: Use whole numbers, for example `1h30m`
 - `+Infd`: `±Inf` or `NaN` values are not supported
 
 

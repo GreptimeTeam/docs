@@ -7,7 +7,7 @@ description: GreptimeDB Operator 的管理指南，包括安装、升级、配�
 
 GreptimeDB Operator 使用 [Operator 模式](https://kubernetes.io/docs/concepts/extend-kubernetes/operator/) 在 [Kubernetes](https://kubernetes.io/) 上管理 [GreptimeDB](https://github.com/GrepTimeTeam/greptimedb) 资源。
 
-就像自动驾驶一样，GreptimeDB Operator 自动化了 GreptimeDB 集群和单机实例的部署、配置和管理。
+GreptimeDB Operator 自动完成 GreptimeDB 集群和单机实例的部署、配置和编排。
 
 GreptimeDB Operator 包括但不限于以下功能：
 
@@ -15,7 +15,7 @@ GreptimeDB Operator 包括但不限于以下功能：
 
 - **多云支持**: 用户可以在任何 Kubernetes 集群上部署 GreptimeDB，包括私有环境和公有云环境（如 AWS、GCP、阿里云等）。
 
-- **扩缩容**: 通过修改 `GreptimeDBCluster` CR 中的 `replicas` 字段即可轻松实现 GreptimeDB 集群的扩缩容。
+- **扩缩容**: 通过修改 `GreptimeDBCluster` CR 中的 `replicas` 字段实现 GreptimeDB 集群的扩缩容。
 
 - **监控**: 通过在 `GreptimeDBCluster` CR 中提供 `monitoring` 字段来自动化部署基于 GreptimeDB 的监控组件。
 
@@ -47,7 +47,7 @@ GreptimeDB Operator 包括但不限于以下功能：
 
 我们总是将最新版本的 GreptimeDB Operator 作为 Helm chart 发布在我们的[官方 Helm 仓库](https://github.com/GreptimeTeam/helm-charts/tree/main)。
 
-当最新版本的 GreptimeDB Operator 发布时，您可以通过运行以下命令来升级 GreptimeDB Operator。
+当最新版本的 GreptimeDB Operator 发布时，你可以通过运行以下命令来升级 GreptimeDB Operator。
 
 #### 更新 Helm 仓库
 
@@ -56,7 +56,7 @@ helm repo update greptime
 ```
 
 <details>
-<summary>期望输出</summary>
+<summary>预期输出</summary>
 ```bash
 Hang tight while we grab the latest from your chart repositories...
 ...Successfully got an update from the "greptime" chart repository
@@ -74,7 +74,7 @@ helm search repo greptime/greptimedb-operator
 <summary>预期输出</summary>
 ```bash
 NAME                             CHART VERSION   APP VERSION     DESCRIPTION
-greptime/greptimedb-operator    0.5.9           0.5.5           The greptimedb-operator Helm chart for Kubernetes.
+greptime/greptimedb-operator    1.3.2           1.4.0-beta.2    The greptimedb-operator Helm chart for Kubernetes.
 ```
 </details>
 
@@ -93,7 +93,7 @@ helm -n greptimedb-admin upgrade --install greptimedb-operator greptime/greptime
 ```
 
 <details>
-<summary>期望输出</summary>
+<summary>预期输出</summary>
 ```bash
 NAME: greptimedb-operator
 LAST DEPLOYED: Sun Apr 26 20:43:58 2026
@@ -104,8 +104,8 @@ TEST SUITE: None
 NOTES:
 ***********************************************************************
  Welcome to use greptimedb-operator
- Chart version: 0.5.9
- GreptimeDB Operator version: 0.5.5
+ Chart version: 1.3.2
+ GreptimeDB Operator version: 1.4.0-beta.2
 ***********************************************************************
 
 Installed components:
@@ -128,10 +128,10 @@ helm list -n greptimedb-admin
 ```
 
 <details>
-<summary>期望输出</summary>
+<summary>预期输出</summary>
 ```bash
 NAME                     NAMESPACE               REVISION        UPDATED                                 STATUS          CHART                           APP VERSION
-greptimedb-operator     greptimedb-admin        1               2026-04-26 20:43:58.003167 +0800 CST    deployed        greptimedb-operator-0.5.9       0.5.5
+greptimedb-operator     greptimedb-admin        1               2026-04-26 20:43:58.003167 +0800 CST    deployed        greptimedb-operator-1.3.2       1.4.0-beta.2
 ```
 </details>
 
@@ -146,7 +146,7 @@ kubectl get crd | grep greptime
 ```
 
 <details>
-  <summary>期望输出</summary>
+  <summary>预期输出</summary>
 ```bash
 greptimedbclusters.greptime.io      2026-04-26T12:43:58Z
 greptimedbstandalones.greptime.io   2026-04-26T12:43:58Z
@@ -157,7 +157,7 @@ greptimedbstandalones.greptime.io   2026-04-26T12:43:58Z
 
 ### 配置
 
-GreptimeDB Operator chart 提供了一组配置选项，允许您自行配置，您可以参考 [GreptimeDB Operator Helm Chart](https://github.com/GreptimeTeam/helm-charts/blob/main/charts/greptimedb-operator/README.md) 来获取更多详细信息。
+GreptimeDB Operator chart 提供了一组配置选项，允许你自行配置，你可以参考 [GreptimeDB Operator Helm Chart](https://github.com/GreptimeTeam/helm-charts/blob/main/charts/greptimedb-operator/README.md) 来获取更多详细信息。
 
 你可以创建一个 `values.yaml` 来配置 GreptimeDB Operator chart (完整的 `values.yaml` 配置可以参考 [chart](https://github.com/GreptimeTeam/helm-charts/blob/main/charts/greptimedb-operator/values.yaml))，例如：
 
@@ -194,6 +194,22 @@ resources:
 ```bash
 helm -n greptimedb-admin upgrade --install greptimedb-operator greptime/greptimedb-operator -f values.yaml
 ```
+
+#### 监视指定的命名空间
+
+默认情况下，GreptimeDB Operator 会监视所有命名空间中的 `GreptimeDBCluster` 和 `GreptimeDBStandalone` 资源。
+
+该参数需要 GreptimeDB Operator `v1.4.0-beta.2` 及以上版本（Helm chart `1.3.1` 及以上）。如果你希望 Operator 只监视特定命名空间中的资源，可以设置 `watchNamespaces` 参数：
+
+```yaml
+watchNamespaces: ["ns-a", "ns-b"]
+```
+
+:::warning
+同一组命名空间只应运行一个 GreptimeDB Operator。所有 Operator 监视同一套 `GreptimeDBCluster`/`GreptimeDBStandalone` CRD，而 `watchNamespaces` 是白名单：监视全部命名空间的 Operator 无法被排除在某个租户命名空间之外，因此它会与旁边安装的、仅监视该命名空间的 Operator 协调同一批资源。两个命名空间范围重叠的 Operator 会并发写入相同的资源与状态，导致反复重建与更新冲突。
+
+leader election 的租约名固定为 `greptimedb-operator`（位于各自的 release 命名空间）。若在同一命名空间安装第二个 Operator release，两者会争抢同一租约，只有其中一个成为 leader，另一个将静默停止协调。若要为互不重叠的命名空间运行多个 Operator release，请将每个额外的 release 安装在独立的命名空间中，使用不同的 release 名称（或设置 `fullnameOverride`），并设置 `crds.install: false`，避免在集群级的 CRD、`ClusterRole` 和 `ClusterRoleBinding` 上发生冲突。
+:::
 
 ### 卸载
 

@@ -47,7 +47,7 @@ Its `kubernetes_logs` source collects container logs only.
   See [Deploy GreptimeDB Cluster](/user-guide/deployments-administration/deploy-on-kubernetes/deploy-greptimedb-cluster.md).
 
 This guide assumes the GreptimeDB cluster is named `greptimedb` and runs in the `greptime-cluster` namespace,
-the same as in [Monitor Kubernetes Metrics with Prometheus and GreptimeDB](k8s-metrics-monitor.md).
+the same as in [Monitor Kubernetes Metrics with Prometheus and GreptimeDB](k8s-metrics-monitor.md#install-greptimedb), which has the installation command.
 The frontend service address inside the Kubernetes cluster is:
 
 ```text
@@ -129,7 +129,7 @@ transform:
 The pipeline works as follows:
 
 - `Body` and `ObservedTimestamp` are fields of the [pipeline input for OTLP logs](/user-guide/ingest-data/for-observability/opentelemetry.md#custom-pipeline-input). `Body` holds the watch notification as a JSON string.
-- The [`vrl` processor](/reference/pipeline/pipeline-config.md#vrl) parses the body and replaces the pipeline context with the selected fields, so `managedFields` and other unused fields are not stored.
+- The [`vrl` processor](/reference/pipeline/processors.md#vrl) parses the body and replaces the pipeline context with the selected fields, so `managedFields` and other unused fields are not stored.
 - `timestamp` is the time the collector received the notification. When an event repeats, Kubernetes updates the existing Event object, and the update arrives as a `MODIFIED` notification. Event recorders batch, aggregate, or rate-limit these updates, so one notification can cover several occurrences, and some occurrences produce no notification.
 - `count` is the occurrence count stored in the Event object when the notification was sent. Events written through the `events.k8s.io/v1` API store it in `series.count`, and events written through the core `v1` API (for example, by kubelet) store it in `deprecatedCount`. If neither field is set, `count` is `1`. Because of the batching described for `timestamp`, the value can lag behind the actual number of occurrences.
 - `k8s_namespace`, `object_kind`, and `event_type` are tags. Their cardinality is low.
@@ -254,7 +254,7 @@ GreptimeDB creates the `k8s_events` table when the first event arrives:
 SHOW CREATE TABLE k8s_events;
 ```
 
-```sql
+```sql only=http,mysql
 CREATE TABLE IF NOT EXISTS `k8s_events` (
   `timestamp` TIMESTAMP(9) NOT NULL,
   `k8s_namespace` STRING NULL,
@@ -294,7 +294,7 @@ ORDER BY timestamp DESC
 LIMIT 5;
 ```
 
-```sql
+```text
 +----------------------------+---------------+-------------+---------------------------+--------+-------------------------------------------------------------+
 | timestamp                  | k8s_namespace | object_kind | object_name               | reason | note                                                        |
 +----------------------------+---------------+-------------+---------------------------+--------+-------------------------------------------------------------+
@@ -318,7 +318,7 @@ GROUP BY reason, object_kind
 ORDER BY notifications DESC;
 ```
 
-```sql
+```text
 +--------+-------------+---------------+
 | reason | object_kind | notifications |
 +--------+-------------+---------------+
@@ -336,7 +336,7 @@ GROUP BY minute, k8s_namespace
 ORDER BY minute;
 ```
 
-```sql
+```text
 +---------------------+---------------+---------------+
 | minute              | k8s_namespace | notifications |
 +---------------------+---------------+---------------+
@@ -346,7 +346,7 @@ ORDER BY minute;
 
 Search event messages with [full-text search](/user-guide/logs/fulltext-search.md):
 
-```sql
+```sql only=mysql
 SELECT timestamp, object_name, note
 FROM k8s_events
 WHERE note @@ 'Back-off'
@@ -354,7 +354,7 @@ ORDER BY timestamp DESC
 LIMIT 3;
 ```
 
-```sql
+```text
 +----------------------------+---------------------------+-----------------------------------------------+
 | timestamp                  | object_name               | note                                          |
 +----------------------------+---------------------------+-----------------------------------------------+
@@ -374,7 +374,7 @@ WHERE object_name = 'bad-image-66c6f97bd-mtm6v'
 ORDER BY timestamp;
 ```
 
-```sql
+```text
 +----------------------------+-----------+-------+----------------------------------------------------------------------------------+
 | timestamp                  | reason    | count | note                                                                             |
 +----------------------------+-----------+-------+----------------------------------------------------------------------------------+

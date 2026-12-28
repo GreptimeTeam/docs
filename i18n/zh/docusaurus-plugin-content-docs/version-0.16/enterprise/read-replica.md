@@ -15,35 +15,13 @@ description: GreptimeDB 企业版的读副本功能的概述, 原理, 和"如何
 读副本功能仅在企业集群版中存在。
 :::
 
-## 原理
+<AnchorAlias id="原理" />
+<AnchorAlias id="数据同步" />
+<AnchorAlias id="数据读取" />
 
-GreptimeDB 企业集群版基于自身架构的特点，可以使数据在副本之间以近乎零成本地同步。另外，读副本也可以无延迟地读取到最新写入的数据。下面简单介绍读副本的数据同步和数据读取的原理。
+## 数据新鲜度
 
-### 数据同步
-
-在存算分离的 GreptimeDB 企业集群版中，所有的数据都以一个个 SST 文件存放在对象存储里。那么 Leader Region 和 Follower Region 之间的数据同步，就不需要在两个 Region 之间复制 SST 文件了，而只需要同步 SST 文件的元信息即可。元信息相比 SST 文件小多了，Leader Region 可以很容易地将其同步到 Follower Region 上。一旦元信息同步完成，读副本就“拥有”了一样的 SST 文件，从而读到数据。如下图：
-
-![read-replica-data-sync](/read-replica-data-sync.png)
-
-在实际的实现中，SST 文件元信息持久化在一个特殊的 manifest 文件中。manifest 文件和 SST 文件一样，也保存在对象存储中。每个 manifest 文件有一个唯一的版本号。在 Leader Region 和 Follower Region 之间同步 SST 文件元信息实际就是同步这个 manifest 文件的版本号。这个版本号只是一个整形数字，所以同步的成本非常低。Follower Region 在得到 manifest 文件版本号后，就可以去对象存储获取 manifest 文件了，从而就获取了 Leader Region 生成的 SST 文件元信息。
-
-manifest 文件版本号是通过 Region 与 Metasrv 之间的心跳进行同步的。Leader Region 在向 Metasrv 的心跳中带上这个版本号。Metasrv 再在回复 Follower Region 的心跳时，将这个版本号返回。如下图：
-
-![read-replica-heartbeat](/read-replica-heartbeat.png)
-
-容易看出，如果只有 SST 文件的同步，读副本读到写入数据的延迟是 Leader Region 和 Follower Region 与 Metasrv 之间的心跳间隔之和。假如两个 Region 的心跳间隔都是默认的 3 秒，那么读副本只能读到 3 到 6 秒前写入 SST 文件并 flush 到对象存储的数据。如果客户端对读副本能读到的写入数据的新鲜度要求不高，那么这种数据同步方法就足够了。但如果要求读副本能及时读到最新写入的数据，读副本还需要下面的功能：
-
-### 数据读取
-
-最新写入 GreptimeDB 的数据会保存在 Leader Region 的 memtable 里。所以读副本要想读到最新写入的数据，Follower Region 只要能向 Leader Region 发起请求，获取 memtable 中的数据即可。
-
-Follower Region 将 Leader Region 的 memtable 中的数据，和自己通过上面数据同步的方式获得的 SST 文件中的数据相结合，就得到了客户端想要的完整的包含了最新写入的数据：
-
-<p align="center">
-    <img src="/read-replica-data-read.png" alt="read-replica-data-read" width="600"/>
-</p>
-
-Follower Region 通过我们内部的 GRPC 接口请求 Leader Region。读副本功能会对 Leader Region 造成一定的读负载。但在通常情况下，Leader Region 只需要读取自己 memtable 中的数据，都在内存当中；而且 memtable 大小有限，读的压力不大。
+读副本与 Leader Region 使用对象存储中相同的数据文件，增加读副本不会复制表数据。查询读副本可以读到最新写入的数据，包括尚未 flush 的数据；读取这部分数据会给 Leader Region 带来少量负载。
 
 ## 增加读副本
 
@@ -161,18 +139,3 @@ EXPLAIN ANALYZE SELECT * FROM foo ORDER BY ts;
 ```
 
 可以看到输出的结果中 "`other_ranges`" 大于 0。
-
-若使用 `VERBOSE`：
-
-```sql
-EXPLAIN ANALYZE VERBOSE SELECT * FROM foo ORDER BY ts;
-```
-
-还有类似如下的输出：
-
-```plaintext
-extension_ranges: [LeaderMemtableRange{leader: Peer { id: 1, addr: "192.168.50.189:14101" }, num_rows: 2, time_range: (1::Millisecond, 2::Millisecond)
-```
-
-这在从 Leader Region 读时是没有的。
-

@@ -13,7 +13,7 @@ description: Explains the SQL CREATE statement for creating databases, tables, e
 
 Creates a new database:
 
-```sql
+```sql no-run
 CREATE DATABASE [IF NOT EXISTS] db_name [WITH <options>]
 ```
 
@@ -53,7 +53,7 @@ Creates a `test` database:
 CREATE DATABASE test;
 ```
 
-```sql
+```text
 Query OK, 1 row affected (0.05 sec)
 ```
 
@@ -117,7 +117,7 @@ To change or remove the limit later, use
 
 Creates a new table in the `db` database or the current database in use:
 
-```sql
+```sql no-run
 CREATE TABLE [IF NOT EXISTS] [db.]table_name
 (
     column1 type1 [NULL | NOT NULL] [DEFAULT expr1] [TIME INDEX] [PRIMARY KEY] [indexes] [COMPRESSION WITH (options)] [COMMENT comment1],
@@ -168,7 +168,7 @@ Users can add table options by using `WITH`. The valid options contain the follo
 | Option                                      | Description                                                     | Value                                                                                                                                                                                                                                                       |
 | ------------------------------------------- | --------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `ttl`                                       | The storage time of the table data                              | A time duration string such as `'60m'`, `'1h'` for one hour, `'14d'` for 14 days etc. Supported time units are: `s` / `m` / `h` / `d`.                                                                                                                      |
-| `storage`                                   | The name of the table storage engine provider                   | String value, such as `S3`, `Gcs`, etc. It must be configured in `[[storage.providers]]`, see [configuration](/user-guide/deployments-administration/configuration.md#storage-engine-provider).                                                                            |
+| `storage`                                   | The name of the table storage engine provider                   | String value, such as `S3`, `Gcs`, etc. It must be configured in `[[storage.providers]]`, see [configuration](/user-guide/deployments-administration/configuration/storage.md#storage-engine-provider).                                                                            |
 | `compaction.type`                           | Compaction strategy of the table                                | String value. Only `twcs` is allowed.                                                                                                                                                                                                                       |
 | `compaction.experimental_output_parallelism` | Per-output parallelism for decoding inputs and encoding SST columns during compaction. Each stage has its own limit. | Positive integer such as `'4'`. Overrides `region_engine.mito.experimental_compaction_output_parallelism` (default `1`). |
 | `compaction.twcs.active_window.trigger_file_num` | Number of L0 files in the active time window to trigger a compaction | String value, such as '8'. Default is '4'. Only available when `compaction.type` is `twcs`. See [Compaction](/user-guide/deployments-administration/manage-data/compaction.md#time-windowed-compaction-strategy-twcs) for active and inactive windows. You can refer to this [document](https://cassandra.apache.org/doc/latest/cassandra/managing/operating/compaction/twcs.html) to learn more about the `twcs` compaction strategy. |
@@ -178,6 +178,7 @@ Users can add table options by using `WITH`. The valid options contain the follo
 | `compaction.twcs.inactive_window.l1_merge_trigger` | Number of L1 files in an inactive time window to trigger a compaction | String value, such as '8'. Default is '8'. The value must be at least 2. Only available when `compaction.type` is `twcs`. |
 | `compaction.twcs.time_window`               | Compaction time window                                          | String value, such as '1d' for 1 day. The table usually partitions rows into different time windows by their timestamps. Only available when `compaction.type` is `twcs`.                                                                                   |
 | `compaction.twcs.max_output_file_size`      | Maximum allowed output file size for TWCS compaction           | String value, such as '1GB', '512MB'. Sets the maximum size for files produced by TWCS compaction. Only available when `compaction.type` is `twcs`.                                                                                                        |
+| `compaction.twcs.experimental_max_groups_per_window` | Experimental. Maximum number of independent file groups compacted from one time window in a compaction round | Positive integer such as '2'. Default is '1'. A larger value lets eligible windows use spare compaction capacity for more groups; the total compaction budget of each round stays the same. With remote compaction, each group runs as a separate job. Has no effect on tables with `merge_mode = 'last_non_null'` or on strict window (SWCS) compaction. Only available when `compaction.type` is `twcs`. |
 | `memtable.type`                             | Type of the memtable                                            | String value: `bulk` or `time_series`. If omitted, Mito selects the implementation from the SST format; the default flat format uses `bulk`. Setting `bulk` forces `sst_format=flat`, and flat SSTs use the bulk implementation even if `time_series` is specified. The legacy value `partition_tree` is accepted for compatibility and maps to the bulk and flat path. |
 | `append_mode`                               | Whether the table is append-only                                | String value. Default is 'false', which removes duplicate rows by primary keys and timestamps according to the `merge_mode`. Setting it to 'true' to enable append mode and create an append-only table which keeps duplicate rows.                         |
 | `merge_mode`                                | The strategy to merge duplicate rows                            | String value. Only available when `append_mode` is 'false'. Default is `last_row`, which keeps the last row for the same primary key and timestamp. Setting it to `last_non_null` to keep the last non-null field for the same primary key and timestamp.   |
@@ -205,9 +206,9 @@ CREATE TABLE float_metrics (
 WITH ('experimental_sst_float_field_encoding' = 'byte_stream_split');
 ```
 
-Omitting the option or setting it to `default` keeps the current Parquet writer behavior, and the option is experimental. It changes how values are stored, not the values themselves or query results, and GreptimeDB reads SST files written with either encoding. Byte-stream-split does not use dictionary encoding, so the affected float field columns are written without dictionary encoding.
+This experimental option changes how float values are encoded in SST files. Stored values and query results stay the same, and GreptimeDB reads files written with either encoding. The default value, `default`, uses the standard Parquet writer encoding. With `byte_stream_split`, the affected float field columns are written without dictionary encoding.
 
-Whether the encoding reduces storage and I/O depends on the data distribution and the compression codec, and latency can change in either direction. Data that already compresses well, for example where dictionary encoding is effective, may not benefit. Benchmark your own workload before enabling it in production. See [byte-stream-split encoding for Prometheus remote write](/user-guide/ingest-data/for-observability/prometheus.md#byte-stream-split-encoding-for-float-fields) for a metric engine example. Set the option when you create the table; `ALTER TABLE` does not support changing it.
+Byte-stream-split suits float columns with many distinct values. For columns with many repeated values, keep `default`, which uses dictionary encoding. See [byte-stream-split encoding for Prometheus remote write](/user-guide/ingest-data/for-observability/prometheus.md#byte-stream-split-encoding-for-float-fields) for a metric engine example. Set the option when you create the table; `ALTER TABLE` does not support changing it.
 
 #### Create a table with a custom row group size
 
@@ -241,7 +242,7 @@ If a table has its own TTL policy, it will take precedence over the database TTL
 Otherwise, the database TTL policy will be applied to the table.
 
 So if table's TTL is set to `forever`, no matter what the database's TTL is, the data will never be deleted. But if you unset table TTL using:
-```sql
+```sql no-run
 ALTER TABLE <table-name> UNSET 'ttl';
 ```
 Then the database's TTL will be applied to the table.
@@ -255,7 +256,7 @@ Create a table that stores the data in Google Cloud Storage:
 CREATE TABLE IF NOT EXISTS temperatures(
   ts TIMESTAMP TIME INDEX,
   temperature DOUBLE DEFAULT 10,
-) with(ttl='7d', storage="Gcs");
+) with(ttl='7d', storage='Gcs');
 ```
 
 #### Create a table with custom compaction options
@@ -303,7 +304,9 @@ INSERT INTO metrics VALUES ('host1', 0, 0, NULL), ('host2', 1, NULL, 1);
 INSERT INTO metrics VALUES ('host1', 0, NULL, 10), ('host2', 1, 11, NULL);
 
 SELECT * from metrics ORDER BY host, ts;
+```
 
+```text
 +-------+-------------------------+------+--------+
 | host  | ts                      | cpu  | memory |
 +-------+-------------------------+------+--------+
@@ -332,7 +335,9 @@ INSERT INTO metrics VALUES ('host1', 0, 0, NULL), ('host2', 1, NULL, 1);
 INSERT INTO metrics VALUES ('host1', 0, NULL, 10), ('host2', 1, 11, NULL);
 
 SELECT * from metrics ORDER BY host, ts;
+```
 
+```text
 +-------+-------------------------+------+--------+
 | host  | ts                      | cpu  | memory |
 +-------+-------------------------+------+--------+
@@ -383,8 +388,8 @@ CREATE TABLE greptime_physical_table (
 )
 engine = metric
 with (
-    "physical_metric_table" = "",
-    "index.type" = "skipping",
+    'physical_metric_table' = '',
+    'index.type' = 'skipping',
 );
 ```
 
@@ -425,7 +430,7 @@ GreptimeDB supports the following column options:
 
 The table constraints `TIME INDEX` and `PRIMARY KEY` can also be set by column option, but they can only be specified once in column definitions. So you can't specify `PRIMARY KEY` for more than one column except by the table constraint `PRIMARY KEY` :
 
-```sql
+```sql expect-error
 CREATE TABLE system_metrics (
     host STRING PRIMARY KEY,
     idc STRING PRIMARY KEY,
@@ -439,7 +444,7 @@ CREATE TABLE system_metrics (
 
 Goes wrong:
 
-```sql
+```text
  Illegal primary keys definition: not allowed to inline multiple primary keys in columns options
 ```
 
@@ -455,7 +460,7 @@ CREATE TABLE system_metrics (
 );
 ```
 
-```sql
+```text
 Query OK, 0 rows affected (0.01 sec)
 ```
 
@@ -509,7 +514,7 @@ Creating or scanning a remote file table uses the [SQL remote storage policy](/u
 
 Creates a new file external table in the `db` database or the current database in use:
 
-```sql
+```sql no-run
 CREATE EXTERNAL TABLE [IF NOT EXISTS] [db.]table_name
 [
  (
@@ -537,9 +542,9 @@ CREATE EXTERNAL TABLE [IF NOT EXISTS] [db.]table_name
 
 | Option     | Description                                                                     | Required     |
 | ---------- | ------------------------------------------------------------------------------- | ------------ |
-| `LOCATION` | External files locations, e.g., `s3://<bucket>[<path>]`, `/<path>/[<filename>]` | **Required** |
+| `LOCATION` | External files locations, e.g., `s3://<bucket>[<path>]`, `[<path>/]<filename>`. Local files are available in standalone deployments, and paths resolve against `storage.copy_root`. See [Migrate Local SQL File Access](/user-guide/deployments-administration/migrate-local-sql-file-access.md). | **Required** |
 | `FORMAT`   | Target file(s) format, e.g., JSON, CSV, Parquet, ORC                            | **Required** |
-| `PATTERN`  | Use regex to match files. e.g., `*_today.parquet`                               | Optional     |
+| `PATTERN`  | Regular expression that selects files by name, e.g., `.*_today\.parquet`                               | Optional     |
 
 #### S3
 
@@ -562,8 +567,8 @@ For nested JSON objects, omitting column definitions allows them to be inferred 
 
 You can create an external table without columns definitions, the column definitions will be automatically inferred:
 
-```sql
-CREATE EXTERNAL TABLE IF NOT EXISTS city WITH (location='/var/data/city.csv',format='csv');
+```sql no-run
+CREATE EXTERNAL TABLE IF NOT EXISTS city WITH (location='city.csv',format='csv');
 ```
 
 In this example, we did not explicitly define the columns of the table. To satisfy the requirement that the external table must specify a **Time Index** column, the `CREATE EXTERNAL TABLE` statement will infer the Time Index column according to the following rules:
@@ -574,7 +579,7 @@ In this example, we did not explicitly define the columns of the table. To satis
 
 Or
 
-```sql
+```sql no-run
 CREATE EXTERNAL TABLE city (
             host string,
             ts timestamp,
@@ -582,7 +587,7 @@ CREATE EXTERNAL TABLE city (
             memory float64,
             TIME INDEX (ts),
             PRIMARY KEY(host)
-) WITH (location='/var/data/city.csv', format='csv');
+) WITH (location='city.csv', format='csv');
 ```
 
 In this example, we explicitly defined the `ts` column as the Time Index column. If there is no suitable Time Index column in the file, you can also create a placeholder column and add a `DEFAULT expr` constraint.
@@ -592,7 +597,7 @@ In this example, we explicitly defined the `ts` column as the Time Index column.
 
 Use `ENGINE=relational` to create a read-only table backed by MySQL. GreptimeDB reads the remote schema at creation and fetches rows from MySQL when you query the table.
 
-```sql
+```sql no-run
 CREATE EXTERNAL TABLE products_ext
 ENGINE=relational
 WITH (
@@ -610,7 +615,7 @@ See [Query a MySQL table](/user-guide/query-data/query-external-data.md#query-a-
 
 ## CREATE FLOW
 
-```sql
+```sql no-run
 CREATE [OR REPLACE] FLOW [ IF NOT EXISTS ] <flow-name>
 SINK TO <sink-table-name>
 [ EXPIRE AFTER <expr> ]
@@ -652,7 +657,7 @@ For the statement to create or update a flow, please read the [flow management d
 
 ## CREATE VIEW
 
-```sql
+```sql no-run
 CREATE [OR REPLACE] VIEW [ IF NOT EXISTS ] <view-name>
 AS select_statement
 ```

@@ -8,7 +8,7 @@ description: 提供了 GreptimeDB 构建信息的相关内容，包括版本信�
 `BUILD_INFO` 表提供了系统的构建信息：
 
 ```sql
-USE INFORMATION_SCHEMA;
+USE information_schema;
 
 SELECT * FROM BUILD_INFO;
 ```

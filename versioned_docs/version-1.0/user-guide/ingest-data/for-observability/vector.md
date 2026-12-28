@@ -62,9 +62,9 @@ The following rules are used when storing Vector metrics into GreptimeDB:
 
 ### Using InfluxDB Line Protocol Format
 
-You can use the `influx` sink to write metrics data. We recommend using v2 version of InfluxDB line protocol format.
+You can use the `influxdb_metrics` sink to write metrics data. We recommend using v2 version of InfluxDB line protocol format.
 
-Below is an example configuration using `influx` sink to write host metrics:
+Below is an example configuration using `influxdb_metrics` sink to write Vector's internal metrics:
 
 ```toml
 # sample.toml
@@ -85,14 +85,14 @@ The above configuration uses v2 version of InfluxDB line protocol. Vector determ
 
 - `type`: Value for InfluxDB line protocol is `influxdb_metrics`.
 - `bucket`: Database name in GreptimeDB.
-- `org`: Organization name in GreptimeDB (needs to be empty).
+- `org`: InfluxDB organization name. GreptimeDB does not use it, so leave it empty.
 - `token`: Token for authentication (needs to be empty). Since Influx line protocol token has special format and must start with `Token `, this differs from GreptimeDB's authentication method and is currently not compatible. If using GreptimeDB instance with authentication, please use `greptimedb_metrics`.
 
 For more details, please refer to [InfluxDB Line Protocol documentation](../for-iot/influxdb-line-protocol.md) to learn how to write data to GreptimeDB using InfluxDB Line Protocol.
 
 ### Using Prometheus Remote Write Protocol
 
-Below is an example configuration using Prometheus Remote Write protocol to write host metrics:
+Below is an example configuration using Prometheus Remote Write protocol to write Vector's internal metrics:
 
 ```toml
 # sample.toml

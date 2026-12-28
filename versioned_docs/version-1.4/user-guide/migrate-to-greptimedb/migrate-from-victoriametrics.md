@@ -1,121 +1,143 @@
 ---
-keywords: [migrate from VictoriaMetrics, vmagent, remote write, MetricsQL, PromQL, metrics migration]
-description: Guide to migrating from VictoriaMetrics to GreptimeDB, including dual-write with vmagent, exporting historical data, importing it through Prometheus Remote Write, and switching PromQL queries.
+keywords: [migrate from VictoriaMetrics, vmagent, vmalert, Remote Write, MetricsQL, PromQL, Grafana, metrics migration, backfill]
+description: Migrate metrics from VictoriaMetrics to GreptimeDB with vmagent dual-write, import exported history, compare query results, and switch Grafana dashboards and vmalert rules.
 ---
 
 # Migrate from VictoriaMetrics
 
-This guide explains how to migrate metrics from VictoriaMetrics to GreptimeDB.
-GreptimeDB accepts Prometheus Remote Write, including the VictoriaMetrics variant sent by `vmagent`, and serves PromQL through the Prometheus HTTP API.
-A migration consists of three steps:
+GreptimeDB accepts Prometheus Remote Write, including the VictoriaMetrics variant that `vmagent` sends, and serves PromQL through the Prometheus HTTP API. `vmagent`, `vmalert`, scrape configurations, and exporters stay in place.
+After the migration, metrics can be kept in object storage. The same data can be queried with SQL and joined with logs and traces.
 
-1. Write new data to both VictoriaMetrics and GreptimeDB.
-2. Export historical data from VictoriaMetrics and import it into GreptimeDB.
-3. Move dashboards, alerting rules, and other query clients to GreptimeDB, then stop writing to VictoriaMetrics.
+| What you use | After migration | What to change |
+| --- | --- | --- |
+| `vmagent`, scrape configuration, exporters | Works as is | Add the GreptimeDB URL to `-remoteWrite.url` |
+| Prometheus with Remote Write | Works as is | Add the GreptimeDB URL to `remote_write` |
+| Clients that send InfluxDB, Graphite, or OpenTSDB data to VictoriaMetrics | Keep their protocol | Send the data to `vmagent`, which forwards it as Remote Write |
+| PromQL queries | Run through the Prometheus HTTP API | Start each selector with a metric name. Check queries against the [known differences](/user-guide/query-data/promql.md#known-differences-in-v130). |
+| MetricsQL extensions | Rewritten in PromQL | See [Rewrite MetricsQL queries](#rewrite-metricsql-queries) |
+| Grafana dashboards | Use the Prometheus data source type | Change the data source. Write label variables as `label_values(<metric>, <label>)`. |
+| `vmalert` rules and Alertmanager | Rules with PromQL expressions stay the same | Change the data source and Remote Write URLs of `vmalert` |
+| Cluster tenants | One database for each tenant | Create the databases before you write to them |
+| Historical samples | Copied through the export API | Run the [import program](#migrate-historical-data) |
+
+The migration has four stages: write to both systems, copy the history, compare query results, and switch reads to GreptimeDB. VictoriaMetrics continues to serve queries and alerts until the last stage.
 
 ## Before you start the migration
 
-Review the current VictoriaMetrics deployment:
+- [Install GreptimeDB](/getting-started/installation/overview.md), and note the HTTP address, the database name, and the credentials. This guide uses `localhost:4000` and the `public` database for GreptimeDB, and `localhost:8428` for VictoriaMetrics.
+- Set the retention period before you import history. A [TTL](/user-guide/manage-data/overview.md#manage-data-retention-with-ttl-policies) shorter than the history expires the imported samples. Compare it with `-retentionPeriod` in VictoriaMetrics.
+- List the writers, dashboards, recording rules, alerting rules, and scripts that use VictoriaMetrics.
+- Check metric and label names. VictoriaMetrics accepts names such as `host.name`; in GreptimeDB, a label name contains only letters, digits, and underscores. If you have other names, [rename them](#rename-unsupported-names) before you write to GreptimeDB.
 
-* Identify every writer, such as `vmagent`, Prometheus `remote_write`, or `vmalert` recording rules. This guide covers writers that use Prometheus Remote Write. Data ingested through other VictoriaMetrics APIs, such as InfluxDB line protocol, Graphite, or OpenTSDB, also arrives in VictoriaMetrics as Prometheus-style time series, so it can be backfilled with the same export and import steps. For new data from these writers, configure the corresponding [GreptimeDB ingestion protocol](/user-guide/ingest-data/overview.md); its table schema differs from tables created by Remote Write.
-* Map each VictoriaMetrics cluster tenant to a GreptimeDB database. Create the databases before writing to them; GreptimeDB rejects writes to a database that does not exist.
-* Compare the VictoriaMetrics `-retentionPeriod` with the [TTL](/user-guide/manage-data/overview.md#manage-data-retention-with-ttl-policies) you plan to set in GreptimeDB.
-* Find queries that use MetricsQL extensions. GreptimeDB evaluates PromQL, so these queries must be rewritten. See [Switch queries and alerts](#switch-queries-and-alerts).
+### How metrics are stored
 
-## Data model in difference
+Each metric becomes a table. Labels become tag columns, the sample timestamp becomes the time index, and the sample value is stored in `greptime_value`.
+GreptimeDB is designed for unbounded cardinality and has been tested at a cardinality of 1 billion, so labels do not need to be dropped or aggregated before the migration.
+See [Data Model](/user-guide/ingest-data/for-observability/prometheus.md#data-model) for the full mapping.
 
-VictoriaMetrics and Prometheus share a data model: a time series is identified by its metric name and labels, and each sample has a millisecond timestamp and a float value.
-GreptimeDB stores Remote Write data in the [metric engine](/user-guide/ingest-data/for-observability/prometheus.md#data-model), with one table per metric:
+### Endpoints
 
-| VictoriaMetrics | GreptimeDB |
-| --- | --- |
-| Metric name (`__name__`) | Table name |
-| Labels | String tag columns |
-| Sample value | `greptime_value` column of type `DOUBLE` |
-| Sample timestamp | `greptime_timestamp` time index of type `TIMESTAMP(3)` |
-| Cluster tenant (`accountID` or `accountID:projectID`) | Database, selected with the `db` parameter |
-| `-retentionPeriod` | Database or table TTL |
-
-GreptimeDB creates a table on the first write of each metric and adds a tag column when a new label appears.
-
-## Database connection information
-
-The following table maps each VictoriaMetrics endpoint to its GreptimeDB counterpart.
-Replace the host names, ports, tenant IDs, and the database name with your own values.
-
-| Purpose | VictoriaMetrics single-node | VictoriaMetrics cluster | GreptimeDB |
+| Purpose | Single-node VictoriaMetrics | VictoriaMetrics cluster | GreptimeDB |
 | --- | --- | --- | --- |
 | Remote Write | `http://<victoriametrics>:8428/api/v1/write` | `http://<vminsert>:8480/insert/<accountID>/prometheus/api/v1/write` | `http://<greptimedb>:4000/v1/prometheus/write?db=<db>` |
-| Prometheus query API, such as a Grafana data source | `http://<victoriametrics>:8428` | `http://<vmselect>:8481/select/<accountID>/prometheus` | `http://<greptimedb>:4000/v1/prometheus` |
-| Data export | `http://<victoriametrics>:8428/api/v1/export` | `http://<vmselect>:8481/select/<accountID>/prometheus/api/v1/export` | Not applicable |
-
-If [authentication](/user-guide/deployments-administration/authentication/overview.md) is enabled in GreptimeDB, use HTTP Basic authentication for both writes and queries.
+| Prometheus HTTP API | `http://<victoriametrics>:8428` | `http://<vmselect>:8481/select/<accountID>/prometheus` | `http://<greptimedb>:4000/v1/prometheus` |
+| Export | `http://<victoriametrics>:8428/api/v1/export` | `http://<vmselect>:8481/select/<accountID>/prometheus/api/v1/export` | — |
 
 ## Write to VictoriaMetrics and GreptimeDB at the same time
 
-Keep VictoriaMetrics as the primary system and add GreptimeDB as a second Remote Write destination.
-After the last `vmagent` or Prometheus instance starts writing to GreptimeDB, record the time. This time ends the range of historical data to import. `vmalert` recording rules are switched later and backfilled separately; see [vmalert](#vmalert).
-
 ### vmagent
 
-`vmagent` sends the collected data to every `-remoteWrite.url`, and keeps a separate queue for each URL:
+Add GreptimeDB as a second `-remoteWrite.url`. `vmagent` sends all data to each URL and keeps a separate queue for each one:
 
 ```shell
 vmagent \
   -promscrape.config=/etc/vmagent/scrape.yml \
-  -remoteWrite.url=http://<victoriametrics>:8428/api/v1/write \
-  -remoteWrite.url='http://<greptimedb>:4000/v1/prometheus/write?db=public'
+  -remoteWrite.url='http://localhost:8428/api/v1/write' \
+  -remoteWrite.url='http://localhost:4000/v1/prometheus/write?db=public'
 ```
 
-GreptimeDB supports the [VictoriaMetrics Remote Write protocol](/user-guide/ingest-data/for-observability/prometheus.md#victoriametrics-remote-write), and `vmagent` selects it automatically.
-Per-URL flags such as `-remoteWrite.basicAuth.username` and `-remoteWrite.basicAuth.password` apply to the `-remoteWrite.url` in the same position. If only GreptimeDB requires authentication, pass an empty value for the VictoriaMetrics URL.
+- **Authentication:** `-remoteWrite.basicAuth.username` and `-remoteWrite.basicAuth.password` apply to the URL in the same position. If only GreptimeDB requires authentication, pass an empty value first: `-remoteWrite.basicAuth.username='' -remoteWrite.basicAuth.username='<username>'`.
+- **Sharding:** With `-remoteWrite.shardByURL`, `vmagent` splits the series between the URLs. In this case, run a separate `vmagent` that writes only to GreptimeDB.
+- **Clients that write to VictoriaMetrics directly:** Point them to `vmagent`, which listens on port `8429` by default and accepts the same ingestion protocols.
 
-If `-remoteWrite.shardByURL` is enabled, `vmagent` distributes series across the URLs instead of sending them to every URL. In that case, run a separate `vmagent` that writes only to GreptimeDB.
+### Rename unsupported names
+
+GreptimeDB rejects a Remote Write request that contains an unsupported label name, and `vmagent` drops the rejected block, including the other series in it. If you have such names, replace the characters with underscores only in the data sent to GreptimeDB. Save the following rules as `greptimedb-relabel.yml`:
+
+```yaml
+- action: labelmap_all
+  regex: '[^a-zA-Z0-9_]'
+  replacement: '_'
+- action: replace_all
+  source_labels: [__name__]
+  target_label: __name__
+  regex: '[^a-zA-Z0-9_:]'
+  replacement: '_'
+```
+
+Then add the file for the second URL, with an empty value for the first one:
+
+```shell
+  -remoteWrite.urlRelabelConfig='' \
+  -remoteWrite.urlRelabelConfig=greptimedb-relabel.yml
+```
+
+For example, `node.load{host.name="a"}` is stored as `node_load{host_name="a"}`. The import program applies the same rule to the history.
 
 ### Prometheus
 
-Add GreptimeDB as a second `remote_write` entry in `prometheus.yml`:
+If Prometheus writes to VictoriaMetrics directly, add GreptimeDB to `prometheus.yml`:
 
 ```yaml
 remote_write:
-- url: http://<victoriametrics>:8428/api/v1/write
-- url: http://<greptimedb>:4000/v1/prometheus/write?db=public
-# Uncomment and set credentials if authentication is enabled
-#  basic_auth:
-#    username: greptime_user
-#    password: greptime_pwd
+  - url: http://localhost:8428/api/v1/write
+  - url: http://localhost:4000/v1/prometheus/write?db=public
+    # Set the credentials if authentication is enabled.
+    # basic_auth:
+    #   username: <username>
+    #   password: <password>
 ```
 
-See [Prometheus remote write configuration](/user-guide/ingest-data/for-observability/prometheus.md#remote-write-configuration) for other GreptimeDB options.
+### Check the new data
 
-## Export data from VictoriaMetrics
+Record the time when the last writer starts to send data to GreptimeDB. It is the end of the range that the import has to cover.
 
-The `/api/v1/export` API returns raw samples in JSON lines. Each line contains the samples of one time series:
+Check that samples arrive:
 
-```json
-{"metric":{"__name__":"up","job":"node_exporter","instance":"localhost:9100"},"values":[0,1,1],"timestamps":[1765670400000,1765670415000,1765670430000]}
+```bash
+curl -G "http://localhost:4000/v1/prometheus/api/v1/query" \
+  --data-urlencode "query=count(up)"
 ```
 
-Export the time range that ends at the time recorded in [Write to VictoriaMetrics and GreptimeDB at the same time](#write-to-victoriametrics-and-greptimedb-at-the-same-time). Run the export after the writers have delivered their queued data to VictoriaMetrics.
-The following command exports all time series for one day and compresses the output:
+If a metric is missing, search the `vmagent` log for `was rejected`. The message contains the reason that GreptimeDB returned.
 
-```shell
-curl --fail -H 'Accept-Encoding: gzip' http://<victoriametrics>:8428/api/v1/export \
+## Migrate historical data
+
+### Export from VictoriaMetrics
+
+The [export API](https://docs.victoriametrics.com/victoriametrics/single-server-victoriametrics/#how-to-export-data-in-json-line-format) returns raw samples in JSON lines. The following command exports one day of all series into a compressed file:
+
+```bash
+curl --fail -H 'Accept-Encoding: gzip' http://localhost:8428/api/v1/export \
   -d 'match[]={__name__!=""}' \
   -d 'start=2026-12-01T00:00:00Z' \
   -d 'end=2026-12-02T00:00:00Z' \
   -d 'max_rows_per_line=10000' \
-  > vm-2026-12-01.jsonl.gz
+  -o vm-2026-12-01.jsonl.gz
 ```
 
-* `max_rows_per_line` splits a long time series across several lines, which limits the memory use and request size of the import.
-* Use a narrower `match[]` selector or a shorter time range to split a large export into several files. The duration of each export request is limited by the VictoriaMetrics `-search.maxExportDuration` flag.
-* For a VictoriaMetrics cluster, send the request to the `vmselect` export URL of each tenant.
+Repeat the command for each day to keep. Set the end of the last range to a few minutes after the time that you recorded, so that the export and the new data overlap.
 
-## Import data into GreptimeDB
+- `max_rows_per_line` splits long series into several lines and limits the memory that the import needs.
+- If one day is too large for one file, use a shorter time range or a narrower `match[]` selector.
+- For a cluster, export each tenant from its own URL.
 
-The following Go program reads exported JSON lines from standard input and writes them to GreptimeDB through Prometheus Remote Write.
-Save it as `main.go`:
+### Import into GreptimeDB
+
+The following Go program reads an export from standard input and writes it to GreptimeDB through Remote Write. It keeps staleness markers and infinite values, and replaces unsupported characters in metric and label names with underscores.
+
+<details>
+<summary><code>main.go</code></summary>
 
 ```go
 // vm2greptime reads VictoriaMetrics JSON line exports from stdin and writes
@@ -133,6 +155,7 @@ import (
 	"math"
 	"net/http"
 	"os"
+	"regexp"
 	"sort"
 	"strconv"
 
@@ -196,9 +219,20 @@ func main() {
 	log.Printf("wrote %d samples", total)
 }
 
+var (
+	invalidMetricChars = regexp.MustCompile(`[^a-zA-Z0-9_:]`)
+	invalidLabelChars  = regexp.MustCompile(`[^a-zA-Z0-9_]`)
+)
+
+// labels replaces characters that Prometheus does not allow in metric and
+// label names with underscores.
 func labels(metric map[string]string) []prompb.Label {
 	out := make([]prompb.Label, 0, len(metric))
 	for name, value := range metric {
+		if name == "__name__" {
+			value = invalidMetricChars.ReplaceAllString(value, "_")
+		}
+		name = invalidLabelChars.ReplaceAllString(name, "_")
 		out = append(out, prompb.Label{Name: name, Value: value})
 	}
 	sort.Slice(out, func(i, j int) bool { return out[i].Name < out[j].Name })
@@ -251,75 +285,139 @@ func send(url, user, password string, series []prompb.TimeSeries) error {
 }
 ```
 
-Build the program:
+</details>
 
-```shell
+Save the program as `main.go` in an empty directory and build it:
+
+```bash
 go mod init vm2greptime
 go get github.com/prometheus/prometheus/prompb github.com/golang/snappy
 go build -o vm2greptime .
 ```
 
-Import an export file:
+Import each file. Add `-user` and `-password` if authentication is enabled:
 
-```shell
+```bash
 set -o pipefail
 gunzip -c vm-2026-12-01.jsonl.gz | ./vm2greptime \
-  -url 'http://<greptimedb>:4000/v1/prometheus/write?db=public'
+  -url 'http://localhost:4000/v1/prometheus/write?db=public'
 ```
 
-Add `-user` and `-password` if authentication is enabled. The program behaves as follows:
+The program prints the number of samples when it finishes, and stops at the first error.
+GreptimeDB keeps one sample for each series and timestamp, so samples in the overlap are stored once, and a file can be imported again after an interruption.
 
-* It restores staleness markers, which VictoriaMetrics exports as `null`, at their original timestamps, and writes `"Infinity"` and `"-Infinity"` as infinite floats.
-* It sends a request after it reads `-batch-samples` samples (default `50000`).
-* It stops at the first failed request. GreptimeDB keeps one sample for each series and timestamp, so you can rerun the same file, and an export that overlaps the dual-write period does not create duplicate samples.
+## Compare query results
 
-## Verify the migration
+Evaluate the same expression at the same time in both systems. Start with the number of samples:
 
-Compare the data in both systems before switching queries.
-Count the samples of a metric in GreptimeDB with SQL:
+```bash
+QUERY='sum(count_over_time(up[1d]))'
+TIME='2026-12-02T00:00:00Z'
 
-```sql
-SELECT count(*) FROM up WHERE greptime_timestamp >= '2026-12-01T00:00:00Z' AND greptime_timestamp < '2026-12-02T00:00:00Z';
+curl -G "http://localhost:8428/api/v1/query" \
+  --data-urlencode "query=$QUERY" --data-urlencode "time=$TIME"
+
+curl -G "http://localhost:4000/v1/prometheus/api/v1/query" \
+  --data-urlencode "query=$QUERY" --data-urlencode "time=$TIME"
 ```
 
-Run the same PromQL query against both query APIs and compare the results:
+The two values are equal when the range is complete. Repeat the check for one time range before the dual-write started, one after it, and one that contains the switch, and for the metrics behind your most important dashboards and alerts.
+If VictoriaMetrics runs with `-dedup.minScrapeInterval`, it counts fewer samples in the dual-write period, because GreptimeDB keeps every sample that it receives. For that period, compare the expressions that you use instead of the sample counts.
 
-```shell
-for url in http://<victoriametrics>:8428 http://<greptimedb>:4000/v1/prometheus; do
-  curl -s "$url/api/v1/query_range" \
-    --data-urlencode 'query=sum by (job) (rate(http_requests_total[5m]))' \
-    -d 'start=2026-12-01T00:00:00Z' -d 'end=2026-12-02T00:00:00Z' -d 'step=5m'
-done
+Then compare the expressions that you use, with `/api/v1/query_range` and the same `start`, `end`, and `step`. Two differences are expected:
+
+- `rate()` and `increase()` return slightly different values. PromQL [extrapolates](https://prometheus.io/docs/prometheus/latest/querying/functions/#increase) to the edges of the window. MetricsQL does not extrapolate, and also uses the last sample before the window.
+- GreptimeDB keeps the `__name__` label in the results of functions such as `rate()`.
+
+## Switch reads to GreptimeDB
+
+### Rewrite MetricsQL queries
+
+GreptimeDB evaluates PromQL. Rewrite the parts of a query that exist only in MetricsQL:
+
+| MetricsQL | PromQL |
+| --- | --- |
+| `rate(http_requests_total)` | `rate(http_requests_total[5m])`. In Grafana, use `[$__rate_interval]`. |
+| `http_requests_total{instance="a" or instance="b"}` | `http_requests_total{instance=~"a\|b"}` |
+| `sum(errors_total) default 0` | `sum(errors_total) or vector(0)` |
+| `median(node_load1)` | `quantile(0.5, node_load1)` |
+| `rollup_rate(http_requests_total[5m])` | `rate(http_requests_total[5m])` |
+| `node_memory_bytes > 1Gi` | `node_memory_bytes > 1073741824` |
+| `rate(http_requests_total[5m]) keep_metric_names` | `rate(http_requests_total[5m])` |
+| `WITH` templates | Write the template out in the query |
+
+### Convert vmrange histograms
+
+Applications that use the VictoriaMetrics client libraries can expose histograms with `vmrange` buckets. `histogram_quantile()` in PromQL reads `le` buckets.
+
+For new data, change the application to expose Prometheus histograms with `le` buckets.
+For the history, let `vmalert` convert the buckets in VictoriaMetrics and write the result to GreptimeDB. Create `buckets.yml` with one rule for each histogram:
+
+```yaml
+groups:
+  - name: buckets
+    interval: 15s
+    rules:
+      - record: request_duration_seconds_le_bucket
+        expr: prometheus_buckets(request_duration_seconds_bucket)
 ```
 
-## Switch queries and alerts
+Set `interval` to the scrape interval, and run `vmalert` in replay mode:
+
+```bash
+vmalert -rule=buckets.yml \
+  -datasource.url=http://localhost:8428 \
+  -remoteWrite.url='http://localhost:4000/v1/prometheus/write?db=public' \
+  -remoteWrite.disablePathAppend \
+  -replay.timeFrom=2026-12-01T00:00:00Z \
+  -replay.timeTo=2026-12-15T00:00:00Z
+```
+
+Query the new metric with `histogram_quantile(0.9, sum by (le) (rate(request_duration_seconds_le_bucket[5m])))`.
+
+### PromQL clients
+
+Change the base URL of scripts and tools from `http://<victoriametrics>:8428` to `http://<greptimedb>:4000/v1/prometheus`. The API paths after the base URL, such as `/api/v1/query_range`, stay the same.
+See [Prometheus HTTP API](/user-guide/query-data/promql.md#prometheus-http-api) for the supported endpoints.
 
 ### Grafana
 
-Change the Prometheus data source URL to `http://<greptimedb>:4000/v1/prometheus` and set the database with the `x-greptime-db-name` header.
-See [Prometheus data source](/user-guide/integrations/grafana.md#prometheus-data-source) for the complete settings.
+1. Add a [Prometheus data source](/user-guide/integrations/grafana.md#prometheus-data-source) that points to `http://<greptimedb>:4000/v1/prometheus`.
+2. Duplicate a dashboard, select the new data source, and compare it with the original over the same time range. Panels that use the VictoriaMetrics data source plugin also need the Prometheus data source.
+3. Change variables in the form `label_values(<label>)` to `label_values(<metric>, <label>)`.
+4. Switch the remaining dashboards.
 
-### MetricsQL queries
+### Recording and alerting rules
 
-GreptimeDB evaluates PromQL, not MetricsQL. Queries that use MetricsQL extensions return an error, for example:
+[vmalert](/user-guide/integrations/vmalert.md) can evaluate the same rule files against GreptimeDB. Rewrite MetricsQL expressions first, and then move the rules:
 
-| MetricsQL query | Error in GreptimeDB | PromQL rewrite |
-| --- | --- | --- |
-| `rate(http_requests_total)` | `expected type matrix in call to function 'rate', got vector` | `rate(http_requests_total[5m])` |
-| `rollup_rate(http_requests_total[5m])` | `unknown function with name 'rollup_rate'` | Use the corresponding PromQL functions, such as `rate`, `min_over_time`, and `max_over_time` |
-| `rate(http_requests_total[5m]) keep_metric_names` | `invalid promql query` | Remove the modifier and check the labels of the result |
+1. Create a database for the comparison, such as `vmalert_check`. Start a second `vmalert` that reads from GreptimeDB, with `-notifier.blackhole` and `db=vmalert_check` in `-remoteWrite.url`.
+2. Compare the `ALERTS` series and the recorded metrics with those in VictoriaMetrics.
+3. Stop the original `vmalert` and record the time. Restart the second one with the production database in `-remoteWrite.url`, and replace `-notifier.blackhole` with `-notifier.url=<alertmanager_url>`.
+4. If the original `vmalert` wrote its results only to VictoriaMetrics, [export and import](#migrate-historical-data) the recorded metrics up to the time that you recorded.
 
-MetricsQL also adds syntax such as `WITH` templates and additional functions.
-Test every dashboard panel and rule against GreptimeDB, and see the [PromQL limitations](/user-guide/query-data/promql.md#limitations) for differences from Prometheus.
+## Cut over
 
-### vmalert
+Complete the cutover when all of the following are true:
 
-Point the `vmalert` data source and Remote Write URLs to GreptimeDB.
-See [vmalert](/user-guide/integrations/vmalert.md) for the required flags.
+- Sample counts match for every range that you compared.
+- Dashboards and scripts read from GreptimeDB.
+- The rules have run against GreptimeDB for longer than the longest `for` duration.
+- The TTL in GreptimeDB matches the required retention period.
 
-Recording rule results written before the switch exist only in VictoriaMetrics. After the switch, export the series that the recording rules produce, up to the switch time, and import them as described in [Import data into GreptimeDB](#import-data-into-greptimedb).
+Then remove the VictoriaMetrics URL from `vmagent` and Prometheus. When you remove it from `vmagent`, also remove the empty values that you added for its position in other flags.
 
-### Stop writing to VictoriaMetrics
+## Roll back
 
-After dashboards and alerts work with GreptimeDB and the historical data, including recording rule results, has been imported, remove the VictoriaMetrics URL from `vmagent` and Prometheus.
-Keep VictoriaMetrics until you no longer need to compare results.
+VictoriaMetrics holds the full data until you stop writing to it, so do that last. To roll back:
+
+1. Select the original data source in Grafana, and restore the base URL in scripts.
+2. Stop the `vmalert` that reads from GreptimeDB, and start the original one.
+3. Keep the dual-write to keep GreptimeDB up to date while you investigate, or remove the GreptimeDB URL to stop the migration.
+
+## Related documentation
+
+- [Prometheus Remote Write](/user-guide/ingest-data/for-observability/prometheus.md)
+- [PromQL](/user-guide/query-data/promql.md)
+- [Write semantics](/user-guide/ingest-data/write-semantics.md)
+- [GreptimeDB and VictoriaMetrics compared](https://greptime.com/compare/victoria-stack)

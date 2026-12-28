@@ -10,7 +10,7 @@ description: FLOWS 表提供 Flow 任务的相关信息。
 DESC TABLE INFORMATION_SCHEMA.FLOWS;
 ```
 
-```sql
+```text
       Column      |  Type  | Key | Null | Default | Semantic Type 
 ------------------+--------+-----+------+---------+---------------
  flow_name        | String |     | NO   |         | FIELD

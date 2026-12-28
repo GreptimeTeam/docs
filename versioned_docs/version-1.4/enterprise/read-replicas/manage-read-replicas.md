@@ -8,7 +8,7 @@ description: An overview, key concepts, and step-by-step guides for managing rea
 This guide explains how to manage **Read Replicas (follower regions)** in GreptimeDB Enterprise, including how to add and remove read replicas at both the table and region levels, inspect the current regions distribution with the `SHOW REGION`, and apply placement constraints and recommended best practices for performance.
 
 :::warning Warning
-Read Replicas (Follower Regions) require [object storage](/user-guide/deployments-administration/configuration.md#storage-options) (e.g., AWS S3).
+Read Replicas (Follower Regions) require [object storage](/user-guide/deployments-administration/configuration/storage.md) (e.g., AWS S3).
 Because Follower Regions may be scheduled onto different Datanodes, they must share access to Region data through object storage. Clusters using only local storage are not supported.
 
 Before allowing queries to read from Follower Regions, ensure that [GC](/user-guide/deployments-administration/manage-data/gc.md) is enabled on Metasrv and all Datanodes. Reading from Follower Regions is only supported when GC is enabled.
@@ -57,7 +57,7 @@ SHOW REGION FROM foo;
 +-------+---------------+------+--------+
 ```
 
-This shows two write replicas (leader regions) on Datanodes `1` and `2`.
+This shows two write replicas (leader regions) on Datanodes `0` and `1`.
 
 Then to add read replicas (Follower regions):
 
@@ -155,10 +155,9 @@ This is the function in GreptimeDB for adding read replicas to a region. The par
 
 A read replica and a write replica cannot be placed on the same datanode. Additionally, each datanode can host only one read replica per region.
 
-Example:
+For example, add a read replica for region `4398046511104` on datanode `2`:
 
 ```sql
--- Add a read replica for region 4398046511104 on datanode 2
 ADMIN ADD_REGION_FOLLOWER(4398046511104, 2);
 ```
 
@@ -175,10 +174,9 @@ This is the function in GreptimeDB for removing read replicas from a region. The
 - `datanode_id`: The id of the datanode to remove read replica from.
 
 
-Example:
+For example, remove the read replica on datanode `2` for region `4398046511104`:
 
 ```sql
--- Remove the read replica on datanode 2 for region 4398046511104
 ADMIN REMOVE_REGION_FOLLOWER(4398046511104, 2);
 ```
 

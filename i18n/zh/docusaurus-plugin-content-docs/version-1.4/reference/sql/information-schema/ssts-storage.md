@@ -13,7 +13,7 @@ DESC SSTS_STORAGE;
 
 输出如下：
 
-```sql
+```text
 +------------------+----------------------+-----+------+---------+---------------+
 | Column           | Type                 | Key | Null | Default | Semantic Type |
 +------------------+----------------------+-----+------+---------+---------------+
@@ -76,7 +76,7 @@ WHERE file_size IS NOT NULL;
 ```
 输出样例：
 
-```sql
+```text
 mysql> SELECT * FROM INFORMATION_SCHEMA.SSTS_STORAGE LIMIT 1\G;
 *************************** 1. row ***************************
        file_path: data/greptime/public/1024/4398046511104_0/01234567-89ab-cdef-0123-456789abcdef.parquet

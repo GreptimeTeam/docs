@@ -20,7 +20,7 @@ description: ALTER 用于修改数据库的设置、表的设置或表的元数�
 
 ### 语法
 
-```sql
+```sql no-run
 ALTER DATABASE db
    [SET <option_name>=<option_value> [, ...]
     | UNSET <option_name> [, ...]
@@ -88,15 +88,15 @@ ALTER DATABASE db UNSET 'compaction.twcs.time_window';
 
 ## 语法
 
-```sql
+```sql no-run
 ALTER TABLE [db.]table
    [ADD COLUMN name1 type1 [options], ADD COLUMN name2 type2 [options], ...
     | DROP COLUMN name
     | MODIFY COLUMN name type
     | MODIFY COLUMN name SET DEFAULT value
     | MODIFY COLUMN name DROP DEFAULT
-    | MODIFY COLUMN name SET FULLTEXT INDEX [WITH <options>]
-    | MODIFY COLUMN name UNSET FULLTEXT INDEX
+    | MODIFY COLUMN name SET {FULLTEXT | INVERTED | SKIPPING} INDEX [WITH <options>]
+    | MODIFY COLUMN name UNSET {FULLTEXT | INVERTED | SKIPPING} INDEX
     | PARTITION ON COLUMNS (<column_list>) (<expr_list>)
     | SPLIT PARTITION (<expr>) [ON COLUMNS (<column_list>)] INTO (<expr_list>)
     | MERGE PARTITION (<expr_list>)
@@ -186,7 +186,7 @@ ALTER TABLE monitor MODIFY COLUMN ts TIMESTAMP_US;
 `max_auto_expanded_paths`。例如，为 [JSON2 快速入门](/user-guide/logs/json2.md#快速入门)
 中的 `attrs` 列添加 type hint，并提高自动展开的路径数量上限：
 
-```sql
+```sql only=http,mysql
 ALTER TABLE application_logs
     MODIFY COLUMN attrs JSON2 (
         max_auto_expanded_paths = 2000,
@@ -210,7 +210,7 @@ ALTER TABLE application_logs
 例如，下面的语句只保留 `trace_id` 的 type hint，同时将 `max_auto_expanded_paths`
 恢复为默认值：
 
-```sql
+```sql only=http,mysql
 ALTER TABLE application_logs
     MODIFY COLUMN attrs JSON2 (
         trace_id STRING
@@ -230,7 +230,7 @@ ALTER TABLE monitor MODIFY COLUMN load_15 SET DEFAULT 0.0;
 
 设置字符串默认值：
 
-```sql
+```sql only=http,mysql
 ALTER TABLE monitor MODIFY COLUMN `status` SET DEFAULT 'active';
 ```
 
@@ -259,6 +259,8 @@ ALTER TABLE monitor MODIFY COLUMN load_15 DROP DEFAULT;
 - `compaction.twcs.active_window.l1_merge_trigger`: 活跃时间窗口内触发 L1 文件合并的最小 L1 文件数量，取值不能小于 2。
 - `compaction.twcs.inactive_window.trigger_file_num`: 非活跃时间窗口内触发 compaction 的最小文件数量。
 - `compaction.twcs.inactive_window.l1_merge_trigger`: 非活跃时间窗口内触发 compaction 的最小 L1 文件数量，取值不能小于 2。
+- `compaction.twcs.experimental_max_groups_per_window`: 实验性选项。一轮 compaction 中单个时间窗口最多合并的独立文件组数，取值必须为正整数。对 `merge_mode` 为 `last_non_null` 的表和严格窗口压缩（SWCS）不生效。
+- `compaction.twcs.remote_compaction`: 表后续的 compaction 是否提交到[远程 Compactor](/enterprise/deployments-administration/deploy-on-kubernetes/remote-compaction.md)，取值为 `true` 或 `false`，默认为 `false`。未[启用远程调度](/enterprise/deployments-administration/deploy-on-kubernetes/remote-compaction.md#启用远程调度)时，或远程提交被拒绝且 `compaction.twcs.fallback_to_local` 不为 `false` 时，compaction 在本地执行。旧版本会拒绝该选项，请先升级所有组件。
 - `sst_format`: 表的 SST 格式。值可以是 `flat` 或 `primary_key`。表支持双向格式转换：`primary_key` 转换为 `flat`，以及 `flat` 转换为 `primary_key`。
 - `write_buffer_size`: 表的单 region 写缓冲区阻塞阈值。设置为 `512MB` 等正值后，mutable memtable 内存用量达到该值的一半时，GreptimeDB 会调度 flush；达到该值时会阻塞写入，达到该值的 2 倍时会拒绝写入。该表选项会覆盖 `region_engine.mito.default_region_write_buffer_size`。即使引擎默认值非零，显式设置为 `0` 也会禁用单 region 限制。取消设置会移除表级覆盖，并回退到引擎默认值。
 - `auto_flush_interval`: 该表的 region 最长多久没有 flush 就触发一次 flush。值是一个[时间范围字符串](/reference/time-durations.md)，必须大于 0。该表选项会覆盖引擎级的 `region_engine.mito.auto_flush_interval`。
@@ -340,15 +342,15 @@ ALTER DATABASE logs UNSET 'ingest_rows_rate_limit';
 该选项仅在 GreptimeDB Enterprise 中可用。详细说明请参考 [Auto Repartition](/enterprise/autopilot/auto-repartition.md)。
 :::
 
-在 GreptimeDB Enterprise 中，可以在 `CREATE TABLE ... WITH` 中指定 `repartition.column.hint` 和 `repartition.partition.num.hint`，也可以后续通过 `ALTER TABLE` 修改。
+可以在 `CREATE TABLE ... WITH` 中设置重分区 hint，也可以通过 `ALTER TABLE` 修改。hint 供后续调度使用，不会立即触发拆分。
 
-对于未分区表，可以设置 Auto Repartition 使用的候选列：
+对于未分区表，可以指定一个或多个重分区列：
 
 ```sql
 ALTER TABLE table_name SET 'repartition.column.hint'='column_name';
 ```
 
-使用 Auto Repartition 时，请只指定一列。GreptimeDB 允许在 SQL 中用逗号分隔多个不重复的列名，但企业版调度器会跳过指定了多列 hint 的未分区表。
+指定多列时，按拆分顺序列出不重复的列名，例如 `'host,instance'`。不能指定时间索引列。Parquet 物理表支持设置列 hint。Narthex 物理表使用内置分区列，不支持设置列 hint。
 
 你还可以设置后续 Auto Repartition 规划使用的目标分区数。该值必须是 `u32` 范围内的正整数：
 
@@ -363,8 +365,6 @@ ALTER TABLE table_name UNSET 'repartition.column.hint';
 ALTER TABLE table_name UNSET 'repartition.partition.num.hint';
 ```
 
-这些 hint 只会记录供后续 Auto Repartition 规划使用的元信息，不会立即触发重分区。
-
 使用 `ALTER TABLE` 时，可以同时设置或取消多个重分区 hint，但不能和其他 table options 一起修改。
 
 <AnchorAlias id="分区拆分与合并" />
@@ -373,6 +373,8 @@ ALTER TABLE table_name UNSET 'repartition.partition.num.hint';
 ### 重分区、拆分与合并
 
 GreptimeDB 按 [CREATE TABLE 的约束](/reference/sql/create.md#表约束)检查**目标**分区列。原来按字段列分区的去重表可改用主键列或时间索引列分区。如果拆分后仍保留不符合要求的分区列，操作会失败。
+
+对于 Narthex 物理表，目标分区列只能是 `(__table_id)` 或 `(__table_id, __tsid)`，且顺序不能颠倒。此限制也适用于追加模式。拆分分区时如果省略 `ON COLUMNS`，GreptimeDB 会检查沿用的分区列。例如，如果旧分区规则使用 `host`，沿用该列拆分会失败。
 
 使用 `PARTITION ON COLUMNS` 可以将未分区的表重分区为多个分区：
 
@@ -453,14 +455,14 @@ ALTER TABLE monitor MODIFY COLUMN host SET INVERTED INDEX;
 启用列的全文索引：
 
 ```sql
-ALTER TABLE monitor MODIFY COLUMN load_15 SET FULLTEXT INDEX WITH (analyzer = 'English', case_sensitive = 'false', backend = 'bloom');
+ALTER TABLE monitor MODIFY COLUMN log_text SET FULLTEXT INDEX WITH (analyzer = 'English', case_sensitive = 'false', backend = 'bloom');
 ```
 
 在启用列的全文索引时，可以使用 `FULLTEXT INDEX WITH` 指定以下选项：
 
 - `analyzer`：设置全文索引的分析器语言。支持的值为 `English` 和 `Chinese`。默认为 `English`。
 - `case_sensitive`：设置全文索引是否区分大小写。支持的值为 `true` 和 `false`。默认为 `false`。
-- `backend`：设置全文索引的后端实现。支持的值为 `bloom` 和 `tantivy`。默认为 `bloom`。
+- `backend`：设置全文索引的后端实现。支持的值为 `bloom` 和 `inverted`，`tantivy` 是 `inverted` 的别名。默认为 `bloom`。
 - `granularity`：（适用于 `bloom` 后端）每个过滤器覆盖的数据块大小。粒度越小，过滤效果越好，但索引大小会增加。默认为 `10240`。
 - `false_positive_rate`：（适用于 `bloom` 后端）错误识别块的概率。该值越低，准确性越高（过滤效果越好），但索引大小会增加。该值为介于 `0` 和 `1` 之间的浮点数。默认为 `0.01`。
 
@@ -482,7 +484,7 @@ ALTER TABLE monitor MODIFY COLUMN host SET SKIPPING INDEX WITH(granularity = 102
 
 语法如下：
 
-```sql
+```sql no-run
 ALTER TABLE [table] MODIFY COLUMN [column] UNSET [INVERTED | SKIPPING | FULLTEXT] INDEX;
 ```
 
@@ -501,12 +503,12 @@ ALTER TABLE monitor_pk MODIFY COLUMN host UNSET SKIPPING INDEX;
 移除全文索引：
 
 ```sql
-ALTER TABLE monitor MODIFY COLUMN load_15 UNSET FULLTEXT INDEX;
+ALTER TABLE monitor MODIFY COLUMN log_text UNSET FULLTEXT INDEX;
 ```
 
 修改列的全文索引选项时，列的数据类型必须是字符串类型。
 
-当列的全文索引未开启过时，可以启用全文索引，并设置 `analyzer` 和 `case_sensitive` 选项；当列的全文索引选项已经启用时，可以关闭全文索引，**但不能修改选项，跳数索引也是如此**。
+`analyzer` 和 `case_sensitive` 在列首次启用全文索引时确定，之后不能修改。如需修改全文索引的其他选项或跳数索引的选项，再次执行 `SET`；如需关闭索引，使用 `UNSET`。
 
 ### 重命名表
 

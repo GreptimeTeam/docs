@@ -223,6 +223,7 @@ GreptimeDB 支持三种权限模式：
 
 :::note
 未指定权限模式的用户默认拥有 `readwrite` 权限，与此前版本行为一致。
+:::
 
 ### 日志配置
 
@@ -231,7 +232,7 @@ GreptimeDB 支持三种权限模式：
 ```yaml
 # -- Global logging configuration
 logging:
-  # -- The log level for greptimedb, only support "debug", "info", "warn", "debug"
+  # -- The log level for greptimedb, only support "debug", "info", "warn", "error"
   level: "info"
 
   # -- The log format for greptimedb, only support "json" and "text"
@@ -277,11 +278,11 @@ frontend:
 
 ### 启用 Flownode
 
-Helm Chart 默认不启用 Flownode，你可以通过 `flownode.enabled` 字段启用 Flownode，如下所示：
+Helm Chart 默认部署 1 个 Flownode。如果不使用 Flow，可以通过 `flownode.enabled` 字段关闭，如下所示：
 
 ```yaml
 flownode:
-  enabled: true
+  enabled: false
 ```
 
 `flownode` 的其他字段的配置与其他 Role 的配置一致，比如：
@@ -668,16 +669,16 @@ dedicatedWAL:
 remoteWal:
   enabled: true
   kafka:
-    brokerEndpoints: ["kafka.kafka-cluster.svc:9092"]
+    brokerEndpoints: ["kafka.kafka.svc:9092"]
 meta:
   configData: |
     [wal]
     provider = "kafka"
-    replication_factor = 1
+    replication_factor = 3
     auto_prune_interval = "30m"
 datanode:
   configData: |
     [wal]
     provider = "kafka"
-    overwrite_entry_start_id = true
+    overwrite_entry_start_id = false
 ```

@@ -153,12 +153,12 @@ Here is the explanation of the columns in the `ngx_statistics` table:
 
 ### Retrieve Distinct Countries by Time Window
 
-Another example of real-time analytics is to retrieve all distinct countries from the `ngx_access_log` table.
+Another example of real-time analytics is to retrieve all distinct countries from an access log table, `ngx_access_log_country`.
 You can use the following query to group countries by time window:
 
 ```sql
 /* input table */
-CREATE TABLE ngx_access_log (
+CREATE TABLE ngx_access_log_country (
     client STRING,
     country STRING,
     access_time TIMESTAMP TIME INDEX,
@@ -185,22 +185,22 @@ AS
 SELECT
     DISTINCT country,
     date_bin('1 hour'::INTERVAL, access_time) as time_window,
-FROM ngx_access_log
+FROM ngx_access_log_country
 GROUP BY
     country,
     time_window;
 ```
 
-The above query puts the data from the `ngx_access_log` table into the `ngx_country` table.
+The above query puts the data from the `ngx_access_log_country` table into the `ngx_country` table.
 It calculates the distinct country for each time window.
 The `date_bin` function is used to group the data into one-hour intervals.
 The `ngx_country` table will be continuously updated with the aggregated data,
 providing real-time insights into the distinct countries that are accessing the system. The `EXPIRE AFTER` make flow ignore data with `access_time` older than 7 days and no longer calculate them anymore, see more explain in [manage-flow](manage-flow.md#expire-after).
 
-You can insert some data into the source table `ngx_access_log`:
+You can insert some data into the source table `ngx_access_log_country`:
 
 ```sql
-INSERT INTO ngx_access_log VALUES
+INSERT INTO ngx_access_log_country VALUES
     ('client1', 'US', now() - '2 hour'::INTERVAL),
     ('client2', 'US', now() - '2 hour'::INTERVAL),
     ('client3', 'UK', now() - '2 hour'::INTERVAL),
@@ -260,7 +260,7 @@ CREATE TABLE temp_alerts (
     PRIMARY KEY(sensor_id, loc)
 );
 
-CREATE FLOW temp_monitoring
+CREATE FLOW temp_alert_flow
 SINK TO temp_alerts
 EXPIRE AFTER '1h'
 AS
@@ -279,7 +279,7 @@ HAVING max_temp > 100;
 
 The above query continuously aggregates data from the `temp_sensor_data` table into the `temp_alerts` table.
 It calculates the maximum temperature reading for each sensor and location,
-filtering out data where the maximum temperature exceeds 100 degrees.
+and keeps only the windows where the maximum temperature exceeds 100 degrees.
 The `temp_alerts` table will be continuously updated with the aggregated data,
 providing real-time alerts (in the form of new rows in the `temp_alerts` table) when the temperature exceeds the threshold. The `EXPIRE AFTER '1h'` makes flow only calculate source data with `ts` in `(now - 1h, now)` range, see more explain in [manage-flow](manage-flow.md#expire-after).
 
@@ -331,10 +331,10 @@ Consider a usecase in which you need a bar graph that show the distribution of p
 
 ```sql
 /* create input table */
-CREATE TABLE ngx_access_log (
+CREATE TABLE ngx_access_log_size (
     client STRING,
     stat INT,
-    size INT,
+    packet_size INT,
     access_time TIMESTAMP TIME INDEX
 )
 WITH(
@@ -355,27 +355,27 @@ EXPIRE AFTER '6h'
 AS
 SELECT
     stat,
-    trunc(size, -1)::INT as bucket_size,
+    trunc(packet_size, -1)::INT as bucket_size,
     count(client) AS total_logs,
     date_bin('1 minutes'::INTERVAL, access_time) as time_window,
 FROM
-    ngx_access_log
+    ngx_access_log_size
 GROUP BY
     stat,
     time_window,
     bucket_size;
 ```
 
-The query aggregates data from the `ngx_access_log` table into the `ngx_distribution` table.
+The query aggregates data from the `ngx_access_log_size` table into the `ngx_distribution` table.
 It computes the total number of logs for each status code and packet size bucket (bucket size of 10, as specified by `trunc` with a second argument of -1) within each time window.
 The `date_bin` function groups the data into one-minute intervals.
 The `EXPIRE AFTER '6h'` ensures that the flow computation only uses source data from the last 6 hours. See more details in [manage-flow](manage-flow.md#expire-after).
 Consequently, the `ngx_distribution` table is continuously updated, offering real-time insights into the distribution of packet sizes per status code.
 
-Now that we have created the flow task, we can insert some data into the source table `ngx_access_log`:
+Now that we have created the flow task, we can insert some data into the source table `ngx_access_log_size`:
 
 ```sql
-INSERT INTO ngx_access_log VALUES
+INSERT INTO ngx_access_log_size VALUES
     ('cli1', 200, 100, now()),
     ('cli2', 200, 104, now()),
     ('cli3', 200, 120, now()),
@@ -409,11 +409,11 @@ SELECT * FROM ngx_distribution;
 
 ## Using TQL with Flow for Advanced Time-Series Analysis
 
-:::warning Experimental Feature
-This experimental feature may contain unexpected behavior and have its functionality change in the future.
+:::info Experimental feature
+This feature is experimental. Its syntax and options may change in future releases.
 :::
 
-TQL (Time Query Language) can be seamlessly integrated with Flow to perform advanced time-series computations like rate calculations, moving averages, and other complex time-window operations. This combination allows you to create continuous aggregation flows that leverage TQL's powerful analytical functions for real-time insights.
+TQL (Telemetry Query Language) can be seamlessly integrated with Flow to perform advanced time-series computations like rate calculations, moving averages, and other complex time-window operations. This combination allows you to create continuous aggregation flows that leverage TQL's powerful analytical functions for real-time insights.
 
 
 ### Understanding TQL Flow Components
@@ -580,7 +580,7 @@ When you're done experimenting, clean up the resources:
 
 ```sql
 DROP FLOW calc_rate;
-DROP TABLE http_requests;
+DROP TABLE http_requests_total;
 DROP TABLE rate_reqs;
 ```
 

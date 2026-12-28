@@ -11,7 +11,7 @@ description: 介绍了 `ORDER BY` 语法的基本用法，通过示例展示了�
 
 `ORDER BY` 的基本语法如下：
 
-```sql
+```sql no-run
 SELECT column1, column2, ...
 FROM table_name
 ORDER BY column1 [ASC | DESC], column2 [ASC | DESC], ...;
@@ -23,7 +23,7 @@ ORDER BY column1 [ASC | DESC], column2 [ASC | DESC], ...;
 
 假如我们有一个名为 `system_metrics` 的表：
 
-```sql
+```text
 +-------+-------+----------+-------------+-----------+---------------------+
 | host  | idc   | cpu_util | memory_util | disk_util | ts                  |
 +-------+-------+----------+-------------+-----------+---------------------+
@@ -44,7 +44,7 @@ ORDER BY memory_util ASC;
 
 结果为：
 
-```sql
+```text
 +-------+-------+----------+-------------+-----------+---------------------+
 | host  | idc   | cpu_util | memory_util | disk_util | ts                  |
 +-------+-------+----------+-------------+-----------+---------------------+
@@ -65,7 +65,7 @@ ORDER BY disk_util DESC;
 
 结果为：
 
-```sql
+```text
 +-------+-------+----------+-------------+-----------+---------------------+
 | host  | idc   | cpu_util | memory_util | disk_util | ts                  |
 +-------+-------+----------+-------------+-----------+---------------------+

@@ -22,10 +22,8 @@ Flow 只使用批处理调度器，源表需要持久化数据。TQL 查询和�
 
 在将数据插入 source 表后，数据会提供给 Flow 引擎处理。
 Flow 随后执行指定的计算并将结果更新到 sink 表中。
-source 表和 sink 表都是 GreptimeDB 中的时间序列表。
-在创建 Flow 之前，
-定义这些表的 schema 并设计 Flow 以指定计算逻辑是至关重要的。
-此过程在下图中直观地表示：
+source 表和 sink 表都是普通的 GreptimeDB 表，可以用 SQL 查询，并分别设置 TTL 和索引。
+处理过程如下图所示：
 
 ![连续聚合](/flow-ani.svg)
 
@@ -36,8 +34,7 @@ source 表是 `ngx_http_log`，
 sink 表是 `user_agent_statistics`。
 
 首先，创建 source 表 `ngx_http_log`。
-为了优化计算 `user_agent` 字段的性能，
-使用 `PRIMARY KEY` 关键字将其指定为 `TAG` 列类型。
+访问日志不需要更新，因此使用 append-only 表。
 
 ```sql
 CREATE TABLE ngx_http_log (
@@ -48,15 +45,14 @@ CREATE TABLE ngx_http_log (
   body_bytes_sent INT32,
   user_agent STRING,
   response_size INT32,
-  ts TIMESTAMP TIME INDEX,
-  PRIMARY KEY (ip_address, http_method, user_agent, status_code)
+  ts TIMESTAMP TIME INDEX
 ) WITH ('append_mode'='true');
 ```
 
 接下来，创建 sink 表 `user_agent_statistics`。
 `update_at` 列跟踪数据的最后更新时间，由 Flow 引擎自动更新。
-尽管 GreptimeDB 中的所有表都是时间序列表，但此计算不需要时间窗口。
-因此增加了 `__ts_placeholder` 列作为时间索引占位列。
+每张 GreptimeDB 表都有时间索引，而这个计算没有时间窗口，
+因此用 `__ts_placeholder` 列作为时间索引。
 
 ```sql
 CREATE TABLE user_agent_statistics (
@@ -108,7 +104,7 @@ SELECT * FROM user_agent_statistics;
 
 查询结果将显示 `user_agent_statistics` 表中每个 user_agent 的总数。
 
-```sql
+```text
 +-------------+-------------+----------------------------+---------------------+
 | user_agent  | total_count | update_at                  | __ts_placeholder    |
 +-------------+-------------+----------------------------+---------------------+

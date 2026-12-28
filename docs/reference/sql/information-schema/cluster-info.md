@@ -16,7 +16,7 @@ DESC TABLE CLUSTER_INFO;
 
 The output is as follows:
 
-```sql
+```text
 +-----------------------+----------------------+------+------+---------+---------------+
 | Column                | Type                 | Key  | Null | Default | Semantic Type |
 +-----------------------+----------------------+------+------+---------+---------------+
@@ -41,7 +41,7 @@ The output is as follows:
 The columns in table:
 
 * `peer_id`: the server id of the node. It's always `0` for standalone mode and `-1` for frontends because it doesn't make sense in such cases.
-* `peer_type`: the node type, `METASRV`,`FRONTEND`, or `DATANODE` for distributed clusters and `STANDALONE` for standalone deployments.
+* `peer_type`: the node type, `METASRV`, `FRONTEND`, `DATANODE`, or `FLOWNODE` for distributed clusters and `STANDALONE` for standalone deployments.
 * `peer_addr`: the GRPC server address of the node. It's always empty for standalone deployments.
 * `peer_hostname`: the hostname of the peer.
 * `total_cpu_millicores`: the total CPU millicores of the node.
@@ -53,7 +53,7 @@ The columns in table:
 * `start_time`: The node start time.
 * `uptime`: The uptime of the node, in the format of duration string `24h 10m 59s 150ms`.
 * `active_time`: The duration string in the format of `24h 10m 59s 150ms` since the node's last active time(sending the heartbeats), it's always empty for standalone deployments.
-* `node_status`: the status info of the peer.
+* `node_status`: the status of the node as a JSON string. Datanodes report their workloads and Region counts, and the Metasrv leader reports `{"is_leader":true}`. It is `NULL` for other nodes.
 
 Query the table:
 
@@ -63,7 +63,7 @@ SELECT * FROM CLUSTER_INFO;
 
 An example output in standalone deployments:
 
-```sql
+```text
 +---------+------------+-----------+---------------+----------------------+--------------------+----------------------+--------------------+---------+-----------+----------------------------+--------+-------------+-------------+
 | peer_id | peer_type  | peer_addr | peer_hostname | total_cpu_millicores | total_memory_bytes | cpu_usage_millicores | memory_usage_bytes | version | git_commit| start_time                 | uptime | active_time | node_status |
 +---------+------------+-----------+---------------+----------------------+--------------------+----------------------+--------------------+---------+-----------+----------------------------+--------+-------------+-------------+
@@ -73,7 +73,7 @@ An example output in standalone deployments:
 
 Another example is from a distributed cluster that has three Datanodes, one Frontend, and one Metasrv.
 
-```sql
+```text
 +---------+-----------+----------------+-------------------------------------+----------------------+--------------------+----------------------+--------------------+---------+-----------+----------------------------+----------+-------------+-------------------------------------------------------------------+
 | peer_id | peer_type | peer_addr      | peer_hostname                       | total_cpu_millicores | total_memory_bytes | cpu_usage_millicores | memory_usage_bytes | version | git_commit| start_time                 | uptime   | active_time | node_status                                                       |
 +---------+-----------+----------------+-------------------------------------+----------------------+--------------------+----------------------+--------------------+---------+-----------+----------------------------+----------+-------------+-------------------------------------------------------------------+

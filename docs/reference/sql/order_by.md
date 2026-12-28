@@ -12,7 +12,7 @@ The `ORDER BY` clause is used to order the data in ascending or descending order
 
 The basic syntax of the `ORDER BY` clause is as follows:
 
-```sql
+```sql no-run
 SELECT column1, column2, ...
 FROM table_name
 ORDER BY column1 [ASC | DESC], column2 [ASC | DESC], ...;
@@ -25,7 +25,7 @@ in ascending order (default), and the DESC keyword is used to sort the data in d
 
 Consider the following table named "system_metrics":
 
-```sql
+```text
 +-------+-------+----------+-------------+-----------+---------------------+
 | host  | idc   | cpu_util | memory_util | disk_util | ts                  |
 +-------+-------+----------+-------------+-----------+---------------------+
@@ -46,7 +46,7 @@ ORDER BY memory_util ASC;
 
 The result of the above query would be:
 
-```sql
+```text
 +-------+-------+----------+-------------+-----------+---------------------+
 | host  | idc   | cpu_util | memory_util | disk_util | ts                  |
 +-------+-------+----------+-------------+-----------+---------------------+
@@ -67,7 +67,7 @@ ORDER BY disk_util DESC;
 
 The result of the above query would be:
 
-```sql
+```text
 +-------+-------+----------+-------------+-----------+---------------------+
 | host  | idc   | cpu_util | memory_util | disk_util | ts                  |
 +-------+-------+----------+-------------+-----------+---------------------+

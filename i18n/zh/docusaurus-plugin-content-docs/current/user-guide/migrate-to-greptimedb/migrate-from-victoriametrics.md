@@ -1,121 +1,143 @@
 ---
-keywords: [从 VictoriaMetrics 迁移, vmagent, Remote Write, MetricsQL, PromQL, 指标迁移]
-description: 介绍如何从 VictoriaMetrics 迁移到 GreptimeDB，包括使用 vmagent 双写、导出历史数据、通过 Prometheus Remote Write 导入，以及切换 PromQL 查询。
+keywords: [从 VictoriaMetrics 迁移, vmagent, vmalert, Remote Write, MetricsQL, PromQL, Grafana, 指标迁移, 历史数据导入]
+description: 介绍如何将指标从 VictoriaMetrics 迁移到 GreptimeDB，包括用 vmagent 双写、导入历史数据、比对查询结果，以及切换 Grafana 仪表盘和 vmalert 规则。
 ---
 
 # 从 VictoriaMetrics 迁移
 
-本指南介绍如何将指标数据从 VictoriaMetrics 迁移到 GreptimeDB。
-GreptimeDB 支持 Prometheus Remote Write，包括 `vmagent` 使用的 VictoriaMetrics 变体协议，并通过 Prometheus HTTP API 提供 PromQL 查询。
-迁移分为三步：
+GreptimeDB 支持 Prometheus Remote Write，也支持 `vmagent` 使用的 VictoriaMetrics Remote Write 协议，并通过 Prometheus HTTP API 提供 PromQL 查询。`vmagent`、`vmalert`、抓取配置和 exporter 都可以继续使用。
+迁移后，指标可以存放在对象存储中；同一份数据还可以用 SQL 查询，并与日志、链路数据关联。
 
-1. 将新数据同时写入 VictoriaMetrics 和 GreptimeDB。
-2. 从 VictoriaMetrics 导出历史数据并导入 GreptimeDB。
-3. 将仪表盘、告警规则和其他查询端切换到 GreptimeDB，然后停止向 VictoriaMetrics 写入。
+| 正在使用的功能 | 迁移后 | 需要的改动 |
+| --- | --- | --- |
+| `vmagent`、抓取配置、exporter | 保持不变 | 在 `-remoteWrite.url` 中加入 GreptimeDB 的地址 |
+| 使用 Remote Write 的 Prometheus | 保持不变 | 在 `remote_write` 中加入 GreptimeDB 的地址 |
+| 向 VictoriaMetrics 发送 InfluxDB、Graphite 或 OpenTSDB 数据的客户端 | 协议不变 | 改为发送到 `vmagent`，由它通过 Remote Write 转发 |
+| PromQL 查询 | 通过 Prometheus HTTP API 执行 | 选择器以指标名开头；对照[已知差异](/user-guide/query-data/promql.md#v130-已知差异)检查查询 |
+| MetricsQL 扩展语法 | 改写为 PromQL | 见[改写 MetricsQL 查询](#改写-metricsql-查询) |
+| Grafana 仪表盘 | 使用 Prometheus 类型的数据源 | 更换数据源；标签变量写成 `label_values(<metric>, <label>)` |
+| `vmalert` 规则和 Alertmanager | 使用 PromQL 的规则不变 | 修改 `vmalert` 的数据源地址和 Remote Write 地址 |
+| 集群版的租户 | 每个租户对应一个数据库 | 写入之前先创建数据库 |
+| 历史数据 | 通过导出接口复制 | 运行[导入程序](#迁移历史数据) |
 
-## 迁移前的准备
+迁移分四步：双写、复制历史数据、比对查询结果、把查询切换到 GreptimeDB。最后一步之前，查询和告警仍由 VictoriaMetrics 提供。
 
-梳理当前的 VictoriaMetrics 部署：
+## 迁移之前
 
-* 列出所有写入端，例如 `vmagent`、Prometheus `remote_write` 或 `vmalert` 记录规则。本指南覆盖使用 Prometheus Remote Write 的写入端。通过 VictoriaMetrics 其他接口写入的数据（如 InfluxDB 行协议、Graphite、OpenTSDB）在 VictoriaMetrics 中同样以 Prometheus 风格的时间序列存储，历史数据可以用相同的导出和导入步骤迁移。这些写入端的新数据请改用对应的 [GreptimeDB 写入协议](/user-guide/ingest-data/overview.md)，其表结构与 Remote Write 创建的表不同。
-* 将 VictoriaMetrics 集群的每个租户对应到一个 GreptimeDB 数据库。数据库需要预先创建，写入不存在的数据库会被拒绝。
-* 对照 VictoriaMetrics 的 `-retentionPeriod`，规划 GreptimeDB 的 [TTL](/user-guide/manage-data/overview.md#使用-ttl-策略保留数据)。
-* 找出使用 MetricsQL 扩展的查询。GreptimeDB 执行的是 PromQL，这些查询需要改写，详见[切换查询和告警](#切换查询和告警)。
+- [安装 GreptimeDB](/getting-started/installation/overview.md)，准备好 HTTP 地址、数据库名和用户名密码。本文中 GreptimeDB 的地址为 `localhost:4000`，数据库为 `public`；VictoriaMetrics 的地址为 `localhost:8428`。
+- 先设置保留时长，再导入历史数据。如果 [TTL](/user-guide/manage-data/overview.md#使用-ttl-策略保留数据) 短于历史数据的时间跨度，超出部分导入后会过期。可以参照 VictoriaMetrics 的 `-retentionPeriod` 设置。
+- 列出所有使用 VictoriaMetrics 的写入端、仪表盘、记录规则、告警规则和脚本。
+- 检查指标名和标签名。VictoriaMetrics 接受 `host.name` 这样的名称，而 GreptimeDB 的标签名只能包含字母、数字和下划线。如果有其他字符，写入 GreptimeDB 之前先[替换名称中的字符](#替换不支持的字符)。
 
-## 数据模型的区别
+### 指标的存储方式
 
-VictoriaMetrics 与 Prometheus 的数据模型相同：时间序列由指标名和标签唯一确定，每个样本包含毫秒级时间戳和浮点值。
-GreptimeDB 将 Remote Write 数据存储在 [metric engine](/user-guide/ingest-data/for-observability/prometheus.md#数据模型) 中，每个指标对应一张表：
+每个指标对应一张表：标签存为 Tag 列，样本时间戳存为时间索引，样本值存为 `greptime_value` 列。
+GreptimeDB 面向无限基数设计，并在 10 亿基数下完成了测试，迁移前不需要删减标签或预先聚合。
+完整的对应关系见[数据模型](/user-guide/ingest-data/for-observability/prometheus.md#data-model)。
 
-| VictoriaMetrics | GreptimeDB |
-| --- | --- |
-| 指标名（`__name__`） | 表名 |
-| 标签 | 字符串类型的 Tag 列 |
-| 样本值 | `DOUBLE` 类型的 `greptime_value` 列 |
-| 样本时间戳 | `TIMESTAMP(3)` 类型的时间索引 `greptime_timestamp` |
-| 集群租户（`accountID` 或 `accountID:projectID`） | 数据库，通过 `db` 参数指定 |
-| `-retentionPeriod` | 数据库或表的 TTL |
-
-每个指标首次写入时，GreptimeDB 自动建表；出现新标签时自动添加 Tag 列。
-
-## 数据库连接信息
-
-下表列出 VictoriaMetrics 各端点在 GreptimeDB 中对应的端点。
-请将主机名、端口、租户 ID 和数据库名替换为实际值。
+### 接口地址
 
 | 用途 | VictoriaMetrics 单机版 | VictoriaMetrics 集群版 | GreptimeDB |
 | --- | --- | --- | --- |
 | Remote Write | `http://<victoriametrics>:8428/api/v1/write` | `http://<vminsert>:8480/insert/<accountID>/prometheus/api/v1/write` | `http://<greptimedb>:4000/v1/prometheus/write?db=<db>` |
-| Prometheus 查询 API，如 Grafana 数据源 | `http://<victoriametrics>:8428` | `http://<vmselect>:8481/select/<accountID>/prometheus` | `http://<greptimedb>:4000/v1/prometheus` |
-| 数据导出 | `http://<victoriametrics>:8428/api/v1/export` | `http://<vmselect>:8481/select/<accountID>/prometheus/api/v1/export` | 不适用 |
+| Prometheus HTTP API | `http://<victoriametrics>:8428` | `http://<vmselect>:8481/select/<accountID>/prometheus` | `http://<greptimedb>:4000/v1/prometheus` |
+| 导出 | `http://<victoriametrics>:8428/api/v1/export` | `http://<vmselect>:8481/select/<accountID>/prometheus/api/v1/export` | — |
 
-如果 GreptimeDB 启用了[鉴权](/user-guide/deployments-administration/authentication/overview.md)，写入和查询都使用 HTTP Basic 认证。
-
-## 同时写入 VictoriaMetrics 和 GreptimeDB
-
-保留 VictoriaMetrics 作为主系统，将 GreptimeDB 添加为第二个 Remote Write 目标。
-最后一个 `vmagent` 或 Prometheus 实例开始写入 GreptimeDB 后，记录当前时间，作为历史数据导入范围的截止时间。`vmalert` 记录规则稍后切换，单独补写历史数据，详见 [vmalert](#vmalert)。
+## 双写 VictoriaMetrics 和 GreptimeDB
 
 ### vmagent
 
-`vmagent` 会把采集的数据发送到每个 `-remoteWrite.url`，并为每个 URL 维护独立的队列：
+把 GreptimeDB 添加为第二个 `-remoteWrite.url`。`vmagent` 会向每个地址发送全部数据，并为每个地址维护独立的队列：
 
 ```shell
 vmagent \
   -promscrape.config=/etc/vmagent/scrape.yml \
-  -remoteWrite.url=http://<victoriametrics>:8428/api/v1/write \
-  -remoteWrite.url='http://<greptimedb>:4000/v1/prometheus/write?db=public'
+  -remoteWrite.url='http://localhost:8428/api/v1/write' \
+  -remoteWrite.url='http://localhost:4000/v1/prometheus/write?db=public'
 ```
 
-GreptimeDB 支持 [VictoriaMetrics Remote Write 协议](/user-guide/ingest-data/for-observability/prometheus.md#victoriametrics-remote-write)，`vmagent` 会自动选用该协议。
-`-remoteWrite.basicAuth.username`、`-remoteWrite.basicAuth.password` 等按 URL 生效的参数，按出现顺序对应同一位置的 `-remoteWrite.url`。如果只有 GreptimeDB 需要认证，为 VictoriaMetrics 的 URL 传入空值。
+- **鉴权：** `-remoteWrite.basicAuth.username` 和 `-remoteWrite.basicAuth.password` 按位置与 `-remoteWrite.url` 对应。如果只有 GreptimeDB 开启了鉴权，先传一个空值：`-remoteWrite.basicAuth.username='' -remoteWrite.basicAuth.username='<username>'`。
+- **分片：** 启用 `-remoteWrite.shardByURL` 后，`vmagent` 会把序列分散到各个地址。这种情况下，另外运行一个只写入 GreptimeDB 的 `vmagent`。
+- **直接写入 VictoriaMetrics 的客户端：** 改为写入 `vmagent`。它默认监听 `8429` 端口，支持同样的写入协议。
 
-如果启用了 `-remoteWrite.shardByURL`，`vmagent` 会把时间序列分散到各个 URL，而不是发送到每个 URL。这种情况下，另外运行一个只写入 GreptimeDB 的 `vmagent`。
+### 替换不支持的字符
+
+如果 Remote Write 请求中有不支持的标签名，GreptimeDB 会拒绝整个请求，`vmagent` 随后丢弃这批数据，其中的其他序列也不会写入。存在这类名称时，只在发送给 GreptimeDB 的数据中把这些字符替换为下划线。将以下规则保存为 `greptimedb-relabel.yml`：
+
+```yaml
+- action: labelmap_all
+  regex: '[^a-zA-Z0-9_]'
+  replacement: '_'
+- action: replace_all
+  source_labels: [__name__]
+  target_label: __name__
+  regex: '[^a-zA-Z0-9_:]'
+  replacement: '_'
+```
+
+然后为第二个地址指定这个文件，第一个地址传空值：
+
+```shell
+  -remoteWrite.urlRelabelConfig='' \
+  -remoteWrite.urlRelabelConfig=greptimedb-relabel.yml
+```
+
+例如，`node.load{host.name="a"}` 会存为 `node_load{host_name="a"}`。导入历史数据的程序使用同样的替换规则。
 
 ### Prometheus
 
-在 `prometheus.yml` 中将 GreptimeDB 添加为第二个 `remote_write` 条目：
+如果 Prometheus 直接写入 VictoriaMetrics，在 `prometheus.yml` 中加入 GreptimeDB：
 
 ```yaml
 remote_write:
-- url: http://<victoriametrics>:8428/api/v1/write
-- url: http://<greptimedb>:4000/v1/prometheus/write?db=public
-# 如果启用了鉴权，取消注释并填写认证信息
-#  basic_auth:
-#    username: greptime_user
-#    password: greptime_pwd
+  - url: http://localhost:8428/api/v1/write
+  - url: http://localhost:4000/v1/prometheus/write?db=public
+    # 如果开启了鉴权，设置用户名和密码。
+    # basic_auth:
+    #   username: <username>
+    #   password: <password>
 ```
 
-GreptimeDB 的其他选项请参考 [Prometheus Remote Write 配置](/user-guide/ingest-data/for-observability/prometheus.md#配置-remote-write)。
+### 检查新数据
 
-## 从 VictoriaMetrics 导出数据
+记下最后一个写入端开始向 GreptimeDB 发送数据的时间，导入历史数据时要覆盖到这个时间点。
 
-`/api/v1/export` 接口以 JSON Lines 格式返回原始样本，每行包含一条时间序列的样本：
+确认数据已经写入：
 
-```json
-{"metric":{"__name__":"up","job":"node_exporter","instance":"localhost:9100"},"values":[0,1,1],"timestamps":[1765670400000,1765670415000,1765670430000]}
+```bash
+curl -G "http://localhost:4000/v1/prometheus/api/v1/query" \
+  --data-urlencode "query=count(up)"
 ```
 
-导出的时间范围截止到[同时写入 VictoriaMetrics 和 GreptimeDB](#同时写入-victoriametrics-和-greptimedb)中记录的时间。等写入端将队列中积压的数据发送到 VictoriaMetrics 后再导出。
-以下命令导出一天内的所有时间序列，并压缩输出：
+如果缺少某个指标，在 `vmagent` 日志中搜索 `was rejected`，日志中有 GreptimeDB 返回的原因。
 
-```shell
-curl --fail -H 'Accept-Encoding: gzip' http://<victoriametrics>:8428/api/v1/export \
+## 迁移历史数据
+
+### 从 VictoriaMetrics 导出
+
+[导出接口](https://docs.victoriametrics.com/victoriametrics/single-server-victoriametrics/#how-to-export-data-in-json-line-format)以 JSON Lines 格式返回原始样本。以下命令将一天内的全部序列导出为一个压缩文件：
+
+```bash
+curl --fail -H 'Accept-Encoding: gzip' http://localhost:8428/api/v1/export \
   -d 'match[]={__name__!=""}' \
   -d 'start=2026-12-01T00:00:00Z' \
   -d 'end=2026-12-02T00:00:00Z' \
   -d 'max_rows_per_line=10000' \
-  > vm-2026-12-01.jsonl.gz
+  -o vm-2026-12-01.jsonl.gz
 ```
 
-* `max_rows_per_line` 将长时间序列拆分到多行，限制导入时的内存占用和单个请求的大小。
-* 数据量较大时，缩小 `match[]` 选择器或时间范围，分成多个文件导出。单次导出请求的时长受 VictoriaMetrics 的 `-search.maxExportDuration` 参数限制。
-* VictoriaMetrics 集群版需要分别向每个租户的 `vmselect` 导出地址发送请求。
+对需要保留的每一天重复执行。最后一段的结束时间设为前面记录的时间之后几分钟，让导出的数据与新数据有所重叠。
 
-## 将数据导入 GreptimeDB
+- `max_rows_per_line` 把较长的序列拆成多行，限制导入时占用的内存。
+- 如果一天的数据太大，不适合放在一个文件中，缩短时间范围，或者缩小 `match[]` 选择器的范围。
+- 集群版要从每个租户各自的地址分别导出。
 
-以下 Go 程序从标准输入读取导出的 JSON Lines，并通过 Prometheus Remote Write 写入 GreptimeDB。
-将其保存为 `main.go`：
+### 导入 GreptimeDB
+
+下面的 Go 程序从标准输入读取导出的数据，再用 Remote Write 写入 GreptimeDB。程序保留陈旧标记（staleness marker）和无穷值，并把指标名和标签名中不支持的字符替换为下划线。
+
+<details>
+<summary><code>main.go</code></summary>
 
 ```go
 // vm2greptime reads VictoriaMetrics JSON line exports from stdin and writes
@@ -133,6 +155,7 @@ import (
 	"math"
 	"net/http"
 	"os"
+	"regexp"
 	"sort"
 	"strconv"
 
@@ -196,9 +219,20 @@ func main() {
 	log.Printf("wrote %d samples", total)
 }
 
+var (
+	invalidMetricChars = regexp.MustCompile(`[^a-zA-Z0-9_:]`)
+	invalidLabelChars  = regexp.MustCompile(`[^a-zA-Z0-9_]`)
+)
+
+// labels replaces characters that Prometheus does not allow in metric and
+// label names with underscores.
 func labels(metric map[string]string) []prompb.Label {
 	out := make([]prompb.Label, 0, len(metric))
 	for name, value := range metric {
+		if name == "__name__" {
+			value = invalidMetricChars.ReplaceAllString(value, "_")
+		}
+		name = invalidLabelChars.ReplaceAllString(name, "_")
 		out = append(out, prompb.Label{Name: name, Value: value})
 	}
 	sort.Slice(out, func(i, j int) bool { return out[i].Name < out[j].Name })
@@ -251,75 +285,139 @@ func send(url, user, password string, series []prompb.TimeSeries) error {
 }
 ```
 
-编译程序：
+</details>
 
-```shell
+在空目录中将程序保存为 `main.go`，然后编译：
+
+```bash
 go mod init vm2greptime
 go get github.com/prometheus/prometheus/prompb github.com/golang/snappy
 go build -o vm2greptime .
 ```
 
-导入数据：
+逐个导入文件。如果开启了鉴权，加上 `-user` 和 `-password`：
 
-```shell
+```bash
 set -o pipefail
 gunzip -c vm-2026-12-01.jsonl.gz | ./vm2greptime \
-  -url 'http://<greptimedb>:4000/v1/prometheus/write?db=public'
+  -url 'http://localhost:4000/v1/prometheus/write?db=public'
 ```
 
-如果启用了鉴权，添加 `-user` 和 `-password` 参数。程序的行为如下：
+程序完成后打印写入的样本数，遇到错误立即退出。
+GreptimeDB 对同一序列、同一时间戳只保留一个样本，重叠部分不会重复，中断后也可以重新导入同一个文件。
 
-* 按原时间戳还原 VictoriaMetrics 以 `null` 导出的陈旧标记（staleness marker），将 `"Infinity"` 和 `"-Infinity"` 写为浮点无穷。
-* 读满 `-batch-samples` 个样本（默认为 `50000`）后发送一个请求。
-* 任一请求失败时程序退出。GreptimeDB 对同一时间序列的同一时间戳只保留一个样本，因此可以重新导入同一文件；导出范围与双写时段重叠也不会产生重复样本。
+## 比对查询结果
 
-## 验证迁移结果
+在两个系统上用同一时间点执行同一条表达式。先比对样本数：
 
-切换查询前，比较两个系统中的数据。
-在 GreptimeDB 中用 SQL 统计某个指标的样本数：
+```bash
+QUERY='sum(count_over_time(up[1d]))'
+TIME='2026-12-02T00:00:00Z'
 
-```sql
-SELECT count(*) FROM up WHERE greptime_timestamp >= '2026-12-01T00:00:00Z' AND greptime_timestamp < '2026-12-02T00:00:00Z';
+curl -G "http://localhost:8428/api/v1/query" \
+  --data-urlencode "query=$QUERY" --data-urlencode "time=$TIME"
+
+curl -G "http://localhost:4000/v1/prometheus/api/v1/query" \
+  --data-urlencode "query=$QUERY" --data-urlencode "time=$TIME"
 ```
 
-对两个查询 API 执行相同的 PromQL 查询并比较结果：
+数据完整时，两边的值相等。在双写开始之前、之后，以及包含切换时刻的时间范围内各比对一次，并覆盖重要仪表盘和告警用到的指标。
+如果 VictoriaMetrics 设置了 `-dedup.minScrapeInterval`，双写期间它的样本数会更少，因为 GreptimeDB 保留收到的每个样本。这段时间不比对样本数，直接比对实际使用的表达式。
 
-```shell
-for url in http://<victoriametrics>:8428 http://<greptimedb>:4000/v1/prometheus; do
-  curl -s "$url/api/v1/query_range" \
-    --data-urlencode 'query=sum by (job) (rate(http_requests_total[5m]))' \
-    -d 'start=2026-12-01T00:00:00Z' -d 'end=2026-12-02T00:00:00Z' -d 'step=5m'
-done
+然后用 `/api/v1/query_range` 和相同的 `start`、`end`、`step` 执行实际使用的表达式。以下两处差异属于正常情况：
+
+- `rate()` 和 `increase()` 的值略有不同。PromQL 会[外推](https://prometheus.io/docs/prometheus/latest/querying/functions/#increase)到窗口边界；MetricsQL 不做外推，并且会用到窗口之前的最后一个样本。
+- GreptimeDB 会在 `rate()` 等函数的结果中保留 `__name__` 标签。
+
+## 将查询切换到 GreptimeDB
+
+### 改写 MetricsQL 查询
+
+GreptimeDB 执行 PromQL。查询中只有 MetricsQL 支持的部分需要改写：
+
+| MetricsQL | PromQL |
+| --- | --- |
+| `rate(http_requests_total)` | `rate(http_requests_total[5m])`；在 Grafana 中使用 `[$__rate_interval]` |
+| `http_requests_total{instance="a" or instance="b"}` | `http_requests_total{instance=~"a\|b"}` |
+| `sum(errors_total) default 0` | `sum(errors_total) or vector(0)` |
+| `median(node_load1)` | `quantile(0.5, node_load1)` |
+| `rollup_rate(http_requests_total[5m])` | `rate(http_requests_total[5m])` |
+| `node_memory_bytes > 1Gi` | `node_memory_bytes > 1073741824` |
+| `rate(http_requests_total[5m]) keep_metric_names` | `rate(http_requests_total[5m])` |
+| `WITH` 模板 | 在查询中展开模板 |
+
+### 转换 vmrange 直方图
+
+使用 VictoriaMetrics 客户端库的应用，暴露的直方图可能采用 `vmrange` 桶；PromQL 的 `histogram_quantile()` 读取的是 `le` 桶。
+
+对于新数据，修改应用，改为暴露使用 `le` 桶的 Prometheus 直方图。
+对于历史数据，用 `vmalert` 在 VictoriaMetrics 中转换，并把结果写入 GreptimeDB。创建 `buckets.yml`，每个直方图对应一条规则：
+
+```yaml
+groups:
+  - name: buckets
+    interval: 15s
+    rules:
+      - record: request_duration_seconds_le_bucket
+        expr: prometheus_buckets(request_duration_seconds_bucket)
 ```
 
-## 切换查询和告警
+将 `interval` 设为抓取间隔，然后以回放模式运行 `vmalert`：
+
+```bash
+vmalert -rule=buckets.yml \
+  -datasource.url=http://localhost:8428 \
+  -remoteWrite.url='http://localhost:4000/v1/prometheus/write?db=public' \
+  -remoteWrite.disablePathAppend \
+  -replay.timeFrom=2026-12-01T00:00:00Z \
+  -replay.timeTo=2026-12-15T00:00:00Z
+```
+
+查询新指标：`histogram_quantile(0.9, sum by (le) (rate(request_duration_seconds_le_bucket[5m])))`。
+
+### PromQL 客户端
+
+把脚本和工具中的基础地址从 `http://<victoriametrics>:8428` 改为 `http://<greptimedb>:4000/v1/prometheus`，后面的 `/api/v1/query_range` 等路径不变。
+支持的接口见 [Prometheus HTTP API](/user-guide/query-data/promql.md#prometheus-http-api)。
 
 ### Grafana
 
-将 Prometheus 数据源的 URL 改为 `http://<greptimedb>:4000/v1/prometheus`，并通过 `x-greptime-db-name` 请求头指定数据库。
-完整配置请参考 [Prometheus 数据源](/user-guide/integrations/grafana.md#prometheus-数据源)。
+1. 新增一个 [Prometheus 数据源](/user-guide/integrations/grafana.md#prometheus-数据源)，地址为 `http://<greptimedb>:4000/v1/prometheus`。
+2. 复制一份仪表盘，选择新数据源，在相同时间范围内与原仪表盘对比。使用 VictoriaMetrics 数据源插件的面板也要换成 Prometheus 数据源。
+3. 把 `label_values(<label>)` 形式的变量改为 `label_values(<metric>, <label>)`。
+4. 切换其余仪表盘。
 
-### MetricsQL 查询
+### 记录规则和告警规则
 
-GreptimeDB 执行的是 PromQL 而不是 MetricsQL。使用 MetricsQL 扩展的查询会返回错误，例如：
+[vmalert](/user-guide/integrations/vmalert.md) 可以用同样的规则文件在 GreptimeDB 上计算。先改写其中的 MetricsQL 表达式，再迁移规则：
 
-| MetricsQL 查询 | GreptimeDB 返回的错误 | PromQL 改写 |
-| --- | --- | --- |
-| `rate(http_requests_total)` | `expected type matrix in call to function 'rate', got vector` | `rate(http_requests_total[5m])` |
-| `rollup_rate(http_requests_total[5m])` | `unknown function with name 'rollup_rate'` | 改用对应的 PromQL 函数，如 `rate`、`min_over_time` 和 `max_over_time` |
-| `rate(http_requests_total[5m]) keep_metric_names` | `invalid promql query` | 去掉该修饰符，并检查结果中的标签 |
+1. 新建一个用于比对的数据库，例如 `vmalert_check`。另外启动一个从 GreptimeDB 读取数据的 `vmalert`，加上 `-notifier.blackhole`，并在 `-remoteWrite.url` 中设置 `db=vmalert_check`。
+2. 将其中的 `ALERTS` 序列和记录规则生成的指标与 VictoriaMetrics 中的结果比对。
+3. 停止原来的 `vmalert`，并记下时间。重启新的 `vmalert`，将 `-remoteWrite.url` 改为正式数据库，并把 `-notifier.blackhole` 换成 `-notifier.url=<alertmanager_url>`。
+4. 如果原来的 `vmalert` 只把结果写入 VictoriaMetrics，将记录规则生成的指标[导出并导入](#迁移历史数据)，截止到刚才记下的时间。
 
-MetricsQL 还提供 `WITH` 模板等语法和更多函数。
-请在 GreptimeDB 上逐一测试仪表盘面板和规则，与 Prometheus 的差异请参考 [PromQL 局限](/user-guide/query-data/promql.md#局限)。
+## 完成切换
 
-### vmalert
+满足以下条件后即可完成切换：
 
-将 `vmalert` 的数据源地址和 Remote Write 地址改为 GreptimeDB。
-所需参数请参考 [vmalert](/user-guide/integrations/vmalert.md)。
+- 比对过的各个时间范围，样本数一致。
+- 仪表盘和脚本都已从 GreptimeDB 读取数据。
+- 规则已在 GreptimeDB 上运行，且运行时间超过规则中最长的 `for` 时长。
+- GreptimeDB 的 TTL 与要求的保留时长一致。
 
-切换前记录规则写入的结果只存在于 VictoriaMetrics 中。切换后，导出记录规则生成的时间序列（截止到切换时间），并按[将数据导入 GreptimeDB](#将数据导入-greptimedb)中的步骤导入。
+然后从 `vmagent` 和 Prometheus 中移除 VictoriaMetrics 的地址。从 `vmagent` 中移除时，同时删除其他参数中为该位置填写的空值。
 
-### 停止写入 VictoriaMetrics
+## 回滚
 
-仪表盘和告警在 GreptimeDB 上验证无误、历史数据（包括记录规则的结果）导入完成后，从 `vmagent` 和 Prometheus 中移除 VictoriaMetrics 的地址。
-在不再需要对比结果之前，保留 VictoriaMetrics。
+停止写入之前，VictoriaMetrics 仍有完整数据，因此把这一步放在最后。回滚步骤如下：
+
+1. 在 Grafana 中选回原来的数据源，恢复脚本中的基础地址。
+2. 停止从 GreptimeDB 读取数据的 `vmalert`，启动原来的 `vmalert`。
+3. 保留双写，让 GreptimeDB 在排查期间继续接收数据；如果要终止迁移，则删除 GreptimeDB 的地址。
+
+## 相关文档
+
+- [Prometheus Remote Write](/user-guide/ingest-data/for-observability/prometheus.md)
+- [PromQL](/user-guide/query-data/promql.md)
+- [写入语义](/user-guide/ingest-data/write-semantics.md)
+- [GreptimeDB 与 VictoriaMetrics 对比](https://greptime.cn/compare/victoria-stack)

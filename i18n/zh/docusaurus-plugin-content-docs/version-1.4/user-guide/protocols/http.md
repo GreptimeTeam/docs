@@ -11,8 +11,7 @@ GreptimeDB 提供了 HTTP API 用于与数据库进行交互。如需查看完�
 
 API 的 Base URL 是 `http(s)://<host>:<port>/`。
 
-- 对于在本地机器上运行的 GreptimeDB 实例，Base URL 是 `http://localhost:4000/`，默认端口配置为 `4000`。你可以在[配置文件](/user-guide/deployments-administration/configuration.md#protocol-options)中更改服务的 host 和 port。
-- 对于 GreptimeCloud，Base URL 是 `https://<host>/`。你可以在 GreptimeCloud 控制台的 "Connection Information" 中找到 host。
+- 对于在本地机器上运行的 GreptimeDB 实例，Base URL 是 `http://localhost:4000/`，默认端口配置为 `4000`。你可以在[配置文件](/user-guide/deployments-administration/configuration/protocols.md)中更改服务的 host 和 port。
 
 在以下内容中，我们使用 `http://<API-host>/` 作为 Base URL 来演示 API。
 
@@ -99,6 +98,8 @@ x-greptime-hint-key1: value1
 x-greptime-hint-key2: value2
 ```
 
+`x-greptime-hint-<key>` 形式已弃用，只接受 `auto_create_table`、`ttl`、`append_mode`、`merge_mode`、`physical_table`、`skip_wal` 和 `read_preference`。其他 hint（包括 compaction 选项）请通过 `x-greptime-hints` 传递。请求中带有 `x-greptime-hints` 时，忽略所有 `x-greptime-hint-<key>` 请求头。
+
 支持的 hints：
 
 | Hint | 类型 | 默认值 | 说明 |
@@ -110,6 +111,7 @@ x-greptime-hint-key2: value2
 | `physical_table` | String | 无 | 指定 [metric 引擎](/contributor-guide/datanode/metric-engine.md)的物理表名。 |
 | `query.enable_remote_dynamic_filter_pushdown` | Boolean | `true` | 为 SQL 查询启用远程动态过滤下推。设置为 `false` 可为当前请求关闭 Frontend 到 Datanode 的动态过滤传播。请参阅[远程动态过滤下推](/user-guide/query-data/sql.md#远程动态过滤下推)。 |
 | `compaction.twcs.time_window` | 时长 | 表默认值 | 自动建表时设置 Compaction 窗口，例如 `x-greptime-hints: compaction.twcs.time_window=1h`。 |
+| `compaction.type` 及其他 `compaction.twcs.*` 选项 | 字符串 | 表默认值 | 自动建表时设置其他 [compaction 表选项](/reference/sql/create.md#表选项)，例如 `compaction.twcs.trigger_file_num=8`。只指定 `compaction.twcs.*` 而未指定 `compaction.type` 时，`compaction.type` 自动设为 `twcs`。 |
 | `query.experimental_enable_factorized_join_agg` | Boolean | `false` | 允许对符合条件的连接聚合查询进行实验性改写。浮点运算顺序的变化可能使结果产生较大偏差，甚至改变正负号。对精度有要求时请保持关闭。 |
 | `query.experimental_native_promql` | Boolean | 服务端配置 | 请求使用原生引擎执行兼容的 PromQL 查询。 |
 | `query.experimental_slice_agg_cache` | Boolean | 服务端配置 | 为本次请求启用或关闭[时间片聚合缓存](/user-guide/deployments-administration/configuration.md#原生-promql-和查询缓存)。 |
@@ -117,23 +119,20 @@ x-greptime-hint-key2: value2
 | `sst_format` | String | 无 | 设置表的 SST（Sorted String Table）文件格式。可选值：`flat`、`primary_key`。 |
 | `trace_table_partitions` | Int | None | 自定义 Trace 表的默认分区数（16）。设置为 `0` 或 `1` 时禁用分区。 |
 
+写入时自动创建的 Metric Engine 表（如 Prometheus Remote Write 创建的表）不应用 compaction hint。如需为这些表设置 compaction 选项，请在写入前用 `CREATE TABLE` 创建物理表。
+
 例如，以下请求为自动创建的表设置 TTL 和 append 模式：
 
 ```bash
 curl -X POST \
 -H 'Authorization: Basic <base64-encoded-credentials>' \
 -H 'x-greptime-hints: ttl=7d, append_mode=true' \
--H 'Content-Type: application/x-www-form-urlencoded' \
--d 'sql=INSERT INTO my_table VALUES (...)' \
-http://localhost:4000/v1/sql
+--data-binary 'my_table,host=host1 cpu=1.2' \
+'http://localhost:4000/v1/influxdb/write?db=public'
 ```
 
 
 ## Admin APIs
-
-:::tip 注意
-这些 API 在 GreptimeCloud 中无法使用。
-:::
 
 请参考 [Admin APIs 接口](/reference/http-endpoints.md#管理-api)文档以获取更多信息。
 
@@ -167,15 +166,17 @@ curl -X POST \
   - `influxdb_v1`: [influxdb 查询
     API](https://docs.influxdata.com/influxdb/v1/tools/api/#query-http-endpoint)
     兼容格式。附加参数：
-    - `epoch`: `[ns,u,µ,ms,s,m,h]`，返回指定精度的时间戳
+    - `epoch`: `[ns,u,µ,ms,s]`，返回指定精度的时间戳
   - `csv`: 以逗号分隔值格式输出
   - `csvWithNames`: 以逗号分隔值格式输出，包含列名标题
   - `csvWithNamesAndTypes`: 以逗号分隔值格式输出，包含列名和数据类型标题
   - `arrow`: [Arrow IPC
     格式](https://arrow.apache.org/docs/python/feather.html)。此接口输出流式格式。附加参数：
     - `compression`: `zstd` 或 `lz4`，默认：无压缩
+  - `json`: JSON 对象，`data` 字段是行数组，每行是列名到值的映射
   - `table`: 控制台输出的 ASCII 表格格式
   - `null`: 简洁的纯文本输出，仅显示行数和执行时间，用于评估查询性能。
+- `limit`: 每条语句返回的最大行数。可选。适用于 `greptimedb_v1`、`json`、`table` 和 CSV 格式；其他格式请在 SQL 语句中使用 `LIMIT`。
 
 ### Body
 
@@ -201,7 +202,7 @@ curl -X POST \
   -H 'Authorization: Basic <base64-encoded-credentials>' \
   -H 'Content-Type: application/x-www-form-urlencoded' \
   -d 'sql=INSERT INTO monitor VALUES ("127.0.0.1", 1667446797450, 0.1, 0.4), ("127.0.0.2", 1667446798450, 0.2, 0.3), ("127.0.0.1", 1667446798450, 0.5, 0.2)' \
-  http://localhost:4000/v1/sql?db=public
+  'http://localhost:4000/v1/sql?db=public'
 ```
 
 Response 包含受影响的行数：
@@ -219,7 +220,7 @@ curl -X POST \
   -H 'Authorization: Basic <base64-encoded-credentials>' \
   -H 'Content-Type: application/x-www-form-urlencoded' \
   -d "sql=SELECT * FROM monitor" \
-  http://localhost:4000/v1/sql?db=public
+  'http://localhost:4000/v1/sql?db=public'
 ```
 
 Response 包含 JSON 格式的查询数据：
@@ -327,7 +328,7 @@ curl -X POST \
   -H 'Authorization: Basic <base64-encoded-credentials>' \
   -H 'Content-Type: application/x-www-form-urlencoded' \
   -d "sql=SELECT * FROM monitor" \
-  http://localhost:4000/v1/sql?db=public&format=table
+  'http://localhost:4000/v1/sql?db=public&format=table'
 ```
 
 输出
@@ -348,7 +349,7 @@ curl -X POST \
   -H 'Authorization: Basic <base64-encoded-credentials>' \
   -H 'Content-Type: application/x-www-form-urlencoded' \
   -d "sql=SELECT * FROM monitor" \
-  http://localhost:4000/v1/sql?db=public&format=csvWithNames
+  'http://localhost:4000/v1/sql?db=public&format=csvWithNames'
 ```
 
 输出：
@@ -365,7 +366,7 @@ curl -X POST \
   -H 'Authorization: Basic <base64-encoded-credentials>' \
   -H 'Content-Type: application/x-www-form-urlencoded' \
   -d "sql=SELECT * FROM monitor" \
-  http://localhost:4000/v1/sql?db=public&format=csvWithNamesAndTypes
+  'http://localhost:4000/v1/sql?db=public&format=csvWithNamesAndTypes'
 ```
 
 输出：
@@ -386,7 +387,7 @@ curl -X POST \
   -H 'Authorization: Basic <base64-encoded-credentials>' \
   -H 'Content-Type: application/x-www-form-urlencoded' \
   -d "sql=SELECT * FROM monitor" \
-  http://localhost:4000/v1/sql?db=public&format=influxdb_v1&epoch=ms
+  'http://localhost:4000/v1/sql?db=public&format=influxdb_v1&epoch=ms'
 ```
 
 ```json
@@ -469,131 +470,29 @@ curl -X POST \
   http://localhost:4000/v1/sql/parse
 ```
 
+返回内容是解析后的语法树。以下示例只保留通向表名的字段：
+
 ```json
 [
   {
     "Query": {
       "inner": {
-        "with": null,
         "body": {
           "Select": {
-            "select_token": {
-              "token": {
-                "Word": {
-                  "value": "SELECT",
-                  "quote_style": null,
-                  "keyword": "SELECT"
-                }
-              },
-              "span": {
-                "start": {
-                  "line": 1,
-                  "column": 1
-                },
-                "end": {
-                  "line": 1,
-                  "column": 7
-                }
-              }
-            },
-            "optimizer_hint": null,
-            "distinct": null,
-            "select_modifiers": null,
-            "top": null,
-            "top_before_distinct": false,
-            "projection": [
-              {
-                "Wildcard": {
-                  "wildcard_token": {
-                    "token": "Mul",
-                    "span": {
-                      "start": {
-                        "line": 1,
-                        "column": 8
-                      },
-                      "end": {
-                        "line": 1,
-                        "column": 9
-                      }
-                    }
-                  },
-                  "opt_ilike": null,
-                  "opt_exclude": null,
-                  "opt_except": null,
-                  "opt_replace": null,
-                  "opt_rename": null
-                }
-              }
-            ],
-            "exclude": null,
-            "into": null,
             "from": [
               {
                 "relation": {
                   "Table": {
                     "name": [
-                      {
-                        "Identifier": {
-                          "value": "monitor",
-                          "quote_style": null,
-                          "span": {
-                            "start": {
-                              "line": 1,
-                              "column": 15
-                            },
-                            "end": {
-                              "line": 1,
-                              "column": 22
-                            }
-                          }
-                        }
-                      }
-                    ],
-                    "alias": null,
-                    "args": null,
-                    "with_hints": [],
-                    "version": null,
-                    "with_ordinality": false,
-                    "partitions": [],
-                    "json_path": null,
-                    "sample": null,
-                    "index_hints": []
+                      { "Identifier": { "value": "monitor" } }
+                    ]
                   }
-                },
-                "joins": []
+                }
               }
-            ],
-            "lateral_views": [],
-            "prewhere": null,
-            "selection": null,
-            "connect_by": [],
-            "group_by": {
-              "Expressions": [
-                [],
-                []
-              ]
-            },
-            "cluster_by": [],
-            "distribute_by": [],
-            "sort_by": [],
-            "having": null,
-            "named_window": [],
-            "qualify": null,
-            "window_before_qualify": false,
-            "value_table_mode": null,
-            "flavor": "Standard"
+            ]
           }
-        },
-        "order_by": null,
-        "limit_clause": null,
-        "fetch": null,
-        "locks": [],
-        "for_clause": null,
-        "settings": null,
-        "format_clause": null,
-        "pipe_operators": []
-      },
-      "hybrid_cte": null
+        }
+      }
     }
   }
 ]
@@ -630,18 +529,20 @@ curl -X GET \
 - `start=<rfc3339 | unix_timestamp>`：必填。开始时间戳，包含在内。它用于设置 `TIME INDEX` 列中的时间范围。
 - `end=<rfc3339 | unix_timestamp>`：必填。结束时间戳，包含在内。它用于设置 `TIME INDEX` 列中的时间范围。
 - `step=<duration | float>`：必填。查询步长，可以使用持续时间格式或秒数的浮点数。
+- `lookback=<duration>`：可选。计算每个时间点时向前查找最近样本的时长，默认为 `5m`。
 - `format`: 输出格式。可选。默认为 `greptimedb_v1` 的 JSON 格式。
   除了默认的 JSON 格式外，HTTP API 还允许你通过提供 `format` 查询参数来自定义输出格式，值如下：
   - `influxdb_v1`: [influxdb 查询
     API](https://docs.influxdata.com/influxdb/v1/tools/api/#query-http-endpoint)
     兼容格式。附加参数：
-    - `epoch`: `[ns,u,µ,ms,s,m,h]`，返回指定精度的时间戳
+    - `epoch`: `[ns,u,µ,ms,s]`，返回指定精度的时间戳
   - `csv`: 以逗号分隔值格式输出
   - `csvWithNames`: 以逗号分隔值格式输出，包含列名标题
   - `csvWithNamesAndTypes`: 以逗号分隔值格式输出，包含列名和数据类型标题
   - `arrow`: [Arrow IPC
     格式](https://arrow.apache.org/docs/python/feather.html)。附加参数：
     - `compression`: `zstd` 或 `lz4`，默认：无压缩
+  - `json`: JSON 对象，`data` 字段是行数组，每行是列名到值的映射
   - `table`: 控制台输出的 ASCII 表格格式
   - `null`: 简洁的纯文本输出，仅显示行数和执行时间，用于评估查询性能。
 

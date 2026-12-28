@@ -58,7 +58,7 @@ GreptimeDB 将数据存储在对象存储（如 [AWS S3](https://docs.aws.amazon
 
 ![BR-explain](/BR-explain.svg)
 
-备份与恢复（BR）工具可以在特定时间对数据库或表进行完整快照备份，并支持增量备份。
+备份与恢复（BR）工具可以备份数据库的全部数据，也可以只备份指定时间范围的数据。新建备份请使用 [Export/Import V2](./export-import-v2.md)，其快照可以校验，任务中断后可以继续。
 当集群遇到灾难时，你可以使用备份数据恢复集群。
 一般来说，BR 是灾难恢复的最后手段。
 
@@ -108,7 +108,7 @@ RPO=0 和分钟级 RTO 是该拓扑的设计目标，成立需要三个前提：
 
 - Region Failover **默认关闭**，需要显式开启。
 - 存活的 Datanode 需要预留出接管故障节点 Region 的容量，否则故障转移只是把过载搬了个地方。
-- 恢复时间主要由 WAL 回放决定：共享同一个 Kafka topic 的 Region 越多，这些 Region 重新提供服务前需要读取的冗余数据就越多。相关模型参见 [Region Failover 的恢复用时](/user-guide/deployments-administration/manage-data/region-failover.md)。
+- 恢复时间主要由 WAL 回放决定，取决于尚未 flush 的 WAL 数据量，以及共享同一个 Kafka topic 的 Region 数量。缩短恢复时间的方法参见 [Region Failover 的恢复用时](/user-guide/deployments-administration/manage-data/region-failover.md)。
 
 最终的 RPO 和 RTO 请通过故障演练确认。如果区域整体、Kafka 集群或对象存储不可用，仍然需要下面的方案之一，或者把备份定期存放到另一个区域。
 
@@ -160,7 +160,7 @@ BR 进程持续定期将数据从 Cluster 1 备份到 Region 2。
 
 基于 BR 的 DR 解决方案提供的 RPO 取决于备份频率，RTO 随要恢复的数据大小而变化。
 
-阅读[备份与恢复数据](./back-up-&-restore-data.md)获取详细信息。
+阅读[使用 Export/Import V2 导出和导入数据](./export-import-v2.md)获取详细信息。
 
 ### 解决方案比较
 
@@ -173,11 +173,12 @@ BR 进程持续定期将数据从 Cluster 1 备份到 Region 2。
 |  基于单集群单区域部署的 DR 解决方案 | 单区域，节点与 AZ 级 | 0 | 秒级或分钟级 | 中 | 部署在单个区域内的集群，常见的生产基线 | 必需 | Region Failover 默认关闭 |
 |  基于双活互备的 DR 解决方案 | 跨区域 | 取决于待同步的数据变更和故障类型 | 取决于外部故障切换 | 低 | 中小型场景中对可用性和可靠性要求较高 |  可选 | 商业功能 |
 |  基于单集群跨区域部署的 DR 解决方案 | 多区域 | 0 | 秒级或分钟级 | 高 | 中大型场景中对可用性和可靠性要求较高 |  必需 | |
-|  基于 BR 的 DR 解决方案 | 单区域 | 备份间隔 | 分钟或小时级 | 低 | 可接受的可用性和可靠性要求 | 可选 | |
+|  基于 BR 的 DR 解决方案 | 备份存放在另一区域时为跨区域 | 备份间隔 | 分钟或小时级 | 低 | 可接受的可用性和可靠性要求 | 可选 | |
 
 
 ## 参考资料
 
+* [使用 Export/Import V2 导出和导入数据](./export-import-v2.md)
 * [备份与恢复数据](./back-up-&-restore-data.md)
 * [基于双活 - 备份的 DR 解决方案](/enterprise/deployments-administration/disaster-recovery/dr-solution-based-on-active-active-failover.md)
 * [基于单集群跨区域部署的 DR 解决方案](./dr-solution-based-on-cross-region-deployment-in-single-cluster.md)

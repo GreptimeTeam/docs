@@ -1,14 +1,17 @@
 ---
-keywords: [Grafana, data source, plugin, installation, connection settings, Prometheus, MySQL]
-description: Steps to configure GreptimeDB as a data source in Grafana using different plugins and data sources, including installation and connection settings.
+keywords: [Grafana, data source, plugin, installation, connection settings, Prometheus, Jaeger, MySQL]
+description: Steps to connect Grafana to GreptimeDB with the GreptimeDB plugin or the Prometheus, Jaeger, and MySQL data sources.
 ---
 
 # Grafana
 
 GreptimeDB can be configured as a [Grafana data source](https://grafana.com/docs/grafana/latest/datasources/add-a-data-source/).
-Connect using the [GreptimeDB plugin](#greptimedb-data-source-plugin), [Prometheus](#prometheus-data-source),
-or [MySQL](#mysql-data-source). To search for and view traces, use Grafana's
-[Jaeger data source](/user-guide/query-data/jaeger.md#configure-the-grafana-jaeger-plugin).
+Choose a data source by what you want to view:
+
+- [GreptimeDB plugin](#greptimedb-data-source-plugin): metrics, logs, and traces with SQL.
+- [Prometheus](#prometheus-data-source): metrics with PromQL.
+- [Jaeger](#jaeger-data-source): trace search and the trace view.
+- [MySQL](#mysql-data-source): SQL with a data source that is built into Grafana.
 
 ## GreptimeDB data source plugin
 
@@ -53,6 +56,8 @@ Fill in the following URL in **Server address**:
 ```txt
 http://<host>:4000
 ```
+
+If Grafana runs in a container and GreptimeDB runs on the same machine, use `http://host.docker.internal:4000` with Docker Desktop. On Linux, start the Grafana container with `--network host` and use `http://localhost:4000`.
 
 If authentication is enabled in GreptimeDB, select **Basic authentication** in the **Authentication** section and fill in the username and password:
 - User: `<username>`
@@ -258,7 +263,7 @@ the fields to your own column names.
 
 | Field | Purpose | Example (OTel) |
 |-------|---------|----------------|
-| Default log table | Default log table | `genai_conversations` |
+| Default log table | Default log table | `opentelemetry_logs` |
 | Time Column | Timestamp column | `timestamp` |
 | Log Message Column | Log body column | `body` |
 | Log Level Column | Log severity/level column | `severity_text` |
@@ -351,6 +356,34 @@ In the **HTTP headers** section, add one header:
 Then click "Save & Test" button to test the connection.
 
 For how to query data with PromQL, please refer to the [Prometheus Query Language](/user-guide/query-data/promql.md) document.
+
+## Jaeger data source
+
+Use the Jaeger data source to search for traces and view them in Grafana.
+
+Click the "Add data source" button and select Jaeger as the type.
+
+Fill in **URL** in the **Connection** section:
+
+```txt
+http://<host>:4000/v1/jaeger
+```
+
+If authentication is enabled in GreptimeDB, select **Basic authentication** in the **Authentication** section and fill in the username and password:
+
+- User: `<username>`
+- Password: `<password>`
+
+In the **HTTP headers** section, add the headers you need:
+
+| Header | Value |
+| --- | --- |
+| `x-greptime-db-name` | The database that stores the traces. The default is `public`. |
+| `x-greptime-trace-table-name` | The trace table. The default is `opentelemetry_traces`. |
+
+Click "Save & Test", and then open **Explore**, select the data source, and set **Query type** to **Search**. The settings are correct if the **Service Name** list shows your services. "Save & Test" checks only that the endpoint is reachable, so an empty list means that you need to check the credentials, database, and table name.
+
+For how to write trace data and query it, please refer to the [Jaeger](/user-guide/query-data/jaeger.md) document.
 
 ## MySQL data source
 

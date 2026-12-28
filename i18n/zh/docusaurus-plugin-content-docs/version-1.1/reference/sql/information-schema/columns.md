@@ -8,7 +8,7 @@ description: COLUMNS 表提供关于表中每列的详细信息。
 `COLUMNS` 提供了关于表中每列的详细信息。
 
 ```sql
-USE INFORMATION_SCHEMA;
+USE information_schema;
 DESC COLUMNS;
 ```
 

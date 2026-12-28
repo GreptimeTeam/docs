@@ -352,8 +352,9 @@ auth:
   users:
     # Default admin username, modify as needed
     - username: "superuser"
-      # Initial admin account password, modify as needed
-      password: "1fa44bbc-5ded-42bd-a3f1-c3621affce63"
+      # Initial admin account password. Replace the placeholder with a strong password.
+      # To keep credentials out of this file, store the user file in a Secret and set `auth.existingSecretName`.
+      password: "<strong-password>"
       permission: "admin"       
 
 # Audit logging configuration(Enterprise GreptimeDB only)
@@ -431,7 +432,6 @@ greptimedb-frontend-74999c79cc-rm2fb   2/2     Running   0          17s
 greptimedb-frontend-74999c79cc-zbtdg   2/2     Running   0          17s
 greptimedb-meta-56dc894867-jpt5c       2/2     Running   0          4m29s
 greptimedb-meta-56dc894867-tpw4c       2/2     Running   0          4m29s
-greptimedb-meta-56dc894867-wmh1t       2/2     Running   0          4m29s
 greptimedb-monitor-standalone-0        1/1     Running   0          4m42s
 ```
 </details>

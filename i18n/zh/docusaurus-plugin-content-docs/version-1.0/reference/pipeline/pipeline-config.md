@@ -808,8 +808,8 @@ processors:
 
 ### `vrl`
 
-:::warning 实验性特性
-此实验性功能可能存在预期外的行为，其功能未来可能发生变化。
+:::info 实验性功能
+该功能处于实验阶段，语法和选项在后续版本中可能调整。
 :::
 
 `vrl` 处理器在 pipeline 上下文中运行 VRL 脚本，可以实现内置处理器无法表达的转换，但执行脚本比使用内置处理器消耗更多资源。语言语法参见 [VRL 文档](https://vector.dev/docs/reference/vrl/)。
@@ -914,9 +914,9 @@ Transform 由一个或多个配置组成，每个配置包含以下字段：
 version: 2
 processors:
   - date:
-    field: input_str
-    formats:
-      - "%Y-%m-%dT%H:%M:%S%.3fZ"
+      field: input_str
+      formats:
+        - "%Y-%m-%dT%H:%M:%S%.3fZ"
 
 transform:
   - field: input_str, ts
@@ -1134,8 +1134,8 @@ Dispatcher 在 processor 之后执行。当匹配到相应的规则时，下一�
 
 ## Table suffix
 
-:::warning 实验性特性
-此实验性功能可能存在预期外的行为，其功能未来可能发生变化。
+:::info 实验性功能
+该功能处于实验阶段，语法和选项在后续版本中可能调整。
 :::
 
 在一些场景下，你可能需要将写入的日志数据基于输入的字段值保存到不同表上。

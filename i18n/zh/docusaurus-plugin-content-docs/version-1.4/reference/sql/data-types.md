@@ -1,6 +1,6 @@
 ---
 keywords: [SQL 数据类型, 字符串类型, 数值类型, 日期和时间类型, 布尔类型, JSON 类型, JSON2]
-description: SQL 数据类型定义了列可以存储的数据类型，包括字符串、二进制、数值、日期和时间、布尔、JSON 和 JSON2 类型。
+description: SQL 数据类型定义了列可以存储的数据类型，包括字符串、二进制、数值、日期和时间、布尔、JSON、JSON2 和向量类型。
 ---
 
 # 数据类型
@@ -56,7 +56,7 @@ INSERT INTO decimals VALUES ('0.1',1000), ('0.2',2000);
 SELECT * FROM decimals;
 ```
 
-```sql
+```text
 +------+---------------------+
 | d    | ts                  |
 +------+---------------------+
@@ -93,15 +93,15 @@ QUANTITY UNIT [QUANTITY UNIT...]
 * `UNIT`：时间单位，可以是 `microsecond`（微秒）、`millisecond`（毫秒）、`second`（秒）、`minute`（分钟）、`hour`（小时）、`day`（天）、`week`（周）、`month`（月）、`year`（年）、`decade`（十年）、`century`（世纪）或这些单位的缩写或复数形式；
 
 不同的时间单位将会被计算合并，每个单位的符号决定它是增加还是减少总间隔。例如，“1 年 -2 个月”导致净间隔为 10 个月。
-遗憾的是，GreptimeDB 暂时还不支持以 [ISO 8601 时间间隔](https://en.wikipedia.org/wiki/ISO_8601#Time_intervals)格式编写间隔，例如 `P3Y3M700DT133H17M36.789S` 等。但它支持以这种格式输出。
+查询结果以 [ISO 8601](https://en.wikipedia.org/wiki/ISO_8601#Time_intervals) 格式显示间隔，例如 `P3Y3M700DT133H17M36.789S`。
 
 让我们来看一些例子：
 
-```sql
+```sql only=mysql,postgres
 SELECT '2 years 15 months 100 weeks 99 hours 123456789 milliseconds'::INTERVAL;
 ```
 
-```sql
+```text
 +---------------------------------------------------------------------+
 | Utf8("2 years 15 months 100 weeks 99 hours 123456789 milliseconds") |
 +---------------------------------------------------------------------+
@@ -115,7 +115,7 @@ SELECT '2 years 15 months 100 weeks 99 hours 123456789 milliseconds'::INTERVAL;
 SELECT '-1 hour 5 minute'::INTERVAL;
 ```
 
-```sql
+```text
 +--------------------------+
 | Utf8("-1 hour 5 minute") |
 +--------------------------+
@@ -129,7 +129,7 @@ SELECT '-1 hour 5 minute'::INTERVAL;
 SELECT '-1 hour -5 minute'::INTERVAL;
 ```
 
-```sql
+```text
 +---------------------------+
 | Utf8("-1 hour -5 minute") |
 +---------------------------+
@@ -144,7 +144,7 @@ SELECT '-1 hour -5 minute'::INTERVAL;
 SELECT now() - '5 minute'::INTERVAL;
 ```
 
-```sql
+```text
 +----------------------------------------------+
 | now() - IntervalMonthDayNano("300000000000") |
 +----------------------------------------------+
@@ -154,7 +154,7 @@ SELECT now() - '5 minute'::INTERVAL;
 
 GreptimeDB 还支持类似 `3y2mon4h` 这样不包含空格的简写形式：
 
-```sql
+```sql only=mysql,postgres
 SELECT '3y2mon4h'::INTERVAL;
 ```
 
@@ -201,7 +201,7 @@ SELECT '-1h5m'::INTERVAL;
 在上述示例中，我们使用了 `cast` 类型转换操作 `'{quantity unit}'::INTERVAL` 来演示 interval 类型。实际上，interval 类型也可以使用 `INTERVAL` 关键字支持的语法，不过不同数据库方言之间的行为有所差异：
 
 1. 在 MySQL 中，语法为 `INTERVAL {quantity} {unit}`，其中 `quantity` 可以是数字或字符串，具体取决于上下文。例如：
-```sql
+```text
 mysql> SELECT INTERVAL 1 YEAR;
 +--------------------------------------------------------------------------------------+
 | IntervalMonthDayNano("IntervalMonthDayNano { months: 12, days: 0, nanoseconds: 0 }") |
@@ -220,7 +220,7 @@ mysql> SELECT INTERVAL '1 YEAR 2' MONTH;
 ```
 
 2. 在 PostgreSQL 和默认的 GreptimeDB 方言中，语法为 `INTERVAL '{quantity unit}'`，即 INTERVAL 关键字后跟 interval 字符串：
-```sql
+```text
 public=> SELECT INTERVAL '1 year';
  IntervalMonthDayNano("IntervalMonthDayNano { months: 12, days: 0, nanoseconds: 0 }")
 --------------------------------------------------------------------------------------
@@ -324,6 +324,44 @@ CREATE TABLE bools(
 INSERT INTO bools(b, ts) VALUES (TRUE, '2024-01-01 00:00:00'), (FALSE, '2024-01-01 00:00:01');
 ```
 
+<AnchorAlias id="vector-type" />
+<AnchorAlias id="概述" />
+<AnchorAlias id="基本介绍" />
+<AnchorAlias id="定义向量类型列" />
+
+## 向量类型
+
+`VECTOR(<dim>)` 存储固定长度的 `Float32` 数组。`<dim>` 是元素个数，必须为正整数，建列后不能更改。
+
+```sql
+CREATE TABLE vecs (
+  ts TIMESTAMP TIME INDEX,
+  vec_col VECTOR(3)
+);
+```
+
+<AnchorAlias id="向量写入" />
+
+写入时用方括号包围的字符串表示向量，GreptimeDB 会将其转换为列的类型。也可以用 `parse_vec` 显式转换：
+
+```sql
+INSERT INTO vecs (ts, vec_col) VALUES
+('2024-11-18 00:00:01', '[1.0, 2.0, 3.0]');
+
+INSERT INTO vecs (ts, vec_col) VALUES
+('2024-11-18 00:00:02', parse_vec('[4.0, 5.0, 6.0]'));
+```
+
+查询时用 `vec_to_string` 显示向量内容：
+
+```sql
+SELECT ts, vec_to_string(vec_col) FROM vecs;
+```
+
+<AnchorAlias id="向量计算" />
+
+四则运算、聚合和距离函数见[向量函数](/reference/sql/functions/vector.md)。
+
 ## 与 MySQL 和 PostgreSQL 兼容的数据类型
 
 ### 类型别名
@@ -382,7 +420,7 @@ GreptimeDB 还支持与 MySQL 和 PostgreSQL 兼容的 `Date` 和 `DateTime` 类
 | 类型名称   | 描述                                               | 大小   |
 | ---------- | -------------------------------------------------- | ------ |
 | `Date`     | 32 位日期值，表示自 UNIX Epoch 以来的天数          | 4 字节 |
-| `DateTime` | 64 位毫秒精度的间戳，等同于 `TimestampMicrosecond` | 8 字节 |
+| `DateTime` | 64 位微秒精度的时间戳，等同于 `TimestampMicrosecond` | 8 字节 |
 
 ## 示例
 
@@ -393,7 +431,7 @@ CREATE TABLE data_types (
   s STRING,
   vbi BINARY,
   b BOOLEAN,
-  tint INT8,
+  tint TINYINT,
   sint INT16,
   i INT32,
   bint INT64,
@@ -419,7 +457,7 @@ CREATE TABLE data_types (
 DESC TABLE data_types;
 ```
 
-```sql
+```text
 +--------+----------------------+------+------+---------------------+---------------+
 | Column | Type                 | Key  | Null | Default             | Semantic Type |
 +--------+----------------------+------+------+---------------------+---------------+

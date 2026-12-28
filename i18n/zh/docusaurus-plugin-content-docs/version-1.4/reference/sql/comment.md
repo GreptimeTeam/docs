@@ -13,7 +13,7 @@ description: COMMENT 语句用于在 GreptimeDB 中为表、列和流添加或�
 
 ### 语法
 
-```sql
+```sql no-run
 COMMENT ON TABLE table_name IS { 'comment' | NULL }
 ```
 
@@ -49,7 +49,7 @@ SHOW CREATE TABLE system_metrics;
 
 ### 语法
 
-```sql
+```sql no-run
 COMMENT ON COLUMN table_name.column_name IS { 'comment' | NULL }
 ```
 
@@ -93,7 +93,7 @@ SHOW CREATE TABLE system_metrics;
 
 ### 语法
 
-```sql
+```sql no-run
 COMMENT ON FLOW flow_name IS { 'comment' | NULL }
 ```
 

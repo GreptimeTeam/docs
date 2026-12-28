@@ -7,13 +7,13 @@ description: Provides access to system metadata through the INFORMATION_SCHEMA d
 
 The `INFORMATION_SCHEMA` database provides access to system metadata, such as the name of a database or table, the data type of a column, etc.
 
-* Find the topology information of the cluster though [CLUSTER_INFO](/reference/sql/information-schema/cluster-info.md) table.
-* Find the table regions distribution though [PARTITIONS](/reference/sql/information-schema/partitions.md) and [REGION_PEERS](/reference/sql/information-schema/region-peers.md) tables.
+* Find the topology information of the cluster through [CLUSTER_INFO](/reference/sql/information-schema/cluster-info.md) table.
+* Find the table regions distribution through [PARTITIONS](/reference/sql/information-schema/partitions.md) and [REGION_PEERS](/reference/sql/information-schema/region-peers.md) tables.
 
 For example, find all the region id of a table:
 
 ```sql
-SELECT greptime_partition_id FROM PARTITIONS WHERE table_name = 'monitor'
+SELECT greptime_partition_id FROM information_schema.partitions WHERE table_name = 'monitor'
 ```
 
 Find the distribution of all regions in a table:

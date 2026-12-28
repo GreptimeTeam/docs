@@ -56,7 +56,7 @@ LIMIT 3;
 +-------+-------+-------------+
 ```
 
-`LIMIT n, m` 允许在跳过前 n 行后从结果中选择 m 行，等价于`LIMIT m OFFSET n` 语法。
+`LIMIT m OFFSET n` 跳过前 n 行，返回随后的 m 行。
 
 ```sql
 SELECT host, idc, memory_util
@@ -65,7 +65,7 @@ ORDER BY memory_util DESC
 LIMIT 2 OFFSET 1;
 ```
 
-或
+使用 MySQL 协议时，也可以写成 `LIMIT n, m`：
 
 ```sql
 SELECT host, idc, memory_util

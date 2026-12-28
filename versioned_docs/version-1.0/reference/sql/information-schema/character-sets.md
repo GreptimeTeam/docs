@@ -8,7 +8,7 @@ description: Provides details on the character sets available in the SQL informa
 The `CHARACTER_SETS` provides the available character sets that GreptimeDB supports.
 
 ```sql
-USE INFORMATION_SCHEMA;
+USE information_schema;
 
 SELECT * FROM CHARACTER_SETS;
 ```

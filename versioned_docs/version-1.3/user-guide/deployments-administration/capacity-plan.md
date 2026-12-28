@@ -48,7 +48,7 @@ For basic workloads, it's recommended to have at least 8 GB of memory, and 32 GB
 
 ## Storage
 
-GreptimeDB compresses data on disk, and stored data typically comes out at about 1/8 to 1/10 of the raw input size.
+GreptimeDB compresses data on disk. Logs and metrics typically compress by more than 10x.
 The actual ratio depends on your schema, column types, and how repetitive the values are.
 
 Data can be stored either in a local file system or in cloud storage, such as AWS S3.

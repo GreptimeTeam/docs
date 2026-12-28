@@ -16,7 +16,7 @@ Metasrv 负责 Kafka topics 的管理及过期 WAL 数据的自动清理。
 ```toml
 [wal]
 provider = "kafka"
-broker_endpoints = ["kafka.kafka-cluster.svc.cluster.local:9092"]
+broker_endpoints = ["kafka.kafka.svc.cluster.local:9092"]
 
 # WAL 数据清理策略
 auto_prune_interval = "30m"
@@ -70,9 +70,9 @@ Datanode 负责将数据写入 Kafka 并从中读取数据。
 ```toml
 [wal]
 provider = "kafka"
-broker_endpoints = ["kafka.kafka-cluster.svc.cluster.local:9092"]
+broker_endpoints = ["kafka.kafka.svc.cluster.local:9092"]
 max_batch_bytes = "1MB"
-overwrite_entry_start_id = true
+overwrite_entry_start_id = false
 connect_timeout = "3s"
 timeout = "3s"
 ```
@@ -84,7 +84,7 @@ timeout = "3s"
 | `provider`                 | 设置为 `"kafka"` 以启用 Remote WAL。                                                         |
 | `broker_endpoints`         | Kafka broker 的地址列表。                                                                    |
 | `max_batch_bytes`          | 每个写入批次的最大大小，默认不能超过 Kafka 配置的单条消息上限（通常为 1MB）。                |
-| `overwrite_entry_start_id` | 若设为 `true`，在 WAL 回放时跳过缺失的 entry，避免 out-of-range 错误（但可能掩盖数据丢失）。 |
+| `overwrite_entry_start_id` | Region 所需的 entry 已被 Kafka 删除时，Datanode 如何回放。默认值 `false` 表示 Region 打开失败，便于及时发现数据缺失。设为 `true` 时，从 topic 中现存最早的 entry 开始回放，已删除的 entry 会丢失。仅在需要让这类 Region 恢复服务时设为 `true`。 |
 | `connect_timeout`          | Kafka 客户端的连接超时时间，默认值为 `"3s"`。                                                 |
 | `timeout`                  | Kafka 客户端操作的超时时间，默认值为 `"3s"`。                                                 |
 
@@ -100,7 +100,7 @@ timeout = "3s"
 不当的保留设置可能导致数据丢失，如果 WAL 数据在 GreptimeDB 处理之前被删除。
 :::
 
-- 如果 `overwrite_entry_start_id = true`：
+- 在 GreptimeDB flush 之前，WAL entry 必须保留在 Kafka 中：
   - 确保 Metasrv 中的 `auto_prune_interval` 已启用，以允许自动清理 WAL；
   - Kafka topics 不应使用**基于大小保留策略**；
   - 如果启用基于时间的保留策略，请确保保留时间**远大于自动刷新间隔（auto-flush-interval）**，至少是它的两倍。
@@ -120,7 +120,7 @@ Kafka 的认证参数在 Metasrv 和 Datanode 的 `[wal]` 段中配置。
 
 ```toml
 [wal]
-broker_endpoints = ["kafka.kafka-cluster.svc.cluster.local:9092"]
+broker_endpoints = ["kafka.kafka.svc.cluster.local:9092"]
 
 [wal.sasl]
 type = "SCRAM-SHA-512"
@@ -138,7 +138,7 @@ password = "secret"
 
 ```toml
 [wal]
-broker_endpoints = ["kafka.kafka-cluster.svc.cluster.local:9092"]
+broker_endpoints = ["kafka.kafka.svc.cluster.local:9092"]
 
 [wal.tls]
 ```
@@ -149,7 +149,7 @@ broker_endpoints = ["kafka.kafka-cluster.svc.cluster.local:9092"]
 
 ```toml
 [wal]
-broker_endpoints = ["kafka.kafka-cluster.svc.cluster.local:9092"]
+broker_endpoints = ["kafka.kafka.svc.cluster.local:9092"]
 
 [wal.tls]
 server_ca_cert_path = "/path/to/server.crt"
@@ -161,7 +161,7 @@ server_ca_cert_path = "/path/to/server.crt"
 
 ```toml
 [wal]
-broker_endpoints = ["kafka.kafka-cluster.svc.cluster.local:9092"]
+broker_endpoints = ["kafka.kafka.svc.cluster.local:9092"]
 [wal.tls]
 server_ca_cert_path = "/path/to/server_cert"
 client_cert_path = "/path/to/client_cert"

@@ -14,10 +14,7 @@ The base URL of the API is `http(s)://<host>:<port>/`.
 - For the GreptimeDB instance running on the local machine,
   with default port configuration `4000`,
   the base URL is `http://localhost:4000/`.
-  You can change the server host and port in the [configuration](/user-guide/deployments-administration/configuration.md#protocol-options) file.
-
-- For GreptimeCloud, the base URL is `https://<host>/`.
-  You can find the host in 'Connection Information' at the GreptimeCloud console.
+  You can change the server host and port in the [configuration](/user-guide/deployments-administration/configuration/protocols.md) file.
 
 In the following sections, we use `http://<API-host>/` as the base URL to demonstrate the API usage.
 
@@ -104,6 +101,8 @@ x-greptime-hint-key1: value1
 x-greptime-hint-key2: value2
 ```
 
+The `x-greptime-hint-<key>` form is deprecated and accepts only `auto_create_table`, `ttl`, `append_mode`, `merge_mode`, `physical_table`, `skip_wal`, and `read_preference`. Pass other hints, including the compaction options, in `x-greptime-hints`. If a request includes `x-greptime-hints`, its `x-greptime-hint-<key>` headers are ignored.
+
 Supported hints:
 
 | Hint | Type | Default | Description |
@@ -115,6 +114,7 @@ Supported hints:
 | `physical_table` | String | None | Specifies the physical table name for the [metric engine](/contributor-guide/datanode/metric-engine.md). |
 | `query.enable_remote_dynamic_filter_pushdown` | Boolean | `true` | Enables remote dynamic filter pushdown for SQL queries. Set it to `false` to disable Frontend-to-Datanode dynamic filter propagation for the current request. See [Remote dynamic filter pushdown](/user-guide/query-data/sql.md#remote-dynamic-filter-pushdown). |
 | `compaction.twcs.time_window` | Duration | Table default | Set the compaction window at table creation, for example `x-greptime-hints: compaction.twcs.time_window=1h`. |
+| `compaction.type`, other `compaction.twcs.*` options | String | Table default | Set other [compaction table options](/reference/sql/create.md#table-options) at table creation, for example `compaction.twcs.trigger_file_num=8`. A `compaction.twcs.*` hint without `compaction.type` sets `compaction.type` to `twcs`. |
 | `query.experimental_enable_factorized_join_agg` | Boolean | `false` | Allow an experimental rewrite of eligible join aggregations. Reordering floating-point operations can change results substantially, even their sign. Leave disabled when accuracy matters. |
 | `query.experimental_native_promql` | Boolean | Server setting | Request native execution for compatible PromQL queries. |
 | `query.experimental_slice_agg_cache` | Boolean | Server setting | Enable or disable the [slice aggregation cache](/user-guide/deployments-administration/configuration.md#native-promql-and-query-caches) for this request. |
@@ -122,23 +122,20 @@ Supported hints:
 | `sst_format` | String | None | Sets the SST (Sorted String Table) file format for the table. Valid values: `flat`, `primary_key`. |
 | `trace_table_partitions` | Int | None | Override default partition number (16) of trace tables. Set to `0` or `1` to disable partitioning. |
 
+Compaction hints do not apply to Metric Engine tables created on write, such as the tables that Prometheus Remote Write creates. To set compaction options for these tables, create the physical table with `CREATE TABLE` before ingestion.
+
 For example, the following request sets TTL and append mode for auto-created tables:
 
 ```bash
 curl -X POST \
 -H 'Authorization: Basic <base64-encoded-credentials>' \
 -H 'x-greptime-hints: ttl=7d, append_mode=true' \
--H 'Content-Type: application/x-www-form-urlencoded' \
--d 'sql=INSERT INTO my_table VALUES (...)' \
-http://localhost:4000/v1/sql
+--data-binary 'my_table,host=host1 cpu=1.2' \
+'http://localhost:4000/v1/influxdb/write?db=public'
 ```
 
 
 ## Admin APIs
-
-:::tip NOTE
-These endpoint cannot be used in GreptimeCloud.
-:::
 
 Please refer to the [Admin APIs](/reference/http-endpoints.md#admin-apis) documentation for more information.
 
@@ -173,7 +170,7 @@ curl -X POST \
   - `influxdb_v1`: [influxdb query
     API](https://docs.influxdata.com/influxdb/v1/tools/api/#query-http-endpoint)
     compatible format. Additional parameters:
-    - `epoch`: `[ns,u,µ,ms,s,m,h]`, returns epoch timestamps with the specified
+    - `epoch`: `[ns,u,µ,ms,s]`, returns epoch timestamps with the specified
       precision
   - `csv`: outputs as comma-separated values
   - `csvWithNames`: outputs as comma-separated values with a column names header
@@ -183,8 +180,10 @@ curl -X POST \
     format for this API. Additional
     parameters:
     - `compression`: `zstd` or `lz4`, default: no compression
+  - `json`: JSON object whose `data` field is an array of rows, each a map from column name to value
   - `table`: ASCII table format for console output
   - `null`: Concise text-only output of the row count and elapsed time, useful for evaluating query performance.
+- `limit`: The maximum number of rows to return for each statement. Optional. It applies to the `greptimedb_v1`, `json`, `table`, and CSV formats. For the other formats, use `LIMIT` in the SQL statement.
 
 ### Body
 
@@ -208,7 +207,7 @@ curl -X POST \
   -H 'Authorization: Basic <base64-encoded-credentials>' \
   -H 'Content-Type: application/x-www-form-urlencoded' \
   -d 'sql=INSERT INTO monitor VALUES ("127.0.0.1", 1667446797450, 0.1, 0.4), ("127.0.0.2", 1667446798450, 0.2, 0.3), ("127.0.0.1", 1667446798450, 0.5, 0.2)' \
-  http://localhost:4000/v1/sql?db=public
+  'http://localhost:4000/v1/sql?db=public'
 ```
 
 The response will contain the number of affected rows:
@@ -227,7 +226,7 @@ curl -X POST \
   -H 'Authorization: Basic <base64-encoded-credentials>' \
   -H 'Content-Type: application/x-www-form-urlencoded' \
   -d "sql=SELECT * FROM monitor" \
-  http://localhost:4000/v1/sql?db=public
+  'http://localhost:4000/v1/sql?db=public'
 ```
 
 The response will contain the queried data in JSON format:
@@ -476,131 +475,29 @@ curl -X POST \
   http://localhost:4000/v1/sql/parse
 ```
 
+The response is the parsed syntax tree. This example keeps only the fields that lead to the table name:
+
 ```json
 [
   {
     "Query": {
       "inner": {
-        "with": null,
         "body": {
           "Select": {
-            "select_token": {
-              "token": {
-                "Word": {
-                  "value": "SELECT",
-                  "quote_style": null,
-                  "keyword": "SELECT"
-                }
-              },
-              "span": {
-                "start": {
-                  "line": 1,
-                  "column": 1
-                },
-                "end": {
-                  "line": 1,
-                  "column": 7
-                }
-              }
-            },
-            "optimizer_hint": null,
-            "distinct": null,
-            "select_modifiers": null,
-            "top": null,
-            "top_before_distinct": false,
-            "projection": [
-              {
-                "Wildcard": {
-                  "wildcard_token": {
-                    "token": "Mul",
-                    "span": {
-                      "start": {
-                        "line": 1,
-                        "column": 8
-                      },
-                      "end": {
-                        "line": 1,
-                        "column": 9
-                      }
-                    }
-                  },
-                  "opt_ilike": null,
-                  "opt_exclude": null,
-                  "opt_except": null,
-                  "opt_replace": null,
-                  "opt_rename": null
-                }
-              }
-            ],
-            "exclude": null,
-            "into": null,
             "from": [
               {
                 "relation": {
                   "Table": {
                     "name": [
-                      {
-                        "Identifier": {
-                          "value": "monitor",
-                          "quote_style": null,
-                          "span": {
-                            "start": {
-                              "line": 1,
-                              "column": 15
-                            },
-                            "end": {
-                              "line": 1,
-                              "column": 22
-                            }
-                          }
-                        }
-                      }
-                    ],
-                    "alias": null,
-                    "args": null,
-                    "with_hints": [],
-                    "version": null,
-                    "with_ordinality": false,
-                    "partitions": [],
-                    "json_path": null,
-                    "sample": null,
-                    "index_hints": []
+                      { "Identifier": { "value": "monitor" } }
+                    ]
                   }
-                },
-                "joins": []
+                }
               }
-            ],
-            "lateral_views": [],
-            "prewhere": null,
-            "selection": null,
-            "connect_by": [],
-            "group_by": {
-              "Expressions": [
-                [],
-                []
-              ]
-            },
-            "cluster_by": [],
-            "distribute_by": [],
-            "sort_by": [],
-            "having": null,
-            "named_window": [],
-            "qualify": null,
-            "window_before_qualify": false,
-            "value_table_mode": null,
-            "flavor": "Standard"
+            ]
           }
-        },
-        "order_by": null,
-        "limit_clause": null,
-        "fetch": null,
-        "locks": [],
-        "for_clause": null,
-        "settings": null,
-        "format_clause": null,
-        "pipe_operators": []
-      },
-      "hybrid_cte": null
+        }
+      }
     }
   }
 ]
@@ -639,6 +536,7 @@ The input parameters are similar to the [`range_query`](https://prometheus.io/do
 - `start=<rfc3339 | unix_timestamp>`: Required. The start timestamp, which is inclusive. It is used to set the range of time in `TIME INDEX` column.
 - `end=<rfc3339 | unix_timestamp>`: Required. The end timestamp, which is inclusive. It is used to set the range of time in `TIME INDEX` column.
 - `step=<duration | float>`: Required. Query resolution step width in duration format or float number of seconds.
+- `lookback=<duration>`: Optional. How far back to look for the latest sample at each step, `5m` by default.
 - `format`: The output format. Optional. `greptimedb_v1` by default.
   In addition to the default JSON format, the HTTP API also allows you to
   customize output format by providing the `format` query parameter with following
@@ -646,7 +544,7 @@ The input parameters are similar to the [`range_query`](https://prometheus.io/do
   - `influxdb_v1`: [influxdb query
     API](https://docs.influxdata.com/influxdb/v1/tools/api/#query-http-endpoint)
     compatible format. Additional parameters:
-    - `epoch`: `[ns,u,µ,ms,s,m,h]`, returns epoch timestamps with the specified
+    - `epoch`: `[ns,u,µ,ms,s]`, returns epoch timestamps with the specified
       precision
   - `csv`: outputs as comma-separated values
   - `csvWithNames`: outputs as comma-separated values with a column names header
@@ -655,6 +553,7 @@ The input parameters are similar to the [`range_query`](https://prometheus.io/do
     format](https://arrow.apache.org/docs/python/feather.html). Additional
     parameters:
     - `compression`: `zstd` or `lz4`, default: no compression
+  - `json`: JSON object whose `data` field is an array of rows, each a map from column name to value
   - `table`: ASCII table format for console output
   - `null`: Concise text-only output of the row count and elapsed time, useful for evaluating query performance.
 

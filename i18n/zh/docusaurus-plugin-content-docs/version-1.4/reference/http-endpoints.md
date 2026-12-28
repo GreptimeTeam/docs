@@ -28,7 +28,7 @@ enable_api_server = true
 api_server_addr = "0.0.0.0:4006"
 ```
 
-详见[配置文档](/user-guide/deployments-administration/configuration.md#协议选项)中的 `[http]` 选项。
+详见[配置文档](/user-guide/deployments-administration/configuration/protocols.md)中的 `[http]` 选项。
 
 以下各节介绍常用的 HTTP 路径：
 
@@ -37,7 +37,7 @@ api_server_addr = "0.0.0.0:4006"
 未版本化的端点（不在 `/v1` 下）。用于健康检查、状态、指标等管理用途。
 
 :::note
-管理 API 端点**仅**在主 HTTP Server（默认端口 `4000`）上可用。即使启用了 `http.enable_api_server`，专用公共 API Server 也不会暴露这些端点。
+管理 API 端点**仅**在主 HTTP Server（默认端口 `4000`）上可用。即使启用了 `http.enable_api_server`，专用公共 API Server 也不会暴露这些端点。本节中的 [`/v1/auth/config`](#认证配置) 和 [`/dashboard`](#仪表盘) 例外，两个 Server 都提供。
 :::
 
 访问配置了 `user_provider` 的 Frontend 或 Standalone 时，请为 `/debug/*` 请求提供凭据。例如，在下文的性能分析和跟踪命令中添加 `--user USERNAME`。

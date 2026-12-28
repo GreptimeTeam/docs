@@ -29,8 +29,8 @@ If you are using Helm Chart to deploy GreptimeDB, you can refer to [Common Helm 
 | `purge_threshold`    | The threshold of the WAL size to trigger purging                                                                     | `1GB`             |
 | `purge_interval`     | The interval to trigger purging                                                                                      | `1m`              |
 | `read_batch_size`    | The read batch size                                                                                                  | `128`             |
-| `sync_write`         | Whether to call fsync when writing every log                                                                         | `false`           |
-| `sync_period`        | The interval between periodic fsync operations                                                                       | `5s`              |
+| `sync_write`         | Whether to fsync each write before acknowledging it. When `false`, acknowledged writes that have not been fsynced can be lost if the node fails suddenly | `false`           |
+| `sync_period`        | The interval between periodic fsync operations. Effective from v1.3.1 | `5s`              |
 
 ## Best practices
 

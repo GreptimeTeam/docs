@@ -56,10 +56,20 @@ Kubernetes 主要监控以下信息：
 GreptimeDB 被作为 Prometheus 指标的长期存储后端，
 请参考[部署 GreptimeDB 集群](/user-guide/deployments-administration/deploy-on-kubernetes/deploy-greptimedb-cluster.md)文档了解如何部署。
 
+本指南使用名为 `greptimedb` 的集群，部署在 `greptime-cluster` 命名空间，包含两个 datanode。
+执行到部署文档中安装集群的步骤时，使用以下命令：
+
+```bash
+helm upgrade --install greptimedb \
+  greptime/greptimedb-cluster \
+  --values /path/to/values.yaml \
+  --set datanode.replicas=2 \
+  -n greptime-cluster --create-namespace
+```
+
 ### 验证 GreptimeDB 的部署
 
 部署 GreptimeDB 后，验证集群是否正常运行中。
-在本指南中，我们假设 GreptimeDB 集群部署在 `greptime-cluster` 命名空间，名称为 `greptimedb`。
 
 ```bash
 kubectl -n greptime-cluster get greptimedbclusters.greptime.io greptimedb
@@ -248,7 +258,7 @@ SHOW TABLES;
 
 你应该能看到为各种 Prometheus 指标创建的表名。
 
-```sql
+```text
 +---------------------------------------------------------------------------------+
 | Tables                                                                          |
 +---------------------------------------------------------------------------------+

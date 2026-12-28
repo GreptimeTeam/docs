@@ -36,4 +36,4 @@ endpoint = "http://127.0.0.1:9000"
 region = "us-east-1"
 ```
 
-RustFS serves path-style requests. GreptimeDB sends path-style requests to a custom endpoint by default, so you do not need to set `enable_virtual_host_style`. See [Storage options](/user-guide/deployments-administration/configuration.md#storage-options) for the other S3 options.
+RustFS serves path-style requests. GreptimeDB sends path-style requests to a custom endpoint by default, so you do not need to set `enable_virtual_host_style`. See [Storage options](/user-guide/deployments-administration/configuration/storage.md) for the other S3 options.

@@ -6,6 +6,7 @@ import llmsTxtGenerator from './src/plugins/llms-txt-generator';
 import versionNoindex from './src/plugins/version-noindex';
 import robotsTxtGenerator from './src/plugins/robots-txt-generator';
 import faqSchema from './src/plugins/faq-schema';
+import stripNulBytes from './src/plugins/strip-nul-bytes';
 import { resolveLastmod } from './src/plugins/sitemap-lastmod';
 import { resolveLastVersion, stableVersionAliasPath } from './src/site-versions';
 import versions from './versions.json';
@@ -65,7 +66,7 @@ const linkCheckVersions = [
 const metaMap = {
   'en': [
     { name: 'keywords', content: 'time series database, open source time series database, time series data, observability database, open source observability database, observability tools, cloud native database, data observability, observability platform, edge database, IoT edge computing, edge cloud computing, log management, log aggregation, high cardinality, sql query examples, opentelemetry collector, GreptimeDB, opentelemetry, Greptime, open source database, log storage, traces storage, metrics, rust database, OpenTelemetry database' },
-    { name: 'description', content: 'GreptimeDB is a cloud-native, real-time observability database for metrics, logs, and traces. Learn how to gain fast, cost-efficient insights at any scale from edge to cloud with GreptimeDB and GreptimeCloud.' },
+    { name: 'description', content: 'GreptimeDB is a cloud-native, real-time observability database for metrics, logs, and traces. Query them with SQL and PromQL, from edge devices to cloud clusters.' },
     { property: 'og:type', content: 'website' },
     { property: 'og:image', content: 'https://greptime.com/resource/greptime_home_thumbnail.png' },
     { property: 'og:title', content: 'GreptimeDB Documentation | Unified observability database' },
@@ -76,7 +77,7 @@ const metaMap = {
   ],
   'zh': [
     { name: 'keywords', content: '时序数据库, 开源时序数据库, 时序数据, 可观测数据，可观测性数据库，可观测性工具, 云原生数据库, 数据可观测性, 可观测性平台, 边缘数据库, 物联网边缘计算, 边缘云计算, 日志管理, 日志聚合, 日志存储, 链路存储, PromQL 存储, 高基数, SQL查询示例, OpenTelemetry, OpenTelemetry 收集器, GreptimeDB, Greptime, Rust 数据库, 开源数据库, OpenTelemetry 数据库' },
-    { name: 'description', content: 'GreptimeDB 是一款云原生的实时可观测性数据库，统一处理指标、日志和链路追踪数据。通过 GreptimeDB 和 GreptimeCloud，您可以在从边缘到云的任意规模下，实现快速且高性价比的数据洞察。' },
+    { name: 'description', content: 'GreptimeDB 是一款云原生的实时可观测性数据库，统一处理指标、日志和链路追踪数据，支持 SQL 和 PromQL 查询，可部署在边缘设备和云上集群。' },
     { property: 'og:type', content: 'website' },
     // og:url and twitter:url are intentionally omitted so Docusaurus
     // infers the correct per-page absolute URL from siteConfig.url
@@ -344,7 +345,7 @@ const config: Config = {
     // Serve the root version under /<lastVersion>/ too, so a URL written with
     // an explicit version number resolves instead of returning 404. Each alias
     // is a redirect page pointing back at the root path, which stays canonical.
-    ['@docusaurus/plugin-client-redirects', {
+    ['./src/plugins/client-redirects.ts', {
       createRedirects(existingPath: string) {
         const redirects: string[] = [];
         const alias = stableVersionAliasPath(existingPath, lastVersion, prefixedVersions);
@@ -359,11 +360,32 @@ const config: Config = {
         if (existingPath === arrangementTarget) {
           redirects.push('/nightly/contributor-guide/flownode/arrangement/');
         }
+        // The vector type page became a section of the data types page in v1.4.
+        const dataTypes = '/reference/sql/data-types/';
+        const version = existingPath.match(/^\/(\d+\.\d+)\//)?.[1] ?? (existingPath.startsWith('/nightly/') ? undefined : lastVersion);
+        const hasVectorPage = version !== undefined && (version.startsWith('0.') || ['1.0', '1.1', '1.2', '1.3'].includes(version));
+        if (existingPath.endsWith(dataTypes) && !hasVectorPage) {
+          const vectorType = (p: string) => p.replace(dataTypes, '/user-guide/vectors/vector-type/');
+          redirects.push(vectorType(existingPath));
+          if (alias) {
+            redirects.push(vectorType(alias));
+          }
+        }
+        // Standalone disaster recovery is a section of the overview; its former page was empty.
+        const drOverview = '/disaster-recovery/overview/';
+        if (existingPath.endsWith(`deployments-administration${drOverview}`) && !existingPath.includes('/enterprise/')) {
+          const standalone = (p: string) => p.replace(drOverview, '/disaster-recovery/dr-solution-for-standalone/');
+          redirects.push(standalone(existingPath));
+          if (alias) {
+            redirects.push(standalone(alias));
+          }
+        }
         return redirects.length > 0 ? redirects : undefined;
       },
     }],
     robotsTxtGenerator,
     [faqSchema, { lastVersion }],
+    stripNulBytes,
     function injectLocaleSwitchScript() {
       return {
         name: 'inject-locale-switch-script',

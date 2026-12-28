@@ -38,11 +38,17 @@ Text logs and traces need more than a write protocol. See [Logs](/user-guide/log
 
 ## Automatic Schema Generation
 
-GreptimeDB creates the table and adds columns as data arrives, so no table has to be defined in advance.
+GreptimeDB creates tables and adds columns as data arrives through Remote Write, OTLP, Loki, Elasticsearch, Splunk, InfluxDB line protocol, OpenTSDB, and the regular and streaming writes of the gRPC SDKs. The target database must already exist.
 
-All protocols and integrations support this except [SQL](./for-iot/sql.md), [Apache Flink](/user-guide/integrations/flink.md), and [Apache Spark](/user-guide/integrations/spark.md).
+Create the table first when you write with:
+
+- [SQL](./for-iot/sql.md) `INSERT`
+- [PostgreSQL `COPY FROM STDIN`](/user-guide/protocols/postgresql-copy-in.md) in the `csv`, `jsonl`, or `arrow` format
+- gRPC [Bulk Write](/user-guide/protocols/grpc.md#bulk-write-schema-updates)
+- [Apache Flink](/user-guide/integrations/flink.md) or [Apache Spark](/user-guide/integrations/spark.md)
 
 ## Next Steps
 
+- [Write Semantics](./write-semantics.md) — what a successful write means, and which requests can be resent safely.
 - [Query Data](/user-guide/query-data/overview.md) — SQL, PromQL, and the Jaeger-compatible API.
 - [Update, Delete, and TTL](/user-guide/manage-data/overview.md) — updating by overwrite, deleting, and expiring data.

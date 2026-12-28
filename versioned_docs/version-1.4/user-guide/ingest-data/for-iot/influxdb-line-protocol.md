@@ -24,20 +24,20 @@ Here's an example of how to use these APIs:
 curl -i -XPOST "http://localhost:4000/v1/influxdb/api/v2/write?bucket=public&precision=ms" \
   -H "authorization: token <greptime_user:greptimedb_password>" \
   --data-binary \
-  'monitor,host=127.0.0.1 cpu=0.1,memory=0.4 1667446797450
-  monitor,host=127.0.0.2 cpu=0.2,memory=0.3 1667446798450
-  monitor,host=127.0.0.1 cpu=0.5,memory=0.2 1667446798450'
+  'influx_monitor,host=127.0.0.1 cpu=0.1,memory=0.4 1667446797450
+  influx_monitor,host=127.0.0.2 cpu=0.2,memory=0.3 1667446798450
+  influx_monitor,host=127.0.0.1 cpu=0.5,memory=0.2 1667446798450'
 ```
 </TabItem>
 
 <TabItem value="InfluxDB line protocol V1" label="InfluxDB line protocol V1">
 
 ```shell
-curl -i -XPOST "http://localhost:4000/v1/influxdb/write?db=public&precision=ms&u=<greptime_user>&p=<greptimedb_password>" \
+curl -i -XPOST "http://localhost:4000/v1/influxdb/write?db=public&precision=ms" \
 --data-binary \
-'monitor,host=127.0.0.1 cpu=0.1,memory=0.4 1667446797450
- monitor,host=127.0.0.2 cpu=0.2,memory=0.3 1667446798450
- monitor,host=127.0.0.1 cpu=0.5,memory=0.2 1667446798450'
+'influx_monitor,host=127.0.0.1 cpu=0.1,memory=0.4 1667446797450
+ influx_monitor,host=127.0.0.2 cpu=0.2,memory=0.3 1667446798450
+ influx_monitor,host=127.0.0.1 cpu=0.5,memory=0.2 1667446798450'
 ```
 </TabItem>
 
@@ -47,16 +47,16 @@ The InfluxDB-compatible write APIs support the following query parameters:
 
 * `bucket`: Specifies the database to write to when using the InfluxDB line protocol V2 API. The default value is `public`.
 * `db`: Specifies the database to write to. This is the standard parameter for the InfluxDB line protocol V1 API. The V2 API also accepts `db` as a GreptimeDB compatibility alias, but `bucket` is recommended for V2.
-* `precision`: Defines the precision of the timestamp provided in the request body.  Accepted values are `ns` (nanoseconds), `us` (microseconds), `ms` (milliseconds), and `s` (seconds). The data type of timestamps written by this API is `TimestampNanosecond`, so the default precision is `ns` (nanoseconds). If you use timestamps with other precisions in the request body, you need to specify the precision using this parameter. This parameter ensures that timestamp values are accurately interpreted and stored with nanosecond precision.
+* `precision`: Defines the precision of the timestamp provided in the request body.  Accepted values are `ns` or `n` (nanoseconds), `us` or `u` (microseconds), `ms` (milliseconds), `s` (seconds), `m` (minutes), and `h` (hours). The data type of timestamps written by this API is `TimestampNanosecond`, so the default precision is `ns` (nanoseconds). If you use timestamps with other precisions in the request body, you need to specify the precision using this parameter. This parameter ensures that timestamp values are accurately interpreted and stored with nanosecond precision.
 
 You can pass HTTP hints to set options on auto-created tables.
 For example, set the `append_mode` hint to `true` to create an append-only table:
 
 ```shell
-curl -i -XPOST "http://localhost:4000/v1/influxdb/write?db=public&precision=ms&u=<greptime_user>&p=<greptimedb_password>" \
-  -H 'x-greptime-hint-append_mode: true' \
+curl -i -XPOST "http://localhost:4000/v1/influxdb/write?db=public&precision=ms" \
+  -H 'x-greptime-hints: append_mode=true' \
   --data-binary \
-  'monitor,host=127.0.0.1 cpu=0.1,memory=0.4 1667446797450'
+  'influx_monitor_append,host=127.0.0.1 cpu=0.1,memory=0.4 1667446797450'
 ```
 
 When `append_mode=true` is explicitly provided, GreptimeDB creates the table with `append_mode = 'true'` and `merge_mode = 'last_row'`.
@@ -80,20 +80,20 @@ You can also omit the timestamp when sending requests. GreptimeDB will use the c
 curl -i -XPOST "http://localhost:4000/v1/influxdb/api/v2/write?bucket=public" \
   -H "authorization: token <greptime_user:greptimedb_password>" \
   --data-binary \
-  'monitor,host=127.0.0.1 cpu=0.1,memory=0.4
-  monitor,host=127.0.0.2 cpu=0.2,memory=0.3
-  monitor,host=127.0.0.1 cpu=0.5,memory=0.2'
+  'influx_monitor,host=127.0.0.1 cpu=0.1,memory=0.4
+  influx_monitor,host=127.0.0.2 cpu=0.2,memory=0.3
+  influx_monitor,host=127.0.0.1 cpu=0.5,memory=0.2'
 ```
 </TabItem>
 
 <TabItem value="InfluxDB line protocol V1" label="InfluxDB line protocol V1">
 
 ```shell
-curl -i -XPOST "http://localhost:4000/v1/influxdb/write?db=public&u=<greptime_user>&p=<greptimedb_password>" \
+curl -i -XPOST "http://localhost:4000/v1/influxdb/write?db=public" \
 --data-binary \
-'monitor,host=127.0.0.1 cpu=0.1,memory=0.4
- monitor,host=127.0.0.2 cpu=0.2,memory=0.3
- monitor,host=127.0.0.1 cpu=0.5,memory=0.2'
+'influx_monitor,host=127.0.0.1 cpu=0.1,memory=0.4
+ influx_monitor,host=127.0.0.2 cpu=0.2,memory=0.3
+ influx_monitor,host=127.0.0.1 cpu=0.5,memory=0.2'
 ```
 </TabItem>
 
@@ -113,7 +113,7 @@ For the InfluxDB line protocol V2 API, pass the username and password in the `Au
 ```shell
 curl 'http://localhost:4000/v1/influxdb/api/v2/write?bucket=public' \
     -H 'authorization: token <username:password>' \
-    -d 'monitor,host=127.0.0.1 cpu=0.1,memory=0.4'
+    -d 'influx_monitor,host=127.0.0.1 cpu=0.1,memory=0.4'
 ```
 
 </TabItem>
@@ -124,7 +124,7 @@ For the InfluxDB line protocol V1 API, add `u` for user and `p` for password to 
 
 ```shell
 curl 'http://localhost:4000/v1/influxdb/write?db=public&u=<username>&p=<password>' \
-    -d 'monitor,host=127.0.0.1 cpu=0.1,memory=0.4'
+    -d 'influx_monitor,host=127.0.0.1 cpu=0.1,memory=0.4'
 ```
 
 </TabItem>
@@ -206,7 +206,7 @@ census,location=portland,scientist=mullen ants=32 1566086760000000000
 
 In the GreptimeDB data model, the data is represented as follows in the `census` table:
 
-```sql
+```text
 +---------------------+----------+-----------+------+------+
 | greptime_timestamp  | location | scientist | bees | ants |
 +---------------------+----------+-----------+------+------+
@@ -219,7 +219,7 @@ In the GreptimeDB data model, the data is represented as follows in the `census`
 
 The schema of the `census` table is as follows:
 
-```sql
+```text
 +--------------------+----------------------+------+------+---------+---------------+
 | Column             | Type                 | Key  | Null | Default | Semantic Type |
 +--------------------+----------------------+------+------+---------+---------------+

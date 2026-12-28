@@ -42,7 +42,7 @@ For example, if we have the following json data:
 
 We'll merge the schema for each row of this batch to get the final schema. Note that nested objects are automatically flattened into separate columns (e.g., `object.a`, `object.b`), and arrays are converted to JSON strings. The table schema will be:
 
-```sql
+```text
 mysql> desc pipeline_logs;
 +--------------------+---------------------+------+------+---------+---------------+
 | Column             | Type                | Key  | Null | Default | Semantic Type |
@@ -62,7 +62,7 @@ mysql> desc pipeline_logs;
 
 The data will be stored in the table as follows:
 
-```sql
+```text
 mysql> select * from pipeline_logs;
 +------+------------+---------+----------+----------+-------+---------+-----------+----------------------------+
 | age  | is_student | name    | object.a | object.b | score | company | array     | greptime_timestamp         |
@@ -104,7 +104,7 @@ With the configuration above, the resulting table will correctly use the specifi
 ```sql
 DESC pipeline_logs;
 ```
-```sql
+```text
 +--------+-----------------+------+------+---------+---------------+
 | Column | Type            | Key  | Null | Default | Semantic Type |
 +--------+-----------------+------+------+---------+---------------+
@@ -120,6 +120,14 @@ Here are some example of using `custom_time_index` assuming the time variable is
 - "2025-07-17T10:00:00+0800": `custom_time_index=input_ts;datestr;%Y-%m-%dT%H:%M:%S%z`
 - "2025-06-27T15:02:23.082253908Z": `custom_time_index=input_ts;datestr;%Y-%m-%dT%H:%M:%S%.9f%#z`
 
+In a URL, encode `%` as `%25` and `#` as `%23`. For example, this request uses the format `%Y-%m-%dT%H:%M:%S%.f%#z` to load an ISO 8601 timestamp:
+
+```shell
+curl -X "POST" "http://localhost:4000/v1/ingest?db=public&table=pipeline_logs_iso&pipeline_name=greptime_identity&custom_time_index=ts;datestr;%25Y-%25m-%25dT%25H:%25M:%25S%25.f%25%23z" \
+     -H "Content-Type: application/json" \
+     -H "Authorization: Basic <base64-encoded-credentials>" \
+     -d '[{"action": "login", "ts": "2026-12-01T00:00:00.123Z"}]'
+```
 
 ### Flatten JSON objects
 

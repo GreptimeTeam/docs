@@ -41,11 +41,10 @@ For more information on the relationship between partitions and regions, refer t
 
 ## Partition
 
-In GreptimeDB, a table can be horizontally partitioned by column value ranges.
-Currently, GreptimeDB supports range partitioning with the `PARTITION ON COLUMNS` syntax.
+In GreptimeDB, a table can be horizontally partitioned by ranges of column values or by [hash](#hash-partitioning).
+Both use the `PARTITION ON COLUMNS` syntax.
 
-Each partition includes only a portion of the data from the table, and is
-grouped by some column(s) value range. For example, we can partition a table in GreptimeDB like
+Each partition includes only a portion of the data from the table. For example, we can partition a table in GreptimeDB like
 this:
 
 ```sql
@@ -57,12 +56,12 @@ PARTITION ON COLUMNS (<COLUMN LIST>) (
 
 The syntax mainly consists of two parts:
 
-1. `PARTITION ON COLUMNS` followed by a comma-separated list of column names. This specifies which columns will be used for partitioning. Currently, any column defined in the table can be used as a partition column. Note that the ranges of all partitions must **not** overlap.
+1. `PARTITION ON COLUMNS` followed by a comma-separated list of column names. This specifies which columns will be used for partitioning. A deduplicating table (the default) accepts only primary key columns and the time index column as partition columns; using any other column is rejected. A table that keeps duplicate rows, such as an append-only table (`append_mode = 'true'`), accepts any column defined in the table. Note that the ranges of all partitions must **not** overlap.
 
 2. `RULE LIST` is a list of multiple partition rules. Each rule is a partition condition, and GreptimeDB generates partition names such as `p0`, `p1`, and so on for these rules. The expressions here can use `=`, `!=`, `>`, `>=`, `<`, `<=`, `AND`, `OR`, column names, and literals. The column side of a comparison can also wrap the column in `iceberg_hash(...)`; see [Hash partitioning](#hash-partitioning) below.
 
-:::tip Choosing partition columns
-We recommend partitioning on Tag columns (the primary key columns). This matters most for tables that are **not** append-only (deduplication is enabled): the partition columns should be a subset of the primary key columns. That way, rows with the same primary key always go to the same partition, so deduplication and merging keep working correctly.
+:::warning Partition columns and deduplication
+GreptimeDB enforces this rule when you create a table and when an `ALTER TABLE` statement sets or changes the partition columns. A row is identified by its primary key and timestamp, and duplicates are merged only within one region. Partitioning on a field column can therefore place two writes of the same row in different regions and keep both copies. Tables created before this restriction keep their current partition rule; to change one to a supported rule, repartition it on primary key columns or the time index column in a distributed cluster. See [Repartition](/user-guide/deployments-administration/manage-data/repartition.md).
 :::
 
 :::tip Note
@@ -72,7 +71,7 @@ The parentheses in `PARTITION ON COLUMNS (...)` only accept column names (e.g., 
 ## Hash partitioning
 
 :::note Availability
-Hash partitioning with `iceberg_hash` rules is available in Nightly builds. It is not included in GreptimeDB v1.3.0 or v1.3.1.
+Hash partitioning with `iceberg_hash` rules requires GreptimeDB v1.4 or later.
 :::
 
 Range rules on raw values need hand-written ranges, and how evenly rows spread across them depends on the value distribution. A rule can instead compare the hash of a partition column against `INT32` literals: wrap the column in `iceberg_hash(...)` and split the hash space into equal-width buckets. This usually distributes distinct keys evenly, but rows with the same key always share a bucket, so hot or frequently repeated keys can still create hot partitions.
@@ -111,7 +110,7 @@ iceberg_hash("host") >= 1073741824
 ```
 
 :::warning Limitations
-- Filters on a hashed partition column do not prune regions: a query such as `WHERE host = 'x'` scans every hash range. Conditions on other columns still prune.
+- Only an equality filter between a hashed partition column and a literal of the same type, such as `WHERE host = 'x'`, prunes hash ranges. Region `0` and the region that receives `NULL` values are always scanned. Other filters on the hashed column, such as range comparisons, `IN` lists, and `OR`, scan every hash range. Hash ranges are not pruned while the table is being repartitioned. Conditions on other columns still prune.
 - Tables created with `iceberg_hash` rules require every node in the cluster to run a version that supports `iceberg_hash`; older nodes cannot read such partition metadata.
 :::
 
@@ -121,7 +120,7 @@ You can use the MySQL CLI to [connect to GreptimeDB](/user-guide/protocols/mysql
 The following example creates a table and partitions it based on the `device_id` column.
 
 ```SQL
-CREATE TABLE sensor_readings (
+CREATE TABLE sensor_readings_by_device (
     device_id INT16,
     reading_value FLOAT64,
     ts TIMESTAMP DEFAULT current_timestamp(),
@@ -159,10 +158,11 @@ The following content uses the `sensor_readings` table with two partition column
 ## Partition an existing table
 
 You can also partition an existing unpartitioned table with `ALTER TABLE ... PARTITION ON COLUMNS`.
-The syntax is similar to creating a partitioned table, except that the partition rule is added to an existing table:
+The syntax is similar to creating a partitioned table, except that the partition rule is added to an existing table.
+The following example partitions `sensor_history`, an unpartitioned table with the same columns as `sensor_readings`:
 
 ```sql
-ALTER TABLE sensor_readings PARTITION ON COLUMNS (device_id, area) (
+ALTER TABLE sensor_history PARTITION ON COLUMNS (device_id, area) (
   device_id < 100 AND area < 'South',
   device_id < 100 AND area >= 'South',
   device_id >= 100 AND area <= 'East',
@@ -285,4 +285,4 @@ ORDER BY device_id;
 
 ## Inspect a sharded table
 
-GreptimeDB provides severals system table to check DB's state. For table sharding information, you can query [`information_schema.partitions`](/reference/sql/information-schema/partitions.md) which gives the detail of partitions inside one table, and [`information_schema.region_peers`](/reference/sql/information-schema/region-peers.md) which gives the runtime distribution of regions.
+GreptimeDB provides several system tables to check DB's state. For table sharding information, you can query [`information_schema.partitions`](/reference/sql/information-schema/partitions.md) which gives the detail of partitions inside one table, and [`information_schema.region_peers`](/reference/sql/information-schema/region-peers.md) which gives the runtime distribution of regions.

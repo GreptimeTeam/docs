@@ -11,7 +11,7 @@ description: TABLE_CONSTRAINTS 表描述了哪些表具有约束及相关信息�
 DESC INFORMATION_SCHEMA.table_constraints;
 ```
 
-```sql
+```text
 +--------------------+--------+------+------+---------+---------------+
 | Column             | Type   | Key  | Null | Default | Semantic Type |
 +--------------------+--------+------+------+---------+---------------+
@@ -35,13 +35,13 @@ DESC INFORMATION_SCHEMA.table_constraints;
 * `CONSTRAINT_TYPE`: 约束的类型。值可以是 `TIME INDEX` 或 `PRIMARY KEY`。这些键约束也会出现在 [`STATISTICS`](./statistics.md) 中，而 `SHOW INDEX` 也是基于该表返回结果。
 * `ENFORCED`: 是否强制执行约束。GreptimeDB 对时间索引和主键约束返回 `YES`。
 
-```sql
+```sql only=mysql
 select * from INFORMATION_SCHEMA.table_constraints WHERE table_name = 'monitor'\G;
 ```
 
 输出结果：
 
-```sql
+```text
 *************************** 1. row ***************************
 constraint_catalog: def
  constraint_schema: public

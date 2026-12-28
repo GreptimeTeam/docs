@@ -18,7 +18,7 @@ DESC PROCESS_LIST;
 
 输出如下：
 
-```sql
+```text
 +-----------------+----------------------+------+------+---------+---------------+
 | Column          | Type                 | Key  | Null | Default | Semantic Type |
 +-----------------+----------------------+------+------+---------+---------------+
@@ -53,7 +53,7 @@ DESC PROCESS_LIST;
 
 当从 `PROCESS_LIST` 表中识别到正在运行的查询时，你可以使用 `KILL <PROCESS_ID>` 语句终止该查询，其中 `<PROCESS_ID>` 是 `PROCESS_LIST` 表中的 `id` 字段。
 
-```sql
+```text
 mysql> select * from process_list;
 +-----------------------+----------+--------------------+----------------------------+------------------------+---------------------+----------------------------+-----------------+
 | id                    | catalog  | schemas            | query                      | client                 | frontend            | start_timestamp            | elapsed_time    |

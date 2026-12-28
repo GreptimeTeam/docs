@@ -7,7 +7,7 @@ description: Guide to managing the GreptimeDB Operator on Kubernetes, including 
 
 The GreptimeDB Operator manages the [GreptimeDB](https://github.com/GrepTimeTeam/greptimedb) resources on [Kubernetes](https://kubernetes.io/) using the [Operator pattern](https://kubernetes.io/docs/concepts/extend-kubernetes/operator/). 
 
-It is like an autopilot that automates the deployment, provisioning, and orchestration of the GreptimeDB cluster and standalone. 
+It automates the deployment, provisioning, and orchestration of GreptimeDB clusters and standalone instances.
 
 The GreptimeDB Operator includes, but is not limited to, the following features:
 
@@ -15,7 +15,7 @@ The GreptimeDB Operator includes, but is not limited to, the following features:
 
 - **Multi-Cloud Support**: Users can deploy the GreptimeDB on any Kubernetes cluster, including on-premises and cloud environments(like AWS, GCP, Aliyun, etc.).
 
-- **Scaling**: Scale the GreptimeDB cluster as easily as changing the `replicas` field in the `GreptimeDBCluster` CR.
+- **Scaling**: Scale the GreptimeDB cluster by changing the `replicas` field in the `GreptimeDBCluster` CR.
 
 - **Monitoring Bootstrap**: Bootstrap the GreptimeDB monitoring stack for the GreptimeDB cluster by providing the `monitoring` field in the `GreptimeDBCluster` CR.
 
@@ -74,7 +74,7 @@ helm search repo greptime/greptimedb-operator
 <summary>Expected Output</summary>
 ```bash
 NAME                             CHART VERSION   APP VERSION     DESCRIPTION
-greptime/greptimedb-operator    0.5.9           0.5.5           The greptimedb-operator Helm chart for Kubernetes.
+greptime/greptimedb-operator    1.3.2           1.4.0-beta.2    The greptimedb-operator Helm chart for Kubernetes.
 ```
 </details>
 
@@ -104,8 +104,8 @@ TEST SUITE: None
 NOTES:
 ***********************************************************************
  Welcome to use greptimedb-operator
- Chart version: 0.5.9
- GreptimeDB Operator version: 0.5.5
+ Chart version: 1.3.2
+ GreptimeDB Operator version: 1.4.0-beta.2
 ***********************************************************************
 
 Installed components:
@@ -131,7 +131,7 @@ helm list -n greptimedb-admin
 <summary>Expected Output</summary>
 ```bash
 NAME                     NAMESPACE               REVISION        UPDATED                                 STATUS          CHART                           APP VERSION
-greptimedb-operator     greptimedb-admin        1               2026-04-26 20:43:58.003167 +0800 CST    deployed        greptimedb-operator-0.5.9       0.5.5
+greptimedb-operator     greptimedb-admin        1               2026-04-26 20:43:58.003167 +0800 CST    deployed        greptimedb-operator-1.3.2       1.4.0-beta.2
 ```
 </details>
 
@@ -190,6 +190,22 @@ You also can use one command to install or upgrade the GreptimeDB Operator with 
 ```bash
 helm -n greptimedb-admin upgrade --install greptimedb-operator greptime/greptimedb-operator -f values.yaml
 ```
+
+#### Watch Specific Namespaces
+
+By default, the GreptimeDB Operator watches `GreptimeDBCluster` and `GreptimeDBStandalone` resources in **all namespaces**.
+
+Requires GreptimeDB Operator `v1.4.0-beta.2` or later (Helm chart `1.3.1` or later). If you want the operator to reconcile only the resources in specific namespaces, set the `watchNamespaces` value:
+
+```yaml
+watchNamespaces: ["ns-a", "ns-b"]
+```
+
+:::warning
+Run one GreptimeDB Operator per set of namespaces. All operators watch the same `GreptimeDBCluster`/`GreptimeDBStandalone` CRDs, and `watchNamespaces` is an allow-list: an operator that watches all namespaces cannot be excluded from a tenant namespace, so it reconciles the same resources as a namespace-scoped operator installed next to it. Two operators whose namespaces overlap write the same resources and status concurrently, which causes churn and conflicting updates.
+
+The leader-election lease is named `greptimedb-operator` in the release namespace. If you install a second operator release in the same namespace, the two compete for that lease and only one becomes leader; the other silently stops reconciling. To run multiple operator releases for disjoint namespaces, install each additional release in its own namespace with a distinct release name (or `fullnameOverride`) and `crds.install: false` so they do not collide on the cluster-scoped CRDs, `ClusterRole`, or `ClusterRoleBinding`.
+:::
 
 ### Uninstallation
 

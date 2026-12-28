@@ -21,7 +21,7 @@ The [Write-Ahead Logging](/contributor-guide/datanode/wal.md#introduction)(WAL) 
 
 - **No extra components**: The WAL is co-located with the Datanode, so nothing else has to be deployed or operated.
 
-- **Zero RPO**: When deploying GreptimeDB in the cloud, you can configure persistent storage for WAL data using cloud storage services such as AWS EBS or GCP Persistent Disk. This ensures zero [Recovery Point Objective](https://en.wikipedia.org/wiki/Disaster_recovery#Recovery_Point_Objective) (RPO), meaning no data loss, even in the event of system failure.
+- **Durable on cloud disks**: Put the WAL on a persistent volume such as AWS EBS or GCP Persistent Disk, and data survives process crashes, Pod restarts, and rescheduling to another node. To also cover sudden node failure with zero [Recovery Point Objective](https://en.wikipedia.org/wiki/Disaster_recovery#Recovery_Point_Objective) (RPO), set `sync_write = true`, which fsyncs each write before acknowledging it. From v1.3.1, the WAL is also fsynced every 5 seconds by default.
 
 ### Disadvantages
 
@@ -33,7 +33,7 @@ The [Write-Ahead Logging](/contributor-guide/datanode/wal.md#introduction)(WAL) 
 
 ### Advantages
 
-- **Low RTO**: By decoupling WAL from the Datanode, [Recovery Time Objective](https://en.wikipedia.org/wiki/Disaster_recovery#Recovery_Time_Objective) (RTO) is minimized. If a Datanode crashes, the Metasrv can quickly trigger a [Region Failover](/user-guide/deployments-administration/manage-data/region-failover.md) to migrate affected regions to healthy nodes—without the need to replay WAL locally.
+- **Low RTO**: By decoupling WAL from the Datanode, [Recovery Time Objective](https://en.wikipedia.org/wiki/Disaster_recovery#Recovery_Time_Objective) (RTO) is minimized. If a Datanode crashes, the Metasrv can trigger a [Region Failover](/user-guide/deployments-administration/manage-data/region-failover.md) to move affected regions to healthy nodes, which replay the unflushed data from Kafka.
 
 - **Multi-Consumer Subscriptions**: Remote WAL supports multiple consumers subscribing to WAL logs simultaneously, enabling features such as region hot standby and [Region Migration](/user-guide/deployments-administration/manage-data/region-migration.md), thereby enhancing system availability and flexibility.
 

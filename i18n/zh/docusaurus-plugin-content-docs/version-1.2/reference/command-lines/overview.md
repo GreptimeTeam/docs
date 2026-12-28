@@ -37,8 +37,9 @@ Commands:
   flownode    Start flownode service
   frontend    Start frontend service
   metasrv     Start metasrv service
-  standalone  Run greptimedb as a standalone service
-  cli         Execute the cli tools for greptimedb
+  standalone  Start service in standalone mode
+  cli         Execute the cli tools
+  user        Manage user credentials
   help        Print this message or the help of the given subcommand(s)
 
 Options:
@@ -63,6 +64,9 @@ Options:
 - [Flownode](/reference/command-lines/flownode.md)
 - [Frontend](/reference/command-lines/frontend.md)
 - [Standalone](/reference/command-lines/standalone.md)
+- [数据导出和导入（`cli data`）](/reference/command-lines/utilities/data.md)
+- [元数据管理（`cli meta`）](/reference/command-lines/utilities/metadata.md)
+- [用户凭据（`user`）](/user-guide/deployments-administration/authentication/static.md#生成密码-verifier)
 
 ### 升级 GreptimeDB 版本
 

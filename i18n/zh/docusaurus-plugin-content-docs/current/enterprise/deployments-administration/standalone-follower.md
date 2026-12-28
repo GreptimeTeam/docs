@@ -23,7 +23,7 @@ GreptimeDB 企业版支持以 Leader-Follower 模式部署 Standalone 节点，�
 
 如果单个 Standalone 节点足以承载写入负载，希望在不分别部署集群组件的情况下实现自动升主，并且能够提供高可用的共享元数据和数据存储，可以优先选择 Leader-Follower 模式。应用需要能够在故障切换后重新连接，并接受所选 WAL 配置的持久性限制。
 
-如果需要两个节点独立接受写入，并在节点间连接中断时继续服务，可以优先选择双活互备。如果需要将写入或查询工作分散到多个 Datanode，应选择分布式集群。Leader 选举只负责确定可写节点，流量切换和重新连接仍由负载均衡器和客户端完成。
+在中小规模或边缘端部署中，如果需要两个节点都能接受写入，并在节点间连接中断时继续服务，可以优先选择双活互备。如果需要将写入或查询工作分散到多个 Datanode，应选择分布式集群。Leader 选举只负责确定可写节点，流量切换和重新连接仍由负载均衡器和客户端完成。
 
 ## 系统架构
 
@@ -45,13 +45,15 @@ flowchart TB
 
 如果启用了 Follower 读取，应为允许读取旧数据的负载配置独立的只读路由。主要应用端点应始终指向已就绪的 Leader。
 
-## 工作原理
+<AnchorAlias id="工作原理" />
 
-启用选举后，每个节点都以 Follower 身份启动服务，并通过共享的 PostgreSQL 或 MySQL 元数据存储参与 Leader 选举。当选节点会先准备本地 Region 和相关服务，再接受写入。
+## 节点角色
+
+每个节点都以 Follower 身份启动并参与 Leader 选举，当选节点就绪后接受写入。节点的角色可以通过[检查角色与路由流量](#检查角色与路由流量)中的 HTTP 端点查询：
 
 | 角色 | 行为 |
 | --- | --- |
-| `follower` | 拒绝写入和 Schema 变更。启用 Follower 读取后，可以刷新本地只读 Region。 |
+| `follower` | 拒绝写入和 Schema 变更。启用 Follower 读取后，可以处理只读查询。 |
 | `leader_preparing` | 已赢得选举，但仍在准备对外服务。拒绝外部写入。 |
 | `leader` | 已就绪，可以处理读取、写入和 Schema 变更。 |
 
@@ -126,36 +128,36 @@ greptime-ee standalone start -c standalone.toml
 | 选项 | 默认值 | 用途 |
 | --- | --- | --- |
 | `enabled` | `false` | 启用 Leader 选举。两个节点都应设为 `true`。 |
-| `enable_follower_read` | `false` | 启用 Follower 的定期 Region 发现和读取刷新。需要同时启用选举。 |
+| `enable_follower_read` | `false` | 启用 Follower 上的查询。需要同时启用选举。 |
 | `server_addr` | 从 Standalone 对外公布的 gRPC 地址推导 | 标识当前选举参与者，并公布用于 Leader RPC 的地址。每个节点都应使用唯一且可访问的地址。 |
 | `store_key_prefix` | 空字符串 | 选举记录的命名空间前缀。同一部署中的节点应使用相同的前缀。 |
 | `meta_election_lock_id` | `1` | PostgreSQL 选举锁 ID。同一部署中的节点应使用相同的 ID。 |
 | `candidate_lease_secs` | `600` | 候选者注册租约时长，单位为秒，必须大于零。 |
-| `meta_lease_secs` | `5` | Leader 租约时长，单位为秒；同时控制 Follower 元数据轮询间隔，必须大于零。 |
+| `meta_lease_secs` | `5` | Leader 租约时长，单位为秒；同时控制 Follower 检查新增、变更或已删除的表的间隔。必须大于零。 |
 | `mysql_election_table_name` | `<table_name>_election` | MySQL 选举表名。 |
 
 ## Follower 读取与数据新鲜度
 
-Follower 读取刷新需要显式启用。当 `enable_follower_read = false` 时，Follower 仍会参与选举、拒绝写入，并可升为 Leader，但不会为查询流量定期发现 Region 或追平数据。
+Follower 读取默认关闭。当 `enable_follower_read = false` 时，Follower 参与选举并可升为 Leader，但不会为查询刷新数据。
 
-当 `enable_follower_read = true` 时，Follower 会从共享元数据中发现新增、变更或已删除的 Region，并更新本地只读 Region。应用可以直接向该 Follower 的 SQL 或 HTTP 端点发送查询。写入和 Schema 变更仍必须发送到 Leader。
+当 `enable_follower_read = true` 时，应用可以向 Follower 的 SQL 或 HTTP 端点发送查询。写入和 Schema 变更仍必须发送到 Leader。
 
-Follower 查询读取的是已发布到共享存储的数据，**不会**获取 Leader 中尚未刷盘的 memtable 数据。需要写后立即读到最新数据的负载应查询 Leader。
+Follower 查询**不会**返回 Leader 尚未 flush 的数据。需要写后立即读到最新数据的负载应查询 Leader。
 
-元数据轮询间隔由 `meta_lease_secs` 控制，默认为 5 秒。已有 Region 的数据更新检查采用独立的 30 秒追平周期。数据何时可见还取决于 Leader 刷盘、存储访问和刷新完成时间，因此这些间隔并不代表数据延迟的上限。如果 Leader 不可用或尚未就绪，Follower 会保留当前本地 Region，并在后续刷新时重试追平。
+Follower 每 30 秒检查一次新数据。这不是数据延迟的上限，延迟还取决于 Leader 何时 flush 以及存储访问。如果 Leader 不可用，Follower 继续提供已有数据的查询。
 
 可以在 Leader 上执行以下 SQL 进行简单验证：
 
 ```sql
 CREATE TABLE follower_demo (
     ts TIMESTAMP TIME INDEX,
-    value DOUBLE
+    val DOUBLE
 );
 INSERT INTO follower_demo VALUES ('2026-01-01 00:00:00', 1.0);
 ADMIN FLUSH_TABLE('follower_demo');
 ```
 
-随后查询 Follower，并为元数据发现和数据刷新预留时间：
+随后查询 Follower，并为数据刷新预留时间：
 
 ```sql
 SELECT * FROM follower_demo;
@@ -204,7 +206,7 @@ MySQL 持久连接或 gRPC channel 可能在原 Leader 退位后仍与其保持�
 
 ## 故障切换与持久性
 
-Leader 失去领导权或停止运行后，Follower 可以赢得选举。它会使本地状态与共享元数据保持一致，并准备相关服务，完成后才将角色报告为 `leader`，并在 Leader 检查中返回 `200`。随后，负载均衡器会将新连接发送到该节点。客户端必须通过负载均衡器重新连接；选举不会迁移已有的客户端连接。
+Leader 失去领导权或停止运行后，Follower 可以赢得选举。就绪后，它将角色报告为 `leader`，并在 Leader 检查中返回 `200`。随后，负载均衡器会将新连接发送到该节点。客户端必须通过负载均衡器重新连接；选举不会迁移已有的客户端连接。
 
 故障切换时间包括选举、Leader 准备、流量健康检查和客户端重连。仅凭租约时长无法保证 RTO。
 

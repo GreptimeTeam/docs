@@ -118,7 +118,7 @@ curl -X "POST" \
 After successful execution, a pipeline named `nginx_pipeline` will be created and return the following result:
 
 ```json
-{"name":"nginx_pipeline","version":"2024-06-27 12:02:34.257312110Z"}.
+{"pipelines":[{"name":"nginx_pipeline","version":"2024-06-27 12:02:34.257312110"}],"execution_time_ms":15}
 ```
 
 You can create multiple versions for the same pipeline name.
@@ -158,7 +158,7 @@ The command will return the following output upon success:
 
 The `custom_pipeline_logs` table content is automatically created based on the pipeline configuration:
 
-```sql
+```text
 +-------------+-------------+-------------+---------------------------+-----------------------------------------------------------------------------------------------------------------------------------------+---------------+---------------------+
 | ip_address  | http_method | status_code | request_line              | user_agent                                                                                                                              | response_size | timestamp           |
 +-------------+-------------+-------------+---------------------------+-----------------------------------------------------------------------------------------------------------------------------------------+---------------+---------------------+
@@ -186,7 +186,7 @@ For example, query the logs with `status_code` 200 and `http_method` GET.
 SELECT * FROM custom_pipeline_logs WHERE status_code = 200 AND http_method = 'GET';
 ```
 
-```sql
+```text
 +------------+-------------+----------------------+---------------------------------------------------------------------------------------------------------------------+---------------+---------------------+-------------+
 | ip_address | status_code | request_line         | user_agent                                                                                                          | response_size | timestamp           | http_method |
 +------------+-------------+----------------------+---------------------------------------------------------------------------------------------------------------------+---------------+---------------------+-------------+
@@ -207,7 +207,7 @@ For example, query the logs with `request_line` containing `/index.html` or `/ap
 SELECT * FROM custom_pipeline_logs WHERE matches_term(request_line, '/index.html') OR matches_term(request_line, '/api/login');
 ```
 
-```sql
+```text
 +-------------+-------------+----------------------+--------------------------------------------------------------------------------------------------------------------------+---------------+---------------------+-------------+
 | ip_address  | status_code | request_line         | user_agent                                                                                                               | response_size | timestamp           | http_method |
 +-------------+-------------+----------------------+--------------------------------------------------------------------------------------------------------------------------+---------------+---------------------+-------------+
@@ -232,7 +232,7 @@ but this approach limits high-performance analysis capabilities.
 
 For comparison, you can create a table to store original log messages:
 
-```sql
+```sql only=http,mysql
 CREATE TABLE `origin_logs` (
   `message` STRING FULLTEXT INDEX,
   `time` TIMESTAMP TIME INDEX
@@ -262,7 +262,7 @@ Let's explore the differences between these two tables.
 DESC custom_pipeline_logs;
 ```
 
-```sql
+```text
 +---------------+---------------------+------+------+---------+---------------+
 | Column        | Type                | Key  | Null | Default | Semantic Type |
 +---------------+---------------------+------+------+---------+---------------+
@@ -281,7 +281,7 @@ DESC custom_pipeline_logs;
 DESC origin_logs;
 ```
 
-```sql
+```text
 +---------+----------------------+------+------+---------+---------------+
 | Column  | Type                 | Key  | Null | Default | Semantic Type |
 +---------+----------------------+------+------+---------+---------------+

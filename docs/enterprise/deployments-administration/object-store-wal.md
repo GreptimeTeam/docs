@@ -17,11 +17,10 @@ This page covers what is specific to cluster mode. For the supported object stor
 
 ## How it works
 
-- Each Datanode writes and reclaims its own WAL under `<prefix>/datanodes/<node_id>/epochs/0/`. All Datanodes use the same object store location and `prefix`.
-- When a region moves, the new Datanode reads the region's unflushed writes, called the WAL tail, from the previous Datanode's directory. Metasrv coordinates leases, migrations and failovers. If the previous Datanode does not hand the region over, Metasrv waits for its lease to expire before another Datanode takes over. The lease is 10 seconds at the default `heartbeat_interval`.
-- A data region accepts writes as soon as the move completes and replays the tail in the background. Until the replay finishes, the region rejects reads.
-- The metadata region of a metric engine table is recovered before it becomes writable, so it has no background replay. If the previous Datanode's WAL cannot be read, the region cannot move: a planned migration rolls back, and after a Datanode failure that region of the physical table stays unavailable until the WAL can be read. `ADMIN discard_pending_tails` does not help in this case.
-- After the new Datanode has replayed the tail, the previous Datanode deletes the WAL data in the background. It checks every 60 seconds.
+- All Datanodes store their WAL in the same object store location, under the same `prefix`.
+- When a region moves, the new Datanode recovers the region's unflushed writes, called the WAL tail, from the object store. After a Datanode failure, another Datanode takes over when the lease of the failed one has expired. The lease is 10 seconds at the default `heartbeat_interval`.
+- A data region accepts writes as soon as the move completes. It rejects reads until the WAL tail is replayed.
+- For metric engine tables, the region that holds the metadata must be recovered before it becomes writable. If its WAL cannot be read, the region cannot move: a planned migration rolls back, and after a Datanode failure that region of the physical table stays unavailable until the WAL can be read. `ADMIN discard_pending_tails` does not help in this case.
 
 ## Configuration
 
@@ -118,7 +117,7 @@ The [`greptime cli meta`](/reference/command-lines/utilities/metadata-interactio
 
 ## Restore a metadata snapshot
 
-**Contact Greptime support before you restore a metadata snapshot into a cluster that uses the object store WAL.** A snapshot records which Datanode led each region when it was taken. If a region has moved since then, the region can fail to open after the restore with an error that contains `does not hold the history of region`, even if it was flushed, and writes that were not flushed can be lost. Do not set `accept_missing_history` as the error suggests.
+**Contact Greptime support before you restore a metadata snapshot into a cluster that uses the object store WAL.** A snapshot records which Datanode led each region when it was taken. If a region has moved since then, the region can fail to open after the restore, even if it was flushed, and writes that were not flushed can be lost. Do not set `accept_missing_history`, even if the error suggests it.
 
 ## Known limitations
 
@@ -139,7 +138,7 @@ The [`greptime cli meta`](/reference/command-lines/utilities/metadata-interactio
 - **Reads are rejected**: queries fail with the retryable error `Region <region_id> still has WAL tails to recover`. This is usually short after a planned migration, and can last from seconds to minutes after a failover. A query fails if any region it reads is affected, including queries on [Read Replicas](/enterprise/read-replicas/overview.md). Many metrics can share one physical region of the metric engine; if it is affected, queries on any of them fail if they read that region. Clients should retry. A migration in state `Done` accepts writes but may still reject reads. To check, run a query that reads the region; `information_schema` does not show the replay.
 - **Some operations are rejected**: `TRUNCATE`, `ADMIN discard_unflushed`, most `ALTER TABLE` operations, [soft-drop](/enterprise/soft-drop.md) and repartition fail with a retryable error. Changing table options and adding nullable columns without a default value still work.
 - **Compaction and GC pause**: the region is not compacted, so its number of SST files grows. `ADMIN compact_table` returns successfully without compacting it. GC also does not clean up its orphan files.
-- **A replay that keeps failing**: reads stay rejected, and the WAL of the previous Datanode cannot be fully reclaimed. `greptime_mito_tail_replay_failure_total` increases, and the Datanode logs `Failed to replay the pending WAL tails of region`. GreptimeDB keeps retrying, so fix the cause, such as missing permissions. If the WAL cannot be recovered, see the next section.
+- **A replay that keeps failing**: reads stay rejected, and the WAL of the previous Datanode cannot be fully reclaimed. `greptime_mito_tail_replay_failure_total` increases. GreptimeDB keeps retrying, so fix the cause, such as missing permissions. If the WAL cannot be recovered, see the next section.
 
 ### Discard a tail that cannot be replayed
 
@@ -149,15 +148,14 @@ The [`greptime cli meta`](/reference/command-lines/utilities/metadata-interactio
 
 :::
 
-1. In the log of the Datanode that now leads the region, find `Failed to replay the pending WAL tails of region`. The region is printed as `4398046511104(1024, 0)`; the region ID is the number before the parenthesis.
-2. In the cause of that error, find the node that wrote the tail, for example `Failed to read the WAL of node 1 for region 4398046511104(1024, 0)`. Do not take the node ID from `region_peers`, which shows where the region is now. If the cause names no node, do not guess and do not discard anything. Contact Greptime support.
-3. Discard the tails that this node wrote for this region. Use the region ID and the node ID from the same error:
+1. Contact Greptime support with the logs of the Datanode that now leads the region. Confirm that the WAL cannot be recovered, and which region ID and node ID to use. Do not take the node ID from `region_peers`, which shows where the region is now.
+2. Discard the tails that this node wrote for this region:
 
    ```sql
    ADMIN discard_pending_tails(<region_id>, <node_id>);
    ```
 
-The region must be a writable leader, or the statement fails. It returns the number of discarded tails, or 0 if none match. A region can have tails from several nodes; if the replay still fails, check the log again.
+The region must be a writable leader, or the statement fails. It returns the number of discarded tails, or 0 if none match. A region can have tails from several nodes; if the replay still fails, contact Greptime support again.
 
 With a table name, such as `ADMIN discard_pending_tails('my_table', 1)`, the statement discards the tails that node 1 wrote in **every** region of the table, including tails that could still be replayed. If it returns an error, some regions may already have discarded theirs. Logical tables of the metric engine are rejected. Discarding the tails of a physical table or region affects all logical tables that share it.
 

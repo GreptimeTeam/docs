@@ -30,16 +30,15 @@ of these API.
 
 You can use additional query parameter `db` to specify GreptimeDB database name.
 
-For example, the following query will return the CPU usage of the `process_cpu_seconds_total` metric in the `public` database:
+For example, the following query returns the rate of failed payment requests in the [sample data](/getting-started/sample-data.md):
 
 ```shell
 curl -X POST \
-    -H 'Authorization: Basic <base64-encoded-credentials>' \
-    --data-urlencode 'query=irate(process_cpu_seconds_total[1h])' \
-    --data-urlencode 'start=2024-11-24T00:00:00Z' \
-    --data-urlencode 'end=2024-11-25T00:00:00Z' \
-    --data-urlencode 'step=1h' \
-    'http://localhost:4000/v1/prometheus/api/v1/query_range?db=public'
+    --data-urlencode 'query=sum by (job) (rate(http_requests_total{job="payment", code="504"}[5m]))' \
+    --data-urlencode 'start=2026-12-01T00:15:00Z' \
+    --data-urlencode 'end=2026-12-01T00:35:00Z' \
+    --data-urlencode 'step=5m' \
+    'http://localhost:4000/v1/prometheus/api/v1/query_range?db=sample'
 ```
 If authentication is enabled in GreptimeDB, the authentication header is required. Refer to the [authentication documentation](/user-guide/protocols/http.md#authentication) for more details.
 You need to either set it in the HTTP URL query param `db` like the example above, or set it using `--header 'x-greptime-db-name: <database name>'` as HTTP header.
@@ -55,28 +54,13 @@ The output format is compatible with the Prometheus API:
     "resultType": "matrix",
     "result": [
       {
-        "metric": {
-          "job": "node",
-          "instance": "node_exporter:9100",
-          "__name__": "process_cpu_seconds_total"
-        },
+        "metric": { "job": "payment" },
         "values": [
-          [
-            1732618800,
-            "0.0022222222222222734"
-          ],
-          [
-            1732622400,
-            "0.0009999999999999788"
-          ],
-          [
-            1732626000,
-            "0.0029999999999997585"
-          ],
-          [
-            1732629600,
-            "0.002222222222222175"
-          ]
+          [1796084100.0, "0.0"],
+          [1796084400.0, "0.0"],
+          [1796084700.0, "0.5298245614035088"],
+          [1796085000.0, "0.575438596491228"],
+          [1796085300.0, "0.0"]
         ]
       }
     ]
@@ -95,7 +79,7 @@ curl -G 'http://localhost:4000/v1/prometheus/api/v1/query_exemplars' \
   --data-urlencode 'end=2026-12-10T01:00:00Z'
 ```
 
-To store new exemplars, enable the [protocol options](/user-guide/deployments-administration/configuration.md#protocol-options) for Prometheus Remote Write or OTLP metrics. Disabling storage does not hide previously stored exemplars.
+To store new exemplars, enable the [protocol options](/user-guide/deployments-administration/configuration/protocols.md) for Prometheus Remote Write or OTLP metrics. Disabling storage does not hide previously stored exemplars.
 
 ## Native PromQL
 
@@ -110,13 +94,15 @@ curl -G 'http://localhost:4000/v1/prometheus/api/v1/query' \
 
 On `/query` and `/query_range`, `experimental_narthex` selects the query engine for that request. In Grafana, set `experimental_narthex=true` in the Prometheus data source's custom query parameters. This option does not convert existing tables. In a SQL session, use `SET query.experimental_native_promql = true` for PromQL in TQL statements.
 
+The native engine also runs on tables stored in the default Parquet format; Narthex storage is not required. A query that the native engine does not support fails with an error instead of falling back to the default engine.
+
 For dashboards, review the [query cache settings](/user-guide/deployments-administration/configuration.md#native-promql-and-query-caches) before enabling caching. When the PromQL range cache is enabled, add `nocache=true` to `/query_range` to check late or backfilled data.
 
 ## SQL
 
-GreptimeDB also extends SQL grammar to support PromQL. You can start with the `TQL` (Time-series Query Language) keyword to write parameters and queries. The grammar looks like this:
+GreptimeDB also extends SQL grammar to support PromQL. You can start with the [`TQL`](/reference/sql/tql.md) (Telemetry Query Language) keyword to write parameters and queries. The grammar looks like this:
 
-```sql
+```sql no-run
 TQL [EVAL|EVALUATE] (<START>, <END>, <STEP>) <QUERY>
 ```
 
@@ -125,7 +111,19 @@ TQL [EVAL|EVALUATE] (<START>, <END>, <STEP>) <QUERY>
 For example:
 
 ```sql
-TQL EVAL (1676738180, 1676738780, '10s') sum(some_metric)
+TQL EVAL ('2026-12-01 00:10:00Z', '2026-12-01 00:40:00Z', '10m')
+  sum(increase(http_requests_total{job="payment", code="504"}[10m])) AS timeouts;
+```
+
+```text
++-------------------+---------------------+
+| timeouts          | greptime_timestamp  |
++-------------------+---------------------+
+|                 0 | 2026-12-01 00:10:00 |
+|                 0 | 2026-12-01 00:20:00 |
+| 328.2051282051282 | 2026-12-01 00:30:00 |
+|                 0 | 2026-12-01 00:40:00 |
++-------------------+---------------------+
 ```
 
 You can write the above command in all places that support SQL, including the GreptimeDB HTTP API, SDK, PostgreSQL and MySQL client etc.
@@ -178,6 +176,8 @@ The [v1.3.0 release measurements](https://github.com/GreptimeTeam/greptimedb/rel
 Percentages are test-case pass rates, with excluded cases omitted from the denominators; the last column ignores differences only in `__name__`. See the [promql-compat methodology](https://github.com/GreptimeTeam/promql-compat/blob/1203cd8d1abec9934830d913a88fa0a9d014a5d1/README.md#report).
 
 ### Known differences in v1.3.0
+
+v1.4 resolves two of the following differences: date functions with an argument use the sample value, and aggregations without grouping, such as `sum(rate(x[1m]))`, no longer retain `__name__`.
 
 | Query behavior | Example | Difference from Prometheus |
 | --- | --- | --- |

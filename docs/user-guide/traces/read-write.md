@@ -5,12 +5,6 @@ description: Covers basics of trace data ingestion and query in GreptimeDB.
 
 # Ingestion and Query
 
-:::warning
-
-This section currently in the experimental stage and may be adjusted in future versions.
-
-:::
-
 In this section, we will get started with trace data in GreptimeDB from
 ingestion and query.
 
@@ -66,7 +60,7 @@ receivers:
 
 exporters:
   otlp_http:
-    endpoint: "http://greptimedb:4000/v1/otlp" # Replace greptimedb with your setup
+    endpoint: "http://127.0.0.1:4000/v1/otlp" # GreptimeDB OTLP endpoint
     headers:
       x-greptime-pipeline-name: "greptime_trace_v2"
       #authorization: "Basic <base64(username:password)>"
@@ -100,7 +94,7 @@ keep the receivers and service configuration:
 ```yaml
 exporters:
   otlp_http:
-    endpoint: "http://greptimedb:4000/v1/otlp"
+    endpoint: "http://127.0.0.1:4000/v1/otlp"
     headers:
       x-greptime-pipeline-name: "greptime_trace_v1"
       x-greptime-trace-table-name: "opentelemetry_traces_v1"
@@ -142,8 +136,24 @@ the OpenTelemetry Collector:
 telemetrygen traces --otlp-insecure --traces 3
 ```
 
-The above command will generate 3 traces data and write it to the OpenTelemetry
-Collector via gRPC protocol, and eventually stored into GreptimeDB.
+The command sends 3 traces with 2 spans each to the OpenTelemetry Collector over gRPC. Check that they are stored:
+
+```sql
+SELECT service_name, span_name, count(*) AS spans
+FROM opentelemetry_traces
+WHERE service_name = 'telemetrygen'
+GROUP BY service_name, span_name
+ORDER BY span_name;
+```
+
+```text varies
++--------------+--------------+-------+
+| service_name | span_name    | spans |
++--------------+--------------+-------+
+| telemetrygen | lets-go      |     3 |
+| telemetrygen | okey-dokey-0 |     3 |
++--------------+--------------+-------+
+```
 
 ### Authorization
 
@@ -186,24 +196,34 @@ the `x-greptime-trace-table-name` header.
 
 #### greptime_trace_v2
 
-OpenTelemetry attribute keys often contain dots. Quote the entire key to read
-it as a literal JSON key rather than a nested path:
+OpenTelemetry attribute keys often contain dots. Quote the entire key to read it as a literal JSON key rather than a nested path. This query finds failed requests in the [sample data](/getting-started/sample-data.md):
 
-```sql
-SELECT * FROM public.opentelemetry_traces LIMIT 10;
-
+```sql only=http,mysql
 SELECT
     timestamp,
-    trace_id,
     service_name,
-    span_attributes."http.request.method"::STRING AS method,
-    span_attributes."http.response.status_code"::BIGINT AS status,
-    resource_attributes."service.name"::STRING AS resource_service
-FROM public.opentelemetry_traces
-WHERE span_attributes."http.response.status_code"::BIGINT >= 500
+    span_name,
+    span_attributes.`http.request.method`::STRING AS method,
+    span_attributes.`http.response.status_code`::BIGINT AS status,
+    duration_nano / 1000000 AS duration_ms
+FROM opentelemetry_traces
+WHERE span_attributes.`http.response.status_code`::BIGINT >= 500
 ORDER BY timestamp DESC
-LIMIT 20;
+LIMIT 4;
 ```
+
+```text
++-------------------------+--------------+---------------+--------+--------+-------------+
+| timestamp               | service_name | span_name     | method | status | duration_ms |
++-------------------------+--------------+---------------+--------+--------+-------------+
+| 2026-12-01 00:59:52.402 | inventory    | ListItems     | GET    |    500 |          44 |
+| 2026-12-01 00:59:52.400 | frontend     | GET /products | GET    |    500 |          57 |
+| 2026-12-01 00:51:45.442 | inventory    | ListItems     | GET    |    500 |          33 |
+| 2026-12-01 00:51:45.440 | frontend     | GET /products | GET    |    500 |          45 |
++-------------------------+--------------+---------------+--------+--------+-------------+
+```
+
+The query uses the quoting of MySQL, which the HTTP API also accepts. In a PostgreSQL client, use double quotes: `span_attributes."http.request.method"`.
 
 For example, `span_attributes."http.request.method"` reads the key
 `http.request.method`, while `span_attributes.http.request.method` reads nested
@@ -217,7 +237,7 @@ for more examples. Events and links continue to use the
 For the `greptime_trace_v1` configuration above, attributes are flattened into
 individual columns:
 
-```sql
+```sql only=mysql
 SELECT * FROM public.opentelemetry_traces_v1 \G
 ```
 

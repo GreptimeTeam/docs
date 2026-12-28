@@ -7,7 +7,7 @@ description: Overview of the storage engine in GreptimeDB, its architecture, com
 
 ## Introduction
 
-Mito is GreptimeDB's default storage engine. It uses an [LSM tree][1] and is designed for time-series workloads rather than as a general-purpose embedded storage engine.
+Mito is GreptimeDB's default storage engine. It uses an [LSM tree][1] and is designed for time-indexed data: metrics, logs, traces, and events.
 
 ## Architecture
 
@@ -76,17 +76,17 @@ For example, consider a table that stores host metrics:
 ```sql
 CREATE TABLE host_metrics (
   host STRING,
-  region STRING,
+  cloud_region STRING,
   ts TIMESTAMP TIME INDEX,
   cpu DOUBLE,
   memory DOUBLE,
-  PRIMARY KEY (host, region)
+  PRIMARY KEY (host, cloud_region)
 );
 ```
 
 Mito groups rows by primary key and orders them by time, so the data within an SST conceptually looks like:
 
-| host | region | ts | cpu | memory |
+| host | cloud_region | ts | cpu | memory |
 | --- | --- | --- | --- | --- |
 | host-a | us-east | 10:00 | 0.42 | 7.1 |
 | host-a | us-east | 10:01 | 0.47 | 7.4 |

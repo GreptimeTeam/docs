@@ -11,9 +11,9 @@ GreptimeDB provides three table engines with different storage models: Mito, Met
 
 ### Mito Engine
 
-Mito is the default table engine for `CREATE TABLE` and is optimized for time-series workloads. It uses an [LSM-tree][1] design with a write-ahead log (WAL), memtables, immutable SST files, and time-window compaction. This design supports high-throughput writes while maintaining query performance.
+Mito is the default table engine for `CREATE TABLE`. It stores logs, traces, events, and time series. It uses an [LSM-tree][1] design with a write-ahead log (WAL), memtables, immutable SST files, and time-window compaction. This design supports high-throughput writes while maintaining query performance.
 
-Mito can store SST files on local storage, S3, GCS, or Azure Blob Storage without additional storage plugins. When SST files are stored remotely, Mito can use a tiered local cache to reduce object-storage access latency and cost.
+Mito can store SST files on local storage, Amazon S3 and S3-compatible services, Google Cloud Storage, Azure Blob Storage, or Alibaba Cloud OSS. When SST files are stored remotely, Mito can use a tiered local cache to reduce object-storage access latency and cost.
 
 [1]: https://en.wikipedia.org/wiki/Log-structured_merge-tree
 
@@ -23,7 +23,7 @@ The Metric Engine is optimized for metrics workloads that create many small logi
 
 Multiple logical tables share wide physical tables, which lets the engine reuse columns and metadata instead of creating separate physical storage for every logical table. This reduces storage and metadata overhead, improves columnar compression, and improves query efficiency for metrics workloads. The physical tables are stored by Mito.
 
-Applications continue to create and query logical tables independently. Sharing a physical table is an internal storage optimization; it does not merge the logical schemas or query interfaces of those tables.
+You can create and query each logical table independently. For SQL examples and storage options, see the [Metric Engine guide](/user-guide/deployments-administration/manage-data/metric-engine.md).
 
 ### File Engine
 
@@ -35,9 +35,9 @@ For a complete example of querying nested JSON fields, see [Query External Data]
 
 ### When to Use Each Engine
 
-- **Mito Engine**: Use Mito for most time-series workloads that need durable storage and a balance of write throughput, query performance, and storage efficiency. It is the default when `CREATE TABLE` omits the `ENGINE` clause.
+- **Mito Engine**: Use Mito for logs, traces, events, and most other tables. It is the default when `CREATE TABLE` omits the `ENGINE` clause.
 
-- **Metric Engine**: Use Metric when a metrics workload contains many logical tables with similar columns. Sharing physical storage reduces storage overhead and improves compression and query performance.
+- **Metric Engine**: Use Metric for Prometheus-style metrics, where many tables have similar columns. Prometheus Remote Write and OTLP metrics use it by default.
 
 - **File Engine**: Use File to explore or query supported external files without importing them into a regular table. It is suitable for one-time analysis and for files produced by existing data pipelines.
 

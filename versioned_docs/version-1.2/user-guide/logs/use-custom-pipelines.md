@@ -118,7 +118,7 @@ curl -X "POST" \
 After successful execution, a pipeline named `nginx_pipeline` will be created and return the following result:
 
 ```json
-{"name":"nginx_pipeline","version":"2024-06-27 12:02:34.257312110Z"}.
+{"pipelines":[{"name":"nginx_pipeline","version":"2024-06-27 12:02:34.257312110"}],"execution_time_ms":15}
 ```
 
 You can create multiple versions for the same pipeline name.

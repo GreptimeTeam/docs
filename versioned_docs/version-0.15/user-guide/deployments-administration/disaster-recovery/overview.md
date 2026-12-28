@@ -70,8 +70,6 @@ But if running the Standalone with remote WAL and object storage, there is a bet
 
 Write the WAL to the Kafka cluster and store the data in object storage, so the database itself is stateless. In the event of a disaster affecting the standalone database, you can restore it using the remote WAL and object storage. This solution can achieve **RPO=0** and **RTO in minutes**.
 
-For more information about this solution, see [DR solution for Standalone](./dr-solution-for-standalone.md).
-
 ### DR solution based on Active-Active Failover
 
 ![Active-active failover](/active-active-failover.png)
@@ -124,7 +122,7 @@ By comparing these DR solutions, you can decide on the final option based on the
 ## References
 
 * [Backup & restore data](./back-up-&-restore-data.md)
-* [DR solution for GreptimeDB Standalone](./dr-solution-for-standalone.md)
+* [DR solution for GreptimeDB Standalone](#dr-solution-for-greptimedb-standalone)
 * [DR solution based on Active-Active Failover ](/enterprise/administration/disaster-recovery/dr-solution-based-on-active-active-failover.md)
 * [DR solution based on cross-region deployment in a single cluster](./dr-solution-based-on-cross-region-deployment-in-single-cluster.md)
 * [S3 Replicating objects overview](https://docs.aws.amazon.com/AmazonS3/latest/userguide/replication.html)

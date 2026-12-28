@@ -7,7 +7,7 @@ description: 详细介绍了 GreptimeDB 的存储引擎架构、数据模型和 
 
 ## 概述
 
-Mito 是 GreptimeDB 的默认存储引擎，基于 [LSM tree][1]，面向时间序列负载设计，而不是通用的嵌入式存储引擎。
+Mito 是 GreptimeDB 的默认存储引擎，基于 [LSM tree][1]，面向带时间索引的数据设计，包括指标、日志、链路追踪和事件。
 
 ## 架构
 下图展示了存储引擎的架构和处理数据的流程。
@@ -73,17 +73,17 @@ tag-1, ..., tag-m, timestamp -> field-1, ..., field-n
 ```sql
 CREATE TABLE host_metrics (
   host STRING,
-  region STRING,
+  cloud_region STRING,
   ts TIMESTAMP TIME INDEX,
   cpu DOUBLE,
   memory DOUBLE,
-  PRIMARY KEY (host, region)
+  PRIMARY KEY (host, cloud_region)
 );
 ```
 
 Mito 会按 primary key 对行分组，并按时间排序，因此 SST 中的数据在概念上类似于：
 
-| host | region | ts | cpu | memory |
+| host | cloud_region | ts | cpu | memory |
 | --- | --- | --- | --- | --- |
 | host-a | us-east | 10:00 | 0.42 | 7.1 |
 | host-a | us-east | 10:01 | 0.47 | 7.4 |

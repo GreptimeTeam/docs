@@ -32,7 +32,7 @@ remote_read:
 #    password: greptime_pwd
 ```
 
-- URL 中的 host 和 port 表示 GreptimeDB 服务器。在此示例中，服务器运行在 `localhost:4000` 上。你可以将其替换为你自己的服务器地址。有关 GreptimeDB 中 HTTP 协议的配置，请参阅 [协议选项](/user-guide/deployments-administration/configuration.md#protocol-options)。
+- URL 中的 host 和 port 表示 GreptimeDB 服务器。在此示例中，服务器运行在 `localhost:4000` 上。你可以将其替换为你自己的服务器地址。有关 GreptimeDB 中 HTTP 协议的配置，请参阅 [协议选项](/user-guide/deployments-administration/configuration/protocols.md)。
 - URL 中的 `db` 参数表示要写入的数据库。它是可选的。默认情况下，数据库设置为 `public`。
 - `basic_auth` 是身份鉴权配置。如果 GreptimeDB 启用了鉴权，请填写用户名和密码。请参阅 [鉴权认证文档](/user-guide/deployments-administration/authentication/overview.md)。
 
@@ -48,6 +48,25 @@ remote_write:
 该请求头适用于 Remote Write 1.0 和 2.0，包括由 GreptimeDB 合并批次后执行的写入。
 禁用 WAL 后，进程重启会导致尚未刷盘的数据丢失。
 详情请参阅[为单个写入请求禁用 WAL](/user-guide/protocols/http.md#为单个写入请求禁用-wal)。
+
+### 确认数据已写入
+
+重启 Prometheus 或重新加载配置。收到首批样本后，GreptimeDB 会为每个指标创建一张表。Prometheus 会为每个采集目标写入 `up` 指标，可以在 URL 指定的数据库中查询它：
+
+```sql
+SELECT * FROM up ORDER BY greptime_timestamp DESC LIMIT 2;
+```
+
+```text varies
++-------------------------+----------------+----------------+------------+
+| greptime_timestamp      | greptime_value | instance       | job        |
++-------------------------+----------------+----------------+------------+
+| 2026-12-28 04:41:59.710 |              1 | localhost:9090 | prometheus |
+| 2026-12-28 04:41:57.706 |              1 | localhost:9090 | prometheus |
++-------------------------+----------------+----------------+------------+
+```
+
+如果提示表不存在，在 Prometheus 日志中搜索 `remote`。写入失败的日志包含请求的 URL 和 GreptimeDB 返回的错误。
 
 ### Remote Read 标签匹配
 
@@ -91,6 +110,23 @@ remote_write:
 
 首次写入时会创建 `sst_format = 'narthex'` 的物理表。如果目标是已有的 Parquet 物理表，请求会失败。自动创建的 Narthex 表只有一个浮点值列，不能再添加第二个值列来存储原生直方图。查询新库的示例见[原生 PromQL](/user-guide/query-data/promql.md#原生-promql)。
 
+Narthex 仅适用于 Metric Engine 的物理表，且物理表只能有一个值列，类型必须是可为空的 `DOUBLE` 或原生直方图；其他类型或 `NOT NULL` 的值列会导致建表失败。如需自定义表名或表选项，可在写入前用 SQL 创建物理表，再通过 [`physical_table` 参数](#通过使用-metric-engine-提高效率)指定。写入已有的 Narthex 物理表时不需要 `experimental_narthex=true`。
+
+```sql
+CREATE TABLE narthex_demo.narthex_metrics (
+    greptime_timestamp TIMESTAMP(3) TIME INDEX,
+    greptime_value DOUBLE
+) ENGINE = metric
+WITH (physical_metric_table = '', sst_format = 'narthex');
+```
+
+```yaml
+remote_write:
+  - url: "http://localhost:4000/v1/prometheus/write?db=narthex_demo&physical_table=narthex_metrics"
+```
+
+Narthex 物理表上的逻辑表与其他指标表一样，支持 SQL `INSERT` 和查询。Narthex 格式仍处于实验阶段，不同版本之间可能出现不兼容的变更。早期版本写入的表可能需要导出后重新写入。
+
 ### Grafana Alloy 配置文件
 
 如果你使用 Grafana Alloy，请在 Alloy 配置文件（`config.alloy`）中配置 Remote Write。有关更多信息，请参阅 [Alloy 文档](alloy.md#prometheus-remote-write)。
@@ -104,10 +140,7 @@ remote_write:
 ## 数据模型
 
 在 GreptimeDB 的[数据模型](/user-guide/concepts/data-model.md)中，数据被组织成具有 tag、time index 和 field 的表。
-GreptimeDB 可以被视为多值数据模型，自动将多个 Prometheus 指标分组到相应的表中。
-这样可以实现高效的数据管理和查询。
-
-![数据模型](/PromQL-multi-value-data-model.png)
+每个 Prometheus 指标写入一张与指标同名的表，可以用 PromQL 或 SQL 查询。
 
 当指标通过远程写入端点写入 GreptimeDB 时，它们将被转换为以下形式：
 
@@ -162,7 +195,7 @@ remote_write:
 show tables;
 ```
 
-```sql
+```text
 +---------------------------------------------------------------+
 | Tables                                                        |
 +---------------------------------------------------------------+
@@ -185,7 +218,7 @@ DESC TABLE greptime_physical_table;
 
 物理表包含了所有逻辑表的列：
 
-```sql
+```text
 +--------------------+----------------------+------+------+---------+---------------+
 | Column             | Type                 | Key  | Null | Default | Semantic Type |
 +--------------------+----------------------+------+------+---------+---------------+
@@ -255,10 +288,6 @@ with (
 只有涉及到分区规则的列需要进行提前指定。
 
 ## 特殊标签
-
-:::warning Experimental Feature
-该实验性功能可能存在非预期行为，未来功能也可能发生变化。
-:::
 
 一般来说，一次 Remote write 请求的全部数据会以同样的配置项被写入到数据库中，例如，开启 metric engine 后使用的同一个物理表配置。
 即使指标的数量在增长，所有的逻辑表（即指标们）都会保存到同一张物理表中。
@@ -362,7 +391,7 @@ Prometheus Remote Write 通过 metric engine 逻辑表批量处理进行配置�
 
 ### 请求超时与重试
 
-当 [`http.timeout`](/user-guide/deployments-administration/configuration.md#协议选项) 设置为非零值，
+当 [`http.timeout`](/user-guide/deployments-administration/configuration/protocols.md) 设置为非零值，
 且发往 `/v1/prometheus/write` 的 Remote Write 请求处理时间超过该值时，
 GreptimeDB 会返回 `504 Gateway Timeout` 而不是 `408 Request Timeout`。
 Prometheus 及其他 Remote Write 发送端会对 `5xx` 响应进行重试，
@@ -398,7 +427,7 @@ WITH (
 
 如果物理表使用其他名称，需要在 Remote Write URL 的 `physical_table` 参数中指定该名称。该编码会在压缩前按字节位置重新排列每个浮点值的字节，可以减小存储指标数据的 SST 文件大小，并减少读取浮点列所需的 I/O。它作用于物理表中的所有 `FLOAT`/`DOUBLE` 字段列，而不只是 `greptime_value`，也不会作用于标签列和时间戳列。这是 Mito 的表选项，并不限于 metric engine。
 
-该选项默认关闭：`default` 保持当前写入行为，存储的值和查询结果都不变，两种编码写出的 SST 文件都可以读取。能否减少存储占用和 I/O 取决于数据分布和压缩配置，读写延迟的表现也因工作负载而异；原本压缩效果已经很好的数据可能不会受益，请先在自己的工作负载上进行基准测试，再在生产环境启用。这是实验性选项，只能在创建物理表时设置；`ALTER TABLE` 不支持将已有表改回 `default`。如果希望新创建的指标表使用默认编码，可以新建未设置该选项的物理表，并通过 Remote Write URL 将新指标写入该表。已有的逻辑指标表仍关联原物理表；修改 URL 不会迁移其已有数据，也不会切换其写入编码。两种编码写出的已有 SST 文件仍可读取。Remote Write 的 `x-greptime-hints` 请求头不能设置这个物理表选项。示例中使用的是默认物理表名称，因此无需修改 Remote Write URL。
+该选项默认关闭：`default` 保持当前写入行为，存储的值和查询结果都不变，两种编码写出的 SST 文件都可以读取。这是实验性选项，只能在创建物理表时设置；`ALTER TABLE` 不支持将已有表改回 `default`。如果希望新创建的指标表使用默认编码，可以新建未设置该选项的物理表，并通过 Remote Write URL 将新指标写入该表。已有的逻辑指标表仍关联原物理表；修改 URL 不会迁移其已有数据，也不会切换其写入编码。两种编码写出的已有 SST 文件仍可读取。Remote Write 的 `x-greptime-hints` 请求头不能设置这个物理表选项。示例中使用的是默认物理表名称，因此无需修改 Remote Write URL。
 
 ### 启用跳数索引
 
@@ -426,7 +455,7 @@ with (
 VictoriaMetrics 对 Prometheus 远程写入协议进行了轻微修改，以实现更好的压缩效果。
 当你使用 `vmagent` 将数据发送到兼容的后端时，该协议会被自动启用。
 
-GreptimeDB 也支持这个变种。只需将 GreptimeDB 的 Remote Write URL 配置为 `vmagent`。
+GreptimeDB 也支持这个变种。将 `vmagent` 的 `-remoteWrite.url` 设为 GreptimeDB 的 Remote Write 地址即可。
 例如，如果你在本地安装了 GreptimeDB：
 
 ```shell
@@ -436,7 +465,7 @@ vmagent -remoteWrite.url=http://localhost:4000/v1/prometheus/write
 ## Metric 表的时间戳精度
 
 Metric 物理表的时间索引支持 `TIMESTAMP(0)`、`TIMESTAMP(3)`、`TIMESTAMP(6)` 和 `TIMESTAMP(9)`，分别表示秒、毫秒、微秒和纳秒。
-自动创建的物理表使用毫秒精度。需要其他精度时，在写入前创建物理表，并通过 `physical_table` 选择该表：
+自动创建的物理表默认使用毫秒精度。需要其他精度时，在写入前创建物理表，并通过 `physical_table` 选择该表：
 
 ```sql
 CREATE TABLE metrics_ns (

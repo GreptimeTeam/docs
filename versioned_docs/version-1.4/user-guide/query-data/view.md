@@ -22,130 +22,148 @@ A view is created with the `CREATE VIEW` statement.
 
 ## View examples
 
+The examples use the [sample data](/getting-started/sample-data.md). Load the data and connect to the `sample` database to run them.
+
 ```sql
-CREATE VIEW cpu_monitor AS
-    SELECT cpu, host, ts FROM monitor;
+CREATE VIEW payment_errors AS
+  SELECT ts, message, duration_ms, trace_id
+  FROM logs
+  WHERE service = 'payment' AND level = 'ERROR';
 ```
 
-The view name is `cpu_monitor`, and the query statement after `AS` is the SQL statement to present the data. Query the view:
+The view `payment_errors` runs the statement after `AS` each time you query it:
 
 ```sql
-SELECT * FROM cpu_monitor;
+SELECT ts, message, duration_ms FROM payment_errors ORDER BY ts LIMIT 3;
 ```
 
-```sql
-+------+-----------+---------------------+
-| cpu  | host      | ts                  |
-+------+-----------+---------------------+
-|  0.5 | 127.0.0.1 | 2023-12-13 02:05:41 |
-|  0.3 | 127.0.0.1 | 2023-12-13 02:05:46 |
-|  0.4 | 127.0.0.1 | 2023-12-13 02:05:51 |
-|  0.3 | 127.0.0.2 | 2023-12-13 02:05:41 |
-|  0.2 | 127.0.0.2 | 2023-12-13 02:05:46 |
-|  0.2 | 127.0.0.2 | 2023-12-13 02:05:51 |
-+------+-----------+---------------------+
+```text
++-------------------------+-------------------------------------------------+-------------+
+| ts                      | message                                         | duration_ms |
++-------------------------+-------------------------------------------------+-------------+
+| 2026-12-01 00:20:00.805 | payment error: provider timeout order_id=795262 |        3091 |
+| 2026-12-01 00:20:01.525 | payment error: provider timeout order_id=302616 |        3005 |
+| 2026-12-01 00:20:02.245 | payment error: provider timeout order_id=985676 |        3079 |
++-------------------------+-------------------------------------------------+-------------+
 ```
 
-Query view by `WHERE`:
+Filter a view with `WHERE`:
 
 ```sql
-SELECT * FROM cpu_monitor WHERE host = '127.0.0.2';
+SELECT count(*) FROM payment_errors WHERE duration_ms > 3150;
 ```
 
-```sql
-+------+-----------+---------------------+
-| cpu  | host      | ts                  |
-+------+-----------+---------------------+
-|  0.3 | 127.0.0.2 | 2023-12-13 02:05:41 |
-|  0.2 | 127.0.0.2 | 2023-12-13 02:05:46 |
-|  0.2 | 127.0.0.2 | 2023-12-13 02:05:51 |
-+------+-----------+---------------------+
+```text
++----------+
+| count(*) |
++----------+
+|       73 |
++----------+
 ```
 
-Create a view that queries data from two tables:
+A view can join tables and other views. This one combines traces with the payment errors:
 
 ```sql
-CREATE VIEW app_cpu_monitor AS
-    SELECT cpu, latency, host, ts FROM monitor LEFT JOIN app_monitor
-    ON monitor.host = app_monitor.host AND monitor.ts = app_monitor.ts
+CREATE VIEW failed_checkouts AS
+  SELECT t.timestamp AS ts, t.trace_id, t.duration_nano / 1000000 AS checkout_ms, e.message
+  FROM opentelemetry_traces t
+  JOIN payment_errors e ON t.trace_id = e.trace_id
+  WHERE t.span_name = 'POST /checkout';
 ```
 
-Then query the view as if the data were coming from one single table:
+Query it like a single table:
 
 ```sql
-SELECT * FROM app_cpu_monitor WHERE host = 'host1'
+SELECT ts, checkout_ms, message
+FROM failed_checkouts
+ORDER BY checkout_ms DESC, ts
+LIMIT 3;
+```
+
+```text
++-------------------------+-------------+-------------------------------------------------+
+| ts                      | checkout_ms | message                                         |
++-------------------------+-------------+-------------------------------------------------+
+| 2026-12-01 00:26:39.360 |        3263 | payment error: provider timeout order_id=770192 |
+| 2026-12-01 00:27:16.080 |        3259 | payment error: provider timeout order_id=502264 |
+| 2026-12-01 00:26:12.320 |        3252 | payment error: provider timeout order_id=994241 |
++-------------------------+-------------+-------------------------------------------------+
 ```
 
 ## Update View
 
-`CREATE OR REPLACE VIEW` to update a view, if it doesn't exist, it will be created:
+Use `CREATE OR REPLACE VIEW` to change a view. If the view does not exist, it is created:
 
 ```sql
-CREATE OR REPLACE VIEW memory_monitor AS
-    SELECT memory, host, ts FROM monitor;
+CREATE OR REPLACE VIEW payment_errors AS
+  SELECT ts, message, duration_ms, status, trace_id
+  FROM logs
+  WHERE service = 'payment' AND level = 'ERROR';
 ```
 
 ## Shows the view definition
 
-Shows the `CREATE VIEW` statement that creates the named view by `SHOW CREATE VIEW view_name`:
+`SHOW CREATE VIEW` returns the statement that created the view.
 
 ```sql
-SHOW CREATE VIEW cpu_monitor;
-```
-
-```sql
-+-------------+--------------------------------------------------------------+
-| View        | Create View                                                  |
-+-------------+--------------------------------------------------------------+
-| cpu_monitor | CREATE VIEW cpu_monitor AS SELECT cpu, host, ts FROM monitor |
-+-------------+--------------------------------------------------------------+
+SHOW CREATE VIEW payment_errors;
 ```
 
 ## List Views
 
-`SHOW VIEWS` statement to find all the views:
+`SHOW VIEWS` lists the views in the database:
 
 ```sql
-> SHOW VIEWS;
+SHOW VIEWS;
+```
 
+```text
++------------------+
+| Views            |
++------------------+
+| failed_checkouts |
+| payment_errors   |
++------------------+
+```
+
+Like `SHOW TABLES`, it supports `LIKE` and `WHERE`:
+
+```sql
+SHOW VIEWS LIKE 'payment%';
+```
+
+```text
 +----------------+
 | Views          |
 +----------------+
-| cpu_monitor    |
-| memory_monitor |
+| payment_errors |
 +----------------+
 ```
 
-of course, just like `SHOW TABLES`, it supports `LIKE` and `WHERE`:
-
 ```sql
-> SHOW VIEWS like 'cpu%';
-+-------------+
-| Views       |
-+-------------+
-| cpu_monitor |
-+-------------+
-1 row in set (0.02 sec)
+SHOW VIEWS WHERE Views = 'failed_checkouts';
+```
 
-> SHOW VIEWS WHERE Views = 'memory_monitor';
-+----------------+
-| Views          |
-+----------------+
-| memory_monitor |
-+----------------+
+```text
++------------------+
+| Views            |
++------------------+
+| failed_checkouts |
++------------------+
 ```
 
 ## Drop View
 
-Use `DROP VIEW` statement to drop a view:
+Use `DROP VIEW` to remove a view:
 
 ```sql
-DROP VIEW cpu_monitor;
-```  
+DROP VIEW failed_checkouts;
 
-To be quiet if it does not exist:
-
-```sql
-DROP VIEW IF EXISTS test;
+DROP VIEW payment_errors;
 ```
 
+`DROP VIEW IF EXISTS` succeeds even if the view does not exist:
+
+```sql
+DROP VIEW IF EXISTS payment_errors;
+```

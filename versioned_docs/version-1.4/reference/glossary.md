@@ -15,14 +15,14 @@ This glossary defines GreptimeDB terms for observability data, storage, querying
 The process of identifying data points, events, or observations that deviate significantly from the norm. In time-series data, anomaly detection helps in spotting unusual patterns that may indicate critical incidents.
 
 ### Append Only Table
-A table type that keeps every written row and does not support row updates or deletion. It skips deduplication and is commonly used for immutable logs and events.
+A table that keeps every written row. It skips deduplication and row-level deletes, which makes it the usual choice for logs, traces, and events. Data expires through TTL. See [Append-only tables](/user-guide/deployments-administration/performance-tuning/design-table.md#when-to-use-append-only-tables).
 
 ---
 
 ## C
 
 ### Cardinality
-A measure of the uniqueness of data elements in a database, such as the number of unique values in a column. High cardinality can increase the complexity and storage requirements of a database, especially in time-series data.
+The number of distinct values in a column, or of distinct Tag combinations (time series) in a table. GreptimeDB is designed for unlimited cardinality: identifiers such as `trace_id` or a user ID can be stored and queried as ordinary columns. See [High cardinality](/user-guide/concepts/features-that-you-concern.md#how-does-greptimedb-address-the-high-cardinality-issue).
 
 ### Cloud-Native Design
 An architectural approach that uses cloud infrastructure and services for deployment, scaling, and recovery. GreptimeDB can run as a standalone process at the edge or as a distributed cluster.
@@ -37,7 +37,7 @@ A data layout that stores values by column rather than by row. Queries can read 
 ## D
 
 ### Datanode
-A core component in GreptimeDB's distributed architecture responsible for data storage and processing. Datanodes handle data ingestion, storage management, query execution on local data, and maintain regions containing actual table data. Multiple datanodes can be deployed across a cluster to provide horizontal scalability, fault tolerance, and distributed data processing capabilities.
+The cluster component that hosts Regions. A Datanode writes data to the WAL and memory, flushes it to SST files in local or object storage, runs compaction, and executes the part of a query that touches its Regions. Adding Datanodes adds storage and query capacity.
 
 ### Decoupled Compute and Storage Architecture
 An architecture in which compute and persistent data storage are managed separately. In distributed GreptimeDB deployments backed by shared object storage, Datanodes can be added or removed without moving every persistent data file between them.
@@ -63,26 +63,14 @@ The practice of collecting, organizing, and analyzing events such as logs, alert
 A column role for measurements, log content, trace attributes, and other values. Field columns do not participate in the primary key.
 
 ### Frontend
-The query processing layer in GreptimeDB's distributed architecture that serves as the entry point for client connections. Frontend nodes handle SQL parsing, query planning, distributed query coordination, and result aggregation. They route queries to appropriate datanodes, manage client sessions, and provide protocol compatibility for various database interfaces including MySQL, PostgreSQL, and GreptimeDB's native protocols.
-
-
+The cluster component that clients connect to. A Frontend accepts all supported protocols, checks permissions, plans queries, sends reads and writes to the Datanodes that host the Regions, and merges the results. Frontends are stateless and scale out independently.
 
 ### Flow Engine
 GreptimeDB's engine for continuous computation. It queries persisted source tables in batches and materializes results in sink tables.
 
 ---
 
-## G
-
-### GreptimeCloud
-GreptimeDB's fully managed database service. It provides hosted GreptimeDB instances with managed deployment, scaling, upgrades, and monitoring.
-
----
-
 ## I
-
-### IoT Cloud
-A cloud computing platform specifically designed to support Internet of Things (IoT) applications by providing the necessary storage, processing power, and connectivity to manage IoT data at scale.
 
 ### IoT Database
 A database optimized for high-frequency data from Internet of Things (IoT) devices, including time-series measurements, device events, and logs. It provides scalable storage and querying as the number of devices and data volume grow.
@@ -91,7 +79,7 @@ A database optimized for high-frequency data from Internet of Things (IoT) devic
 The use of metrics, logs, and events to monitor the state and behavior of IoT devices and the services that operate them, helping teams maintain reliability and diagnose performance problems.
 
 ### Interoperability
-The ability of systems to exchange data through compatible interfaces. GreptimeDB supports SQL interfaces and selected APIs from InfluxDB, OpenTelemetry, Prometheus, Elasticsearch, and Loki. Each compatibility layer has its own documented scope.
+The ability to exchange data through interfaces that other systems already use. GreptimeDB accepts writes over OpenTelemetry (OTLP), Prometheus Remote Write, InfluxDB Line Protocol, Loki, Elasticsearch Bulk, OpenTSDB, Splunk HEC, MySQL, and PostgreSQL, and answers queries in SQL, PromQL, and the Jaeger query API. See [Protocols](/user-guide/protocols/overview.md).
 
 ---
 
@@ -116,7 +104,7 @@ A logical table is the table users create and query. A physical table is the int
 The process of collecting, storing, querying, and visualizing log data to support performance analysis and security investigations.
 
 ### LSM-Tree (Log-Structured Merge Tree)
-A data structure used by GreptimeDB's storage engine that optimizes write performance by initially writing data to a log and periodically merging these logs into sorted structures. This design is particularly effective for time-series workloads with high write throughput.
+The data structure behind GreptimeDB's storage engine. Writes go to the WAL and an in-memory table (memtable), a flush turns the memtable into an immutable sorted file (SST), and compaction merges SST files in the background. Writes stay sequential, which suits continuous, high-throughput ingestion.
 
 ---
 
@@ -124,17 +112,14 @@ A data structure used by GreptimeDB's storage engine that optimizes write perfor
 
 ## M
 
-### Memory Leak
-A type of software bug where a program fails to release unused memory, causing a gradual decrease in available memory and potential system instability over time.
-
 ### Metasrv
-The metadata management service in GreptimeDB's distributed architecture that maintains cluster state, table schemas, and region distribution information. Metasrv coordinates cluster operations, manages table creation and modifications, handles region assignments and migrations, and ensures metadata consistency across the cluster. It acts as the central control plane for cluster management and serves as the source of truth for all metadata operations.
+The cluster component that manages metadata: databases, table schemas, Region routes, and node membership. It assigns Regions to Datanodes, coordinates DDL, Region migration, and failover, and stores its state in PostgreSQL, MySQL, or etcd.
 
 ### Metric Engine
 GreptimeDB's storage engine for metrics workloads with many logical tables. It maps logical tables to shared physical wide tables so that they can reuse columns and metadata, reducing storage overhead and improving columnar compression and query efficiency. Metric Engine uses Mito Engine for physical storage.
 
 ### Mito Engine
-The default storage engine in GreptimeDB. Mito uses an LSM-tree design with WAL, memtables, immutable SST files, and compaction. It supports local and object-storage providers and can use local cache for remote data.
+The default storage engine in GreptimeDB. It uses an LSM-tree design with WAL, memtables, immutable SST files, and compaction, and stores data on local disks or object storage with a local cache for remote files.
 
 ---
 
@@ -142,6 +127,9 @@ The default storage engine in GreptimeDB. Mito uses an LSM-tree design with WAL,
 
 ### Observability
 A measure of how well a system's internal state can be inferred from its outputs. Metrics, logs, traces, and events provide evidence for monitoring and debugging.
+
+### Observability Database
+A database that stores metrics, logs, traces, and events in one system and queries them together. See [Why GreptimeDB](/user-guide/concepts/why-greptimedb.md).
 
 ### OpenTelemetry
 An open-source framework with APIs, SDKs, and protocols for collecting and exporting metrics, logs, and traces. GreptimeDB accepts these signals through OTLP/HTTP.
@@ -156,7 +144,7 @@ An open-source framework with APIs, SDKs, and protocols for collecting and expor
 A GreptimeDB configuration that parses and transforms incoming data before storage. Processors parse or modify fields, the transform section maps fields to table columns and types, and a dispatcher can select a pipeline based on values in an incoming record. Pipelines support timestamp parsing, regular-expression matching, field extraction, and type conversion so that observability data can be stored in a structure that supports efficient queries.
 
 ### Primary Key
-One or more Tag columns that identify a series or record group. In a table that uses deduplication, the primary key and time index identify rows that are merged according to the table's merge mode. It is not a general relational uniqueness constraint: append-only tables can omit the primary key and can retain repeated keys and timestamps as separate rows.
+One or more Tag columns that identify a time series and set the sort order of the data. In a deduplicating table, a row written with the same primary key and timestamp as an existing row updates that row according to the merge mode. An append-only table keeps both rows, and its primary key is optional.
 
 ### PromQL (Prometheus Query Language)
 The query language used by Prometheus for time-series data. GreptimeDB provides PromQL query interfaces for clients such as Grafana’s Prometheus data source. See [PromQL compatibility](/user-guide/query-data/promql.md#limitations) for test results, supported features, and known differences.
@@ -166,10 +154,10 @@ The query language used by Prometheus for time-series data. GreptimeDB provides 
 ## R
 
 ### Read Replica
-An Enterprise feature that adds read-only Follower Regions to a table to scale read workloads and reduce query load on Leader Regions. Leader and Follower Regions share SST files in object storage; the leader synchronizes SST metadata, and followers fetch unflushed data from the leader when serving current reads. Datanode groups can place leaders and followers on different nodes to isolate read and write workloads, improve query response time, support geographically distributed access, and improve read availability. See [Read Replicas](/enterprise/read-replicas/overview.md).
+An Enterprise feature that adds read-only Follower Regions to a table to scale read workloads and reduce query load on Leader Regions. Leader and Follower Regions share data files in object storage. Datanode groups can place leaders and followers on different nodes to isolate read and write workloads, improve query response time, support geographically distributed access, and improve read availability. See [Read Replicas](/enterprise/read-replicas/overview.md).
 
 ### Region
-A fundamental unit of data distribution in GreptimeDB's architecture. Regions contain a subset of table data and can be distributed across different nodes in a cluster. Each region manages its own storage, indexing, and query processing, enabling horizontal scalability and fault tolerance.
+A horizontal partition of a table, and the unit of storage, scheduling, and migration. Each Region is hosted by a Datanode. A cluster scales out by distributing Regions over more Datanodes.
 
 ### Repartition
 The process of adjusting table partition boundaries after creation by merging existing partitions and splitting them with new rules. Repartition is used to better match current data distribution, relieve hotspots, and reduce small cold regions.
@@ -182,13 +170,19 @@ A systems programming language with static memory-safety guarantees. GreptimeDB 
 ## S
 
 ### Scalability
-The ability of a system to handle more data or work by adding resources to existing nodes or by adding nodes. Scaling does not remove the need to plan partitioning, cache, query concurrency, and workload distribution.
+The ability to handle more data or queries by adding resources. A GreptimeDB cluster scales Frontends, Datanodes, and object storage independently, and [partitions](/user-guide/deployments-administration/manage-data/table-sharding.md) spread a table over the Datanodes.
+
+### Semantic Layer
+Optional, experimental metadata that describes what each table represents, and a semantic graph of the entities and relationships found in the telemetry. Agents and other tools query it with SQL. See [Semantic Layer](/user-guide/concepts/semantic-layer.md).
 
 ### SQL (Structured Query Language)
 A standardized language for defining, managing, and querying relational data. GreptimeDB supports SQL for metrics, logs, traces, and event data.
 
+### SST
+An immutable, sorted data file that GreptimeDB writes when it flushes a memtable. SST files use the Apache Parquet format by default and can carry indexes.
+
 ### Stream Processing
-The continuous processing of data streams as they arrive. GreptimeDB's Flow Engine uses batching for continuous aggregation.
+The continuous processing of data as it arrives. GreptimeDB's Flow Engine processes new data in scheduled batches and keeps aggregation results up to date in a sink table.
 
 ---
 
@@ -197,7 +191,7 @@ The continuous processing of data streams as they arrive. GreptimeDB's Flow Engi
 ## T
 
 ### Table Engine
-A table engine controls how table data is written, organized, compacted, and read. Mito Engine is the general-purpose engine for time-indexed tables. Metric Engine is built on Mito Engine and is optimized for large numbers of logical metric tables.
+The component that controls how table data is written, organized, compacted, and read. Mito Engine is the default for all signals. Metric Engine is built on Mito Engine for large numbers of metric tables. See [Table Engines](/reference/about-greptimedb-engines.md).
 
 ### Table Sharding
 The technique of splitting a large table into multiple smaller partitions. In GreptimeDB, table sharding helps distribute load across regions and improve throughput for hot or large tables.
@@ -206,7 +200,7 @@ The technique of splitting a large table into multiple smaller partitions. In Gr
 A column role used to identify a time series. Rows with the same Tag values belong to the same series. Tags commonly store dimensions such as host names, service names, or device IDs and are declared as `PRIMARY KEY` columns.
 
 ### Time Index
-A special timestamp column in GreptimeDB tables that serves as the primary time dimension for time-series data. Every GreptimeDB table requires exactly one Time Index column to organize data chronologically, enable time-based queries, and support efficient time-series operations like downsampling and time-window aggregations.
+The timestamp column that every GreptimeDB table has exactly one of. Data is organized by it, so queries with a time range read only the matching files, and functions such as time-window aggregation and downsampling use it.
 
 ### Time Series Database
 A specialized database designed to handle time-series data, which consists of sequences of data points indexed by timestamps. GreptimeDB supports time-series workloads as part of a broader model for metrics, logs, traces, and event data.
@@ -235,16 +229,16 @@ A query-execution technique that processes batches of values rather than one val
 The process of collecting vehicle data such as sensor readings, GPS locations, and diagnostics.
 
 ### Vehicle-Cloud Integrated TSDB
-A time-series database deployment in which vehicle or edge systems collect data and a cloud service stores and queries the aggregated data. This model supports efficient storage and real-time analysis for connected-vehicle applications.
+A deployment in which vehicle or edge systems collect data and a cloud service stores and queries the data from all vehicles.
 
 ---
 
 ## W
 
 ### WAL (Write-Ahead Log)
-A logging mechanism used by GreptimeDB to ensure data durability and consistency. WAL records all data changes before they are applied to the main storage, enabling recovery in case of system failures. GreptimeDB supports flexible WAL options including local disk storage or distributed services like Kafka.
+The log that records a write before it is acknowledged, so that data not yet flushed to SST files can be recovered after a failure. GreptimeDB can keep the WAL on a local disk or in Kafka (Remote WAL). See the [WAL Overview](/user-guide/deployments-administration/wal/overview.md).
 
 ### Wide Events
-A structured telemetry record with many fields describing one operation or business event. A wide event can include high-cardinality values such as user IDs, session IDs, trace IDs, business attributes, and request metadata. It is commonly associated with the Observability 2.0 approach, but does not replace native metrics, logs, or traces. GreptimeDB can store wide events as timestamped data alongside those signals.
+A structured telemetry record with many fields describing one operation or business event. A wide event can include high-cardinality values such as user IDs, session IDs, trace IDs, business attributes, and request metadata. It is commonly associated with the Observability 2.0 approach, and can be stored in GreptimeDB alongside metrics, logs, and traces.
 
 ---

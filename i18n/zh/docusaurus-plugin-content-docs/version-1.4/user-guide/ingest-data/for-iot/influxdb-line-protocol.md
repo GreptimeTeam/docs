@@ -24,20 +24,20 @@ GreptimeDB 支持 HTTP InfluxDB Line 协议。
 curl -i -XPOST "http://localhost:4000/v1/influxdb/api/v2/write?bucket=public&precision=ms" \
  -H "authorization: token <greptime_user:greptimedb_password>" \
   --data-binary \
-  'monitor,host=127.0.0.1 cpu=0.1,memory=0.4 1667446797450
-  monitor,host=127.0.0.2 cpu=0.2,memory=0.3 1667446798450
-  monitor,host=127.0.0.1 cpu=0.5,memory=0.2 1667446798450'
+  'influx_monitor,host=127.0.0.1 cpu=0.1,memory=0.4 1667446797450
+  influx_monitor,host=127.0.0.2 cpu=0.2,memory=0.3 1667446798450
+  influx_monitor,host=127.0.0.1 cpu=0.5,memory=0.2 1667446798450'
 ```
 </TabItem>
 
 <TabItem value="InfluxDB line protocol V1" label="InfluxDB line protocol V1">
 
 ```shell
-curl -i -XPOST "http://localhost:4000/v1/influxdb/write?db=public&precision=ms&u=<greptime_user>&p=<greptimedb_password>" \
+curl -i -XPOST "http://localhost:4000/v1/influxdb/write?db=public&precision=ms" \
 --data-binary \
-'monitor,host=127.0.0.1 cpu=0.1,memory=0.4 1667446797450
- monitor,host=127.0.0.2 cpu=0.2,memory=0.3 1667446798450
- monitor,host=127.0.0.1 cpu=0.5,memory=0.2 1667446798450'
+'influx_monitor,host=127.0.0.1 cpu=0.1,memory=0.4 1667446797450
+ influx_monitor,host=127.0.0.2 cpu=0.2,memory=0.3 1667446798450
+ influx_monitor,host=127.0.0.1 cpu=0.5,memory=0.2 1667446798450'
 ```
 </TabItem>
 
@@ -47,16 +47,16 @@ curl -i -XPOST "http://localhost:4000/v1/influxdb/write?db=public&precision=ms&u
 
 * `bucket`：使用 InfluxDB line protocol V2 API 写入时，指定要写入的数据库。默认值为 `public`。
 * `db`：指定要写入的数据库。这是 InfluxDB line protocol V1 API 的标准参数。V2 API 也接受 `db` 作为 GreptimeDB 的兼容别名，但 V2 推荐使用 `bucket`。
-* `precision`：定义请求体中提供的时间戳的精度，可接受的值为 `ns`（纳秒）、`us`（微秒）、`ms`（毫秒）和 `s`（秒），默认值为 `ns`（纳秒）。该 API 写入的时间戳类型为 `TimestampNanosecond`，因此默认精度为 `ns`（纳秒）。如果你在请求体中使用了其他精度的时间戳，需要使用此参数指定精度。该参数确保时间戳能够被准确解释并以纳秒精度存储。
+* `precision`：定义请求体中提供的时间戳的精度，可接受的值为 `ns` 或 `n`（纳秒）、`us` 或 `u`（微秒）、`ms`（毫秒）、`s`（秒）、`m`（分钟）和 `h`（小时），默认值为 `ns`（纳秒）。该 API 写入的时间戳类型为 `TimestampNanosecond`，因此默认精度为 `ns`（纳秒）。如果你在请求体中使用了其他精度的时间戳，需要使用此参数指定精度。该参数确保时间戳能够被准确解释并以纳秒精度存储。
 
 你可以通过 HTTP hints 为自动创建的表设置选项。
 例如，将 `append_mode` hint 设置为 `true` 以创建 append-only 表：
 
 ```shell
-curl -i -XPOST "http://localhost:4000/v1/influxdb/write?db=public&precision=ms&u=<greptime_user>&p=<greptimedb_password>" \
-  -H 'x-greptime-hint-append_mode: true' \
+curl -i -XPOST "http://localhost:4000/v1/influxdb/write?db=public&precision=ms" \
+  -H 'x-greptime-hints: append_mode=true' \
   --data-binary \
-  'monitor,host=127.0.0.1 cpu=0.1,memory=0.4 1667446797450'
+  'influx_monitor_append,host=127.0.0.1 cpu=0.1,memory=0.4 1667446797450'
 ```
 
 当显式提供 `append_mode=true` 时，GreptimeDB 会使用 `append_mode = 'true'` 和 `merge_mode = 'last_row'` 创建表。
@@ -80,20 +80,20 @@ default_merge_mode = "last_row"
 curl -i -XPOST "http://localhost:4000/v1/influxdb/api/v2/write?bucket=public" \
   -H "authorization: token <greptime_user:greptimedb_password>" \
   --data-binary \
-  'monitor,host=127.0.0.1 cpu=0.1,memory=0.4
-  monitor,host=127.0.0.2 cpu=0.2,memory=0.3
-  monitor,host=127.0.0.1 cpu=0.5,memory=0.2'
+  'influx_monitor,host=127.0.0.1 cpu=0.1,memory=0.4
+  influx_monitor,host=127.0.0.2 cpu=0.2,memory=0.3
+  influx_monitor,host=127.0.0.1 cpu=0.5,memory=0.2'
 ```
 </TabItem>
 
 <TabItem value="InfluxDB line protocol V1" label="InfluxDB line protocol V1">
 
 ```shell
-curl -i -XPOST "http://localhost:4000/v1/influxdb/write?db=public&u=<greptime_user>&p=<greptimedb_password>" \
+curl -i -XPOST "http://localhost:4000/v1/influxdb/write?db=public" \
 --data-binary \
-'monitor,host=127.0.0.1 cpu=0.1,memory=0.4
- monitor,host=127.0.0.2 cpu=0.2,memory=0.3
- monitor,host=127.0.0.1 cpu=0.5,memory=0.2'
+'influx_monitor,host=127.0.0.1 cpu=0.1,memory=0.4
+ influx_monitor,host=127.0.0.2 cpu=0.2,memory=0.3
+ influx_monitor,host=127.0.0.1 cpu=0.5,memory=0.2'
 ```
 </TabItem>
 
@@ -113,7 +113,7 @@ GreptimeDB 与 InfluxDB 的行协议鉴权格式兼容，包括 V1 和 V2。
 ```shell
 curl 'http://localhost:4000/v1/influxdb/api/v2/write?bucket=public' \
     -H 'authorization: token <username:password>' \
-    -d 'monitor,host=127.0.0.1 cpu=0.1,memory=0.4'
+    -d 'influx_monitor,host=127.0.0.1 cpu=0.1,memory=0.4'
 ```
 
 </TabItem>
@@ -124,7 +124,7 @@ curl 'http://localhost:4000/v1/influxdb/api/v2/write?bucket=public' \
 
 ```shell
 curl 'http://localhost:4000/v1/influxdb/write?db=public&u=<username>&p=<password>' \
-    -d 'monitor,host=127.0.0.1 cpu=0.1,memory=0.4'
+    -d 'influx_monitor,host=127.0.0.1 cpu=0.1,memory=0.4'
 ```
 
 </TabItem>
@@ -205,7 +205,7 @@ census,location=portland,scientist=mullen ants=32 1566086760000000000
 
 在 GreptimeDB 数据模型中，上述数据将被表示为 `census` 表中的以下内容：
 
-```sql
+```text
 +---------------------+----------+-----------+------+------+
 | greptime_timestamp  | location | scientist | bees | ants |
 +---------------------+----------+-----------+------+------+
@@ -218,7 +218,7 @@ census,location=portland,scientist=mullen ants=32 1566086760000000000
 
 `census` 表结构如下：
 
-```sql
+```text
 +--------------------+----------------------+------+------+---------+---------------+
 | Column             | Type                 | Key  | Null | Default | Semantic Type |
 +--------------------+----------------------+------+------+---------+---------------+

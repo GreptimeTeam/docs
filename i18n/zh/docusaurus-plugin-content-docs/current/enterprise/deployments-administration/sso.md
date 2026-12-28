@@ -80,9 +80,10 @@ access token 解析为 JWT。
 user_provider = "greptime_ee_user_provider:"
 
 [[plugins]]
-jwt_auth.issuer = "https://your-org.okta.com"
-jwt_auth.client_id = "your-oidc-app-client-id"
-jwt_auth.introspection_client_id_location = "query"
+[plugins.jwt_auth]
+issuer = "https://your-org.okta.com"
+client_id = "your-oidc-app-client-id"
+introspection_client_id_location = "query"
 ```
 
 - 顶层 `user_provider` 放在 `[http]`、`[[plugins]]` 等所有 TOML 表段之前。
@@ -102,17 +103,18 @@ GreptimeDB 在启动时执行 OIDC discovery。如果 discovery 无法访问或�
 
 ### 可选配置及默认值
 
-将可选配置加入同一个 `[[plugins]]` 条目：
+在 `[plugins.jwt_auth]` 下添加可选配置，或在同一 `[[plugins]]` 条目中追加
+`[plugins.jwt_auth.auto_provision]` 子表：
 
 | 配置项 | 默认值 | 用法 |
 | --- | --- | --- |
-| `jwt_auth.username_claim` | `"preferred_username"` | 用作数据库用户名的 UserInfo 顶层字段。若所选字段缺失或为空，不会回退到 `email` 或 `sub`。 |
-| `jwt_auth.scopes` | `["openid", "profile", "email"]` | 登录请求的 scopes，必须包含 `openid`。 |
-| `jwt_auth.display_name` | `"SSO"` | 登录按钮名称，例如 `"Okta"`。 |
-| `jwt_auth.introspection_client_id_location` | `"form"` | 内省请求携带公共客户端 `client_id` 的位置：请求体（`"form"`）或 URL 查询参数（`"query"`）。Okta Org Authorization Server 的公共客户端要求 `"query"`。参见 [Okta 内省要求](https://developer.okta.com/docs/api/openapi/okta-oauth/oauth/orgas/introspect)。 |
-| `jwt_auth.auto_provision` | `false` | 是否在首次 SSO 登录时创建缺失用户。 |
-| `jwt_auth.auto_provision_privileges` | `[]` | 新用户的初始权限；自动开户时必填，不能包含 `Admin`。 |
-| `jwt_auth.auto_provision_databases` | `[]` | 新用户可访问的数据库；自动开户时必填。 |
+| `username_claim` | `"preferred_username"` | 用作数据库用户名的 UserInfo 顶层字段。若所选字段缺失或为空，不会回退到 `email` 或 `sub`。 |
+| `scopes` | `["openid", "profile", "email"]` | 登录请求的 scopes，必须包含 `openid`。 |
+| `display_name` | `"SSO"` | 登录按钮名称，例如 `"Okta"`。 |
+| `introspection_client_id_location` | `"form"` | 内省请求携带公共客户端 `client_id` 的位置：请求体（`"form"`）或 URL 查询参数（`"query"`）。Okta Org Authorization Server 的公共客户端要求 `"query"`。参见 [Okta 内省要求](https://developer.okta.com/docs/api/openapi/okta-oauth/oauth/orgas/introspect)。 |
+| `[plugins.jwt_auth.auto_provision]` | 未配置（关闭） | 可选子表，配置后即在首次 SSO 登录时自动创建缺失用户；省略该段即关闭自动开户，不要设置 `auto_provision = false`。`roles` 与 `acl_entries` 至少填写其一，且不能与 `role_mapping_file` 同时配置。 |
+| `auto_provision.roles` | `[]` | 为新创建用户绑定的默认 catalog（`greptime`）中的角色名列表（最多 64 个且不可重复）。在开户时按名称解析，任一角色不存在时直接拒绝登录。 |
+| `auto_provision.acl_entries` | `[]` | 直接授予新用户的实体级 ACL 列表，结构与 `/v1/users` 和 `/v1/roles` 一致。 |
 
 ## 数据库用户与权限
 
@@ -131,27 +133,95 @@ GreptimeDB 在启动时执行 OIDC discovery。如果 discovery 无法访问或�
 
 ### 首次登录自动创建用户
 
-如需在首次登录时创建缺失用户，在同一个插件中追加：
+自动创建用户默认关闭。如需在首次登录时自动创建缺失用户，在同一 `[[plugins]]`
+条目的 `[plugins.jwt_auth]` 之后添加 `[plugins.jwt_auth.auto_provision]` 子表；
+省略该子表即可保持关闭。
+
+不要配置 `auto_provision = false`、`auto_provision = true` 或已移除的平铺字段
+（`auto_provision_privileges`、`auto_provision_databases`）：`jwt_auth` 采用严格
+配置校验，未知字段或类型不匹配会导致启动失败。
+
+`roles` 和 `acl_entries` 至少有一项非空。自动创建的用户永远不会获得管理员权限。
+
+#### 绑定已有角色
+
+为新用户绑定默认 catalog（`greptime`）中已创建的角色：
 
 ```toml
-jwt_auth.auto_provision = true
-jwt_auth.auto_provision_privileges = ["SqlSelect"]
-jwt_auth.auto_provision_databases = ["public"]
+[[plugins]]
+[plugins.jwt_auth]
+issuer = "https://your-org.okta.com"
+client_id = "your-oidc-app-client-id"
+introspection_client_id_location = "query"
+
+[plugins.jwt_auth.auto_provision]
+roles = ["reader"]
 ```
 
-此配置为新用户授予 `public` 中所有表的只读访问权限。两个列表均不能为空，
-且权限不能包含 `Admin`。数据库条目可使用精确名称或匹配完整数据库名的
-`~regex:<pattern>` 选择器。
+最多可指定 64 个不重复的角色名。GreptimeDB 在启动时校验角色名语法和唯一性，
+在首次登录创建用户时于 `greptime` catalog 中按名称解析角色。如果任一配置的角色
+不存在，系统按 fail-closed 原则拒绝认证，不会创建任何账号。
 
-在远程 OIDC 模式下，配置的 issuer 和 client ID 共同构成准入边界。任何能够
-获取该 issuer 和 client 的有效 token 的人都可能被自动创建为用户，因此必须将
-Okta 应用分配和访问策略限制在目标用户范围内。
+#### 授予实体级 ACL
 
-自动开户仅在默认 catalog `greptime` 中创建用户。已有用户保留原权限和 ACL，
-管理员可在之后通过 Dashboard 或用户 API 调整权限。
+通过内联 `acl_entries` 直接授予实体级 ACL，结构与 `/v1/users` 和 `/v1/roles`
+一致：
 
-撤销访问时，应在 Okta 中移除用户的访问权限。仅删除自动创建的数据库用户不够：
-后续有效登录可能重新创建该账号。
+```toml
+[plugins.jwt_auth.auto_provision]
+acl_entries = [
+  { entity = "database", target = { type = "exact", value = "public" }, ops = ["read"] },
+  { entity = "table", schema = { type = "exact", value = "public" }, table = { type = "all" }, ops = ["select"] },
+]
+```
+
+上述配置为新用户授予 `public` 数据库及其所有表的只读访问权限。每条规则由带标签的
+选择器与对应实体的操作列表组成：
+
+- **选择器（selector）**：
+  - `{ type = "all" }`：匹配所有名称（不能附带 `value` 字段）。
+  - `{ type = "exact", value = "<name>" }`：按字面精确匹配；`*` 或
+    `~regex:...` 等字符也会按字面处理，不会当作通配符或正则展开。
+  - `{ type = "regex", value = "<pattern>" }`：按正则表达式完整匹配整个名称。
+- **实体类型及允许的 `ops`**：
+  - `database`（`target`）：`read`、`create`、`alter`、`drop`
+  - `table`（`schema`、`table`）：`select`、`insert`、`delete`、`create`、
+    `alter`、`drop`
+  - `flow`（`target`）：`read`、`create`、`comment`、`drop`
+  - `trigger`（`target`）：`read`、`create`、`alter`、`drop`
+  - `pipeline`（`target`）：`read`、`write`、`delete`
+  - `dashboard`（`target`）：`read`、`write`、`delete`
+
+`acl_entries` 中若存在重复的实体目标或未知字段，启动时会直接报错。
+
+#### 组合角色与实体级 ACL
+
+可以在同一个 `[plugins.jwt_auth.auto_provision]` 中同时配置 `roles` 和
+`acl_entries`，最终权限为所绑定角色与直接 ACL 条目的累加并集：
+
+```toml
+[plugins.jwt_auth.auto_provision]
+roles = ["reader"]
+acl_entries = [
+  { entity = "table", schema = { type = "regex", value = "dev_.*" }, table = { type = "all" }, ops = ["select", "insert"] },
+]
+```
+
+#### 配置约束与安全边界
+
+- **非空授权**：`roles` 和 `acl_entries` 至少一项非空；空的
+  `[plugins.jwt_auth.auto_provision]` 会导致启动失败。
+- **准入边界**：远程 OIDC 模式必须同时配置 `issuer` 和 `client_id`；显式密钥或
+  JWKS JWT 模式必须同时配置 `issuer` 和 `audience`。任何能够获取满足这些校验条件
+  的有效 token 的人都可能被自动创建为用户，因此必须将 Okta 应用分配和访问策略
+  限制在目标用户范围内。
+- **配置互斥**：`[plugins.jwt_auth.auto_provision]` 与 `role_mapping_file` 互斥，
+  两者同时配置会导致启动失败。
+- **作用范围与后续调整**：自动开户仅在默认 catalog `greptime` 中创建用户，且不会
+  授予 `Admin`。已有用户保留原角色和 ACL，管理员可在之后通过 Dashboard 或用户 API
+  调整权限。
+- **访问撤销**：撤销访问时，应在 Okta 中移除用户的访问权限。仅删除自动创建的数据库
+  用户不够：后续有效登录可能重新创建该账号。
 
 ## 登录 Dashboard
 
@@ -175,11 +245,11 @@ access token；在 Okta 撤销访问后，已有 SQL 连接也可能继续保持
 ### 启用会话续期
 
 若希望用户在 access token 到期后保持登录，在 Okta 应用中启用 **Refresh Token**
-grant 和 refresh token 轮换，并在同一个插件的 scopes 中增加
+grant 和 refresh token 轮换，并在 `[plugins.jwt_auth]` 下的 `scopes` 中增加
 `offline_access`：
 
 ```toml
-jwt_auth.scopes = ["openid", "profile", "email", "offline_access"]
+scopes = ["openid", "profile", "email", "offline_access"]
 ```
 
 未获得 refresh token，或续期失败时，用户需要重新登录。
@@ -193,8 +263,8 @@ jwt_auth.scopes = ["openid", "profile", "email", "offline_access"]
 2. 完成 Okta 登录，确认 `/v1/users/current` 返回预期的数据库用户名和 catalog。
 3. 执行允许的查询，例如 `SELECT 1`，并确认超出用户权限或数据库 ACL 的操作
    会被拒绝。
-4. 如果开启自动开户，使用新的 Okta 用户确认创建的账号仅具有配置的初始权限
-   和数据库访问范围，同时确认未分配应用的 Okta 用户无法登录。
+4. 如果开启自动开户，使用新的 Okta 用户确认创建的账号仅具有配置的角色和 ACL
+   权限，同时确认未分配应用的 Okta 用户无法登录。
 
 验证过程中，不要在截图、日志或支持请求中泄露 access token。
 
@@ -234,9 +304,9 @@ client secret。
 | 只有密码登录入口 | 分别检查直连和经 dashboard-apiserver 代理的原始 `auth/config` 响应。确认 Dashboard 和 GreptimeDB 支持 SSO、实例指向正确的 Frontend，且所有 Frontend 已加载 issuer 和 client ID 配置并重启。 |
 | `auth/config` 返回 `404`、`401`/`403`、HTML 或其他错误 | 获取失败（`404`、其他错误状态或网络错误）都会使 Dashboard 静默回退为密码登录，应以原始响应而非登录页判断服务端配置。`404` 时检查 GreptimeDB 版本和代理路由，旧服务端不提供该接口。网关不应要求先认证才能访问该公开接口。返回 HTML 通常表示代理路由错误或进入 SPA fallback，而不是有效的 JSON 响应。 |
 | `auth/config` 只返回 `password` | 检查每个对外服务 Frontend 的实际生效配置，包括实际挂载文件和环境变量覆盖。确认已加载 `greptime_ee_user_provider`、一个有效的 `jwt_auth` 插件、`issuer` 和 `client_id`，并检查启动日志中的 OIDC discovery 错误。 |
-| 配置 OIDC 后 GreptimeDB 无法启动 | 检查 issuer discovery 的网络连通性、issuer 精确匹配、端点同源和 TLS 证书。远程配置中不要混入 `audience`、`algorithm` 和 JWKS 刷新设置等 JWT 专用选项。 |
+| 配置 OIDC 后 GreptimeDB 无法启动 | 检查 issuer discovery 的网络连通性、issuer 精确匹配、端点同源和 TLS 证书。远程配置中不要混入 `audience`、`algorithm` 和 JWKS 刷新设置等 JWT 专用选项。若开启自动开户，确认 `[plugins.jwt_auth.auto_provision]` 至少配置了 `roles` 或 `acl_entries`，未残留旧版 `auto_provision*` 字段，且未与 `role_mapping_file` 同时启用。 |
 | Okta 跳转或授权码交换失败 | 检查 SPA 应用类型、Client authentication = None、Authorization Code + PKCE、用户分配、精确回调 URI、Trusted Origins 和 HTTPS 证书。不要在浏览器中放置 client secret。 |
-| Okta 登录成功但 GreptimeDB 返回 `401` | 确认客户端发送的是 access token 而非 ID token，且代理保留了 Bearer scheme。检查 introspection 和 UserInfo 连通性、token 的 issuer/client/scope/有效期、所选 UserInfo 用户名字段，以及对应数据库用户是否存在或是否开启受限自动开户。 |
+| Okta 登录成功但 GreptimeDB 返回 `401` | 确认客户端发送的是 access token 而非 ID token，且代理保留了 Bearer scheme。检查 introspection 和 UserInfo 连通性、token 的 issuer/client/scope/有效期、所选 UserInfo 用户名字段，以及对应数据库用户是否存在或是否开启受限自动开户（包括 `[plugins.jwt_auth.auto_provision]` 中配置的每个角色是否都存在于 `greptime` catalog）。 |
 | 登录成功但查询被拒绝 | 检查用户权限及数据库/表 ACL。开启自动开户不会改变已有用户的权限。不要通过授予 `Admin` 绕过预期拒绝。 |
 | token 到期后需要重新登录 | 启用 Refresh Token grant 和轮换，请求 `offline_access`，并确认 Okta 实际返回了 refresh token。 |
 

@@ -162,7 +162,7 @@ frontend:
 
 ### Injecting Configuration Files
 
-For different Role services, youcan inject custom TOML configuration files through the `${role}.configData` field, as shown below:
+For different Role services, you can inject custom TOML configuration files through the `${role}.configData` field, as shown below:
 
 ```yaml
 datanode:
@@ -212,7 +212,7 @@ The top-level variable `logging` is used to configure global logging levels, as 
 ```yaml
 # -- Global logging configuration
 logging:
-  # -- The log level for greptimedb, only support "debug", "info", "warn", "debug"
+  # -- The log level for greptimedb, only support "debug", "info", "warn", "error"
   level: "info"
 
   # -- The log format for greptimedb, only support "json" and "text"
@@ -584,7 +584,7 @@ meta:
   configData: |
     [wal]
     provider = "kafka"
-    replication_factor = 1
+    replication_factor = 3
     auto_prune_interval = "300s"
 datanode:
   configData: |

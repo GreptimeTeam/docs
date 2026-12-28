@@ -14,7 +14,7 @@ DESC PARTITIONS;
 
 The output is as follows:
 
-```sql
+```text
 +-------------------------------+----------+------+------+---------+---------------+
 | Column                        | Type     | Key  | Null | Default | Semantic Type |
 +-------------------------------+----------+------+------+---------+---------------+
@@ -54,8 +54,9 @@ Main columns:
 * `table_name`: The name of the table containing the partition(region).
 * `partition_name`: The name of the partition(region).
 * `partition_ordinal_position`: All partitions are indexed in the same order as they are defined, with 1 being the number assigned to the first partition. 
-* `partition_method`: This value is always `RANGE`, GreptimeDB only supports range partitioning.
-* `partition_expression`: The expression of this partition.
+* `partition_method`: This value is always `RANGE`, for both range and hash partition rules.
+* `partition_expression`: The partition columns of the table.
+* `partition_description`: The rule that rows in this partition match.
 * `create_time`:  The time that the partition was created.
 * `greptime_partition_id`: GreptimeDB extended field, it's the Region Id.
 
@@ -72,93 +73,32 @@ PARTITION ON COLUMNS (a) (
   a >= 10 AND a < 20,
   a >= 20
 );
-
--- Query the partitions of the table
-SELECT * FROM PARTITIONS WHERE table_schema='public' AND table_name='test_p'\G
 ```
 
-Outputs:
+Query the partitions of the table:
 
 ```sql
-*************************** 1. row ***************************
-                table_catalog: greptime
-                 table_schema: public
-                   table_name: test_p
-               partition_name: p0
-            subpartition_name: NULL
-   partition_ordinal_position: 1
-subpartition_ordinal_position: NULL
-             partition_method: RANGE
-          subpartition_method: NULL
-         partition_expression: (a) VALUES LESS THAN (PartitionExpr { lhs: Column("a"), op: Lt, rhs: Value(Int32(10)) })
-      subpartition_expression: NULL
-        partition_description: NULL
-                   table_rows: NULL
-               avg_row_length: NULL
-                  data_length: NULL
-              max_data_length: NULL
-                 index_length: NULL
-                    data_free: NULL
-                  create_time: 2024-04-01 10:49:49.468000
-                  update_time: NULL
-                   check_time: NULL
-                     checksum: NULL
-            partition_comment: NULL
-                    nodegroup: NULL
-              tablespace_name: NULL
-        greptime_partition_id: 4453881085952
-*************************** 2. row ***************************
-                table_catalog: greptime
-                 table_schema: public
-                   table_name: test_p
-               partition_name: p1
-            subpartition_name: NULL
-   partition_ordinal_position: 2
-subpartition_ordinal_position: NULL
-             partition_method: RANGE
-          subpartition_method: NULL
-         partition_expression: (a) VALUES LESS THAN (PartitionExpr { lhs: Column("a"), op: GtEq, rhs: Value(Int32(20)) })
-      subpartition_expression: NULL
-        partition_description: NULL
-                   table_rows: NULL
-               avg_row_length: NULL
-                  data_length: NULL
-              max_data_length: NULL
-                 index_length: NULL
-                    data_free: NULL
-                  create_time: 2024-04-01 10:49:49.468000
-                  update_time: NULL
-                   check_time: NULL
-                     checksum: NULL
-            partition_comment: NULL
-                    nodegroup: NULL
-              tablespace_name: NULL
-        greptime_partition_id: 4453881085954
-*************************** 3. row ***************************
-                table_catalog: greptime
-                 table_schema: public
-                   table_name: test_p
-               partition_name: p2
-            subpartition_name: NULL
-   partition_ordinal_position: 3
-subpartition_ordinal_position: NULL
-             partition_method: RANGE
-          subpartition_method: NULL
-         partition_expression: (a) VALUES LESS THAN (PartitionExpr { lhs: Expr(PartitionExpr { lhs: Column("a"), op: Gt, rhs: Value(Int32(10)) }), op: And, rhs: Expr(PartitionExpr { lhs: Column("a"), op: Lt, rhs: Value(Int32(20)) }) })
-      subpartition_expression: NULL
-        partition_description: NULL
-                   table_rows: NULL
-               avg_row_length: NULL
-                  data_length: NULL
-              max_data_length: NULL
-                 index_length: NULL
-                    data_free: NULL
-                  create_time: 2024-04-01 10:49:49.468000
-                  update_time: NULL
-                   check_time: NULL
-                     checksum: NULL
-            partition_comment: NULL
-                    nodegroup: NULL
-              tablespace_name: NULL
-        greptime_partition_id: 4453881085953
+SELECT
+  partition_name,
+  partition_method,
+  partition_expression,
+  partition_description,
+  greptime_partition_id
+FROM information_schema.partitions
+WHERE table_schema = 'public' AND table_name = 'test_p'
+ORDER BY partition_ordinal_position;
 ```
+
+The output is as follows:
+
+```
++----------------+------------------+----------------------+-----------------------+-----------------------+
+| partition_name | partition_method | partition_expression | partition_description | greptime_partition_id |
++----------------+------------------+----------------------+-----------------------+-----------------------+
+| p0             | RANGE            | a                    | a < 10                |         4428111282176 |
+| p1             | RANGE            | a                    | a >= 10 AND a < 20    |         4428111282177 |
+| p2             | RANGE            | a                    | a >= 20               |         4428111282178 |
++----------------+------------------+----------------------+-----------------------+-----------------------+
+```
+
+For a table with [hash partitions](/user-guide/deployments-administration/manage-data/table-sharding.md#hash-partitioning) (v1.4 and later), `partition_description` shows the hash rule, such as `iceberg_hash(host) < 0`.

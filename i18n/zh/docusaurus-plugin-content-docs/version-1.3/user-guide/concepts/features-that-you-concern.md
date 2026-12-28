@@ -37,15 +37,15 @@ Append-only 表关闭去重，同一主键和时间戳的写入会新增数据�
 
 ## 如何解决高基数问题？
 
-高基数始终有成本：不同主键值越多，metadata、索引、内存和查询的开销都可能增加。GreptimeDB 提供以下控制手段：
+GreptimeDB 面向无限基数设计，已在 10 亿基数下完成测试。以下特性用于支撑高基数场景：
 
 - `flat` SST 格式减少按序列维护的开销，是新表的默认格式，适合高基数主键。[Flat Format 工程文章](https://greptime.cn/blogs/2025-12-22-flat-format)介绍了 memtable 和 merge path 的设计，并给出了 benchmark 条件。
-- 可以按查询选择性和存储成本配置倒排索引、全文索引或 skipping index，通常不需要为每一列建索引。
+- 倒排索引、全文索引和跳数索引可以缩小查询需要读取的数据范围。按 `trace_id`、`request_id` 等标识过滤时，适合使用跳数索引。
 - 不需要更新和删除的不可变记录可以使用 append-only 表，省去去重计算。
-- 集群可以通过表分区把 Region 分布到不同 Datanode，但分区方式和负载分布仍需要合理设计。
-- 只有确实用于分组、去重或过滤的标识，才适合放进主键。
+- 表分区把 Region 分布到不同 Datanode，序列数增长时可以横向扩展集群。
+- 用于分组、去重或过滤的标识可以放进主键，也可以存为 field 列并建立跳数索引。
 
-不存在对所有 schema 和部署都成立的统一基数上限。评估时要同时测试预期序列数、写入速率、查询条件和留存周期。详见 [`sst_format`](/reference/sql/create.md#创建指定-sst-格式的表)、[索引](/user-guide/manage-data/data-index.md)和[表设计指南](/user-guide/deployments-administration/performance-tuning/design-table.md)。
+详见 [`sst_format`](/reference/sql/create.md#创建指定-sst-格式的表)、[索引](/user-guide/manage-data/data-index.md)和[表设计指南](/user-guide/deployments-administration/performance-tuning/design-table.md)。
 
 ## 支持持续聚合或降采样吗？
 

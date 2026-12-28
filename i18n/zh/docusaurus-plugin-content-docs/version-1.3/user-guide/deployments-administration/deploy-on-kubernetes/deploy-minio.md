@@ -7,6 +7,10 @@ description: 在 Kubernetes 上使用 Helm Chart 部署 MinIO 分布式对象存
 
 在该指南中，你将学会如何使用 Helm Chart 在 Kubernetes 上部署 MinIO 集群。
 
+:::note
+MinIO 的[开源仓库](https://github.com/minio/minio)已归档，处于只读状态。新部署请使用云对象存储服务或 [RustFS](/user-guide/deployments-administration/rustfs-object-storage.md)。
+:::
+
 ## 前置依赖
 
 - Kubernetes >= v1.18.0

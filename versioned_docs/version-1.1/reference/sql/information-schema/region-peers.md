@@ -7,7 +7,7 @@ description: Shows detailed information of a single Region node in GreptimeDB, s
 
 The `REGION_PEERS` table shows detailed information of a single Region node in GreptimeDB, such as whether it is a learner or leader.
 ```sql
-USE INFORMATION_SCHEMA;
+USE information_schema;
 DESC REGION_PEERS;
 ```
 

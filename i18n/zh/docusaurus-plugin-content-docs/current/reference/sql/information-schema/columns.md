@@ -14,7 +14,7 @@ DESC COLUMNS;
 
 结果如下：
 
-```sql
+```text
 +--------------------------+--------+------+------+---------+---------------+
 | Column                   | Type   | Key  | Null | Default | Semantic Type |
 +--------------------------+--------+------+------+---------+---------------+
@@ -48,14 +48,14 @@ DESC COLUMNS;
 
 创建表 `public.t1` 并查询其在 `COLUMNS` 中的信息：
 
-```sql
+```sql only=mysql
 CREATE TABLE public.t1 (h STRING, v FLOAT64, ts TIMESTAMP DEFAULT CURRENT_TIMESTAMP() TIME INDEX, PRIMARY KEY(h));
 SELECT * FROM COLUMNS WHERE table_schema='public' AND TABLE_NAME='t1'\G
 ```
 
 结果如下：
 
-```sql
+```text
 *************************** 1. row ***************************
            table_catalog: greptime
             table_schema: public
@@ -163,13 +163,13 @@ character_maximum_length: NULL
 
 相应的 `SHOW` 语句如下：
 
-```sql
+```sql only=http,mysql
 SHOW COLUMNS FROM t1 FROM public;
 ```
 
 结果如下：
 
-```sql
+```text
 +-------+--------------+------+------------+---------------------+-------+----------------------+
 | Field | Type         | Null | Key        | Default             | Extra | Greptime_type        |
 +-------+--------------+------+------------+---------------------+-------+----------------------+

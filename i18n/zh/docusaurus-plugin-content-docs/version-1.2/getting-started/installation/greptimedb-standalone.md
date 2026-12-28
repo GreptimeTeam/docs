@@ -13,7 +13,7 @@ description: 介绍如何在单机模式下安装和运行 GreptimeDB，包括�
 
 对于生产环境，我们建议在 Kubernetes 中部署 GreptimeDB 单机版。请参考 [在 Kubernetes 上部署](/user-guide/deployments-administration/deploy-on-kubernetes/overview.md)。
 
-### 二进制
+## 二进制
 
 你可以在[下载页面](https://greptime.cn/download)通过发布的最新稳定版本尝试使用 GreptimeDB。
 
@@ -38,7 +38,7 @@ curl -fsSL \
 
 若您的 Windows 系统已开启 WSL([Windows Subsystem for Linux](https://learn.microsoft.com/en-us/windows/wsl/about))，您可以直接打开一个最新的 Ubuntu 接着如上所示运行 GreptimeDB！
 
-否则请到我们的[官网](https://greptime.com/resources)下载并解压最新的 GreptimeDB for Windows 安装包。
+否则请从[下载页面](https://greptime.cn/download)下载 GreptimeDB 的 Windows 安装包并解压。
 
 在单机模式下运行 GreptimeDB，您可以在 GreptimeDB 二进制所在的文件夹下打开一个终端（比如 Powershell），执行：
 
@@ -46,7 +46,7 @@ curl -fsSL \
 .\greptime standalone start
 ```
 
-### Docker
+## Docker
 
 请确保已经安装了 [Docker](https://www.docker.com/)。如果还没有安装，可以参考 Docker 官方的[文档](https://www.docker.com/get-started/)进行安装。
 
@@ -78,7 +78,7 @@ docker run -p 127.0.0.1:4000-4003:4000-4003 \
 1. 设置 `--security-opt seccomp=unconfined`：
 
   ```shell
-   docker run --security-opt seccomp=unconfined -p 4000-4003:4000-4003 \
+   docker run --security-opt seccomp=unconfined -p 127.0.0.1:4000-4003:4000-4003 \
      -v "$(pwd)/greptimedb_data:/greptimedb_data" \
      --name greptime --rm \
      greptime-registry.cn-hangzhou.cr.aliyuncs.com/greptime/greptimedb:VAR::greptimedbVersion standalone start \

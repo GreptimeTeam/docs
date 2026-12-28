@@ -5,47 +5,29 @@ description: Explains table sharding in GreptimeDB, including when to shard a ta
 
 # Table Sharding
 
-Table sharding is a technique used to distribute a large table into multiple smaller tables.
-This practice is commonly employed to enhance the performance of database systems.
-
-In GreptimeDB, data is logically sharded into partitions.
-Since GreptimeDB uses "tables" to group data and SQL to query them,
-we adopt the term "partition," a concept frequently used in OLTP databases.
+A partition groups rows by a rule you define. In a distributed cluster, GreptimeDB can place partitions of the same table on different Datanodes.
 
 ## When to shard a table
 
-Inside GreptimeDB, both data management and scheduling are based on the region level,
-and each region is corresponding to a table partition.
-Thus when you have a table that is too large to fit into a single node,
-or the table is too hot to be served by a single node,
-you should consider sharding it.
+Start with an unpartitioned table if a single Region can handle your workload. Consider partitioning when a single Region limits write throughput or when you need to spread data across Datanodes.
 
-A region in GreptimeDB has a relative fixed throughput capacity,
-and the number of regions in a table determines the total throughput capacity of the table.
-If you want to increase the throughput capacity of a table,
-you can increase the number of regions in the table.
-Ideally the overall throughput of a table should be proportional to the number of regions.
+| Goal | How to start |
+| --- | --- |
+| Keep related rows together and choose the boundaries yourself | [Create a partitioned table](#create-a-partitioned-table) using ranges of column values. |
+| Spread many distinct keys across a fixed set of initial partitions | Use [hash partitioning](#hash-partitioning). For Metric Engine physical tables, set `metric_table_partitions` at creation time. |
+| Let GreptimeDB Enterprise split hot Regions as writes grow | Start without partitions and [configure Auto Repartition](/enterprise/autopilot/auto-repartition.md). Auto Repartition cannot split hash partitions. |
+| Change the boundaries of an existing table manually | Use [Repartition](/user-guide/deployments-administration/manage-data/repartition.md). |
 
-As for which specific partition column to use or how many regions to create,
-it depends on the data distribution and the query pattern.
-A general goal is to make the data distribution among regions as even as possible.
-And the query pattern should be considered when designing the partition rule set as one query can be processed in parallel among regions.
-In other word the query latency is depends on the "slowest" region's latency.
-
-But notice that the increase of regions will bring some basic consumption and increase the complexity of the system.
-You need to consider the requirement of data ingest rate, the query performance,
-the data distribution on storage system.
-You should shard a table only when necessary.
+Choose a column that spreads writes across partitions. If most writes share one key, hashing that key still sends them to one partition. Consider query filters too. A filter on the partition column can help GreptimeDB skip unrelated partitions.
 
 For more information on the relationship between partitions and regions, refer to the [Table Sharding](/contributor-guide/frontend/table-sharding.md) section in the contributor guide.
 
 ## Partition
 
-In GreptimeDB, a table can be horizontally partitioned by column value ranges.
-Currently, GreptimeDB supports range partitioning with the `PARTITION ON COLUMNS` syntax.
+In GreptimeDB, a table can be horizontally partitioned by ranges of column values or by [hash](#hash-partitioning).
+Both use the `PARTITION ON COLUMNS` syntax.
 
-Each partition includes only a portion of the data from the table, and is
-grouped by some column(s) value range. For example, we can partition a table in GreptimeDB like
+Each partition includes only a portion of the data from the table. For example, we can partition a table in GreptimeDB like
 this:
 
 ```sql
@@ -72,7 +54,7 @@ The parentheses in `PARTITION ON COLUMNS (...)` only accept column names (e.g., 
 ## Hash partitioning
 
 :::note Availability
-Hash partitioning with `iceberg_hash` rules is available in Nightly builds. It is not included in GreptimeDB v1.3.0 or v1.3.1.
+Hash partitioning with `iceberg_hash` rules requires GreptimeDB v1.4 or later.
 :::
 
 Range rules on raw values need hand-written ranges, and how evenly rows spread across them depends on the value distribution. A rule can instead compare the hash of a partition column against `INT32` literals: wrap the column in `iceberg_hash(...)` and split the hash space into equal-width buckets. This usually distributes distinct keys evenly, but rows with the same key always share a bucket, so hot or frequently repeated keys can still create hot partitions.
@@ -111,7 +93,7 @@ iceberg_hash("host") >= 1073741824
 ```
 
 :::warning Limitations
-- Filters on a hashed partition column do not prune regions: a query such as `WHERE host = 'x'` scans every hash range. Conditions on other columns still prune.
+- Only an equality filter between a hashed partition column and a literal of the same type, such as `WHERE host = 'x'`, prunes hash ranges. Region `0` and the region that receives `NULL` values are always scanned. Other filters on the hashed column, such as range comparisons, `IN` lists, and `OR`, scan every hash range. Hash ranges are not pruned while the table is being repartitioned. Conditions on other columns still prune.
 - Tables created with `iceberg_hash` rules require every node in the cluster to run a version that supports `iceberg_hash`; older nodes cannot read such partition metadata.
 :::
 
@@ -121,7 +103,7 @@ You can use the MySQL CLI to [connect to GreptimeDB](/user-guide/protocols/mysql
 The following example creates a table and partitions it based on the `device_id` column.
 
 ```SQL
-CREATE TABLE sensor_readings (
+CREATE TABLE sensor_readings_by_device (
     device_id INT16,
     reading_value FLOAT64,
     ts TIMESTAMP DEFAULT current_timestamp(),
@@ -159,10 +141,11 @@ The following content uses the `sensor_readings` table with two partition column
 ## Partition an existing table
 
 You can also partition an existing unpartitioned table with `ALTER TABLE ... PARTITION ON COLUMNS`.
-The syntax is similar to creating a partitioned table, except that the partition rule is added to an existing table:
+The syntax is similar to creating a partitioned table, except that the partition rule is added to an existing table.
+The following example partitions `sensor_history`, an unpartitioned table with the same columns as `sensor_readings`:
 
 ```sql
-ALTER TABLE sensor_readings PARTITION ON COLUMNS (device_id, area) (
+ALTER TABLE sensor_history PARTITION ON COLUMNS (device_id, area) (
   device_id < 100 AND area < 'South',
   device_id < 100 AND area >= 'South',
   device_id >= 100 AND area <= 'East',
@@ -175,6 +158,25 @@ This is useful when a table starts as a single-partition table and later needs t
 :::warning Warning
 Partitioning an existing table is a repartitioning operation. It is only supported in distributed clusters and requires shared object storage and GC. For the full prerequisites, see [Repartition](/user-guide/deployments-administration/manage-data/repartition.md#prerequisites).
 :::
+
+### Partition a Narthex physical table
+
+Create the physical table without a `PARTITION ON COLUMNS` clause. You can then partition it by logical table ID (`__table_id`) or by logical table ID and time series ID (`__table_id, __tsid`), in that order. For example, the following statements partition the table by logical table ID before the first logical table is created:
+
+```sql
+CREATE TABLE narthex_metrics (
+    ts TIMESTAMP TIME INDEX,
+    val DOUBLE
+) ENGINE = metric
+WITH (physical_metric_table = 'true', sst_format = 'narthex');
+
+ALTER TABLE narthex_metrics PARTITION ON COLUMNS (__table_id, __tsid) (
+    __table_id < 10000,
+    __table_id >= 10000
+);
+```
+
+Choose a boundary based on the IDs of your logical tables. The example uses only `__table_id` for the initial split. Including `__tsid` in the partition columns lets [Auto Repartition](/enterprise/autopilot/auto-repartition.md) split a Region by time series ID later, once its partition rule restricts it to a single logical table.
 
 ## Adjust partition rules
 
@@ -285,4 +287,4 @@ ORDER BY device_id;
 
 ## Inspect a sharded table
 
-GreptimeDB provides severals system table to check DB's state. For table sharding information, you can query [`information_schema.partitions`](/reference/sql/information-schema/partitions.md) which gives the detail of partitions inside one table, and [`information_schema.region_peers`](/reference/sql/information-schema/region-peers.md) which gives the runtime distribution of regions.
+GreptimeDB provides several system tables to check DB's state. For table sharding information, you can query [`information_schema.partitions`](/reference/sql/information-schema/partitions.md) which gives the detail of partitions inside one table, and [`information_schema.region_peers`](/reference/sql/information-schema/region-peers.md) which gives the runtime distribution of regions.

@@ -14,7 +14,7 @@ DESC STATISTICS;
 
 The output is as follows:
 
-```sql
+```text
 +---------------------+--------+------+------+---------+---------------+
 | Column              | Type   | Key  | Null | Default | Semantic Type |
 +---------------------+--------+------+------+---------+---------------+
@@ -82,7 +82,7 @@ ORDER BY table_name, index_name, seq_in_index, column_name;
 
 The output is as follows:
 
-```sql
+```text
 +--------------+----------------+------------+----------------------+--------------+-------------+------------+---------------------+
 | table_schema | table_name     | non_unique | index_name           | seq_in_index | column_name | index_type | greptime_index_type |
 +--------------+----------------+------------+----------------------+--------------+-------------+------------+---------------------+
@@ -102,7 +102,7 @@ The output is as follows:
 
 The following statements are equivalent:
 
-```sql
+```sql no-run
 SELECT table_name, non_unique, index_name, seq_in_index, column_name
 FROM information_schema.statistics
 WHERE table_schema = '<db_name>' AND table_name = '<table_name>';
@@ -130,4 +130,4 @@ The description of columns in the `STATISTICS` table is as follows:
 - `index_comment`: User-facing index comments. Currently an empty string.
 - `is_visible`: Whether the index is visible. The value is currently always `YES`.
 - `expression`: The indexed expression for functional indexes. Currently `NULL`.
-- `greptime_index_type`: The GreptimeDB internal index type identifier: `dense` or `sparse` for primary keys, `inverted`, `fulltext_bloom` or `fulltext_tantivy`, and `bloom_filter` for skipping indexes. It is empty for the time index.
+- `greptime_index_type`: The GreptimeDB internal index type identifier: `dense` or `sparse` for primary keys, `inverted`, `fulltext_bloom` or `fulltext_inverted`, and `bloom_filter` for skipping indexes. It is empty for the time index.

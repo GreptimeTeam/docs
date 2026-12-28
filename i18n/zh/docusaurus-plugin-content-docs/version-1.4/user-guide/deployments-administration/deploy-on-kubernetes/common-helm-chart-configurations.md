@@ -139,7 +139,7 @@ datanode:
   replicas: 3
 ```
 
-你可以通过配置其副本数来实现水平扩缩。
+你可以通过配置其副本数来实现水平扩缩。减少 Datanode 之前，先按照[扩缩容](/user-guide/deployments-administration/production-deployment.md#扩缩容)迁走其上的 Region。
 
 ### 环境变量配置
 
@@ -174,7 +174,7 @@ datanode:
     num_workers = 8
 ```
 
-你可以通过 [config.md](https://github.com/GreptimeTeam/greptimedb/blob/main/config/config.md) 了解 GreptimeDB 的配置项。
+GreptimeDB 的全部配置项参见[配置项参考](/reference/configuration-options.md)。
 
 除了使用 `${role}.configData` 字段注入配置文件，你还可以通过 `${role}.configFile` 来指定相应的文件，如下所示：
 
@@ -223,6 +223,7 @@ GreptimeDB 支持三种权限模式：
 
 :::note
 未指定权限模式的用户默认拥有 `readwrite` 权限，与此前版本行为一致。
+:::
 
 ### 日志配置
 
@@ -231,7 +232,7 @@ GreptimeDB 支持三种权限模式：
 ```yaml
 # -- Global logging configuration
 logging:
-  # -- The log level for greptimedb, only support "debug", "info", "warn", "debug"
+  # -- The log level for greptimedb, only support "debug", "info", "warn", "error"
   level: "info"
 
   # -- The log format for greptimedb, only support "json" and "text"
@@ -277,11 +278,11 @@ frontend:
 
 ### 启用 Flownode
 
-Helm Chart 默认不启用 Flownode，你可以通过 `flownode.enabled` 字段启用 Flownode，如下所示：
+Helm Chart 默认部署 1 个 Flownode。如果不使用 Flow，可以通过 `flownode.enabled` 字段关闭，如下所示：
 
 ```yaml
 flownode:
-  enabled: true
+  enabled: false
 ```
 
 `flownode` 的其他字段的配置与其他 Role 的配置一致，比如：
@@ -672,16 +673,16 @@ dedicatedWAL:
 remoteWal:
   enabled: true
   kafka:
-    brokerEndpoints: ["kafka.kafka-cluster.svc:9092"]
+    brokerEndpoints: ["kafka.kafka.svc:9092"]
 meta:
   configData: |
     [wal]
     provider = "kafka"
-    replication_factor = 1
+    replication_factor = 3
     auto_prune_interval = "30m"
 datanode:
   configData: |
     [wal]
     provider = "kafka"
-    overwrite_entry_start_id = true
+    overwrite_entry_start_id = false
 ```

@@ -20,7 +20,7 @@ description: Describes the `ALTER` statement used to modify database options, ta
 
 ### Syntax
 
-```sql
+```sql no-run
 ALTER DATABASE db
    [SET <option_name>=<option_value> [, ...]
     | UNSET <option_name> [, ...]
@@ -89,15 +89,15 @@ ALTER DATABASE db UNSET 'compaction.twcs.time_window';
 
 ### Syntax
 
-```sql
+```sql no-run
 ALTER TABLE [db.]table
    [ADD COLUMN name1 type1 [options], ADD COLUMN name2 type2 [options], ...
     | DROP COLUMN name
     | MODIFY COLUMN name type
     | MODIFY COLUMN name SET DEFAULT value
     | MODIFY COLUMN name DROP DEFAULT
-    | MODIFY COLUMN name SET FULLTEXT INDEX [WITH <options>]
-    | MODIFY COLUMN name UNSET FULLTEXT INDEX
+    | MODIFY COLUMN name SET {FULLTEXT | INVERTED | SKIPPING} INDEX [WITH <options>]
+    | MODIFY COLUMN name UNSET {FULLTEXT | INVERTED | SKIPPING} INDEX
     | PARTITION ON COLUMNS (<column_list>) (<expr_list>)
     | SPLIT PARTITION (<expr>) [ON COLUMNS (<column_list>)] INTO (<expr_list>)
     | MERGE PARTITION (<expr_list>)
@@ -182,7 +182,7 @@ Use `ALTER TABLE ... MODIFY COLUMN` to change the type hints and
 hints to the `attrs` column from the [JSON2 quick start](/user-guide/logs/json2.md#quick-start)
 and increase the automatic path expansion limit:
 
-```sql
+```sql only=http,mysql
 ALTER TABLE application_logs
     MODIFY COLUMN attrs JSON2 (
         max_auto_expanded_paths = 2000,
@@ -209,7 +209,7 @@ Omitting `max_auto_expanded_paths` resets it to its default of `100`.
 For example, the following statement keeps only the `trace_id` type hint and
 resets `max_auto_expanded_paths` to its default:
 
-```sql
+```sql only=http,mysql
 ALTER TABLE application_logs
     MODIFY COLUMN attrs JSON2 (
         trace_id STRING
@@ -229,7 +229,7 @@ ALTER TABLE monitor MODIFY COLUMN load_15 SET DEFAULT 0.0;
 
 Set a string default value:
 
-```sql
+```sql only=http,mysql
 ALTER TABLE monitor MODIFY COLUMN `status` SET DEFAULT 'active';
 ```
 
@@ -258,6 +258,7 @@ Currently following options are supported:
 - `compaction.twcs.active_window.l1_merge_trigger`: the number of L1 files in the active time window to trigger a compaction of those L1 files. The value must be at least 2.
 - `compaction.twcs.inactive_window.trigger_file_num`: the number of files in an inactive time window to trigger a compaction.
 - `compaction.twcs.inactive_window.l1_merge_trigger`: the number of L1 files in an inactive time window to trigger a compaction. The value must be at least 2.
+- `compaction.twcs.experimental_max_groups_per_window`: experimental. The maximum number of independent file groups compacted from one time window in a compaction round. The value must be a positive integer. Has no effect on tables with `merge_mode = 'last_non_null'` or on strict window (SWCS) compaction.
 - `sst_format`: the SST format of the table. The value can be `flat` or `primary_key`. A table supports changing the format in both directions: `primary_key` to `flat` and `flat` to `primary_key`.
 - `write_buffer_size`: the per-region write buffer stall threshold of the table. For a positive value such as `512MB`, GreptimeDB schedules a flush when mutable memtable usage reaches half the value, stalls writes at the value, and rejects writes at twice the value. The table option overrides `region_engine.mito.default_region_write_buffer_size`. Setting it to `0` explicitly disables the per-region limit even when the engine default is nonzero. Unsetting it removes the table override and falls back to the engine default.
 - `auto_flush_interval`: how long a region of this table may go without a flush before one is triggered. The value is a [time duration string](/reference/time-durations.md) and must be greater than zero. The table option overrides the engine-wide `region_engine.mito.auto_flush_interval`.
@@ -450,7 +451,7 @@ ALTER TABLE monitor MODIFY COLUMN host SET INVERTED INDEX;
 Enable fulltext index on a column:
 
 ```sql
-ALTER TABLE monitor MODIFY COLUMN load_15 SET FULLTEXT INDEX WITH (analyzer = 'Chinese', case_sensitive = 'false', backend = 'bloom', granularity = 1024, false_positive_rate = 0.01);
+ALTER TABLE monitor MODIFY COLUMN log_text SET FULLTEXT INDEX WITH (analyzer = 'Chinese', case_sensitive = 'false', backend = 'bloom', granularity = 1024, false_positive_rate = 0.01);
 ```
 
 You can specify the following options using `FULLTEXT INDEX WITH` when enabling fulltext options:
@@ -481,7 +482,7 @@ The valid options for the skipping index include:
 
 The syntax is:
 
-```sql
+```sql no-run
 ALTER TABLE [table] MODIFY COLUMN [column] UNSET [INVERTED | SKIPPING | FULLTEXT] INDEX;
 ```
 
@@ -500,12 +501,12 @@ ALTER TABLE monitor_pk MODIFY COLUMN host UNSET SKIPPING INDEX;
 Remove the fulltext index:
 
 ```sql
-ALTER TABLE monitor MODIFY COLUMN load_15 UNSET FULLTEXT INDEX;
+ALTER TABLE monitor MODIFY COLUMN log_text UNSET FULLTEXT INDEX;
 ```
 
 The column must be a string type to alter the fulltext index.
 
-If the fulltext index has never been enabled, you can enable it and specify the `analyzer` and `case_sensitive` options. When the fulltext index is already enabled on a column, you can disable it but **cannot modify the options, and so does the skipping index**.
+Choose `analyzer` and `case_sensitive` when you first enable the full-text index on a column. They stay fixed for that column. To change the other full-text options or the skipping index options, run `SET` again. To disable either index, use `UNSET`.
 
 ### Rename table
 

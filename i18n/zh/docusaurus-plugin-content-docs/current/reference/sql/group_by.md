@@ -12,7 +12,7 @@ SQL 中的 `GROUP BY` 语句用于对具有一个或多个列中的相同值的�
 
 `GROUP BY` 的基本语法如下：
 
-```sql
+```sql no-run
 SELECT column1, column2, ..., aggregate_function(column_name)
 FROM table_name
 GROUP BY column1, column2, ...;
@@ -25,7 +25,7 @@ GROUP BY column1, column2, ...;
 
 假设有如下名为 `system_metrics` 的表：
 
-```sql
+```text
 +-------+-------+----------+-------------+-----------+---------------------+
 | host  | idc   | cpu_util | memory_util | disk_util | ts                  |
 +-------+-------+----------+-------------+-----------+---------------------+
@@ -49,7 +49,7 @@ GROUP BY idc;
 
 结果如下：
 
-```sql
+```text
 +-------+---------------------------------+
 | idc   | AVG(system_metrics.memory_util) |
 +-------+---------------------------------+

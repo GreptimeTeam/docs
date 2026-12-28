@@ -37,7 +37,7 @@ While `hybrid` is convenient, running both reads and writes on the same datanode
 When configuring datanode groups, ensure that each group includes a `name` field. The following `values.yaml` example demonstrates how to define separate datanode groups:
 
 ```yaml
-danodata:
+datanode:
   enabled: false
 
 datanodeGroups:

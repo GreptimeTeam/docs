@@ -14,7 +14,7 @@ DESC KEY_COLUMN_USAGE;
 
 结果如下：
 
-```sql
+```text
 +-------------------------------+--------+------+------+---------+---------------+
 | Column                        | Type   | Key  | Null | Default | Semantic Type |
 +-------------------------------+--------+------+------+---------+---------------+
@@ -34,11 +34,11 @@ DESC KEY_COLUMN_USAGE;
 +-------------------------------+--------+------+------+---------+---------------+
 ```
 
-```sql
+```sql only=mysql
 SELECT * FROM key_column_usage WHERE table_schema='public' and table_name='monitor'\G
 ```
 
-```sql
+```text
 *************************** 1. row ***************************
            constraint_catalog: def
             constraint_schema: public

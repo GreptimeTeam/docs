@@ -38,14 +38,44 @@ your create table SQL:
 2. In this migration process, it's not recommend to create another synthetic timestamp, such as a new column created
    with `DEFAULT current_timestamp()` as the time index column. It's not recommend to use the random timestamp as the
    time index either.
-3. It's vital to set the most fit timestamp precision for your time index column, too. Like the chosen of time index
-   column, the precision of it cannot be changed as well. Find the most fit timestamp type for your
+3. It's vital to set the most fit timestamp precision for your time index column, too. You can later
+   widen it to a finer unit with [`ALTER TABLE ... MODIFY COLUMN`](/reference/sql/alter.md#modify-column-type), but not
+   to a coarser one. Find the most fit timestamp type for your
    data set [here](/reference/sql/data-types.md#data-types-compatible-with-mysql-and-postgresql).
-4. Choose a primary key only when it is truly needed. The primary key in GreptimeDB is different from that in PostgreSQL. You should use a primary key only when:
-    * Most queries can benefit from the ordering.
-    * You need to deduplicate (including delete) rows by the primary key and time index.
-    
-    Otherwise, setting a primary key is optional and it may hurt performance. Read [Primary Key](/user-guide/deployments-administration/performance-tuning/design-table.md#primary-key) for details.
+4. Decide how the table identifies a row. The primary key in GreptimeDB is different from that in PostgreSQL: it is not a
+   uniqueness constraint. By default, GreptimeDB keeps one row for each combination of primary key and time index, and a
+   later write replaces the earlier one. A table without a primary key keeps one row for each timestamp. Before you
+   import data, choose one of the following:
+    * Set a primary key that, together with the time index, identifies a row. Rows can then be updated and deleted, and
+      importing the same row twice leaves one row.
+    * Create an append-only table with `WITH ('append_mode' = 'true')` for data such as logs and events. Every row is
+      kept, including duplicates from a repeated import, and `DELETE` is not supported.
+
+    The primary key also determines the sort order of the data. Start it with the columns that you filter by most often,
+    so that those filters read less data, and leave out columns that are not needed to identify a row. Read
+    [Primary Key](/user-guide/deployments-administration/performance-tuning/design-table.md#primary-key) for details.
+
+    The following table keeps one row per device and timestamp:
+
+    ```sql
+    CREATE TABLE device_readings (
+      ts TIMESTAMP(6) NOT NULL,
+      device_id STRING,
+      reading_id BIGINT,
+      temperature DOUBLE,
+      TIME INDEX (ts),
+      PRIMARY KEY (device_id)
+    );
+    ```
+
+    PostgreSQL timestamps have microsecond precision, so `ts` uses `TIMESTAMP(6)`. With a coarser precision, rows of a device
+    whose timestamps become equal overwrite each other, and widening the column later does not restore them.
+
+    If a device can report several readings with the same timestamp, use `PRIMARY KEY (device_id, reading_id)` or an
+    append-only table.
+
+    Quote column names that are reserved keywords in GreptimeDB, such as `id`, `timestamp`, `value`, and `status`, with
+    double quotes (`"timestamp"`).
     
     Finally please refer to "[CREATE](/reference/sql/create.md)" SQL document for more details for choosing the
 right data types and "ttl" or "compaction" options, etc.
@@ -54,7 +84,7 @@ right data types and "ttl" or "compaction" options, etc.
     * Skipping index: works well with sparse data.
     * Fulltext index: enables efficient keyword and pattern search in large text columns.
 
-    For details and best practices, refer to the [data index](user-guide/manage-data/data-index.md) documentation.
+    For details and best practices, refer to the [data index](/user-guide/manage-data/data-index.md) documentation.
 
 ### Write data to both GreptimeDB and PostgreSQL simultaneously
 

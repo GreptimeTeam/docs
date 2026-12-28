@@ -39,13 +39,15 @@ Commands:
   flownode    Start flownode service
   frontend    Start frontend service
   metasrv     Start metasrv service
-  standalone  Run greptimedb as a standalone service
-  cli         Execute the cli tools for greptimedb
+  standalone  Start service in standalone mode
+  cli         Execute the cli tools
+  user        Manage user credentials
   help        Print this message or the help of the given subcommand(s)
 
 Options:
       --log-dir <LOG_DIR>
       --log-level <LOG_LEVEL>
+      --strict                 Reject unknown configuration keys in the TOML file instead of logging them and keeping the default values
   -h, --help                   Print help
   -V, --version                Print version
 ```
@@ -58,6 +60,7 @@ Options:
 | `-V`/`--version`          | Print version information                                  |
 | `--log-dir <LOG_DIR>`     | The logging directory, default is `./greptimedb_data/logs` |
 | `--log-level <LOG_LEVEL>` | The logging level, default is `info`                       |
+| `--strict`                | Reject unknown configuration keys in the TOML file. By default, unknown keys are logged and the default values are used |
 
 ### Subcommands 
 - [Metasrv](/reference/command-lines/metasrv.md)
@@ -65,6 +68,9 @@ Options:
 - [Flownode](/reference/command-lines/flownode.md)
 - [Frontend](/reference/command-lines/frontend.md)
 - [Standalone](/reference/command-lines/standalone.md)
+- [Data export and import (`cli data`)](/reference/command-lines/utilities/data.md)
+- [Metadata management (`cli meta`)](/reference/command-lines/utilities/metadata.md)
+- [User credentials (`user`)](/user-guide/deployments-administration/authentication/static.md#generating-password-verifiers)
 
 ### Upgrade GreptimeDB version
 

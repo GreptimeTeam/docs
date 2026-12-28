@@ -15,7 +15,7 @@ description: 本文档系统描述了 GreptimeDB Trigger 的完整语法规范�
 
 创建 Trigger 的语法：
 
-```sql
+```sql no-run
 CREATE TRIGGER [IF NOT EXISTS] <trigger_name>
         ON (<query_expression>) EVERY <interval_expression>
         [LABELS (<label_name>=<label_val>, ...)]
@@ -168,7 +168,7 @@ SHOW TRIGGERS LIKE 'load%';
 
 以及 `WHERE` 条件：
 
-```sql
+```sql no-run
 SHOW TRIGGERS WHERE <condition>;
 ```
 
@@ -182,7 +182,7 @@ SHOW TRIGGERS WHERE name = 'load1_monitor';
 
 用于显示 TRIGGER 的定义：
 
-```sql
+```sql no-run
 SHOW CREATE TRIGGER <trigger-name>;
 ```
 
@@ -196,7 +196,7 @@ SHOW CREATE TRIGGER load1_monitor;
 
 请使用以下 `DROP TRIGGER` 语句删除 Trigger：
 
-```sql
+```sql no-run
 DROP TRIGGER [IF EXISTS] <trigger-name>;
 ```
 

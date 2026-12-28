@@ -10,11 +10,13 @@ This chapter focuses on the specific deployment configurations and features of t
 
 ## Installation
 
-To learn how to start GreptimeDB through Helm Chart, please see the [Install GreptimeDB](./installation.md) page.
+See [Install GreptimeDB Enterprise](./installation.md) to obtain the image, configure the license, and start a cluster with Helm.
+
+To separate workloads onto different Datanodes, see [Configure Datanode Groups](./configure-datanode-groups.md).
 
 The [`greptimedb-remote-compaction` chart](https://github.com/GreptimeTeam/helm-charts/tree/main/charts/greptimedb-remote-compaction) is available in the same Helm repository as the cluster chart. After adding the `greptime` repository, use `greptime/greptimedb-remote-compaction` to [deploy Compactors](./remote-compaction.md) that run Region compaction jobs.
 
 ## Upgrade
 
-Please visit the [Upgrade GreptimeDB](./upgrade.md) page to learn how to upgrade GreptimeDB enterprise.
+See [Upgrade GreptimeDB Enterprise](./upgrade.md) for the checks before an upgrade, the upgrade steps, verification, and rollback.
 

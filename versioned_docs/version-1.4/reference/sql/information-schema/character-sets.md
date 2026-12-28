@@ -15,7 +15,7 @@ SELECT * FROM CHARACTER_SETS;
 
 The output is as follows:
 
-```sql
+```text
 +--------------------+----------------------+---------------+--------+
 | character_set_name | default_collate_name | description   | maxlen |
 +--------------------+----------------------+---------------+--------+

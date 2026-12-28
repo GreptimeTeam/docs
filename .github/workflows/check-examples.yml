@@ -1,0 +1,64 @@
+name: Check Examples
+
+on:
+  pull_request:
+    branches: [main, dev, reconstruct-nightly]
+    paths:
+      - 'docs/**'
+      - 'versioned_docs/version-1.4/**'
+      - 'i18n/zh/docusaurus-plugin-content-docs/current/**'
+      - 'i18n/zh/docusaurus-plugin-content-docs/version-1.4/**'
+      - 'variables/**'
+      - 'scripts/check-examples.*'
+      - 'static/sample-data/**'
+      - '.github/workflows/check-examples.yml'
+
+permissions:
+  contents: read
+
+jobs:
+  sql:
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - version: nightly
+            root: docs
+            zh: current
+          - version: '1.4'
+            root: versioned_docs/version-1.4
+            zh: version-1.4
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      - name: Start GreptimeDB
+        env:
+          VARIABLES: variables/variables-${{ matrix.version }}.ts
+        run: |
+          version=$(sed -n "s/.*greptimedbVersion: '\(.*\)'.*/\1/p" "$VARIABLES")
+          name="greptime-linux-amd64-$version"
+          url="https://github.com/GreptimeTeam/greptimedb/releases/download/$version"
+          curl -fsSL --retry 3 -o greptime.tar.gz "$url/$name.tar.gz"
+          curl -fsSL --retry 3 -o checksum "$url/$name.sha256sum"
+          echo "$(cut -d' ' -f1 checksum)  greptime.tar.gz" | sha256sum -c -
+          mkdir "$RUNNER_TEMP/greptime"
+          tar -xzf greptime.tar.gz -C "$RUNNER_TEMP/greptime" --strip-components=1
+          cd "$RUNNER_TEMP/greptime"
+          nohup ./greptime standalone start > greptime.log 2>&1 &
+          curl -fsS --retry 30 --retry-delay 1 --retry-all-errors http://127.0.0.1:4000/health
+
+      - name: Run English examples
+        run: node scripts/check-examples.mjs --disposable --root ${{ matrix.root }}
+
+      - name: Run Chinese examples
+        if: ${{ !cancelled() }}
+        run: node scripts/check-examples.mjs --disposable --root i18n/zh/docusaurus-plugin-content-docs/${{ matrix.zh }}
+
+      - name: Show the server log
+        if: ${{ failure() }}
+        run: tail -n 200 "$RUNNER_TEMP/greptime/greptime.log"

@@ -13,7 +13,7 @@ DESC SSTS_STORAGE;
 
 The output is as follows:
 
-```sql
+```text
 +------------------+----------------------+-----+------+---------+---------------+
 | Column           | Type                 | Key | Null | Default | Semantic Type |
 +------------------+----------------------+-----+------+---------+---------------+
@@ -76,7 +76,7 @@ WHERE file_size IS NOT NULL;
 ```
 Output example:
 
-```sql
+```text
 mysql> SELECT * FROM INFORMATION_SCHEMA.SSTS_STORAGE LIMIT 1\G;
 *************************** 1. row ***************************
        file_path: data/greptime/public/1024/4398046511104_0/01234567-89ab-cdef-0123-456789abcdef.parquet

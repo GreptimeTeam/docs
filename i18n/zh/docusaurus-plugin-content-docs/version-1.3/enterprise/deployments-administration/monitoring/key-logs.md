@@ -12,13 +12,8 @@ GreptimeDB 在运行过程中，会将一些关键的操作以及预期外的错
 
 请参考 GreptimeDB OSS 文档中的[重要日志](/user-guide/deployments-administration/monitoring/key-logs.md)部分。
 
-## License 过期
+<AnchorAlias id="license-过期" />
 
-对于 GreptimeDB 的企业版，建议监控 license 的到期日志以确保不间断使用企业版功能。
-企业版的 license 过期时，metasrv 会打印如下 warning 日志，
-这时需要及时联系 Greptime 获取新的 license
+## 许可证续期
 
-```bash
-License is expired at xxx, please contact your GreptimeDB vendor to renew it
-```
-
+请在许可证到期前联系 Greptime 续期。

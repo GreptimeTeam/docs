@@ -92,10 +92,3 @@ EXPLAIN ANALYZE SELECT * FROM foo ORDER BY ts;
 ```
 
 - 当输出中的 `other_ranges` 大于 0 时，表示查询涉及了读副本。
-- 若使用 `VERBOSE` 选项，将看到类似如下的详细信息：
-
-```plaintext
-extension_ranges: [LeaderMemtableRange{leader: Peer { id: 1, addr: "192.168.50.189:14101" }, num_rows: 2, time_range: (1::Millisecond, 2::Millisecond) ...
-```
-
-如果仅从写副本读取，上述 `extension_ranges` 段不会出现。

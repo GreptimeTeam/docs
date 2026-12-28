@@ -9,16 +9,34 @@ description: 详细介绍如何利用 GreptimeDB 的查询语言对日志数据�
 
 GreptimeDB 支持通过 SQL 语句灵活查询数据。本节将介绍特定的搜索功能和查询语句，帮助你提升日志查询效率。
 
+本文的示例查询[样例数据](/getting-started/sample-data.md)中的 `logs` 表。加载数据并连接 `sample` 数据库后即可执行。
+
 ## 使用 `matches_term` 函数进行精确匹配
 
 在 SQL 查询中，你可以使用 `matches_term` 函数执行根据字符类型应用边界规则的词语/短语匹配，这在日志分析中尤其实用。`matches_term` 函数支持对 `String` 类型列进行匹配。你也可以使用 `@@` 操作符作为 `matches_term` 的简写形式。下面是一个典型示例：
 
 ```sql
 -- 使用 matches_term 函数
-SELECT * FROM logs WHERE matches_term(message, 'error') OR matches_term(message, 'fail');
+SELECT ts, service, message FROM logs
+WHERE matches_term(message, 'error')
+ORDER BY ts LIMIT 3;
 
 -- 使用 @@ 操作符（matches_term 的简写形式）
-SELECT * FROM logs WHERE message @@ 'error' OR message @@ 'fail';
+SELECT ts, service, message FROM logs
+WHERE message @@ 'error'
+ORDER BY ts LIMIT 3;
+```
+
+两条查询的结果相同：
+
+```text varies
++-------------------------+-----------+--------------------------------------------+
+| ts                      | service   | message                                    |
++-------------------------+-----------+--------------------------------------------+
+| 2026-12-01 00:05:56.722 | inventory | connection error: connection reset by peer |
+| 2026-12-01 00:10:34.242 | inventory | connection error: connection reset by peer |
+| 2026-12-01 00:10:54.802 | inventory | connection error: connection reset by peer |
++-------------------------+-----------+--------------------------------------------+
 ```
 
 `matches_term` 函数查找完全相同的字符序列，并根据搜索词中的字符应用边界规则：
@@ -29,6 +47,8 @@ SELECT * FROM logs WHERE message @@ 'error' OR message @@ 'fail';
   - 对于不包含汉字的搜索词，需要满足词边界规则。如果搜索词的首尾字符是 ASCII 字母或数字，则相邻字符不能是 ASCII 字母或数字；如果首尾字符是其他 Unicode 字母或数字，则相邻字符不能是字母、数字或汉字。
   - 包含汉字的搜索词按连续子串匹配，不要求词边界。
   - 支持完整词语匹配和短语匹配
+
+`matches_term` 可以使用 `bloom` 全文索引（默认后端）跳过不可能包含该词项的行组。该索引每 `granularity` 行保存一个 Bloom filter，并把这些行分词后的所有词元都加入该过滤器。`inverted` 后端记录每个词项所在的行，`matches_term` 可以按行跳过数据。参见[如何选择 granularity](/user-guide/manage-data/data-index.md#如何选择-granularity)了解 `granularity` 在读取行数与可跳过的行组之间的取舍。
 
 ## 查询语句示例
 
@@ -62,6 +82,8 @@ SELECT * FROM logs WHERE message @@ 'error';
 SELECT * FROM logs WHERE matches_term(message, '手机');
 ```
 
+样例数据中没有中文日志，因此这条查询在样例上不返回数据。
+
 匹配和不匹配的示例：
 - ✅ "登录手机号18888888888的动态key" - 匹配，因为其中包含完全相同的子串 "手机"
 - ❌ "手持设备" - 不匹配，因为其中不包含完全相同的子串 "手机"
@@ -77,6 +99,8 @@ SELECT * FROM logs WHERE matches_term(message, 'critical') OR matches_term(messa
 -- 使用 @@ 操作符
 SELECT * FROM logs WHERE message @@ 'critical' OR message @@ 'error';
 ```
+
+在样例数据上，两条查询各返回 353 行。
 
 此查询将查找包含完整词语 "critical" 或 "error" 的日志。每个词语都是独立匹配的，结果包括匹配任一条件的日志。
 
@@ -99,6 +123,8 @@ SELECT * FROM logs WHERE matches_term(message, 'error') AND NOT matches_term(mes
 SELECT * FROM logs WHERE message @@ 'error' AND NOT message @@ 'critical';
 ```
 
+在样例数据上，两条查询各返回 346 行。
+
 此查询将查找包含词语 "error" 但不包含词语 "critical" 的日志。这对于过滤掉某些类型的错误或专注于特定的错误类别特别有用。
 
 匹配和不匹配的示例：
@@ -118,6 +144,8 @@ SELECT * FROM logs WHERE matches_term(message, 'critical') AND matches_term(mess
 SELECT * FROM logs WHERE message @@ 'critical' AND message @@ 'error';
 ```
 
+在样例数据上，两条查询各返回 7 行。
+
 此查询将查找同时包含完整词语 "critical" 和 "error" 的日志。两个条件都必须满足，日志才会包含在结果中。
 
 匹配和不匹配的示例：
@@ -131,19 +159,19 @@ SELECT * FROM logs WHERE message @@ 'critical' AND message @@ 'error';
 
 ```sql
 -- 使用 matches_term 函数
-SELECT * FROM logs WHERE matches_term(message, 'system failure');
+SELECT * FROM logs WHERE matches_term(message, 'provider timeout');
 
 -- 使用 @@ 操作符
-SELECT * FROM logs WHERE message @@ 'system failure';
+SELECT * FROM logs WHERE message @@ 'provider timeout';
 ```
 
-此查询将查找包含精确短语 "system failure" 的日志。整个短语必须完全匹配，包括词语之间的空格。
+此查询将查找包含精确短语 "provider timeout" 的日志。整个短语必须完全匹配，包括词语之间的空格。
 
 匹配和不匹配的示例：
-- ✅ "Alert: system failure detected" - 匹配，因为短语被正确界定
-- ✅ "system failure!" - 匹配，因为短语被正确界定
-- ❌ "system-failure" - 不匹配，因为词语由连字符而不是空格分隔
-- ❌ "system failure2023" - 不匹配，因为短语后面跟着数字
+- ✅ "Alert: provider timeout detected" - 匹配，因为短语被正确界定
+- ✅ "provider timeout!" - 匹配，因为短语被正确界定
+- ❌ "provider-timeout" - 不匹配，因为词语由连字符而不是空格分隔
+- ❌ "provider timeout2023" - 不匹配，因为短语后面跟着数字
 
 ### 不区分大小写匹配
 

@@ -38,7 +38,7 @@ which are described in detail in the documentation in this section:
 - [Read Replica](./read-replicas/overview.md): Read-only datanode instances for heavy query workloads such as
   analytical queries.
 - [Triggers](./trigger.md): Periodically evaluate your rules and trigger external
-  webhook. Compatible with Prometheus AlterManager.
+  webhook. Compatible with Prometheus Alertmanager.
 - [Built-in User Management](./user.md): Built-in RBAC and fine-grained ACLs
   for data security and isolation.
 - Reliability features for Flow.

@@ -168,8 +168,8 @@ group_role_mapping_file = "/etc/greptimedb/sso/group-roles.json"
 
 `introspection_client_id_location = "query"` 将 `client_id` 放到请求 URL 的查询参数中，
 用于 Okta 公共客户端内省。远程 OIDC 配置应省略 `secret`、`public_key`、`jwks_url`、
-`audience`、`algorithm` 和其他 JWKS 选项。保持 `auto_provision` 及其权限和数据库列表
-为未设置状态：组映射与自动开户互斥，两者同时出现时 Frontend 启动失败。
+`audience`、`algorithm` 和其他 JWKS 选项。不要配置 `[plugins.jwt_auth.auto_provision]`：组映射与自动开户互斥，
+两者同时出现时 Frontend 启动失败。
 
 Dashboard 会在 OIDC 授权请求中使用 `scopes`。加入 `openid` 和 `groups`，并保留
 `profile` 以获取 UserInfo 中默认用于显示用户名的 `preferred_username`。Okta 需要

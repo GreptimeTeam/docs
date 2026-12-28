@@ -43,11 +43,10 @@ GreptimeDB 中的一个 region 具有相对固定的吞吐量，
 
 ## 分区
 
-在 GreptimeDB 中，表可以按列值范围进行水平分区。
-目前，GreptimeDB 支持使用 `PARTITION ON COLUMNS` 语法进行范围分区。
+在 GreptimeDB 中，表可以按列值范围或[哈希](#哈希分区)进行水平分区，
+两种方式都使用 `PARTITION ON COLUMNS` 语法。
 
-每个分区仅包含表中的一部分数据，
-并按某些列的值范围进行分组。
+每个分区仅包含表中的一部分数据。
 例如，我们可以在 GreptimeDB 中这样分区一个表：
 
 ```sql
@@ -59,12 +58,12 @@ PARTITION ON COLUMNS (<COLUMN LIST>) (
 
 该语法主要由两部分组成：
 
-1. `PARTITION ON COLUMNS` 后跟一个用逗号分隔的列名列表，指定了将用于分区的列。目前，表中定义的任意列都可以作为分区列。请注意，所有分区的范围必须**不能**重叠。
+1. `PARTITION ON COLUMNS` 后跟一个用逗号分隔的列名列表，指定了将用于分区的列。去重表（默认）只接受主键列和时间索引列作为分区列，使用其他列会被拒绝；保留重复行的表（例如 `append_mode = 'true'` 的 append-only 表）可以使用表中定义的任意列。请注意，所有分区的范围必须**不能**重叠。
 
 2. `RULE LIST` 是多个分区规则的列表。每个规则是一个分区条件，GreptimeDB 会为这些规则生成 `p0`、`p1` 等分区名称。这里的表达式可以使用 `=`, `!=`, `>`, `>=`, `<`, `<=`, `AND`, `OR`, 列名和字面量。比较的列一侧也可以用 `iceberg_hash(...)` 包裹列名，详见下文的[哈希分区](#哈希分区)。
 
-:::tip 选择分区列
-建议使用 Tag 列（主键列）进行分区。对于**不是** append-only 的表（启用了去重）尤其重要：分区列应该是主键列的子集。这样具有相同主键的行会始终进入同一个分区，从而保证去重和合并可以正确工作。
+:::warning 分区列和去重
+GreptimeDB 在创建表时，以及执行设置或修改分区列的 `ALTER TABLE` 语句时，都会检查这一规则。一行数据由主键和时间戳共同标识，而去重只在单个 region 内进行，因此按字段列分区可能把同一行的两次写入放进不同的 region，导致两份数据都被保留。在该限制生效前创建的表会保留现有分区规则；如需改为支持的规则，可在分布式集群中按主键列或时间索引列重新分区，参见[重分区](/user-guide/deployments-administration/manage-data/repartition.md)。
 :::
 
 :::tip 提示
@@ -74,7 +73,7 @@ PARTITION ON COLUMNS (<COLUMN LIST>) (
 ## 哈希分区
 
 :::note 可用版本
-使用 `iceberg_hash` 规则的哈希分区目前仅在 Nightly 版本中提供，不包含在 GreptimeDB v1.3.0 和 v1.3.1 中。
+使用 `iceberg_hash` 规则的哈希分区需要 GreptimeDB v1.4 或更高版本。
 :::
 
 对原始值写范围规则需要手工划定区间，而且各分区的均衡程度取决于值的分布。规则也可以改为比较分区列的哈希值与 `INT32` 字面量：用 `iceberg_hash(...)` 包裹列名，把哈希空间切成等宽的桶。这通常能让不同的键值均匀分布，但相同键值的行始终进入同一个桶，因此热点键值或大量重复值仍可能造成热点分区。
@@ -113,7 +112,7 @@ iceberg_hash("host") >= 1073741824
 ```
 
 :::warning 限制
-- 对被哈希分区列的过滤条件不会裁剪 region：形如 `WHERE host = 'x'` 的查询会扫描所有哈希区间；其他列上的条件仍会裁剪。
+- 只有哈希分区列与同类型字面量的等值条件（如 `WHERE host = 'x'`）会裁剪哈希区间，region `0` 和接收 `NULL` 值的 region 始终会被扫描。哈希分区列上的其他条件，如范围比较、`IN` 列表和 `OR`，会扫描所有哈希区间。表在重新分区期间不会裁剪哈希区间。其他列上的条件仍会裁剪。
 - 使用 `iceberg_hash` 规则创建的表要求集群中所有节点都运行支持 `iceberg_hash` 的版本；旧版本节点无法读取此类分区元数据。
 :::
 
@@ -123,7 +122,7 @@ iceberg_hash("host") >= 1073741824
 下方的示例创建了一个表并基于 `device_id` 列进行分区。
 
 ```SQL
-CREATE TABLE sensor_readings (
+CREATE TABLE sensor_readings_by_device (
   device_id INT16,
   reading_value FLOAT64,
   ts TIMESTAMP DEFAULT current_timestamp(),
@@ -161,10 +160,11 @@ PARTITION ON COLUMNS (device_id, area) (
 ## 为已有表分区
 
 你也可以使用 `ALTER TABLE ... PARTITION ON COLUMNS` 为已有的未分区表分区。
-它的语法和创建分区表类似，只是把分区规则添加到已有表上：
+它的语法和创建分区表类似，只是把分区规则添加到已有表上。
+以下示例为未分区的 `sensor_history` 表分区，该表的列与 `sensor_readings` 相同：
 
 ```sql
-ALTER TABLE sensor_readings PARTITION ON COLUMNS (device_id, area) (
+ALTER TABLE sensor_history PARTITION ON COLUMNS (device_id, area) (
   device_id < 100 AND area < 'South',
   device_id < 100 AND area >= 'South',
   device_id >= 100 AND area <= 'East',

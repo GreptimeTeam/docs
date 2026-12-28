@@ -49,10 +49,7 @@ remote_read:
 ## 数据模型
 
 在 GreptimeDB 的[数据模型](/user-guide/concepts/data-model.md)中，数据被组织成具有 tag、time index 和 field 的表。
-GreptimeDB 可以被视为多值数据模型，自动将多个 Prometheus 指标分组到相应的表中。
-这样可以实现高效的数据管理和查询。
-
-![数据模型](/PromQL-multi-value-data-model.png)
+每个 Prometheus 指标写入一张与指标同名的表，可以用 PromQL 或 SQL 查询。
 
 当指标通过远程写入端点写入 GreptimeDB 时，它们将被转换为以下形式：
 
@@ -200,8 +197,8 @@ with (
 
 ## 特殊标签
 
-:::warning 实验性特性
-此实验性功能可能存在预期外的行为，其功能未来可能发生变化。
+:::info 实验性功能
+该功能处于实验阶段，语法和选项在后续版本中可能调整。
 :::
 
 一般来说，一次 Remote write 请求的全部数据会以同样的配置项被写入到数据库中，例如，开启 metric engine 后使用的同一个物理表配置。
@@ -261,8 +258,8 @@ GreptimeDB 可以识别一些标签的名称，并将它们转换成写入时的
 
 ## 在 Remote write 中使用 pipeline
 
-:::warning 实验性特性
-此实验性功能可能存在预期外的行为，其功能未来可能发生变化。
+:::info 实验性功能
+该功能处于实验阶段，语法和选项在后续版本中可能调整。
 :::
 
 从 `v0.15` 开始，GreptimeDB 支持在 Prometheus Remote Write 协议入口使用 pipeline 处理数据。
@@ -328,7 +325,7 @@ with (
 VictoriaMetrics 对 Prometheus 远程写入协议进行了轻微修改，以实现更好的压缩效果。
 当你使用 `vmagent` 将数据发送到兼容的后端时，该协议会被自动启用。
 
-GreptimeDB 也支持这个变种。只需将 GreptimeDB 的 Remote Write URL 配置为 `vmagent`。
+GreptimeDB 也支持这个变种。将 `vmagent` 的 `-remoteWrite.url` 设为 GreptimeDB 的 Remote Write 地址即可。
 例如，如果你在本地安装了 GreptimeDB：
 
 ```shell

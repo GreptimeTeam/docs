@@ -137,7 +137,7 @@ SELECT '-1 hour -5 minute'::INTERVAL;
 ```
 
 And of course, you can manipulate time with intervals by arithmetics.
-Get the time of 5 minutes go:
+Get the time 5 minutes ago:
 
 ```sql
 SELECT now() - '5 minute'::INTERVAL;
@@ -371,7 +371,7 @@ In addition to the `Timestamp` types used as the default time type in GreptimeDB
 | Type name  | Description                                                                               | Size    |
 | ---------- | ----------------------------------------------------------------------------------------- | ------- |
 | `Date`     | 32-bit date values represent the days since UNIX Epoch                                    | 4 Bytes |
-| `DateTime` | 64-bit timestamp values with milliseconds precision, equivalent to `TimestampMicrosecond` | 8 Bytes |
+| `DateTime` | 64-bit timestamp values with microseconds precision, equivalent to `TimestampMicrosecond` | 8 Bytes |
 
 ## Examples
 
@@ -382,7 +382,7 @@ CREATE TABLE data_types (
   s STRING,
   vbi BINARY,
   b BOOLEAN,
-  tint INT8,
+  tint TINYINT,
   sint INT16,
   i INT32,
   bint INT64,
