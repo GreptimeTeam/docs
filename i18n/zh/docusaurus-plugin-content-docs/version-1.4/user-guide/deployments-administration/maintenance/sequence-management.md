@@ -7,6 +7,8 @@ description: 介绍如何维护和更新 GreptimeDB 集群中的资源标识（I
 
 资源标识（ID）管理主要用于在从[元数据备份](/user-guide/deployments-administration/manage-metadata/restore-backup.md)恢复集群时，手动设置资源标识（如表 ID）。这是因为备份文件可能未包含最新的`待分配表 ID`值，如果不及时重置，可能会导致资源冲突或数据不一致。
 
+本文介绍恢复流程中的一个步骤，完整流程参见[从元数据快照恢复集群](/user-guide/deployments-administration/manage-metadata/restore-cluster-from-metadata.md)。
+
 ### 理解表 ID 及 待分配表 ID 的关系
 
 在 GreptimeDB 中：
@@ -60,7 +62,7 @@ description: 介绍如何维护和更新 GreptimeDB 集群中的资源标识（I
 3. **启用集群恢复模式** - 设置`待分配的表 ID`只允许在恢复模式下进行。详情请参阅[集群恢复模式](/user-guide/deployments-administration/maintenance/recovery-mode.md)。
 4. **设置待分配的表 ID** - 通过 HTTP 接口设置`待分配的表 ID`。
 5. **重启 metasrv 节点** - 这确保新的`待分配的表 ID`被正确设置。重启后等待选出 leader，用 `GET /admin/leader` 重新确认 leader。在 leader 上先确认恢复模式与 Procedure Manager 的暂停状态均未改变，再验证新的`待分配的表 ID`。
-6. **禁用集群恢复模式** - 随后恢复 Procedure Manager，集群回归正常运行。如果请求返回错误码 `1012`，请重新确认 leader 并再次发送。
+6. **禁用集群恢复模式** - 随后恢复 Procedure Manager，集群回归正常运行。如果请求返回错误码 `1012`，请重新确认 leader 并再次发送。如果正在从元数据快照恢复集群，跳过这一步：保持恢复模式开启、Procedure Manager 暂停，继续[启动 Datanode 和 Frontend](/user-guide/deployments-administration/manage-metadata/restore-cluster-from-metadata.md#第-6-步启动-datanode-和-frontend)。
 
 :::warning
 恢复模式本身并不阻止 DDL，它只是 `set-next-id` 接口的前置条件，同时放宽 Datanode 的启动检查。真正阻止新元数据变更的是暂停 Procedure Manager。

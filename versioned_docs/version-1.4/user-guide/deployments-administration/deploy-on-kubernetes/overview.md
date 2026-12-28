@@ -16,6 +16,8 @@ For development, testing, or small-scale production use cases, you can [deploy a
 For production environments requiring high availability and horizontal scaling,
 [deploy a GreptimeDB cluster](deploy-greptimedb-cluster.md) using the GreptimeDB Operator on Kubernetes.
 
+For a complete production example and the go-live checklist, see [Production Deployment](/user-guide/deployments-administration/production-deployment.md).
+
 ## Configurations
 
 You can apply custom configurations to GreptimeDB by creating a `values.yaml` file

@@ -6,6 +6,8 @@ description: Guide for maintaining and updating resource IDs in GreptimeDB clust
 
 Resource ID management is primarily used to manually set resource identifiers (such as table IDs) when restoring a cluster from a [Metadata Backup](/user-guide/deployments-administration/manage-metadata/restore-backup.md). This is because the backup file may not contain the latest `next table ID` value, which could lead to resource conflicts or data inconsistencies if not properly reset.
 
+This page describes one step of the recovery. For the complete procedure, see [Recover a Cluster from a Metadata Snapshot](/user-guide/deployments-administration/manage-metadata/restore-cluster-from-metadata.md).
+
 ### Understanding the Relationship Between Table ID and Next Table ID
 
 In GreptimeDB:
@@ -60,7 +62,7 @@ To safely update the `next table ID`, follow this step-by-step process:
 3. **Enable cluster recovery mode** - Setting the `next table ID` is only allowed in recovery mode. See [Cluster Recovery Mode](/user-guide/deployments-administration/maintenance/recovery-mode.md) for more details.
 4. **Set the next table ID** - Use the HTTP interface to set the `next table ID`.
 5. **Restart metasrv nodes** - This ensures the new `next table ID` is properly applied. After the restart, wait until a leader is elected, and find it again with `GET /admin/leader`. On the leader, confirm that recovery mode is still enabled and that the Procedure Manager is still paused, then verify the new `next table ID`.
-6. **Disable cluster recovery mode** - Then resume the Procedure Manager to return to normal cluster operations. If a request returns error code `1012`, find the leader and send the request again.
+6. **Disable cluster recovery mode** - Then resume the Procedure Manager to return to normal cluster operations. If a request returns error code `1012`, find the leader and send the request again. If you are recovering a cluster from a metadata snapshot, skip this step: keep recovery mode on and the Procedure Manager paused, and continue with [starting Datanode and Frontend](/user-guide/deployments-administration/manage-metadata/restore-cluster-from-metadata.md#step-6-start-datanodes-and-frontends).
 
 :::warning
 Recovery mode does not block DDL on its own. It only gates the `set-next-id` endpoint and relaxes Datanode startup checks. Pausing the Procedure Manager is what stops new metadata changes.
