@@ -7,7 +7,7 @@ description: 介绍 GreptimeDB 的统一可观测数据模型，包括关系表�
 
 ## 模型
 
-GreptimeDB 的统一可观测数据模型以关系表为基础，并增加时间索引以及 `Tag`、`Timestamp`、`Field` 三类列语义。Metrics、logs、traces 和事件数据共用这套模型，同时保存在针对各自 workload 设计的不同表中。
+GreptimeDB 的统一可观测数据模型以关系表为基础，并增加时间索引以及 `Tag`、`Timestamp`、`Field` 三类列语义。Metrics、logs、traces 和事件数据共用这套模型，并分别存放在各自的表中。
 
 ![Metrics、logs 和 traces 仍然使用独立的表，同时共享 schema 概念、存储系统和查询层。](/unified-observability-model.zh.svg)
 
@@ -17,9 +17,9 @@ GreptimeDB 的统一可观测数据模型以关系表为基础，并增加时间
 - `Timestamp` 列通过 `TIME INDEX` 声明为时间索引，用来记录事件或采样时间。GreptimeDB 据此按时间组织数据，并优化时间范围查询。
 - `Field` 列保存测量值、日志内容、trace 属性或其他数据，可以使用数值、字符串、JSON、时间戳等 GreptimeDB 支持的数据类型。
 
-对于有主键的表，持久化数据按 `(primary key, timestamp)` 排序。主键和时间戳相同的数据如何合并，由 [merge mode](/reference/sql/create.md#创建带有-merge-模式的表)决定。Append-only 表关闭去重；如果表没有主键，持久化数据按时间戳排序。GreptimeDB 将表数据存为不可变的 Parquet SST 文件，详见 [SST 文件中的数据布局](/contributor-guide/datanode/storage-engine.md#sst-文件中的数据布局)。
+对于有主键的表，持久化数据按 `(primary key, timestamp)` 排序。主键和时间戳相同的数据如何合并，由 [merge mode](/reference/sql/create.md#创建带有-merge-模式的表)决定。Append-only 表关闭去重；如果表没有主键，持久化数据按时间戳排序。GreptimeDB 将表数据存为不可变的 SST 文件，默认采用 Parquet 格式。Metric Engine 的物理表还可以使用实验性的 [Narthex 格式](/user-guide/ingest-data/for-observability/prometheus.md#写入-narthex)，按时间线组织样本。详见 [SST 文件中的数据布局](/contributor-guide/datanode/storage-engine.md#sst-文件中的数据布局)。
 
-Schema 会影响写放大、压缩率、索引大小和查询裁剪效果。选择主键和索引前，请阅读[表设计指南](/user-guide/deployments-administration/performance-tuning/design-table.md)。
+通过大多数协议写入时，GreptimeDB 会按这套模型[自动建表](/user-guide/ingest-data/overview.md#自动生成表结构)。本页的 `CREATE TABLE` 语句用来说明列与模型的对应关系。需要自行选择主键和索引时，参见[表设计指南](/user-guide/deployments-administration/performance-tuning/design-table.md)。
 
 ### Metrics
 
@@ -66,7 +66,7 @@ CREATE TABLE access_logs (
 - `access_time` 是 Timestamp 列。
 - 表没有 Tag 列或主键。
 - 其余列都是 Field。
-- [`append_mode`](/reference/sql/create.md#创建-append-only-表)会关闭去重和删除，适合不可变的日志记录，不适合需要更新或删除数据行的 workload。
+- [`append_mode`](/reference/sql/create.md#创建-append-only-表)会关闭去重和删除，适合不可变的日志记录，不适合需要更新或删除数据行的场景。
 - 表没有主键，持久化数据按 `access_time` 排序。
 
 列语义和表选项的语法参见[建表](/user-guide/deployments-administration/manage-data/basic-table-operations.md#创建表)和 [CREATE TABLE 参考](/reference/sql/create.md)。
@@ -90,4 +90,4 @@ Trace 写入、存储和 SQL 查询都是一等能力。GreptimeDB 还提供 Jae
 
 GreptimeDB 使用 SQL 管理表 schema，详见[表管理](/user-guide/deployments-administration/manage-data/basic-table-operations.md)和[自动生成表结构](/user-guide/ingest-data/overview.md#自动生成表结构)。
 
-表还可以携带可选的[表语义层](./semantic-layer.md)，向机器消费者说明信号身份和写入元数据。[Observability 2.0 与宽事件](./observability-2.md)介绍了在这套模型中保留更多上下文的一种可选做法。
+表还可以携带可选的[表语义层](./semantic-layer.md)，供 agent 和其他工具识别信号类型和写入元数据。[Observability 2.0 与宽事件](./observability-2.md)介绍了在这套模型中保留更多上下文的一种可选做法。
