@@ -183,7 +183,7 @@ curl -X POST \
   - `json`: JSON object whose `data` field is an array of rows, each a map from column name to value
   - `table`: ASCII table format for console output
   - `null`: Concise text-only output of the row count and elapsed time, useful for evaluating query performance.
-- `limit`: The maximum number of rows to return. Optional.
+- `limit`: The maximum number of rows to return for each statement. Optional. It applies to the `greptimedb_v1`, `json`, `table`, and CSV formats. For the other formats, use `LIMIT` in the SQL statement.
 
 ### Body
 

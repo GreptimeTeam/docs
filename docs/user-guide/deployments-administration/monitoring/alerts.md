@@ -35,7 +35,9 @@ groups:
         annotations:
           summary: "{{ $labels.instance }} restarted more than twice in 15 minutes"
       - alert: GreptimeDBMetasrvNoHeartbeats
-        expr: sum(rate(greptime_meta_heartbeat_rate[2m])) == 0
+        expr: |
+          sum(rate(greptime_meta_heartbeat_rate[2m])) == 0
+          or (absent(greptime_meta_heartbeat_rate) and on () count(greptime_datanode_heartbeat_send_count))
         for: 1m
         labels:
           severity: critical
@@ -49,7 +51,9 @@ groups:
         annotations:
           summary: "{{ $labels.instance }} sends no heartbeats to Metasrv"
       - alert: GreptimeDBRegionOpenFailed
-        expr: sum by (instance, status_code) (increase(greptime_datanode_region_open_failures_total[10m])) > 0
+        expr: |
+          sum by (instance, status_code) (increase(greptime_datanode_region_open_failures_total[10m])) > 0
+          or sum by (instance, status_code) (greptime_datanode_region_open_failures_total unless greptime_datanode_region_open_failures_total offset 10m) > 0
         labels:
           severity: critical
         annotations:
@@ -72,19 +76,25 @@ groups:
         annotations:
           summary: "{{ $labels.instance }} has stalled write requests"
       - alert: GreptimeDBFlushFailed
-        expr: sum by (instance) (increase(greptime_mito_flush_failure_total[10m])) > 0
+        expr: |
+          sum by (instance) (increase(greptime_mito_flush_failure_total[10m])) > 0
+          or sum by (instance) (greptime_mito_flush_failure_total unless greptime_mito_flush_failure_total offset 10m) > 0
         labels:
           severity: critical
         annotations:
           summary: "{{ $labels.instance }} failed to flush memtables to storage"
       - alert: GreptimeDBCompactionFailed
-        expr: sum by (instance) (increase(greptime_mito_compaction_failure_total[1h])) > 0
+        expr: |
+          sum by (instance) (increase(greptime_mito_compaction_failure_total[1h])) > 0
+          or sum by (instance) (greptime_mito_compaction_failure_total unless greptime_mito_compaction_failure_total offset 1h) > 0
         labels:
           severity: warning
         annotations:
           summary: "{{ $labels.instance }} has failed compactions"
       - alert: GreptimeDBPendingRowsDropped
-        expr: sum by (instance) (increase(greptime_pending_rows_flush_dropped_rows[5m])) > 0
+        expr: |
+          sum by (instance) (increase(greptime_pending_rows_flush_dropped_rows[5m])) > 0
+          or sum by (instance) (greptime_pending_rows_flush_dropped_rows unless greptime_pending_rows_flush_dropped_rows offset 5m) > 0
         labels:
           severity: critical
         annotations:
@@ -168,7 +178,9 @@ groups:
   - name: greptimedb-background
     rules:
       - alert: GreptimeDBRegionMigrationFailed
-        expr: sum(increase(greptime_meta_region_migration_fail[15m])) > 0
+        expr: |
+          sum(increase(greptime_meta_region_migration_fail[15m])) > 0
+          or sum(greptime_meta_region_migration_fail unless greptime_meta_region_migration_fail offset 15m) > 0
         labels:
           severity: warning
         annotations:
@@ -182,7 +194,7 @@ groups:
           summary: "Flow {{ $labels.flow_id }} on {{ $labels.instance }} fails repeatedly"
 ```
 
-Rules for counters return no series until the counter exists, so a component that has never recorded an event does not trigger an alert. The `process_*` metrics are available on Linux.
+Rules for counters return no series until the counter exists, so a component that has never recorded an event does not trigger an alert. The failure rules also match a counter that first appears within the window, because `increase()` returns 0 for its first value. The `process_*` metrics are available on Linux.
 
 ## Load the rules
 

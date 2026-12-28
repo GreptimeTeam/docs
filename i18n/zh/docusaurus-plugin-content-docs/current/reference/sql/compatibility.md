@@ -11,11 +11,11 @@ GreptimeDB 支持通过 [MySQL](/user-guide/protocols/mysql.md) 协议、[Postgr
 
 | 类别 | 支持的语法 |
 | --- | --- |
-| [JOIN](./join.md) | `INNER`、`LEFT`、`RIGHT`、`FULL`、`CROSS`、`LEFT SEMI`、`LEFT ANTI` |
+| [JOIN](./join.md) | `INNER`、`LEFT`、`RIGHT`、`FULL`、`CROSS`、`LEFT SEMI`、`LEFT ANTI`；`INNER` 和 `LEFT` 支持 `LATERAL` |
 | 子查询 | `IN`、`EXISTS`、标量子查询和关联子查询 |
 | [CTE](./with.md) | `WITH` 和 `WITH RECURSIVE` |
 | [窗口函数](./functions/df-functions.md#window-functions) | 排名、偏移和聚合函数，支持 `OVER`、窗口帧和 `QUALIFY` |
-| 聚合 | `GROUP BY`、`HAVING`、`DISTINCT` 和[聚合函数](./functions/df-functions.md#aggregate-functions)。PostgreSQL 协议还支持 `ROLLUP`、`GROUPING SETS` 和 `FILTER (WHERE ...)` |
+| 聚合 | `GROUP BY`、`HAVING`、`DISTINCT` 和[聚合函数](./functions/df-functions.md#aggregate-functions)。PostgreSQL 协议和 HTTP API 支持 `FILTER (WHERE ...)`，PostgreSQL 协议还支持 `ROLLUP` 和 `GROUPING SETS` |
 | 集合运算 | `UNION`、`INTERSECT`、`EXCEPT` |
 | [视图](/user-guide/query-data/view.md) | `CREATE VIEW`、`DROP VIEW` |
 | 写入 | `INSERT`、`INSERT ... SELECT`、[`REPLACE`](./replace.md)、[`DELETE`](./delete.md)、[`TRUNCATE`](./truncate.md) |
@@ -47,10 +47,11 @@ GreptimeDB 对 SQL 的扩展：
 | --- | --- |
 | 没有时间列的 `CREATE TABLE` | 增加一个时间戳列并声明为 `TIME INDEX`。该列没有默认值时，每次 `INSERT` 都要提供值。 |
 | `CREATE TABLE ... AS SELECT` | 先用 [`CREATE TABLE`](./create.md) 创建带 `TIME INDEX` 的表，再执行 `INSERT ... SELECT`。 |
-| `UPDATE`、`MERGE` 或 `INSERT ... ON CONFLICT` | 用 `INSERT` 写入主键和时间戳相同的行。新行会替换旧行；设置 [`merge_mode='last_non_null'`](./create.md#创建带有-merge-模式的表) 时，只更新非空的 Field。 |
+| `UPDATE`、`MERGE` 或 `INSERT ... ON CONFLICT DO UPDATE` | 用 `INSERT` 写入主键和时间戳相同的行。新行会替换旧行；设置 [`merge_mode='last_non_null'`](./create.md#创建带有-merge-模式的表) 时，只更新非空的 Field。 |
+| `INSERT ... ON CONFLICT DO NOTHING` 或 `INSERT IGNORE` | 从暂存表执行带 `WHERE NOT EXISTS` 的 `INSERT ... SELECT`，只复制目标表中没有的行。这类语句同一时间只执行一条。 |
 | `UNIQUE` | 用 `PRIMARY KEY` 加 `TIME INDEX` 唯一标识一行。需要保留所有写入的行时，设置 [`append_mode='true'`](./create.md#创建-append-only-表)。 |
-| `CREATE INDEX` | 在 `CREATE TABLE` 中使用[索引选项](/user-guide/manage-data/data-index.md)，或执行 `ALTER TABLE ... SET ... INDEX`。 |
+| `CREATE INDEX` | 在 `CREATE TABLE` 中使用[索引选项](/user-guide/manage-data/data-index.md)，或执行 `ALTER TABLE ... MODIFY COLUMN ... SET ... INDEX`。 |
 | `CREATE MATERIALIZED VIEW` | [`CREATE FLOW`](/user-guide/flow-computation/overview.md)，新数据写入时持续更新结果。 |
 | `FOREIGN KEY` 和 `CHECK` | 在应用中校验，查询时通过公共列 JOIN。 |
 | 多语句事务 | 需要原子提交的多行数据保留在 OLTP 数据库中。每条语句执行后立即生效。`BEGIN` 和 `COMMIT` 可以执行，用于兼容 MySQL 和 PostgreSQL 驱动；`ROLLBACK` 不会撤销已完成的写入。 |
-| 关联的 `LATERAL` JOIN | 使用窗口函数或关联子查询。 |
+| 关联 `LATERAL` 子查询中的 `LIMIT`、`OFFSET` 或 `HAVING` | 用 `row_number()` 取每组的前几行；用 JOIN 结果上的 `WHERE` 条件代替 `HAVING`。 |

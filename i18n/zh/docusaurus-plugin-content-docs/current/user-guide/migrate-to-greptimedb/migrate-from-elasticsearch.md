@@ -290,14 +290,21 @@ Logstash 可以从 Elasticsearch 读出文档，经同一个 Pipeline 写入 Gre
 
    如果行数不一致，执行 `TRUNCATE TABLE app_logs_import`，然后重新导入这个范围。
 
-5. 复制数据，并清空暂存表：
+5. 复制数据：
 
    ```sql
-   INSERT INTO app_logs SELECT * FROM app_logs_import;
+   INSERT INTO app_logs (ts, `service`, `level`, `status`, duration_ms, trace_id, `user`, `message`)
+   SELECT ts, `service`, `level`, `status`, duration_ms, trace_id, `user`, `message`
+   FROM app_logs_import;
+   ```
+
+6. `INSERT` 成功后，清空暂存表：
+
+   ```sql
    TRUNCATE TABLE app_logs_import;
    ```
 
-对每个时间范围重复第 2 到第 5 步。
+对每个时间范围重复第 2 到第 6 步。
 
 开始双写的那个时间范围内，`app_logs` 已经有一部分数据。把第 5 步的 `INSERT` 换成下面的语句，只复制缺少的行：
 
@@ -322,7 +329,7 @@ FROM (
 ) AS missing_rows;
 ```
 
-`copy_number` 为内容完全相同的日志编号，因此每一条都会保留。如果第 5 步的 `INSERT` 中断，保留暂存表，使用这条语句，并将 `WHERE` 中的时间改为该次导入的范围。
+`copy_number` 为内容完全相同的日志编号，因此每一条都会保留。如果第 5 步的 `INSERT` 中断，保留暂存表，等到 [`SHOW PROCESSLIST`](/reference/sql/show.md#show-processlist) 不再列出它，再使用这条语句，并将 `WHERE` 中的时间改为该次导入的范围。
 
 全部导入后，删除暂存表：
 

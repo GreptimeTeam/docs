@@ -111,7 +111,7 @@ Add `EVAL INTERVAL` to SQL flows without a usable time window, including simple 
 - If you set `max_in_flight_write_bytes`, retest peak ingestion. Decoder buffers and estimated conversion memory now count toward the quota. Reduce batch size or concurrency if writes are rejected.
 - Monitor failed compactions. Compaction now fails if an input data file is missing. Earlier versions skipped the file. Restore the missing object from a backup.
 - If region failover is enabled, set `failure_detector.min_std_deviation` to at least `1ms`. Metasrv does not start with a smaller value.
-- If you use GreptimeDB Operator v0.4.3, set the environment variable `GREPTIME_METASRV_LEGACY_RPC_MAINTENANCE=true` on every Metasrv. This version of the operator sends maintenance requests to the gRPC port.
+- If you use a GreptimeDB Operator version earlier than v0.6.0, set the environment variable `GREPTIME_METASRV_LEGACY_RPC_MAINTENANCE=true` on every Metasrv. These versions send maintenance requests to the gRPC port.
 
 #### Metric exemplar storage
 

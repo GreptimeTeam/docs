@@ -78,7 +78,7 @@ GreptimeDB 用同一个引擎处理三类信号，并采用共同的 [Tag、Time
 GreptimeDB 将数据按列压缩后保存在对象存储中。与把原始数据放在 EBS 等块存储上相比，存储成本最高可降 50 倍，数据保留越久，节省越多。
 
 :::note
-50 倍按存储单价相差 5 倍、数据压缩 10 倍计算。日志和指标的压缩率通常在 10 倍以上，例如 [etcd 日志实测为 27 倍](./features-that-you-concern.md#压缩率是多少)。测量自己数据的压缩率，见[用自己的数据评估](/getting-started/evaluate-with-your-own-data.md)。
+50 倍按存储单价相差 5 倍（io2 与 S3 Standard 相比）、数据压缩 10 倍计算。gp3 的单价是 S3 Standard 的 3.5 倍，数据压缩 15 倍时同样可降 50 倍。日志和指标的压缩率通常在 10 倍以上，例如 [etcd 日志实测为 27 倍](./features-that-you-concern.md#压缩率是多少)。测量自己数据的压缩率，见[用自己的数据评估](/getting-started/evaluate-with-your-own-data.md)。
 
 单价取 2026 年 12 月 AWS 美国东部（弗吉尼亚北部）区域的公开价格，按每 GB 每月计：[S3 Standard](https://aws.amazon.com/s3/pricing/) 为 0.023 美元，[EBS](https://aws.amazon.com/ebs/pricing/) 为 0.08 美元（gp3）到 0.125 美元（io2）。不含计算、缓存盘和对象存储请求的费用。
 :::

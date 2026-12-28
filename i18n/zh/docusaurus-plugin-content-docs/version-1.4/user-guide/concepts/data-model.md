@@ -79,6 +79,7 @@ CREATE TABLE access_logs (
 - 表没有 Tag 列或主键。
 - 其余列都是 Field。
 - [`append_mode`](/reference/sql/create.md#创建-append-only-表)会关闭去重和删除，适合不可变的日志记录，不适合需要更新或删除数据行的场景。
+- 没有主键时，持久化数据按 `access_time` 排序。
 
 列语义和表选项的语法参见[建表](/user-guide/deployments-administration/manage-data/basic-table-operations.md#创建表)和 [CREATE TABLE 参考](/reference/sql/create.md)。
 
