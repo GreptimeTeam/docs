@@ -429,23 +429,23 @@ Import one time range at a time through a staging table, so that you can check e
    TRUNCATE TABLE loki_app_logs_import;
    ```
 
-If the `INSERT` in step 4 fails or the connection is lost, some or all of the rows can already be in `loki_app_logs`. Keep the staging table and run the following statement, which copies only the missing rows and can be repeated. List all columns of your table:
+If the `INSERT` in step 4 fails or the connection is lost, some or all of the rows can already be in `loki_app_logs`. Keep the staging table and run the following statement, which copies only the missing rows and can be repeated. The columns here are those of the Alloy example; list all columns of your own table:
 
 ```sql
-INSERT INTO loki_app_logs (greptime_timestamp, line, structured_metadata, app, `level`)
-SELECT greptime_timestamp, line, structured_metadata, app, `level`
+INSERT INTO loki_app_logs (greptime_timestamp, line, structured_metadata, job, env, filename)
+SELECT greptime_timestamp, line, structured_metadata, job, env, filename
 FROM (
-  SELECT greptime_timestamp, line, structured_metadata, app, `level`,
+  SELECT greptime_timestamp, line, structured_metadata, job, env, filename,
     row_number() OVER (
-      PARTITION BY greptime_timestamp, line, structured_metadata, app, `level`
+      PARTITION BY greptime_timestamp, line, structured_metadata, job, env, filename
       ORDER BY greptime_timestamp
     ) AS copy_number
   FROM loki_app_logs_import
   WHERE greptime_timestamp < '2026-12-15T08:00:00Z'
   EXCEPT
-  SELECT greptime_timestamp, line, structured_metadata, app, `level`,
+  SELECT greptime_timestamp, line, structured_metadata, job, env, filename,
     row_number() OVER (
-      PARTITION BY greptime_timestamp, line, structured_metadata, app, `level`
+      PARTITION BY greptime_timestamp, line, structured_metadata, job, env, filename
       ORDER BY greptime_timestamp
     ) AS copy_number
   FROM loki_app_logs
