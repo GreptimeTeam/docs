@@ -290,6 +290,11 @@ Bulk Write uses Arrow Flight `DoPut`. To disable WAL with the `insert_skip_wal` 
    - Insert API (which supports auto table creation), or
    - SQL DDL statements (CREATE TABLE)
 2. **Schema Matching**: Columns in the table template must match the target table's column types, time index, and nullability constraints. By default, the server adds template columns that do not exist in the table as field columns. See [Bulk Write schema updates](/user-guide/protocols/grpc.md#bulk-write-schema-updates).
+3. **JVM Option on Java 9 or Later**: Start the application with `--add-opens=java.base/java.nio=ALL-UNNAMED`. Bulk Write stores data in [Apache Arrow](https://arrow.apache.org/java/current/install.html) buffers, which need access to this JDK package. Without the option, Java 17 fails with `Failed to initialize MemoryUtil`:
+
+   ```shell
+   java --add-opens=java.base/java.nio=ALL-UNNAMED -jar <your-application>.jar
+   ```
 
 This API supports writing to one table per stream and handles large data volumes (up to 200MB per write) with adaptive flow control. Performance advantages include:
 - Off-heap memory management with Arrow buffers
