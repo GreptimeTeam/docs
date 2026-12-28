@@ -429,7 +429,9 @@ Import one time range at a time through a staging table, so that you can check e
    TRUNCATE TABLE loki_app_logs_import;
    ```
 
-If the `INSERT` in step 4 fails or the connection is lost, some or all of the rows can already be in `loki_app_logs`. Keep the staging table and run the following statement, which copies only the missing rows and can be repeated. The columns here are those of the Alloy example; list all columns of your own table:
+If the `INSERT` in step 4 fails or the connection is lost, some or all of the rows can already be in `loki_app_logs`. Keep the staging table. If the connection was lost, the original `INSERT` can still be running on the server: wait until [`SHOW PROCESSLIST`](/reference/sql/show.md#show-processlist) no longer lists it, because overlapping copies insert duplicate rows.
+
+Then run the following statement, which copies only the missing rows. It can be repeated after the previous run has ended. The columns here are those of the Alloy example; list all columns of your own table:
 
 ```sql
 INSERT INTO loki_app_logs (greptime_timestamp, line, structured_metadata, job, env, filename)
