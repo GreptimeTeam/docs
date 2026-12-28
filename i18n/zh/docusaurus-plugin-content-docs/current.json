@@ -179,10 +179,6 @@
     "message": "语义层",
     "description": "The label for category Semantic Layer in sidebar docs"
   },
-  "sidebar.docs.category.Vector Storage": {
-    "message": "向量存储",
-    "description": "The label for category Vector Storage in sidebar docs"
-  },
   "sidebar.docs.category.Read Replicas": {
     "message": "读副本",
     "description": "The label for category Read Replicas in sidebar docs"
@@ -211,9 +207,9 @@
     "message": "使用指南",
     "description": "The label for category Guides in sidebar docs"
   },
-  "sidebar.docs.category.Design Tables": {
-    "message": "设计表",
-    "description": "The label for category Design Tables in sidebar docs"
+  "sidebar.docs.category.Table Design and Management": {
+    "message": "表设计与管理",
+    "description": "The label for category Table Design and Management in sidebar docs"
   },
   "sidebar.docs.category.Metrics, Logs, and Traces": {
     "message": "指标、日志和链路追踪",

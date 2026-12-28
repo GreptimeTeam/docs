@@ -79,22 +79,6 @@ const sidebars: SidebarsConfig = {
         },
         {
           type: 'category',
-          label: 'Design Tables',
-          items: [
-            'user-guide/deployments-administration/performance-tuning/design-table',
-            'user-guide/manage-data/data-index',
-            {
-              type: 'doc',
-              id: 'user-guide/manage-data/overview',
-              label: 'Update, Delete, and TTL',
-            },
-            'user-guide/deployments-administration/manage-data/basic-table-operations',
-            'user-guide/deployments-administration/manage-data/table-sharding',
-            'user-guide/deployments-administration/manage-data/metric-engine',
-          ],
-        },
-        {
-          type: 'category',
           label: 'Ingest Data',
           items: [
             {
@@ -208,6 +192,22 @@ const sidebars: SidebarsConfig = {
         },
         {
           type: 'category',
+          label: 'Table Design and Management',
+          items: [
+            'user-guide/deployments-administration/performance-tuning/design-table',
+            'user-guide/manage-data/data-index',
+            {
+              type: 'doc',
+              id: 'user-guide/manage-data/overview',
+              label: 'Update, Delete, and TTL',
+            },
+            'user-guide/deployments-administration/manage-data/basic-table-operations',
+            'user-guide/deployments-administration/manage-data/table-sharding',
+            'user-guide/deployments-administration/manage-data/metric-engine',
+          ],
+        },
+        {
+          type: 'category',
           label: 'Flow Computation',
           items: [
             {
@@ -232,13 +232,6 @@ const sidebars: SidebarsConfig = {
             'user-guide/semantic-layer/table-semantics',
             'user-guide/semantic-layer/semantic-graph',
             'user-guide/semantic-layer/declaring-entities',
-          ],
-        },
-        {
-          type: 'category',
-          label: 'Vector Storage',
-          items: [
-            'user-guide/vectors/vector-type',
           ],
         },
         {

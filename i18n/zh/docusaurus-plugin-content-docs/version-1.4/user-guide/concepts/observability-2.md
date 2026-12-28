@@ -11,7 +11,7 @@ GreptimeDB 的[数据模型](./data-model.md)同时支持原生 metrics、logs�
 
 ## 三支柱的局限
 
-Metrics、logs、traces 经常存放在不同的系统中，由此带来三个问题：
+Metrics、logs、traces 最初分别建设，是因为它们回答的问题和访问方式不同：数值随时间的变化、文本检索，以及单个请求的调用路径。当一次排查需要同时用到这三类信号时，分开存放会带来三个问题：
 
 1. **上下文分散**：信号分开存储和查询时，需要额外操作才能把告警、日志和 trace 对应起来。
 2. **采集时就要确定问题**：预聚合 metrics 能高效回答已知问题，但无法找回没有记录的维度。
@@ -139,6 +139,7 @@ GROUP BY status_code, time_window;
 
 ## 延伸阅读
 
+- [可观测性三支柱的由来](https://greptime.cn/blogs/2026-08-11-observability-three-pillars-history) — 三类信号为什么分开存储，以及统一的几种方式
 - [什么是可观测性 2.0？什么是可观测性 2.0 原生数据库？](https://greptime.cn/blogs/2025-04-24-observability2.0-greptimedb.html) — 对宽事件思路的早期介绍
 - [让 Observability 更简单——GreptimeDB 统一存储架构](https://greptime.cn/blogs/2024-12-24-observability) — GreptimeDB 的统一存储模型
 - [Agent 可观测性：旧瓶装新酒，还是需要新瓶？](https://greptime.cn/blogs/2025-12-11-agent-observability) — AI 应用调试需要的上下文

@@ -359,6 +359,17 @@ const config: Config = {
         if (existingPath === arrangementTarget) {
           redirects.push('/nightly/contributor-guide/flownode/arrangement/');
         }
+        // The vector type page became a section of the data types page in v1.4.
+        const dataTypes = '/reference/sql/data-types/';
+        const version = existingPath.match(/^\/(\d+\.\d+)\//)?.[1] ?? (existingPath.startsWith('/nightly/') ? undefined : lastVersion);
+        const hasVectorPage = version !== undefined && (version.startsWith('0.') || ['1.0', '1.1', '1.2', '1.3'].includes(version));
+        if (existingPath.endsWith(dataTypes) && !hasVectorPage) {
+          const vectorType = (p: string) => p.replace(dataTypes, '/user-guide/vectors/vector-type/');
+          redirects.push(vectorType(existingPath));
+          if (alias) {
+            redirects.push(vectorType(alias));
+          }
+        }
         // Standalone disaster recovery is a section of the overview; its former page was empty.
         const drOverview = '/disaster-recovery/overview/';
         if (existingPath.endsWith(`deployments-administration${drOverview}`) && !existingPath.includes('/enterprise/')) {

@@ -118,9 +118,16 @@ Upgrade one process at a time. Wait until `/health` returns `200` and the node a
 1. Check the version of every node. For standalone, run `SELECT version();`.
 
    ```sql
-   SELECT peer_type, peer_addr, version, node_status
+   SELECT peer_type, peer_hostname, peer_addr, version, active_time
    FROM information_schema.cluster_info
    ORDER BY peer_type, peer_addr;
+   ```
+
+   The table keeps nodes that stopped within the last 24 hours, so the Pods replaced by the upgrade still appear with the earlier version. Check only the nodes that are running. On Kubernetes, compare `peer_hostname` with the current Pods, or list their images:
+
+   ```bash
+   kubectl -n greptimedb get pods \
+     -o custom-columns='NAME:.metadata.name,IMAGE:.spec.containers[0].image'
    ```
 
 2. Check that every Region has a leader. The query returns no rows in a healthy cluster:

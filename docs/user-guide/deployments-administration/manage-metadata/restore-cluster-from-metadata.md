@@ -37,9 +37,16 @@ The commands use a cluster named `mycluster` in the `greptimedb` namespace, depl
 ## Step 1: Stop writes and DDL
 
 1. Stop the applications and collectors that write to the cluster or run DDL statements.
-2. If the original Metasrv still responds, [pause the Procedure Manager](/user-guide/deployments-administration/maintenance/prevent-metadata-changes.md), wait for running procedures to finish, and record the next table ID:
+2. If the original Metasrv still responds, [pause the Procedure Manager](/user-guide/deployments-administration/maintenance/prevent-metadata-changes.md), wait for running procedures to finish, and record the next table ID. The pause request must reach the Metasrv leader. Other replicas return HTTP `503` with `The requested meta node is not leader`. Find the leader, forward its port, and pause:
+
+   ```sql
+   SELECT peer_hostname, peer_addr
+   FROM information_schema.cluster_info
+   WHERE peer_type = 'METASRV' AND node_status LIKE '%"is_leader":true%';
+   ```
 
    ```bash
+   kubectl -n greptimedb port-forward pod/<leader-pod> 4000:4000
    curl -X POST 'http://localhost:4000/admin/procedure-manager/pause'
    ```
 
@@ -212,6 +219,14 @@ FROM information_schema.cluster_info;
    SELECT procedure_id, procedure_type, status
    FROM information_schema.procedure_info
    WHERE status = 'Failed';
+   ```
+
+   To see the table and the reason, query the recorded events. Tables that were dropped after the snapshot fail with `Some regions are not opened`. Drop them in step 8.
+
+   ```sql
+   SELECT table_name, table_id, procedure_error
+   FROM greptime_private.events
+   WHERE type = 'reconcile_table' AND procedure_state = 'Failed';
    ```
 
 For what reconciliation repairs, see [Table Reconciliation](/user-guide/deployments-administration/maintenance/table-reconciliation.md).

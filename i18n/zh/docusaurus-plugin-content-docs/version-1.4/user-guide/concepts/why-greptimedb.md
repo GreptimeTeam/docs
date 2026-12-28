@@ -18,8 +18,8 @@ GreptimeDB 的存储、索引、留存和查询路径为持续追加的时间索
 可观测性数据库存储和查询遥测数据，包括指标、日志、链路追踪和宽事件，并根据这些数据的语义决定如何存储、建索引、查询和扩展。在 GreptimeDB 中：
 
 - **统一的逻辑模型和查询引擎。** 每种信号都是一张使用 [Tag、Timestamp、Field](./data-model.md) 列的表。SQL 可以查询任意表，PromQL 运行在同一个查询引擎上。
-- **保留写入时的语义。** 写入协议声明的语义，例如 OTLP 指标的类型、单位和 temporality，会记录为表选项，并通过[语义层](./semantic-layer.md)对外可见。
-- **按信号设计物理存储。** Prometheus 和 OTLP 指标写入 Metric Engine，多张逻辑指标表共享一张物理表；OTLP trace 写入按 `trace_id` 分区、带跳数索引的 append-only 表。表选项和写入 hint 可以覆盖这些默认设置。
+- **保留写入时的语义。** 写入协议声明的语义，例如 OTLP 指标的类型、单位和 temporality，会记录为表选项，并通过[语义层](./semantic-layer.md)对外可见。实验性的[语义图](/user-guide/semantic-layer/semantic-graph.md)根据所查时间窗口内的遥测数据推导实体关系，例如哪些服务之间有调用、某个 Pod 当时运行在哪个节点上。
+- **按信号设计物理存储。** Prometheus 和 OTLP 指标写入 Metric Engine，多张逻辑指标表共享一张物理表；OTLP trace 写入按 `trace_id` 分区、带跳数索引的 append-only 表。表选项和写入 hint 可以覆盖这些默认设置。存储格式不影响表结构：同一指标采用 Parquet 或实验性的 [Narthex 格式](/user-guide/ingest-data/for-observability/prometheus.md#写入-narthex)存储时，列完全相同，同样的 SQL 查询对两种格式都适用。
 
 关于这个概念的由来，以及它与可观测性平台、通用分析型数据库的区别，参见博客文章 [Observability Database：数据库该理解遥测数据吗？](https://greptime.cn/blogs/2026-08-26-what-is-an-observability-database)。
 
@@ -130,7 +130,7 @@ GreptimeDB 企业版增加读副本、通过 Datanode group 隔离负载、自�
 
 - **错误诊断少 40%**——168 次排查中错 38 次，三个后端错 63 次；正确根因 130 次对 105 次。
 - **读取的输入 token 少 48%**——1.998 亿对 3.818 亿。6 个模型读取的 token 都更少，其中 5 个准确率也更高。
-- **整体成本低约 45%**——全部排查的估算费用 98–101 美元，三个后端为 184–187 美元。
+- **整体成本低约 45%**——全部排查的估算费用 98–101 美元，三个后端为 184–187 美元。按正确诊断次数平均，每次为 0.76–0.77 美元，三个后端为 1.75–1.78 美元，降低约 57%。
 
 [完整报告](https://github.com/GreptimeTeam/agent-rca-bench/blob/main/REPORT.md)公开了测量协议、逐次运行数据和每项结论的适用范围。
 

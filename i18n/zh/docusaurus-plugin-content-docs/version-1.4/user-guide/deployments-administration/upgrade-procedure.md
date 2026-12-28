@@ -118,9 +118,16 @@ kubectl -n greptimedb get pods --watch
 1. 检查每个节点的版本。单机版执行 `SELECT version();`。
 
    ```sql
-   SELECT peer_type, peer_addr, version, node_status
+   SELECT peer_type, peer_hostname, peer_addr, version, active_time
    FROM information_schema.cluster_info
    ORDER BY peer_type, peer_addr;
+   ```
+
+   该表会保留最近 24 小时内停止的节点，因此升级中被替换的 Pod 仍会以旧版本出现，只需检查正在运行的节点。在 Kubernetes 上，可以用 `peer_hostname` 对照当前的 Pod，或者直接列出 Pod 的镜像：
+
+   ```bash
+   kubectl -n greptimedb get pods \
+     -o custom-columns='NAME:.metadata.name,IMAGE:.spec.containers[0].image'
    ```
 
 2. 检查每个 Region 是否都有正常的 leader。集群健康时，以下查询不返回任何行：

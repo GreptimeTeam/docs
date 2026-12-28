@@ -18,8 +18,8 @@ GreptimeDB's storage, indexing, retention, and query paths are built for append-
 An observability database stores and queries telemetry — metrics, logs, traces, and wide events — and uses the meaning of that data to decide how it is stored, indexed, queried, and scaled. In GreptimeDB:
 
 - **One logical model and query engine.** Every signal is a table with [Tag, Timestamp, and Field](./data-model.md) columns. SQL queries any table, and PromQL runs on the same query engine.
-- **Semantics kept from ingestion.** Semantics declared by the ingestion protocol, such as the metric type, unit, and temporality in OTLP, are stored as table options and exposed through the [semantic layer](./semantic-layer.md).
-- **Physical design per signal.** Prometheus and OTLP metrics go to the Metric Engine, where logical metric tables share a physical table. OTLP traces go to an append-only table partitioned by `trace_id` with skipping indexes. Table options and ingestion hints override these defaults.
+- **Semantics kept from ingestion.** Semantics declared by the ingestion protocol, such as the metric type, unit, and temporality in OTLP, are stored as table options and exposed through the [semantic layer](./semantic-layer.md). The experimental [semantic graph](/user-guide/semantic-layer/semantic-graph.md) derives relationships, such as which services called each other and which Pod ran on which node, from the telemetry of the time window you query.
+- **Physical design per signal.** Prometheus and OTLP metrics go to the Metric Engine, where logical metric tables share a physical table. OTLP traces go to an append-only table partitioned by `trace_id` with skipping indexes. Table options and ingestion hints override these defaults. The storage format does not affect the table schema: a metric has the same columns in Parquet and in the experimental [Narthex format](/user-guide/ingest-data/for-observability/prometheus.md#write-to-narthex), and the same SQL queries work on both.
 
 For the reasoning behind the term and how it differs from observability platforms and general-purpose analytical databases, read [Observability Database: Should the Database Understand Telemetry?](https://greptime.com/blogs/2026-08-26-what-is-an-observability-database).
 
@@ -130,7 +130,7 @@ Measured against the three separate backends, the GreptimeDB interface produced:
 
 - **40% fewer wrong diagnoses** — 38 wrong answers in 168 investigations against 63, or 130 correct root causes against 105.
 - **48% fewer input tokens read** — 199.8 million against 381.8 million. All six models read fewer tokens, and five of six were more accurate.
-- **About 45% lower cost to run** — USD 98–101 against USD 184–187 for the full set of investigations.
+- **About 45% lower cost to run** — USD 98–101 against USD 184–187 for the full set of investigations. Divided by the number of correct diagnoses, that is USD 0.76–0.77 against USD 1.75–1.78, about 57% lower.
 
 The [report](https://github.com/GreptimeTeam/agent-rca-bench/blob/main/REPORT.md) publishes the protocol, the per-run artifacts, and the scope of each claim.
 
