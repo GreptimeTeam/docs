@@ -361,9 +361,20 @@ SET FULLTEXT INDEX WITH (analyzer = 'English', case_sensitive = 'false', backend
    CREATE TABLE loki_app_logs_import LIKE loki_app_logs;
    ```
 
-2. 重放日志，保留原始时间戳，并将 `X-Greptime-Log-Table-Name` 设为 `loki_app_logs_import`。使用 Alloy 时，为回填单独配置一组 `loki.source.file` 和 `loki.write` 组件，并从日志行中解析时间。如果没有 `stage.timestamp`，日志的时间戳是 Alloy 读取它的时间。以下示例适用于以 RFC 3339 时间开头的日志：
+2. 重放日志，保留原始时间戳，并将 `X-Greptime-Log-Table-Name` 设为 `loki_app_logs_import`。使用 Alloy 时，为回填单独配置一组组件，避免历史日志进入双写的 sink，并将 `__path__` 设为这个范围的日志文件。`stage.timestamp` 从日志行中取时间，如果没有配置，日志的时间戳是 Alloy 读取它的时间。以下示例适用于以 RFC 3339 时间开头的日志：
 
    ```hcl
+   loki.source.file "backfill" {
+     targets = [
+       {__path__ = "/var/log/app/archive/*.log"},
+     ]
+     forward_to = [loki.process.backfill.receiver]
+
+     file_match {
+       enabled = true
+     }
+   }
+
    loki.process "backfill" {
      forward_to = [loki.write.backfill.receiver]
 
@@ -380,6 +391,21 @@ SET FULLTEXT INDEX WITH (analyzer = 'English', case_sensitive = 'false', backend
        values = {
          job = "app",
          env = "prod",
+       }
+     }
+   }
+
+   loki.write "backfill" {
+     endpoint {
+       url = "http://greptimedb:4000/v1/loki/api/v1/push"
+       headers = {
+         "X-Greptime-DB-Name"        = "public",
+         "X-Greptime-Log-Table-Name" = "loki_app_logs_import",
+       }
+
+       basic_auth {
+         username = "<greptime_user>"
+         password = "<greptimedb_password>"
        }
      }
    }

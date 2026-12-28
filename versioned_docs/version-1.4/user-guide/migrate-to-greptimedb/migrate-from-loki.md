@@ -361,9 +361,20 @@ Import one time range at a time through a staging table, so that you can check e
    CREATE TABLE loki_app_logs_import LIKE loki_app_logs;
    ```
 
-2. Replay the logs with their original timestamps and with `X-Greptime-Log-Table-Name` set to `loki_app_logs_import`. In Alloy, copy the `loki.source.file` and `loki.write` components for the backfill, and parse the timestamp from the log line. Without `stage.timestamp`, each entry gets the time at which Alloy reads it. The following example is for lines that start with an RFC 3339 timestamp:
+2. Replay the logs with their original timestamps and with `X-Greptime-Log-Table-Name` set to `loki_app_logs_import`. In Alloy, use a separate set of components, so that the historical logs do not go to the dual-write sinks, and set `__path__` to the files of this range. `stage.timestamp` takes the time from the log line; without it, each entry gets the time at which Alloy reads it. The following example is for lines that start with an RFC 3339 timestamp:
 
    ```hcl
+   loki.source.file "backfill" {
+     targets = [
+       {__path__ = "/var/log/app/archive/*.log"},
+     ]
+     forward_to = [loki.process.backfill.receiver]
+
+     file_match {
+       enabled = true
+     }
+   }
+
    loki.process "backfill" {
      forward_to = [loki.write.backfill.receiver]
 
@@ -380,6 +391,21 @@ Import one time range at a time through a staging table, so that you can check e
        values = {
          job = "app",
          env = "prod",
+       }
+     }
+   }
+
+   loki.write "backfill" {
+     endpoint {
+       url = "http://greptimedb:4000/v1/loki/api/v1/push"
+       headers = {
+         "X-Greptime-DB-Name"        = "public",
+         "X-Greptime-Log-Table-Name" = "loki_app_logs_import",
+       }
+
+       basic_auth {
+         username = "<greptime_user>"
+         password = "<greptimedb_password>"
        }
      }
    }
