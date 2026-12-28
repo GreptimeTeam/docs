@@ -54,14 +54,14 @@ fallback_selector = "error"
 | `affinity_keys` | `["AZ"]` | 环境变量名。Frontend 和 Datanode 上这些变量的值必须相同。 |
 | `fallback_selector` | `"error"` | 无法将 Region 放置在相同环境时的处理方式，见 [Fallback 行为](#fallback-行为)。 |
 
-顶层选项 `selector` 可以是 `round_robin`、`lease_based` 或 `load_based`，用于在环境匹配的 Datanode 中进行选择。
+顶层选项 `selector` 决定如何在环境匹配的 Datanode 中进行选择，取值为 `round_robin`、`lease_based` 或 `load_based`。
 
 ## Fallback 行为
 
 | `fallback_selector` | 行为 |
 | --- | --- |
 | `error` | 如果匹配环境中的 Datanode 数量不足，或 Frontend 没有上报 `affinity_keys` 中的全部变量，建表失败。Region 不会放置到匹配环境之外。 |
-| `base_selector` | 建表成功，Region 可以放置到任意 Datanode 上，同时 Metasrv 输出一条 warning 日志。 |
+| `base_selector` | 建表成功，Region 可以放置到任意 Datanode 上，同时 Metasrv 输出一条警告日志。 |
 
 不支持 `strict` 选项，请使用 `fallback_selector`。
 

@@ -54,7 +54,7 @@ fallback_selector = "error"
 | `affinity_keys` | `["AZ"]` | Names of the environment variables whose values must be the same on the Frontend and the Datanodes. |
 | `fallback_selector` | `"error"` | What to do when the Regions cannot be placed in the same environment. See [Fallback behavior](#fallback-behavior). |
 
-The top-level `selector` option, `round_robin`, `lease_based`, or `load_based`, chooses among the Datanodes in the matching environment.
+The top-level `selector` option determines how Metasrv chooses among the Datanodes in the matching environment. Its value is `round_robin`, `lease_based`, or `load_based`.
 
 ## Fallback behavior
 
@@ -176,5 +176,5 @@ After applying the configuration, create a table through a frontend in each envi
 ## Best practices
 
 - Use stable keys with few distinct values, such as `REGION` and `AZ`.
-- Use `fallback_selector = "error"` when Regions must stay in the matching environment, and `"base_selector"` when creating the table matters more.
+- Use `fallback_selector = "error"` when Regions must stay in the matching environment, and `"base_selector"` when table creation must succeed even if Regions are placed elsewhere.
 - Use `load_based` as the `selector` to also balance the load within the matching environment.
