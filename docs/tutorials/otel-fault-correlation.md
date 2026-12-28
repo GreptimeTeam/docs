@@ -24,7 +24,7 @@ flowchart LR
 
 ## Prerequisites
 
-- A new GreptimeDB instance with an empty data directory, running in [standalone mode](/getting-started/installation/greptimedb-standalone.md) on the default ports. The tutorial changes and drops tables in the `public` database
+- A new GreptimeDB instance with an empty data directory, running in [standalone mode](/getting-started/installation/greptimedb-standalone.md) on the default ports. The tutorial changes and drops tables in the `public` database. If GreptimeDB already runs on this machine, stop it and start the new instance from another directory, so that it has its own `greptimedb_data`
 - The `otelcol-contrib` binary from the [OpenTelemetry Collector releases](https://github.com/open-telemetry/opentelemetry-collector-releases/releases)
 - Python 3, `curl`, and a MySQL client
 
@@ -543,7 +543,11 @@ DROP TABLE http_server_request_duration_seconds_count;
 DROP TABLE http_server_request_duration_seconds_sum;
 ```
 
-`greptime_physical_table` stays in place. All metrics written to this database share it.
+`greptime_physical_table` stays in place. All metrics written to this database share it. If you set its TTL in this tutorial, remove the setting:
+
+```sql
+ALTER TABLE greptime_physical_table UNSET 'ttl';
+```
 
 Delete the `otel-tutorial` directory.
 

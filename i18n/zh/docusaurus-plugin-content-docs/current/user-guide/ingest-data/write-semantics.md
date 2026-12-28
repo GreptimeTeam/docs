@@ -17,12 +17,13 @@ GreptimeDB 确认写入时，数据已经写入 WAL（Write-Ahead Log）和内�
 | Prometheus Remote Write | 去重表 | 不产生重复数据 |
 | OTLP 指标 | 去重表 | 不产生重复数据 |
 | InfluxDB 行协议 | 去重表（`merge_mode = 'last_non_null'`） | 每行都带时间戳时，不产生重复数据 |
+| OpenTSDB | 去重表 | 不产生重复数据 |
 | gRPC Unary 和 Stream | 去重表 | 不产生重复数据 |
 | gRPC Bulk | 需要先建表 | 取决于表的类型 |
 | SQL `INSERT` | 需要先建表 | 取决于表的类型 |
 | OTLP 链路追踪 | Append-only 表 | 数据会再存一份 |
 | OTLP 日志 | Append-only 表 | 数据会再存一份 |
-| Loki push、Elasticsearch `_bulk`、使用 Pipeline 的 `/v1/ingest` | Append-only 表 | 数据会再存一份 |
+| Loki push、Elasticsearch `_bulk`、Splunk HEC、使用 Pipeline 的 `/v1/ingest` | Append-only 表 | 数据会再存一份 |
 
 用 `SHOW CREATE TABLE` 查看已有的表，如果输出中包含 `append_mode = 'true'`，则为 append-only 表。
 
@@ -52,7 +53,7 @@ Append-only 表不做去重，扫描时没有合并开销，时间戳相同的�
   CREATE TABLE audit_events (
     ts TIMESTAMP(9) TIME INDEX,
     event_id STRING,
-    message STRING,
+    `message` STRING,
     PRIMARY KEY (event_id)
   );
   ```
