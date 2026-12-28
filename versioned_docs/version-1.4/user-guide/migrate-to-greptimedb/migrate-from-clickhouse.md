@@ -38,7 +38,7 @@ This guide provides a detailed explanation on how to smoothly migrate your busin
 ClickHouse supports table partitioning via the `PARTITION BY` syntax. GreptimeDB provides a similar feature with a different syntax; see the [table sharding](/user-guide/deployments-administration/manage-data/table-sharding.md) documentation for details.
 
 ### TTL
-GreptimeDB supports TTL (Time-to-live) through the table option `ttl`. For more information, please refer to [Manage data retention with TTL policies](/user-guide/manage-data/overview.md#manage-data-retention-with-ttl-policies).
+GreptimeDB supports TTL (Time-to-live) through the table option `ttl`. For more information, please refer to [Manage data retention with TTL policies](/user-guide/manage-data/overview.md#manage-data-retention-with-ttl-policies). Set a TTL that covers the historical data you import; expired rows are deleted.
 
 ### Example Table
 
@@ -51,7 +51,6 @@ CREATE TABLE example (
  metric String,
  value Float64
  ) ENGINE = MergeTree()
- TTL timestamp + INTERVAL 30 DAY
  ORDER BY (timestamp, host, app, metric);
 ```
 
@@ -65,7 +64,7 @@ CREATE TABLE example (
  `value` DOUBLE,
  PRIMARY KEY (host, app, metric),
  TIME INDEX (`timestamp`)
- ) with(ttl='30d');
+ );
 ```
 
 > The choice of primary key and the granularity of the time index should be carefully planned based on your business's data volume and query scenarios. If the host cardinality is high (e.g., hundreds of thousands of monitored hosts), you should remove it from the primary key and consider creating a skipping index for it.

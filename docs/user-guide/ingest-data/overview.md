@@ -44,5 +44,6 @@ All protocols and integrations support this except [SQL](./for-iot/sql.md), [Apa
 
 ## Next Steps
 
+- [Write Semantics](./write-semantics.md) — what a successful write means, and which requests can be resent safely.
 - [Query Data](/user-guide/query-data/overview.md) — SQL, PromQL, and the Jaeger-compatible API.
 - [Update, Delete, and TTL](/user-guide/manage-data/overview.md) — updating by overwrite, deleting, and expiring data.
