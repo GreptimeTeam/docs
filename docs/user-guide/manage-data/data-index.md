@@ -278,7 +278,9 @@ CREATE TABLE logs (
         case_sensitive = 'false'
     )
 );
+```
 
+```sql no-run
 -- Using the inverted backend for high-selectivity queries
 CREATE TABLE logs (
     `timestamp` TIMESTAMP(9) TIME INDEX,
