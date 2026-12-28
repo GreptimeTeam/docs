@@ -41,11 +41,12 @@ Metasrv 和 Frontend 都有至少两个副本时，集群在滚动升级期间�
    ```
 
    如果为某个组件或 [Datanode 组](./configure-datanode-groups.md)单独设置了 `image`，也要一并修改。
-3. 应用配置：
+3. 应用配置。除非需要同时升级 Chart，否则 `<chart-version>` 使用 `helm list` 显示的已安装版本。不指定 `--version` 时，Helm 使用最新版本：
 
    ```bash
    helm upgrade greptimedb \
      oci://greptime-registry.cn-hangzhou.cr.aliyuncs.com/charts/greptimedb-cluster \
+     --version <chart-version> \
      -n greptimedb --values greptimedb-cluster-values.yaml
    ```
 
@@ -70,6 +71,7 @@ Dashboard 是独立的 Helm release。将 `dashboard-values.yaml` 中的 `image.
 ```bash
 helm upgrade greptimedb-enterprise-dashboard \
   oci://greptime-registry.cn-hangzhou.cr.aliyuncs.com/charts/greptimedb-enterprise-dashboard \
+  --version <chart-version> \
   -n greptimedb --values dashboard-values.yaml
 ```
 

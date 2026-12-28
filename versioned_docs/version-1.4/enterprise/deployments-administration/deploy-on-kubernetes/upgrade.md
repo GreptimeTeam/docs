@@ -41,11 +41,12 @@ With at least two replicas of Metasrv and Frontend, the cluster continues to ser
    ```
 
    If you set an `image` for a single component or for a [Datanode group](./configure-datanode-groups.md), update it as well.
-3. Apply the values:
+3. Apply the values. Use the installed chart version from `helm list` as `<chart-version>`, unless you also want to upgrade the chart. Without `--version`, Helm uses the latest release:
 
    ```bash
    helm repo update greptime
    helm upgrade greptimedb greptime/greptimedb-cluster \
+     --version <chart-version> \
      -n greptimedb --values greptimedb-cluster-values.yaml
    ```
 
@@ -70,6 +71,7 @@ The dashboard is a separate Helm release. Set `image.tag` in `dashboard-values.y
 ```bash
 helm upgrade greptimedb-enterprise-dashboard \
   oci://greptime-registry.cn-hangzhou.cr.aliyuncs.com/charts/greptimedb-enterprise-dashboard \
+  --version <chart-version> \
   -n greptimedb --values dashboard-values.yaml
 ```
 
