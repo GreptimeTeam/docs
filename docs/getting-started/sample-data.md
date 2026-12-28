@@ -88,7 +88,7 @@ TQL EVAL ('2026-12-01 00:10:00Z', '2026-12-01 00:40:00Z', '10m')
 
 `increase` [extrapolates](https://prometheus.io/docs/prometheus/latest/querying/functions/#increase) to the edges of the window, so the value is close to the number of failed requests, 333, but not equal to it.
 
-The failure rate shows how many customers are affected. Each payment request is one log line, so count the lines of each pod during these ten minutes:
+Next, find what percentage of payment requests failed on each pod. Each payment request is one log line, so count the lines during these ten minutes:
 
 ```sql
 SELECT
@@ -112,7 +112,7 @@ ORDER BY pod;
 +--------------------------+----------+--------+----------------+
 ```
 
-About one in five payments fails, at a similar rate on both pods, which suggests a dependency that they share. Next, check the pods themselves. CPU usage is the same before and during the failures:
+About one in five payments fails, at a similar rate on both pods, which suggests a dependency that they share. Then check the pods themselves. CPU usage is the same before and during the failures:
 
 ```sql
 TQL EVAL ('2026-12-01 00:15:00Z', '2026-12-01 00:25:00Z', '10m')
@@ -238,7 +238,7 @@ ORDER BY window_end;
 +---------------------+----------+----------------+-------------+------------+
 ```
 
-The failure rate, the latency, and the error logs rise in the same two windows, while the number of requests stays the same. For the syntax, see [TQL in CTEs](/user-guide/query-data/cte.md#using-tql-in-ctes).
+The failure rate, the latency, and the error logs rise in the same two windows, while the number of requests stays the same. PromQL estimates P99 by interpolating inside a histogram bucket. All payment timeouts fall in the 2.5–5 s bucket, so the estimate is higher than the durations in the logs, which are about 3 seconds. For the syntax, see [TQL in CTEs](/user-guide/query-data/cte.md#using-tql-in-ctes).
 
 ## Remove the data
 
