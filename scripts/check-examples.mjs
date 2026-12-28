@@ -10,8 +10,7 @@
 // in its own database, once per protocol, so examples can build on earlier ones.
 //   run     every example must succeed
 //   parse   reference pages whose examples use tables that the page does not create;
-//           errors about missing or existing objects, and GC statements that need a
-//           cluster, are accepted; all other errors fail
+//           errors about missing or existing objects are accepted, all other errors fail
 //
 // Fence options, written after the language, change how a block is run:
 //
@@ -51,7 +50,7 @@ const postgresPort = process.env.GREPTIMEDB_POSTGRES_PORT ?? '4003';
 const listFile = path.join(path.dirname(fileURLToPath(import.meta.url)), 'check-examples.json');
 const config = JSON.parse(readFileSync(listFile, 'utf8'));
 const pages = [...config.run, ...config.parse].filter(page => !args.page || args.page.includes(page));
-const EXPECTED_WHEN_PARSING = /\b(table|view|flow|database|schema|object store) not found|failed to find (schema|table route)|already exists|missing source tables|unsupported operation gc_/i;
+const EXPECTED_WHEN_PARSING = /\b(table|view|flow|database|schema|object store) not found|failed to find (schema|table route)|already exists|missing source tables/i;
 
 function extractBlocks(markdown) {
   const blocks = [];

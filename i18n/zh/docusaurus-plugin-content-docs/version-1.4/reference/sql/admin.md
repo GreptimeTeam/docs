@@ -65,7 +65,11 @@ admin compact_table('test', 'strict_window', 'window=3600,start_time=2026-01-01T
 
 -- 在新增或修改索引后，为已有 SST 文件补建索引 --
 admin build_index('test');
+```
 
+`gc_table` 和 `gc_regions` 只能在集群中使用，`purge_table` 只能在企业版中使用：
+
+```sql no-run
 -- 对已删除的表进行垃圾回收 --
 admin gc_table('test');
 

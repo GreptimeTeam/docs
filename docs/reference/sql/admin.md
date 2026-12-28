@@ -66,7 +66,11 @@ admin compact_table('test', 'strict_window', 'window=3600,start_time=2026-01-01T
 
 -- Build missing indexes for existing SST files after adding or changing indexes --
 admin build_index('test');
+```
 
+`gc_table` and `gc_regions` require a cluster, and `purge_table` requires GreptimeDB Enterprise:
+
+```sql no-run
 -- Garbage collect orphaned SST files for a dropped table --
 admin gc_table('test');
 
