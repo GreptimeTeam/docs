@@ -5,32 +5,26 @@ description: 介绍如何在 GreptimeDB 企业版中配置 Query Guard 插件，
 
 # Query Guard
 
-Query Guard 是 GreptimeDB 企业版提供的一个插件，它在 Frontend 协议层拦截查询，
-在语句执行前拒绝具有潜在危险的操作。它提供以下保护能力：
+Query Guard 是 GreptimeDB 企业版提供的一个插件，在语句执行前拒绝具有潜在危险的操作。它提供以下保护能力：
 
 - **禁止 `DROP TABLE`**：拒绝所有 `DROP TABLE` 语句。
 - **禁止 `DROP DATABASE`**：拒绝所有 `DROP DATABASE` 语句。
 - **禁止 `TRUNCATE TABLE`**：拒绝所有 `TRUNCATE TABLE` 语句。
 - **拒绝 `COPY` 语句**：拒绝所有 `COPY` 语句。
-- **禁止跨 catalog 访问**：拒绝引用不同 catalog 下表的查询、跨 catalog 的
-  gRPC DDL 请求，以及写入其他 catalog 的 Flight bulk insert。
+- **禁止跨 catalog 访问**：拒绝引用不同 catalog 下表的查询，以及变更或写入
+  其他 catalog 的 gRPC 请求。
 
-## 工作原理
+<AnchorAlias id="工作原理" />
 
-配置中禁止的操作由查询拦截器强制拦截，拦截器在**任何权限检查之前**运行。
-因此，禁止规则对**所有用户（包括管理员）**生效。在修改配置并重启 Frontend
-之前，任何人都无法通过已配置的 Frontend 执行被禁止的操作。
+## 适用范围
 
-该限制同时覆盖 SQL 协议（MySQL、PostgreSQL 和 HTTP）和 gRPC 协议：
+禁止规则对**所有用户（包括管理员）**生效。在修改配置并重启 Frontend 之前，任何人
+都无法通过已配置的 Frontend 执行被禁止的操作。
 
-- SQL 路径：配置中禁止的 `DROP TABLE`、`DROP DATABASE` 和 `TRUNCATE TABLE`
-  语句会被拒绝，并返回 `NotSupported` 错误。
-- gRPC 路径：配置中禁止的结构化 `DROP TABLE` 和 `TRUNCATE TABLE` DDL 请求会被拒绝。
-  结构化 gRPC DDL 请求没有删除数据库的变体；但通过 gRPC 发送的 SQL 语句同样会
-  经过 SQL 拦截器，因此 `DROP DATABASE` 禁令对 gRPC 上的 SQL 同样生效。
+限制同时覆盖 MySQL、PostgreSQL、HTTP 和 gRPC 协议。被禁止的 SQL 语句返回
+`NotSupported` 错误。
 
-内部操作（例如基于 TTL 的数据过期和自动清理）不经过 Frontend 协议层拦截器，
-因此**不受**这些限制影响。
+基于 TTL 的数据过期和自动清理**不受**影响。
 
 ## 配置
 
@@ -60,7 +54,6 @@ banned_ops = ["drop_table", "drop_database", "truncate_table"]
 - **每个 Frontend 都必须携带该配置。** 在多 Frontend 部署中，
   必须在每个 Frontend 的配置文件中添加该插件配置；未配置的 Frontend
   仍会正常执行 `banned_ops` 中列出的操作。
-- **操作禁令需要单独配置。** 开启 `query_guard` 会自动拒绝 `COPY` 语句、
-  跨 catalog 查询、跨 catalog 的 gRPC DDL 请求，以及写入其他 catalog 的
-  Flight bulk insert。要禁止受支持的操作，请将它们加入默认为空的 `banned_ops`。
-- 该限制在协议层强制执行，修改配置后需要重启 Frontend 才能生效。
+- **操作禁令需要单独配置。** 开启 `query_guard` 会自动拒绝 `COPY` 语句和
+  跨 catalog 访问。要禁止受支持的操作，请将它们加入默认为空的 `banned_ops`。
+- 修改配置后需要重启 Frontend 才能生效。

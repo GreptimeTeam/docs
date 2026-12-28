@@ -45,13 +45,15 @@ The diagram shows node A as the current leader. When node B becomes the ready le
 
 If you enable follower reads, use a separate read-only route for workloads that tolerate stale data. Keep the main application endpoint directed at the ready leader.
 
-## How It Works
+<AnchorAlias id="how-it-works" />
 
-When election is enabled, each node starts its services as a follower and participates in leader election through the shared PostgreSQL or MySQL metadata store. The elected node prepares its local Regions and services before accepting writes.
+## Node Roles
+
+Each node starts as a follower and takes part in leader election. The elected node accepts writes once it is ready. The HTTP endpoints in [Check Roles and Route Traffic](#check-roles-and-route-traffic) report the role of a node:
 
 | Role | Behavior |
 | --- | --- |
-| `follower` | Rejects writes and schema changes. Can refresh local read-only Regions when follower reads are enabled. |
+| `follower` | Rejects writes and schema changes. Serves read-only queries when follower reads are enabled. |
 | `leader_preparing` | Has won election but is still preparing to serve traffic. Rejects public writes. |
 | `leader` | Is ready to serve reads, writes, and schema changes. |
 
@@ -126,23 +128,23 @@ These options belong to `[enterprise_standalone.metadata_store.election]`:
 | Option | Default | Purpose |
 | --- | --- | --- |
 | `enabled` | `false` | Enable leader election. Set to `true` on both nodes. |
-| `enable_follower_read` | `false` | Enable periodic follower Region discovery and read refresh. Requires election to be enabled. |
+| `enable_follower_read` | `false` | Enable queries on the follower. Requires election to be enabled. |
 | `server_addr` | Derived from the standalone gRPC advertised address | Identify this participant and advertise the address used for leader RPCs. Use a unique, reachable address for each node. |
 | `store_key_prefix` | Empty string | Namespace election records. Use the same prefix within a deployment. |
 | `meta_election_lock_id` | `1` | PostgreSQL election lock ID. Use the same ID within a deployment. |
 | `candidate_lease_secs` | `600` | Candidate registration lease duration in seconds. Must be greater than zero. |
-| `meta_lease_secs` | `5` | Leader lease duration in seconds; also controls follower metadata polling. Must be greater than zero. |
+| `meta_lease_secs` | `5` | Leader lease duration in seconds; also controls how often a follower looks for new, changed, or dropped tables. Must be greater than zero. |
 | `mysql_election_table_name` | `<table_name>_election` | MySQL election table name. |
 
 ## Follower Reads and Freshness
 
-Follower read refresh is opt-in. With `enable_follower_read = false`, a follower still participates in election, rejects writes, and can be promoted, but it does not periodically discover or catch up Regions for query traffic.
+Follower reads are disabled by default. With `enable_follower_read = false`, a follower takes part in election and can be promoted, but does not serve up-to-date queries.
 
-With `enable_follower_read = true`, the follower discovers new, changed, or removed Regions from shared metadata and updates its local read-only Regions. Applications can send queries directly to that follower's SQL or HTTP endpoint. Writes and schema changes must still go to the leader.
+With `enable_follower_read = true`, applications can send queries to the follower's SQL or HTTP endpoint. Writes and schema changes must still go to the leader.
 
-Follower queries read data published to shared storage. They do **not** fetch the leader's unflushed memtable data. Read-after-write workloads should query the leader.
+Follower queries do **not** return data that the leader has not flushed. Read-after-write workloads should query the leader.
 
-Metadata polling uses `meta_lease_secs` (5 seconds by default). Existing Regions are checked for data updates on a separate 30-second catch-up cadence. Visibility also depends on leader flushes, storage access, and refresh completion, so these intervals are not a maximum staleness guarantee. If the leader is unavailable or not ready, the follower retains its current local Regions and retries catch-up later.
+The follower checks for new data every 30 seconds. This is not a maximum staleness guarantee: the delay also depends on when the leader flushes and on storage access. If the leader is unavailable, the follower keeps serving the data that it already has.
 
 For a simple verification, run the following on the leader:
 
@@ -155,7 +157,7 @@ INSERT INTO follower_demo VALUES ('2026-01-01 00:00:00', 1.0);
 ADMIN FLUSH_TABLE('follower_demo');
 ```
 
-Then query the follower, allowing time for metadata discovery and data refresh:
+Then query the follower, allowing time for the refresh:
 
 ```sql
 SELECT * FROM follower_demo;
@@ -204,7 +206,7 @@ Updating the load balancer's backend selection does not migrate established conn
 
 ## Failover and Durability
 
-When the leader loses leadership or stops, a follower can win election. It reconciles its local state with shared metadata and prepares its services before reporting `leader` and returning `200` from the leader check. The load balancer then routes new connections to this node. Clients must reconnect through the load balancer; election does not move existing client connections.
+When the leader loses leadership or stops, a follower can win election. When it is ready to serve, it reports `leader` and returns `200` from the leader check. The load balancer then routes new connections to this node. Clients must reconnect through the load balancer; election does not move existing client connections.
 
 Failover time includes election, leader preparation, traffic health checks, and client reconnection. The lease duration alone is not an RTO guarantee.
 

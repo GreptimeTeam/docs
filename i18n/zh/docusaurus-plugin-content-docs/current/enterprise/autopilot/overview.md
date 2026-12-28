@@ -12,16 +12,7 @@ Autopilot 当前包括以下能力：
 - **Region Balancer**：自动迁移热点 Region，使 Datanode 之间的写入负载和读查询 CPU 负载更均衡。
 - **Auto Repartition**：自动将大 Region 拆分为多个小 Region，避免单个大 Region 成为性能瓶颈。拆分后的 Region 可以被调度到不同 Datanode 上，从而打散潜在的负载瓶颈。
 
-## 工作方式
-
-Autopilot 由共享的运行时、集群统计信息和不同的调度策略组成：
-
-- **运行时**：按照固定间隔触发一次调度周期。
-- **集群统计信息**：通过 Datanode heartbeat 收集 Region 写吞吐和查询 CPU 时间统计信息，并对短期波动进行平滑。
-- **调度策略**：根据统计信息判断是否需要迁移 Region 或拆分大 Region。
-- **执行器**：将调度策略生成的动作提交给对应的执行流程，例如 Region Migration 或 Repartition。
-
-当同时启用 Region Balancer 和 Auto Repartition 时，它们共享同一套 Autopilot 运行时和集群统计信息。
+<AnchorAlias id="工作方式" />
 
 ## 什么时候使用 Autopilot
 
@@ -100,7 +91,7 @@ write_load_basis = "sst"
 sampling_window = "5m"
 ```
 
-距上次采样满 `sampling_window` 后，Metasrv 在收到下一次心跳时，用这段时间内 Region 的字节计数增量除以实际经过的时间，得到写入速率。如果计数没有增加，即使内存中有新写入，本次采样值也是零。SST 采样窗口短于 1 分钟时，Metasrv 会发出警告。调长窗口也会让读负载均衡对查询 CPU 负载变化的响应变慢。
+如果一个窗口内没有完成 flush 或直接导入，即使内存中有新写入，该窗口的负载也按零计算。窗口不应短于 1 分钟。调长窗口也会让读负载均衡对查询 CPU 负载变化的响应变慢。
 
 使用 SST 时，每个 Region 每个采样窗口新增一个写入样本。默认情况下，Region Balancer（`min_write_samples`）和 Auto Repartition（`min_samples`）都需要 3 个样本才能评估写入负载的稳定性。窗口设为 `5m` 时，Metasrv 启动或切换 Leader 后，至少需要 15 分钟才能收集到这些样本。Datanode 重启后，其上的 Region 需要重新积累样本。
 

@@ -5,46 +5,33 @@ description: Guide to configuring the Query Guard plugin in GreptimeDB Enterpris
 
 # Query Guard
 
-Query Guard is a GreptimeDB Enterprise plugin that intercepts queries at the frontend
-protocol layer and rejects potentially dangerous statements before they are executed.
+Query Guard is a GreptimeDB Enterprise plugin that rejects potentially dangerous
+statements before they are executed.
 It provides the following protections:
 
 - **Ban `DROP TABLE`**: reject all `DROP TABLE` statements.
 - **Ban `DROP DATABASE`**: reject all `DROP DATABASE` statements.
 - **Ban `TRUNCATE TABLE`**: reject all `TRUNCATE TABLE` statements.
-- **Ban `DELETE`**: reject all `DELETE` statements and native gRPC delete
-  requests.
+- **Ban `DELETE`**: reject all `DELETE` statements and gRPC delete requests.
 - **Ban `ALTER TABLE DROP COLUMN`**: reject `ALTER TABLE ... DROP COLUMN`
-  statements and native gRPC `DropColumns` requests, while allowing other
+  statements and the equivalent gRPC requests, while allowing other
   `ALTER TABLE` operations such as `ADD COLUMN`.
 - **Reject `COPY` statements**: reject all `COPY` statements.
 - **Disallow cross-catalog access**: reject queries that reference tables across
-  different catalogs, cross-catalog gRPC DDL requests, and Flight bulk inserts
-  targeting a different catalog.
+  different catalogs, and gRPC requests that change or write to tables in a
+  different catalog.
 
 ## Overview
 
-The configured operation bans are enforced in the query interceptors, which run
-**before any permission check**. This means the bans apply to **every user,
-including administrators**. No one can run a banned operation through a configured
-frontend until the configuration is changed and the frontend is restarted.
+The bans apply to **every user, including administrators**. No one can run a banned
+operation through a configured frontend until the configuration is changed and the
+frontend is restarted.
 
-The bans cover both the SQL protocols (MySQL, PostgreSQL, and HTTP) and the gRPC
-protocol:
+They cover MySQL, PostgreSQL, HTTP, and gRPC. A banned SQL statement fails with a
+`NotSupported` error. The `DELETE` ban also covers prepared `DELETE` statements
+and `EXPLAIN ANALYZE` of a `DELETE` statement.
 
-- SQL path: configured `DROP TABLE`, `DROP DATABASE`, `TRUNCATE TABLE`,
-  `DELETE`, and `ALTER TABLE ... DROP COLUMN` statements are rejected with a
-  `NotSupported` error. The `DELETE` ban also rejects `DELETE` statements
-  wrapped in `EXPLAIN ANALYZE` and prepared `DELETE` statements.
-- gRPC path: configured structured `DROP TABLE` and `TRUNCATE TABLE` DDL
-  requests, batched `DropColumns` alter-table requests, and both native delete
-  request encodings (`Deletes` and `RowDeletes`) are rejected. The structured
-  gRPC DDL request has no drop-database variant; however, SQL statements sent
-  over gRPC go through the same SQL interceptors, so the `DROP DATABASE` and
-  `DELETE` bans apply to SQL over gRPC as well.
-
-Internal operations such as TTL-based data expiration and automatic cleanup bypass
-the frontend protocol-layer interceptors and are **not** affected by these bans.
+TTL-based data expiration and automatic cleanup are **not** affected.
 
 ## Configuration
 
@@ -78,8 +65,6 @@ it takes effect on the frontend where it is configured.
   frontends without the configuration will still execute operations listed in
   `banned_ops`.
 - **Operation bans must be configured separately.** Turning on `query_guard`
-  automatically rejects `COPY` statements, cross-catalog queries, cross-catalog
-  gRPC DDL requests, and Flight bulk inserts targeting a different catalog. To ban
+  automatically rejects `COPY` statements and cross-catalog access. To ban
   the supported operations, add them to `banned_ops`, which is empty by default.
-- The bans are enforced at the protocol layer. Changing the configuration requires
-  a restart of the frontend to take effect.
+- Restart the frontend after you change the configuration.
