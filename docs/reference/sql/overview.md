@@ -11,7 +11,7 @@ description: GreptimeDB SQL statements.
 ## Statements and Clauses
 * [ADMIN](./admin.md)
 * [ALTER](./alter.md)
-* [ANSI Compatibility](./compatibility.md)
+* [SQL Compatibility](./compatibility.md)
 * [CASE](./case.md)
 * [CAST](./cast.md)
 * [COPY](./copy.md)

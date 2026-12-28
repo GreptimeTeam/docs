@@ -7,21 +7,19 @@ description: 回答 GreptimeDB 数据语义、存储、性能、灾备、地理�
 
 ## GreptimeDB 如何处理 metrics、logs 和 traces？
 
-GreptimeDB 用同一个引擎处理 metrics、logs 和 traces，并采用共同的 Tag、Timestamp、Field 列语义。三类信号可以使用不同的物理表、schema、索引、TTL 和写入方式。
+GreptimeDB 用同一个引擎处理指标、日志和链路追踪，并采用共同的 Tag、Timestamp、Field 列语义。三类信号可以使用不同的物理表、schema、索引、TTL 和写入方式。
 
-所有信号都可以使用 SQL 查询，metrics 还可以使用 PromQL，traces 还提供单独的 Jaeger 兼容查询接口。Flow 可以持续计算源表数据，并把聚合结果物化到 sink table。详见[数据模型](./data-model.md)、[日志](/user-guide/logs/overview.md)和 [traces](/user-guide/traces/overview.md)。
+所有信号都可以使用 SQL 查询，指标还可以使用 PromQL，链路追踪还提供单独的 Jaeger 兼容查询接口。Flow 可以持续计算源表数据，并把聚合结果物化到 sink table。详见[数据模型](./data-model.md)、[日志](/user-guide/logs/overview.md)和[链路追踪](/user-guide/traces/overview.md)。
 
 ## 支持更新数据吗？
 
-部分支持。对于开启去重的表，写入主键和时间索引相同的数据时，Field 会按表的 `merge_mode` 合并。主键和时间索引用来标识数据行，不能原地修改。
+支持，更新通过写入完成。写入一行与已有数据主键和时间索引相同的数据，就会更新它的 Field。更新方式由表的 `merge_mode` 决定：`last_row` 保留最后写入的整行，是 SQL 建表的默认值；`last_non_null` 只更新新行中有值的 Field。需要修改主键或时间戳时，写入新行并删除旧行。
 
-通过 SQL 建表时，默认的 `last_row` 保留最后一行；`last_non_null` 分别保留每个 Field 最后写入的非空值。自动建表可能采用写入协议自己的默认配置。去重只在同一个 Region 内生效。去重表只接受主键列和时间索引列作为分区列，因此主键和时间戳相同的数据始终落入同一个 Region，可以正确完成去重和合并；append-only 表可以使用任意列作为分区列。详见[表分片](/user-guide/deployments-administration/manage-data/table-sharding.md#分区)。
-
-Append-only 表关闭去重，同一主键和时间戳的写入会新增数据行，不会形成更新。详见[更新数据](/user-guide/manage-data/overview.md#更新数据)和 [`merge_mode`](/reference/sql/create.md#创建带有-merge-模式的表)。
+Append-only 表保留所有写入的行，主键重复时会新增一行。详见[更新数据](/user-guide/manage-data/overview.md#更新数据)、[`merge_mode`](/reference/sql/create.md#创建带有-merge-模式的表)，分区表参见[表分片](/user-guide/deployments-administration/manage-data/table-sharding.md#分区)。
 
 ## 支持删除数据吗？
 
-支持，但表本身需要允许删除。可以用 SQL 删除匹配的数据、清空表，或通过 TTL 自动过期。Append-only 表不支持按行删除。详见[删除数据](/user-guide/manage-data/overview.md#删除数据)。
+支持。可以用 SQL 删除匹配的数据、清空表，或通过 TTL 自动过期。Append-only 表使用 `TRUNCATE` 和 TTL 清理数据，不支持按行删除。详见[删除数据](/user-guide/manage-data/overview.md#删除数据)。
 
 ## 可以按表设置 TTL 或保留策略吗？
 
@@ -29,23 +27,26 @@ Append-only 表关闭去重，同一主键和时间戳的写入会新增数据�
 
 ## 压缩率是多少？
 
-没有适用于所有数据的固定压缩率。结果取决于表结构宽度、数值分布、主键基数、重复度、SST 格式、索引和具体负载。索引可以加快过滤，但也会增加存储和写入开销。应使用实际数据和留存设置测量，而不是套用一个通用倍数。
+日志和指标的压缩率通常在 10 倍以上，具体取决于数据内容和表结构。公开测试的结果：
 
-一份公开的 Edge benchmark 提供了有明确条件的量级参考：在 Qualcomm SA8155P 上写入 1000 万行 TSBS 数据后，GreptimeDB Edge 占用 87 MB，SQLite 占用 1,686 MB。这个结果只适用于当时测试的 Edge 版本、schema 和配置，不是 GreptimeDB 部署的通用压缩率。详见 [GreptimeDB Edge 与 SQLite 对比报告](https://greptime.cn/blogs/2024-08-30-sqlite)。
+- 83 GB etcd 原始日志占用 3.03 GB，压缩率约 27 倍；Loki 占用 6.59 GB（[报告](https://greptime.cn/blogs/2025-08-07-beyond-loki-greptimedb-log-scenario-performance-report.html)）。
+- 10 GB nginx 日志解析为结构化列后占用 1.3 GB（[报告](https://greptime.cn/blogs/2025-03-07-greptimedb-log-benchmark)）。
+- 1.036 亿行 TSBS 数据占用 1.1 GB，TimescaleDB 占用 20 GB（[报告](https://greptime.cn/blogs/2025-12-09-greptimedb-vs-timescaledb-benchmark)）。
 
-表结构和索引的取舍参见[表设计指南](/user-guide/deployments-administration/performance-tuning/design-table.md)和[索引](/user-guide/manage-data/data-index.md)。
+用 [Pipeline](/user-guide/logs/use-custom-pipelines.md) 把日志解析为列，可以得到更高的压缩率。测量自己的数据时，写入一份样本并 flush，用原始大小除以 `sst_size`，步骤见[用自己的数据评估](/getting-started/evaluate-with-your-own-data.md)。
 
 ## 如何解决高基数问题？
 
-高基数始终有成本：不同主键值越多，metadata、索引、内存和查询的开销都可能增加。GreptimeDB 提供以下控制手段：
+GreptimeDB 为无限基数设计，Greptime 已在 10 亿基数下完成内部测试。`trace_id`、用户 ID、容器 ID 这类标识可以作为普通列直接存储和查询。
 
-- `flat` SST 格式减少按序列维护的开销，是新表的默认格式，适合高基数主键。[Flat Format 工程文章](https://greptime.cn/blogs/2025-12-22-flat-format)介绍了 memtable 和 merge path 的设计，并给出了 benchmark 条件。
-- 可以按查询选择性和存储成本配置倒排索引、全文索引或 skipping index，通常不需要为每一列建索引。
-- 不需要更新和删除的不可变记录可以使用 append-only 表，省去去重计算。
-- 集群可以通过表分区把 Region 分布到不同 Datanode，但分区方式和负载分布仍需要合理设计。
-- 只有确实用于分组、去重或过滤的标识，才适合放进主键。
+[OpenAI](https://greptime.cn/blogs/2026-11-04-openai-spark-observability) 用 GreptimeDB 记录每个 Spark task 的指标，每天新增数百万到数千万条时间序列。
 
-不存在对所有 schema 和部署都成立的统一基数上限。评估时要同时测试预期序列数、写入速率、查询条件和留存周期。详见 [`sst_format`](/reference/sql/create.md#创建指定-sst-格式的表)、[索引](/user-guide/manage-data/data-index.md)和[表设计指南](/user-guide/deployments-administration/performance-tuning/design-table.md)。
+- **面向高基数的存储格式。** 新表的主键列按列存储，减少每条时间线占用的内存和存储。设计细节见 [Flat Format 工程文章](https://greptime.cn/blogs/2025-12-22-flat-format)。
+- **按列选择索引。** `trace_id` 等高基数列用跳数索引，低基数过滤条件用倒排索引，文本检索用全文索引。详见[索引](/user-guide/manage-data/data-index.md)。
+- **Append-only 表。** 日志、链路追踪等不可变记录不需要去重计算。
+- **分区。** 为表设置分区，可以把 Region 分布到集群的各个 Datanode。
+
+主键的选择方法见[表设计指南](/user-guide/deployments-administration/performance-tuning/design-table.md)。
 
 ## 支持持续聚合或降采样吗？
 
@@ -53,42 +54,65 @@ Append-only 表关闭去重，同一主键和时间戳的写入会新增数据�
 
 ## 可以把数据存到云上的对象存储吗？
 
-可以。持久化数据文件可以存入 Amazon S3、Google Cloud Storage、Azure Blob Storage、阿里云 OSS 和支持的 S3 兼容服务。对象存储与 WAL、metadata、本地 cache 的职责不同，需要分别考虑持久性和恢复。详见[存储位置](./storage-location.md)和[存储选项](/user-guide/deployments-administration/configuration.md#storage-options)。
+可以。持久化数据文件可以存入 Amazon S3、Google Cloud Storage、Azure Blob Storage、阿里云 OSS 和支持的 S3 兼容服务。详见[存储位置](./storage-location.md)和[存储选项](/user-guide/deployments-administration/configuration.md#storage-options)。
 
 ## 性能对比其他方案怎么样？
 
-性能取决于具体负载、表结构、索引、留存周期、硬件、对象存储、cache、并发和查询形态。阅读 benchmark 时要同时检查测试条件，并用自己的预期负载验证。
+已公开的测试覆盖 InfluxDB、TimescaleDB、Mimir、ClickHouse、Elasticsearch、Loki 和 SQLite，每份报告都列出了硬件、版本和配置：
 
-已发布的报告包括：
+- [InfluxDB v2](https://greptime.cn/blogs/2024-08-08-report)：TSBS，1.0368 亿行。GreptimeDB 的写入吞吐是对方的 2 倍以上，大数据量查询最高快 11 倍。
+- [TimescaleDB](https://greptime.cn/blogs/2025-12-09-greptimedb-vs-timescaledb-benchmark)：TSBS，1.036 亿行，8 vCPU。写入 285,301 行/秒，对方 131,531 行/秒；存储占用 1.1 GB，对方 20 GB；15 类查询中有 13 类更快。
+- [Grafana Mimir](https://greptime.cn/blogs/2024-08-01-grafana)：100 个 Datanode，数据存放在 S3，持续写入约 4000 万点/秒，活跃时间序列 6.1 亿。
+- [ClickHouse 和 Elasticsearch](https://greptime.cn/blogs/2025-03-07-greptimedb-log-benchmark)：结构化 nginx 日志，GreptimeDB 写入 185,535 行/秒，ClickHouse 166,667，Elasticsearch 39,401；存储占用分别为原始日志的 13%、26% 和 102%。
+- [Loki](https://greptime.cn/blogs/2025-08-07-beyond-loki-greptimedb-log-scenario-performance-report.html)：写入 12.1 万行/秒，对方 7.8 万行/秒；83 GB 原始日志占用 3.03 GB，对方 6.59 GB；关键词检索快 40～80 倍。
+- [JSONBench](https://greptime.cn/blogs/2025-03-18-json-benchmark-greptimedb)：2025 年 3 月，10 亿条 JSON 文档冷查询排名第一。
+- [Qualcomm SA8155P 上的 SQLite](https://greptime.cn/blogs/2024-08-30-sqlite)：1000 万行 TSBS 数据，GreptimeDB Edge 占用 87 MB，SQLite 占用 1,686 MB。
 
-- [GreptimeDB vs. InfluxDB](https://greptime.cn/blogs/2024-08-08-report)
-- [GreptimeDB vs. TimescaleDB](https://greptime.cn/blogs/2025-12-09-greptimedb-vs-timescaledb-benchmark)
-- [GreptimeDB vs. Grafana Mimir](https://greptime.cn/blogs/2024-08-01-grafana)
-- [JSONBench：10 亿 JSON 文档](https://greptime.cn/blogs/2025-03-18-json-benchmark-greptimedb) — 记录第三方 benchmark 结果和复现方法
-- [日志负载：GreptimeDB、ClickHouse 和 Elasticsearch](https://greptime.cn/blogs/2025-03-07-greptimedb-log-benchmark)
-- [GreptimeDB vs. Loki](https://greptime.cn/blogs/2025-08-07-beyond-loki-greptimedb-log-scenario-performance-report.html)
-- [Qualcomm SA8155P 上的 GreptimeDB Edge vs. SQLite](https://greptime.cn/blogs/2024-08-30-sqlite)
+测量自己的负载，见[用自己的数据评估](/getting-started/evaluate-with-your-own-data.md)。
 
 ## 有灾难恢复方案吗？
 
-GreptimeDB 提供构建恢复方案所需的组件，但仅使用对象存储并不等于具备完整灾备能力。持久化数据文件、WAL、Metasrv metadata、Region 放置与 failover、部署配置都会影响 RPO 和 RTO。
+有，按部署模式和恢复目标选择：
 
-集群 failover 还依赖正确配置的拓扑和健康的替代 Datanode。对象存储策略之外，还要备份并验证 metadata 和 WAL 的恢复。详见[灾备](/user-guide/deployments-administration/disaster-recovery/overview.md)、[WAL 概述](/user-guide/deployments-administration/wal/overview.md)和[存储位置](./storage-location.md)。
+- 单机实例使用 Remote WAL 和对象存储恢复。
+- 集群使用 [Region Failover](/user-guide/deployments-administration/manage-data/region-failover.md) 恢复故障 Datanode 上的 Region，也可以跨区域部署。
+- 所有部署都可以使用备份与恢复。
+- [企业版](/enterprise/overview.md#开源版与企业版对比)增加双活互备：两个节点互为备份，适合中小规模或边缘端部署，无需搭建分布式集群。
+
+Region Failover 默认关闭，需要在 Metasrv 配置中开启。对象存储只保存数据文件，元数据需要单独备份。各方案的 RPO 和 RTO 见[灾难恢复](/user-guide/deployments-administration/disaster-recovery/overview.md)。
 
 <AnchorAlias id="支持地理空间索引吗" />
 
 ## 支持地理空间计算吗？
 
-支持。GreptimeDB 提供处理 WKT、Geohash、H3、S2、空间关系、距离和面积的 SQL 函数。这些函数不会创建或隐含数据库级空间索引。详见[地理函数](/reference/sql/functions/geo.md)。
+支持。GreptimeDB 提供处理 WKT、Geohash、H3、S2、空间关系、距离和面积的 SQL 函数。需要按区域过滤时，可以把每个点的 H3、Geohash 或 S2 单元存为普通列，并建[跳数索引或倒排索引](/user-guide/manage-data/data-index.md)：
+
+```sql
+CREATE TABLE trips (
+  ts TIMESTAMP TIME INDEX,
+  lat DOUBLE,
+  lon DOUBLE,
+  h3_cell STRING SKIPPING INDEX
+) WITH ('append_mode' = 'true');
+
+INSERT INTO trips VALUES
+  ('2026-12-01 08:00:00', 30.25, 120.17, h3_cell_to_string(h3_latlng_to_cell(30.25, 120.17, 8)));
+
+SELECT ts, lat, lon
+FROM trips
+WHERE h3_cell = h3_cell_to_string(h3_latlng_to_cell(30.25, 120.17, 8));
+```
+
+详见[地理函数](/reference/sql/functions/geo.md)。
 
 ## 支持 JSON 数据吗？
 
 GreptimeDB 提供两种 JSON 列类型：
 
+- [`JSON2`](/user-guide/logs/json2.md) 从 v1.2 开始提供（Beta），面向日志和其他半结构化数据，以结构化列式形式保存子路径，支持点号路径、`json_get` 和可选的 type hint。
 - 实验性的 [`JSON`](/reference/sql/data-types.md#json-type-experimental) 类型用于存储通用 JSON 值，可以使用 [JSON 函数](/reference/sql/functions/json.md)读取和处理。
-- [`JSON2`](/user-guide/logs/json2.md) 从 v1.2 开始提供，目前处于 Beta 阶段。它面向 logs 和其他半结构化数据，以结构化列式形式保存子路径，支持点号路径、`json_get` 和可选的 type hint。非 append-only 表中的 JSON2 列支持 `last_row` 和 `last_non_null` merge mode，但不能用作主键。
 
-JSON2 支持为显式声明 type hint 的子路径配置[倒排索引](/user-guide/logs/json2.md#子路径倒排索引)，用于加速常见过滤查询。`JSON` 类型仍不支持子路径索引。如果属性需要全文索引或 skipping index，应将其存入有明确类型的普通列。详见[索引](/user-guide/manage-data/data-index.md)。
+声明了 type hint 的 JSON2 子路径可以建[倒排索引](/user-guide/logs/json2.md#子路径倒排索引)、[跳数索引](/user-guide/logs/json2.md#子路径跳数索引)和[全文索引](/user-guide/logs/json2.md#子路径全文索引)。需要索引的属性应使用 JSON2 或有明确类型的普通列存储。
 
 ## 更多问题？
 
