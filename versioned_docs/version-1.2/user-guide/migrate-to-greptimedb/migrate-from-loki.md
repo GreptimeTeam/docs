@@ -127,7 +127,7 @@ loki.write "greptimedb" {
 If your collector already has a Loki output, keep its labels and processing stages unchanged at first.
 Only change the GreptimeDB sink URL, database header, table header, and authentication settings.
 This example follows the Loki component pattern in the [Grafana Alloy guide](/user-guide/ingest-data/for-observability/alloy.md): `loki.source.file` reads files, `loki.process` keeps label processing in the Loki pipeline, and `loki.write.endpoint` carries the GreptimeDB URL, custom headers, and optional Basic authentication.
-Because the example uses a glob pattern in `__path__`, `file_match` enables Alloy's built-in file discovery so the pattern is expanded to matching files. If you use an exact file path, you can omit `file_match`.
+Because the example uses a glob pattern in `__path__`, `file_match` enables Alloy's built-in file discovery so the pattern is expanded to matching files. If you use an exact file path, you can omit `file_match`. `file_match` requires Alloy 1.12 or later.
 
 ### Validate the direct ingestion data model
 
