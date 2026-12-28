@@ -138,7 +138,7 @@ Upgrade one process at a time. Wait until `/health` returns `200` and the node a
    ```sql
    SELECT region_id, peer_id, status
    FROM information_schema.region_peers
-   WHERE is_leader = 'Yes' AND status != 'ALIVE';
+   WHERE is_leader = 'Yes' AND (peer_id IS NULL OR status != 'ALIVE');
    ```
 
 3. Compare the recorded row counts, run your main queries, and write and read a test row.

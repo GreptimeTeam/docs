@@ -56,7 +56,7 @@ v0.16 和 v0.17 可以直接升级到 v1.0。更早的版本须先升级到 v0.1
 
 - `matches()` 改为按完整的词匹配，且不区分大小写。`matches(message, 'error')` 能匹配 `ERROR retry`，不匹配 `terror alert`。所有 Frontend 升级完成后，各节点的匹配结果保持一致。
 - 全文索引的 Tantivy 后端由原生倒排索引取代。已有文件仍可读取。对于带有 Tantivy 索引的文件，请执行 `ADMIN BUILD_INDEX('table_name')` 重建索引，或等待 Compaction 重写文件，以恢复索引裁剪。查询 `information_schema.statistics` 时，请将 `greptime_index_type = 'fulltext_tantivy'` 改为 `fulltext_inverted`。
-- OTLP 指标的嵌套属性现在会展开为标签并保留，可用于过滤和分组。请更新依赖原有标签集合的查询。每个属性集合（resource、scope 或数据点）生成的标签不要超过 256 个，否则对应的数据点会被拒绝。
+- OTLP 指标的嵌套属性现在会展开为标签并保留，可用于过滤和分组。请更新依赖原有标签集合的查询。单个属性生成的标签不要超过 64 个，每个属性集合（resource、scope 或数据点）不要超过 256 个，超出任一上限的数据点会被拒绝。
 
 ### 从 v1.4.0-beta.1 升级
 

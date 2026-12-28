@@ -10,7 +10,7 @@ This page lists the controls that protect a GreptimeDB deployment: authenticatio
 ## Checklist
 
 1. Enable authentication on Frontend or Standalone.
-2. Expose only the public ports: MySQL `4002`, PostgreSQL `4003`, gRPC `4001`, and the public HTTP API server `4006`. With the `greptimedb-cluster` Helm chart, the Service exposes this server on port `4000`.
+2. Expose only the public ports: MySQL `4002`, PostgreSQL `4003`, gRPC `4001`, and the public HTTP API server `4006`. With the `greptimedb-cluster` and `greptimedb-standalone` Helm charts, the Service exposes this server on port `4000`.
 3. Use TLS for all traffic that leaves the private network.
 4. Restrict the internal ports with a firewall or a NetworkPolicy.
 5. Store passwords, certificates, and object storage credentials in Secrets, or use workload identity for object storage.
@@ -37,12 +37,12 @@ The table lists the default ports. With authentication enabled, the ports in the
 
 | Port | Component | Protocol | Protection |
 | --- | --- | --- | --- |
-| `4006` | Frontend, Standalone | Public HTTP API server: `/v1` APIs and `/dashboard` | Authentication on `/v1`, HTTPS at a load balancer or Ingress. The server is [disabled by default](/reference/http-endpoints.md) in the binary and enabled in the `greptimedb-cluster` Helm chart |
+| `4006` | Frontend, Standalone | Public HTTP API server: `/v1` APIs and `/dashboard` | Authentication on `/v1`, HTTPS at a load balancer or Ingress. The server is [disabled by default](/reference/http-endpoints.md) in the binary and enabled in the `greptimedb-cluster` and `greptimedb-standalone` Helm charts |
 | `4001` | Frontend, Standalone | gRPC | Authentication, `grpc.tls` |
 | `4002` | Frontend, Standalone | MySQL | Authentication, `mysql.tls` |
 | `4003` | Frontend, Standalone | PostgreSQL | Authentication, `postgres.tls` |
 
-With the `greptimedb-cluster` Helm chart, port `4000` of the Kubernetes Service forwards to the public HTTP API server. The other HTTP endpoints are reachable only on the Pod port `4000`.
+With both Helm charts, port `4000` of the Kubernetes Service forwards to the public HTTP API server. The other HTTP endpoints are reachable only on the Pod port `4000`.
 
 ### Ports for operators and internal traffic
 

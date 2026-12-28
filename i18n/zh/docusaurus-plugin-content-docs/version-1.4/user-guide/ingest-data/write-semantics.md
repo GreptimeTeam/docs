@@ -83,7 +83,7 @@ GreptimeDB 将数据追加到 WAL 并写入内存后返回响应。GreptimeDB �
 | OTLP 日志 | HTTP `200` | 所有日志记录 |
 | InfluxDB 行协议 | HTTP `204` | 所有数据行 |
 | Loki push 和 `/v1/ingest` | HTTP `200` | `affectedrows` 中返回的行数 |
-| Elasticsearch `_bulk` | HTTP `200`，且 `"errors": false` | 字段类型与表一致的所有文档 |
+| Elasticsearch `_bulk` | HTTP `200`，且 `"errors": false` | 请求已解析并处理。请核对入库行数与发送的文档数。 |
 
 [服务端攒批](/user-guide/deployments-administration/performance-tuning/write-batching.md)同样遵循这一保证：GreptimeDB 在整批数据写入后才返回响应。`PENDING_ROWS_BATCH_SYNC` 保持默认值即可；设为 `false` 时，GreptimeDB 在批次写入前返回响应，客户端收不到之后发生的存储错误。
 
@@ -104,7 +104,7 @@ GreptimeDB 将数据追加到 WAL 并写入内存后返回响应。GreptimeDB �
 | InfluxDB 行协议 | 如果有数据行缺少字段，整个请求不写入。如果字段类型与已有的表冲突，这张表不写入，请求中的其他表可能已经写入。 | 修正数据行后重发请求。写入 append-only 表时，只重发没有写入的表。 |
 | Loki push | 有效的日志会写入，时间戳无效的日志会跳过。 | 比较 `affectedrows` 与发送的日志条数。 |
 | 使用 Pipeline 的 `/v1/ingest` | 如果有记录在 Pipeline 中处理失败，整个请求不写入。设置 `skip_error=true` 时，有效记录会写入，失败的记录会跳过。 | 修正记录后重发请求。设置 `skip_error=true` 时，比较 `affectedrows` 与发送的记录数。 |
-| Elasticsearch `_bulk` | 如果请求包含无效的 JSON，或者包含 `create` 和 `index` 以外的操作，整个请求不写入。字段类型与表冲突的文档会跳过。 | 使用 [Pipeline](/user-guide/logs/use-custom-pipelines.md) 把每个字段转换成固定类型。这样，无法转换的值会使请求返回错误。 |
+| Elasticsearch `_bulk` | 如果请求包含无效的 JSON，或者包含 `create` 和 `index` 以外的操作，整个请求不写入。字段类型与表冲突的文档会跳过。 | 使用 [Pipeline](/user-guide/logs/use-custom-pipelines.md) 把每个字段转换成固定类型。这样，无法转换的值会使请求返回错误。写入后核对入库行数与发送的文档数。 |
 
 在[分区表](/user-guide/deployments-administration/manage-data/table-sharding.md)中，各个 Region 独立提交数据。如果某个 Region 写入失败，重发整个请求即可；其他 Region 已经写入的行，在去重表中只保留一份。
 

@@ -10,7 +10,7 @@ description: GreptimeDB 部署的安全概览，包括鉴权、TLS、各端口�
 ## 检查清单
 
 1. 在 Frontend 或单机版上启用鉴权。
-2. 只对外开放以下端口：MySQL `4002`、PostgreSQL `4003`、gRPC `4001` 和公共 HTTP API Server `4006`。使用 `greptimedb-cluster` Helm Chart 时，Service 通过 `4000` 端口提供该服务。
+2. 只对外开放以下端口：MySQL `4002`、PostgreSQL `4003`、gRPC `4001` 和公共 HTTP API Server `4006`。使用 `greptimedb-cluster` 或 `greptimedb-standalone` Helm Chart 时，Service 通过 `4000` 端口提供该服务。
 3. 离开内网的流量全部使用 TLS。
 4. 使用防火墙或 NetworkPolicy 限制内部端口的访问来源。
 5. 将密码、证书和对象存储凭证存放在 Secret 中，访问对象存储时也可以使用工作负载身份（workload identity）。
@@ -37,12 +37,12 @@ description: GreptimeDB 部署的安全概览，包括鉴权、TLS、各端口�
 
 | 端口 | 组件 | 协议 | 保护方式 |
 | --- | --- | --- | --- |
-| `4006` | Frontend、单机版 | 公共 HTTP API Server，提供 `/v1` API 和 `/dashboard` | `/v1` 支持鉴权，在负载均衡器或 Ingress 上使用 HTTPS。直接运行二进制时[默认关闭](/reference/http-endpoints.md)，`greptimedb-cluster` Helm Chart 默认开启 |
+| `4006` | Frontend、单机版 | 公共 HTTP API Server，提供 `/v1` API 和 `/dashboard` | `/v1` 支持鉴权，在负载均衡器或 Ingress 上使用 HTTPS。直接运行二进制时[默认关闭](/reference/http-endpoints.md)，`greptimedb-cluster` 和 `greptimedb-standalone` Helm Chart 默认开启 |
 | `4001` | Frontend、单机版 | gRPC | 鉴权、`grpc.tls` |
 | `4002` | Frontend、单机版 | MySQL | 鉴权、`mysql.tls` |
 | `4003` | Frontend、单机版 | PostgreSQL | 鉴权、`postgres.tls` |
 
-使用 `greptimedb-cluster` Helm Chart 部署时，Kubernetes Service 的 `4000` 端口会转发到公共 HTTP API Server。其他 HTTP 端点只能通过 Pod 的 `4000` 端口访问。
+使用这两个 Helm Chart 部署时，Kubernetes Service 的 `4000` 端口会转发到公共 HTTP API Server。其他 HTTP 端点只能通过 Pod 的 `4000` 端口访问。
 
 ### 面向运维和内部流量的端口
 

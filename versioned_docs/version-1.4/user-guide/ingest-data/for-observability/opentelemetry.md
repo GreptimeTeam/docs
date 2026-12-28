@@ -128,7 +128,7 @@ OTLP metrics are stored in the Prometheus-compatible format and can be queried w
 
 ### Data Model
 
-Each metric maps to a table, with the selected attributes as tag columns. See [Data Model](/user-guide/ingest-data/for-observability/opentelemetry-metrics.md#data-model).
+Depending on its type, an OTLP metric maps to one or more GreptimeDB tables. Selected attributes become tag columns. See [Data Model](/user-guide/ingest-data/for-observability/opentelemetry-metrics.md#data-model).
 
 ### Delta Metric Compatibility
 

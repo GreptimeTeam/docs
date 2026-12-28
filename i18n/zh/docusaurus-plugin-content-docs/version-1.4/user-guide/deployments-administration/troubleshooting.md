@@ -279,7 +279,7 @@ ServerError { protocol_error: OffsetOutOfRange, ... }
 - `Failed to create connection pool for Postgres`
 - `Metasrv has no leader at this moment`
 
-**检查**：没有 Metasrv leader 时，Datanode 无法续租 Region。大约 10 秒后读写开始失败，Datanode 日志中出现 `lease is expired, convert region to follower`。
+**检查**：没有 Metasrv leader 时，Datanode 无法续租 Region。大约 10 秒后写入开始失败，Datanode 日志中出现 `lease is expired, convert region to follower`。近期访问过的表仍可查询，直到 Frontend 缓存的元数据过期。
 
 1. 确认元数据存储正在运行，并且 Metasrv 能够使用配置的地址和凭证连接。
 2. 确认至少有一个 Metasrv 正在运行，并且 Datanode 和 Frontend 能够访问它的 gRPC 端口（默认 `3002`）。
