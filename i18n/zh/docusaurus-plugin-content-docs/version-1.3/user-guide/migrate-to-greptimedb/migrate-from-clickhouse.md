@@ -205,15 +205,15 @@ CREATE TABLE traces (
     
 
 ```sh
-clickhouse client --query="SELECT * FROM example WHERE timestamp < '2024-04-26 00:00:00' INTO OUTFILE 'example.csv' FORMAT CSVWithNames"
+clickhouse client --date_time_output_format=iso --query="SELECT * FROM example WHERE timestamp < toDateTime('2024-04-26 00:00:00', 'UTC') INTO OUTFILE 'example.csv' FORMAT CSVWithNames"
 ```
 
-导出的 CSV 内容类似：
+ISO 格式按 UTC 输出时间，不受 ClickHouse 列或服务器时区的影响。导出的 CSV 内容类似：
 
 ```csv
 "timestamp","host","app","metric","value"
-"2024-04-25 10:00:00","host01","nginx","cpu_usage",12.7
-"2024-04-25 10:00:00","host02","redis","cpu_usage",8.4
+"2024-04-25T10:00:00Z","host01","nginx","cpu_usage",12.7
+"2024-04-25T10:00:00Z","host02","redis","cpu_usage",8.4
 ...
 ```
 

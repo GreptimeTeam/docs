@@ -168,8 +168,11 @@ for (const page of pages) {
       const parseOnly = config.parse.includes(page) && !expected;
       // A client stops at the first error, so parse pages send one statement at a time.
       let error = null;
+      // Each one repeats the USE and SET statements before it, because every call opens a new session.
+      let session = '';
       for (const statement of parseOnly ? splitStatements(sql) : [sql]) {
-        error = await run[protocol](database, statement);
+        error = await run[protocol](database, session + statement);
+        if (/^(USE|SET)\b/i.test(statement)) session += `${statement};\n`;
         if (error && parseOnly && EXPECTED_WHEN_PARSING.test(error)) error = null;
         if (error) break;
       }

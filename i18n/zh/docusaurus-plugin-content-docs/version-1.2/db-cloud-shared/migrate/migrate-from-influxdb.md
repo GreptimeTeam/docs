@@ -20,7 +20,7 @@ DESC TABLE measurement_name;
 SHOW CREATE TABLE measurement_name;
 ```
 
-确认列类型和主键列符合预期，尤其是 measurement 包含高基数 tag 时。如果需要使用不同的表结构，请在导入数据前[手动创建表](/user-guide/deployments-administration/manage-data/basic-table-operations.md#创建表)。
+确认列类型和主键列符合预期，尤其是 measurement 包含高基数 tag 时。如果需要使用不同的表结构，请在导入数据前[手动创建表](/user-guide/deployments-administration/manage-data/basic-table-operations.md#创建表)，并设置 `'merge_mode' = 'last_non_null'`。InfluxDB 导出的数据每行只有一个字段，这种模式会把同一个点的各个字段合并到一行。
 
 ## 数据库连接信息
 

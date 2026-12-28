@@ -197,23 +197,23 @@ The application should write to both ClickHouse and GreptimeDB. Check for data c
 2. **Data export from ClickHouse**
 Use ClickHouse’s native command to export data as CSV, TSV, Parquet, or other formats. For example:
 ```sh
-clickhouse client --query="SELECT * FROM example INTO OUTFILE 'example.csv' FORMAT CSVWithNames"
+clickhouse client --date_time_output_format=iso --query="SELECT * FROM example INTO OUTFILE 'example.csv' FORMAT CSVWithNames"
 ```
-The exported CSV will look like:
+The ISO format writes the times in UTC, whatever time zone the ClickHouse column or server uses. The exported CSV will look like:
 ```csv
 "timestamp","host","app","metric","value"
-"2024-04-25 10:00:00","host01","nginx","cpu_usage",12.7
-"2024-04-25 10:00:00","host02","redis","cpu_usage",8.4
-"2024-04-25 10:00:00","host03","postgres","cpu_usage",15.3
-"2024-04-25 10:01:00","host01","nginx","cpu_usage",12.5
-"2024-04-25 10:01:00","host01","nginx","mem_usage",1034.5
-"2024-04-25 10:01:00","host02","redis","mem_usage",876.2
-"2024-04-25 10:01:00","host03","postgres","mem_usage",1145.2
-"2024-04-25 10:02:00","host01","nginx","disk_io",120.3
-"2024-04-25 10:02:00","host02","redis","disk_io",95.1
-"2024-04-25 10:02:00","host03","postgres","disk_io",134.7
-"2024-04-25 10:03:00","host02","redis","mem_usage",874
-"2024-04-25 10:04:00","host03","postgres","cpu_usage",15.1
+"2024-04-25T10:00:00Z","host01","nginx","cpu_usage",12.7
+"2024-04-25T10:00:00Z","host02","redis","cpu_usage",8.4
+"2024-04-25T10:00:00Z","host03","postgres","cpu_usage",15.3
+"2024-04-25T10:01:00Z","host01","nginx","cpu_usage",12.5
+"2024-04-25T10:01:00Z","host01","nginx","mem_usage",1034.5
+"2024-04-25T10:01:00Z","host02","redis","mem_usage",876.2
+"2024-04-25T10:01:00Z","host03","postgres","mem_usage",1145.2
+"2024-04-25T10:02:00Z","host01","nginx","disk_io",120.3
+"2024-04-25T10:02:00Z","host02","redis","disk_io",95.1
+"2024-04-25T10:02:00Z","host03","postgres","disk_io",134.7
+"2024-04-25T10:03:00Z","host02","redis","mem_usage",874
+"2024-04-25T10:04:00Z","host03","postgres","cpu_usage",15.1
 ```
 
 3. **Data import into GreptimeDB**

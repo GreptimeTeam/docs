@@ -79,7 +79,7 @@ mysqldump，我们可以从 MySQL 中导出后续可直接导入到 GreptimeDB �
 `db2`，我们可以使用以下命令：
 
 ```bash
-mysqldump -h127.0.0.1 -P3306 -umysql_user -p --compact -cnt --skip-extended-insert --databases db1 db2 > /path/to/output.sql
+mysqldump -h127.0.0.1 -P3306 -umysql_user -p --compact -cnt --skip-extended-insert --no-tablespaces --skip-tz-utc --databases db1 db2 > /path/to/output.sql
 ```
 
 替换 `-h`、`-P` 和 `-u` 参数为 MySQL 服务的正确值。`--databases` 参数用于指定要导出的数据库。输出将写入
@@ -105,11 +105,13 @@ INSERT INTO ...
 GreptimeDB。继续上面的示例，假设数据导出到文件 `/path/to/output.sql`，那么我们可以使用以下命令将数据导入 GreptimeDB：
 
 ```bash
-mysql -h127.0.0.1 -P4002 -ugreptime_user -p -e "source /path/to/output.sql"
+mysql -h127.0.0.1 -P4002 -ugreptime_user -p --init-command="SET time_zone='+08:00'" -e "source /path/to/output.sql"
 ```
 
 替换 `-h`、`-P` 和 `-u` 参数为你的 GreptimeDB 服务的值。`source` 命令用于执行 `/path/to/output.sql` 文件中的 SQL
 命令。若需要进行 debug，添加 `-vvv` 以查看详细的执行结果。
+
+导出命令中的 `--skip-tz-utc` 让 `TIMESTAMP` 和 `DATETIME` 都按 MySQL 服务器的时区导出。导入时，将 `time_zone` 设为同一时区，示例中为 `+08:00`。
 
 总结一下，数据迁移步骤如下图所示：
 

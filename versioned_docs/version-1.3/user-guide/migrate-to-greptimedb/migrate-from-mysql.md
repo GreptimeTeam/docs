@@ -102,7 +102,7 @@ Using it, we can export the data that can be later imported into GreptimeDB dire
 two databases, `db1` and `db2` from MySQL, we can use the following command:
 
 ```bash
-mysqldump -h127.0.0.1 -P3306 -umysql_user -p --compact -cnt --skip-extended-insert --databases db1 db2 > /path/to/output.sql
+mysqldump -h127.0.0.1 -P3306 -umysql_user -p --compact -cnt --skip-extended-insert --no-tablespaces --skip-tz-utc --databases db1 db2 > /path/to/output.sql
 ```
 
 Replace the `-h`, `-P` and `-u` flags with the appropriate values for your MySQL server. The `--databases` flag is used
@@ -129,12 +129,14 @@ GreptimeDB. Continuing the above example, say the data is exported to file `/pat
 following command to import the data into GreptimeDB:
 
 ```bash
-mysql -h127.0.0.1 -P4002 -ugreptime_user -p -e "source /path/to/output.sql"
+mysql -h127.0.0.1 -P4002 -ugreptime_user -p --init-command="SET time_zone='+08:00'" -e "source /path/to/output.sql"
 ```
 
 Replace the `-h`, `-P` and `-u` flags with the appropriate values for your GreptimeDB server. The `source` command is
 used to execute the SQL commands in the `/path/to/output.sql` file. Add `-vvv` to see the detailed execution results for
 debugging purpose.
+
+`--skip-tz-utc` in the export command writes `TIMESTAMP` and `DATETIME` values in the time zone of the MySQL server. Set `time_zone` in the import command to the same time zone, `+08:00` in this example.
 
 To summarize, data migration steps can be illustrate as follows:
 
