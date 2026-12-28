@@ -92,12 +92,20 @@ psql -h127.0.0.1 -p5432 -Upostgres -d postgres -v ON_ERROR_STOP=1 -c "COPY (
 
 将 `-h`、`-p`、`-U` 和 `-d` 替换为 PostgreSQL 和 GreptimeDB 的实际连接信息。`COPY` 的列顺序要与 `SELECT` 一致。
 
-GreptimeDB 按会话时区解析不带时区的时间，默认为 UTC。`AT TIME ZONE 'UTC'` 把 `timestamptz` 列转换为 UTC 时间。如果是 `timestamp` 列，先指明数据所用的时区：`ts AT TIME ZONE 'Asia/Shanghai' AT TIME ZONE 'UTC'`。
+GreptimeDB 按会话时区解析不带时区的时间，默认为 UTC。`AT TIME ZONE 'UTC'` 把 `timestamptz` 列转换为 UTC 时间。
 
-两条 `psql` 命令都会输出复制的行数，任意一侧失败时，整条命令返回非零退出码。
+如果是 `timestamp` 列，在 `SELECT` 列表和 cutoff 条件中都要指明数据所用的时区。与 `timestamp` 列比较时，PostgreSQL 会忽略时间字面量中的时区偏移：
+
+```sql
+SELECT ts AT TIME ZONE 'Asia/Shanghai' AT TIME ZONE 'UTC', device_id, reading_id, temperature
+FROM device_readings
+WHERE ts AT TIME ZONE 'Asia/Shanghai' < '2026-12-01 10:00:00+08'
+```
+
+命令会输出写入 GreptimeDB 的行数，任意一侧失败时返回非零退出码。如需得到应有的行数，在 PostgreSQL 中用相同的 `WHERE` 条件执行 `SELECT count(*)`。
 
 - **去重表**：复制失败时，重新执行同一条命令。
-- **append-only 表**：先用 `CREATE TABLE events_import LIKE events` 建中转表，把数据复制到中转表并核对行数，再执行 `INSERT INTO events SELECT * FROM events_import`。复制失败时，执行 `TRUNCATE TABLE events_import` 后重来。
+- **append-only 表**：先用 `CREATE TABLE events_import LIKE events` 建中转表，把数据复制到中转表，与 PostgreSQL 核对行数，再执行 `INSERT INTO events SELECT * FROM events_import`。复制失败时，执行 `TRUNCATE TABLE events_import` 后重来。
 
 CSV 格式的选项和限制见 [COPY FROM STDIN](/user-guide/protocols/postgresql-copy-in.md#csv)。
 
@@ -107,7 +115,7 @@ CSV 格式的选项和限制见 [COPY FROM STDIN](/user-guide/protocols/postgres
 
 ### 核对数据并切换
 
-停止写入 PostgreSQL 之前，按小时对比两边的行数，以及各列的非空数量和取值范围：
+停止写入 PostgreSQL 之前，按小时对比两边的行数，以及各列的非空数量和取值范围。先在两边的会话中执行 `SET TIMEZONE TO 'UTC'`，使小时对齐。如果 PostgreSQL 中是 `timestamp` 列，将 `ts` 替换为 `ts AT TIME ZONE 'Asia/Shanghai'`：
 
 ```sql
 SELECT date_trunc('hour', ts) AS h, count(*), count(temperature), min(temperature), max(temperature)

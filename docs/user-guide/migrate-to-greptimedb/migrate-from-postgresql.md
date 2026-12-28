@@ -116,12 +116,20 @@ psql -h127.0.0.1 -p5432 -Upostgres -d postgres -v ON_ERROR_STOP=1 -c "COPY (
 
 Replace the `-h`, `-p`, `-U`, and `-d` values with those of your PostgreSQL and GreptimeDB servers. The column list must follow the order of the `SELECT`.
 
-GreptimeDB reads timestamps without an offset in the session time zone, which is UTC by default. `AT TIME ZONE 'UTC'` converts a `timestamptz` column to UTC. For a `timestamp` column, name the time zone of the stored values first: `ts AT TIME ZONE 'Asia/Shanghai' AT TIME ZONE 'UTC'`.
+GreptimeDB reads timestamps without an offset in the session time zone, which is UTC by default. `AT TIME ZONE 'UTC'` converts a `timestamptz` column to UTC.
 
-Each `psql` command prints the number of rows it copied, and the pipeline returns a non-zero exit code if either side fails.
+For a `timestamp` column, name the time zone of the stored values in both the `SELECT` list and the cutoff condition. PostgreSQL ignores the offset of a literal that it compares with a `timestamp` column:
+
+```sql
+SELECT ts AT TIME ZONE 'Asia/Shanghai' AT TIME ZONE 'UTC', device_id, reading_id, temperature
+FROM device_readings
+WHERE ts AT TIME ZONE 'Asia/Shanghai' < '2026-12-01 10:00:00+08'
+```
+
+The command prints the number of rows written to GreptimeDB, and returns a non-zero exit code if either side fails. To get the expected number, run `SELECT count(*)` in PostgreSQL with the same `WHERE` condition.
 
 - **Deduplicating table**: if the copy fails, run the same command again.
-- **Append-only table**: copy into a staging table created with `CREATE TABLE events_import LIKE events`, check the row count, and then run `INSERT INTO events SELECT * FROM events_import`. If the copy fails, run `TRUNCATE TABLE events_import` and start again.
+- **Append-only table**: copy into a staging table created with `CREATE TABLE events_import LIKE events`, compare its row count with PostgreSQL, and then run `INSERT INTO events SELECT * FROM events_import`. If the copy fails, run `TRUNCATE TABLE events_import` and start again.
 
 For the options and limits of the CSV format, see [COPY FROM STDIN](/user-guide/protocols/postgresql-copy-in.md#csv).
 
@@ -131,7 +139,7 @@ The following diagram shows the migration steps:
 
 ### Validate the data and switch over
 
-Before you stop writing to PostgreSQL, compare the row count, the non-null count, and the value range of each column per hour in both databases:
+Before you stop writing to PostgreSQL, compare the row count, the non-null count, and the value range of each column per hour in both databases. Run `SET TIMEZONE TO 'UTC'` in both sessions first, so that the hours match. For a `timestamp` column in PostgreSQL, replace `ts` with `ts AT TIME ZONE 'Asia/Shanghai'`:
 
 ```sql
 SELECT date_trunc('hour', ts) AS h, count(*), count(temperature), min(temperature), max(temperature)
