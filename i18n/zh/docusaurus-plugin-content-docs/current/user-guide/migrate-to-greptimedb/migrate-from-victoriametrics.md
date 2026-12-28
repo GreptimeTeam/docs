@@ -87,16 +87,19 @@ vmagent \
 替换后不能出现重名。例如，`node.load` 和 `node_load` 会写入同一张表，标签和时间戳都相同的样本会互相覆盖。以下命令列出替换后重复的名称，`START` 设为需要保留的最早时间：
 
 ```bash
+set -o pipefail
 START=2026-12-01T00:00:00Z
 
 # Metric names
-curl -s "http://localhost:8428/api/v1/label/__name__/values?start=$START" |
+curl -fsS "http://localhost:8428/api/v1/label/__name__/values?start=$START" |
   jq -r '.data[]' | sed 's/[^a-zA-Z0-9_:]/_/g' | sort | uniq -d
 
 # Label names
-curl -s "http://localhost:8428/api/v1/labels?start=$START" |
+curl -fsS "http://localhost:8428/api/v1/labels?start=$START" |
   jq -r '.data[]' | sed 's/[^a-zA-Z0-9_]/_/g' | sort | uniq -d
 ```
+
+两条命令都没有报错，结果才有效。VictoriaMetrics 返回的名称数量有上限，指标名由 `-search.maxTagValues` 设置，标签名由 `-search.maxTagKeys` 设置。如果名称数量超过上限，先调高再检查。
 
 如果有输出，为其中一个原始名称指定新的名称。例如，在 `greptimedb-relabel.yml` 的其他规则之前加入：
 

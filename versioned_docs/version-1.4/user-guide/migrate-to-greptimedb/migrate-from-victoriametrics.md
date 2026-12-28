@@ -87,16 +87,19 @@ For example, `node.load{host.name="a"}` is stored as `node_load{host_name="a"}`.
 Two names must not become the same after the replacement. For example, `node.load` and `node_load` would be written to one table, and samples with the same labels and timestamp would overwrite each other. The following commands print the names that occur more than once after the replacement. Set `START` to the oldest sample to keep:
 
 ```bash
+set -o pipefail
 START=2026-12-01T00:00:00Z
 
 # Metric names
-curl -s "http://localhost:8428/api/v1/label/__name__/values?start=$START" |
+curl -fsS "http://localhost:8428/api/v1/label/__name__/values?start=$START" |
   jq -r '.data[]' | sed 's/[^a-zA-Z0-9_:]/_/g' | sort | uniq -d
 
 # Label names
-curl -s "http://localhost:8428/api/v1/labels?start=$START" |
+curl -fsS "http://localhost:8428/api/v1/labels?start=$START" |
   jq -r '.data[]' | sed 's/[^a-zA-Z0-9_]/_/g' | sort | uniq -d
 ```
+
+Continue only if both commands finish without an error. VictoriaMetrics returns a limited number of names, set by `-search.maxTagValues` for metric names and `-search.maxTagKeys` for label names. If you have more names than the limit, raise it before you run the check.
 
 If a name is printed, give one of the originals a different name. For example, add this rule before the other rules in `greptimedb-relabel.yml`:
 
