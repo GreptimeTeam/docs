@@ -71,7 +71,7 @@ Mito 根据表选项和 SST format 为每个 Region 选择 memtable 实现。`de
 | `global_write_buffer_size`               | 字符串 | 自动            | 写入缓冲区大小，默认值为内存总量的 1/8，但不会超过 1GB                                                                 |
 | `global_write_buffer_reject_size`        | 字符串 | 自动            | 写入缓冲区内数据的大小超过 `global_write_buffer_reject_size` 后拒绝写入请求，默认为 `global_write_buffer_size` 的 2 倍 |
 | `default_region_write_buffer_size`       | 字符串 | `0`           | 默认的单 region 写缓冲区阻塞阈值。设置为正值后，mutable memtable 内存用量达到该值的一半时，GreptimeDB 会调度 flush；达到该值时会阻塞写入，达到该值的 2 倍时会拒绝写入。设置为 `0` 会禁用默认单 region 限制。表级 `write_buffer_size` 会覆盖该值，包括显式设置为 `0` 以禁用该表的限制。 |
-| `sst_meta_cache_size`                    | 字符串 | 自动          | SST 元数据缓存大小。设为 0 可关闭该缓存<br/>默认为内存的 1/8，上限取 512MB 与内存 1/64 中的较大值 |
+| `sst_meta_cache_size`                    | 字符串 | 自动          | SST 元数据缓存大小。设为 0 可关闭该缓存<br/>默认为内存的 1/8，上限为 512MB |
 | `vector_cache_size`                      | 字符串 | 自动            | 内存向量和 arrow array 的缓存大小。设为 0 可关闭该缓存<br/>默认为内存的 1/16，不超过 512MB                             |
 | `page_cache_size`                        | 字符串 | 自动            | SST 数据页的缓存。设为 0 可关闭该缓存<br/>默认为内存的 1/8                                                             |
 | `write_cache_size`                       | 字符串 | `5GiB`        | 写入缓存容量。如果磁盘空间充足，建议设置更大的值。                                                                     |
@@ -129,7 +129,7 @@ Mito 根据表选项和 SST format 为每个 Region 选择 memtable 实现。`de
 
 `greptime_mito_scan_memory_usage_bytes` 报告当前扫描模式统计的内存用量，以及为预读预留的内存。
 切换模式或升级时，请检查相关告警阈值。现有配置受哪些影响，请参阅
-[扫描内存升级指南](/user-guide/deployments-administration/upgrade.md#扫描内存计量变更)。
+[扫描内存升级指南](/user-guide/deployments-administration/upgrade/v1-3.md#扫描内存计量变更)。
 
 `greptime_mito_scan_max_concurrent_files` 是一个 Prometheus histogram 指标（带
 `type="query"` 或 `type="compaction"` 标签），用于记录每次 region 扫描限制评估或

@@ -5,10 +5,9 @@ description: Learn how to design your table schema in GreptimeDB for optimal per
 
 # Design Your Table Schema
 
-The design of your table schema significantly impacts both write and query performance.
-Before writing data,
-it is crucial to understand the data types, scale, and common queries relevant to your business,
-then model the data accordingly.
+Tables are created automatically when you write through OTLP, Prometheus Remote Write, Loki, Elasticsearch, InfluxDB line protocol, and most other ingestion protocols. You can write data first and use the default schema. See [Automatic Schema Generation](/user-guide/ingest-data/overview.md#automatic-schema-generation).
+
+Design a table yourself when you write with SQL, Flink, or Spark, or when your data volume and queries need specific keys, indexes, or partitions. The schema affects both write and query performance, so base it on your data types, scale, and common queries.
 
 Designing a table comes down to a few decisions:
 

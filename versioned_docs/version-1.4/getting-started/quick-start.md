@@ -1,7 +1,7 @@
 ---
 title: "Quick Start"
 keywords: [quick start, SQL, PromQL, create tables, insert data, query data, metrics, logs, traces, correlation, GreptimeDB dashboard]
-description: A 10-minute guide to GreptimeDB's core capabilities — from ingestion to cross-signal correlation across metrics, logs, and traces.
+description: Write metrics, logs, and traces to GreptimeDB with SQL, then correlate them in one query and run PromQL on the same data.
 ---
 
 # Quick Start
@@ -10,7 +10,7 @@ Before proceeding, please ensure you have [installed GreptimeDB](./installation/
 
 This guide uses SQL to create tables, write metrics, logs, and traces, and correlate the three signals in one query. SQL is also GreptimeDB's management interface for creating tables, setting TTL policies, and configuring indexes.
 
-:::tip Already running Prometheus, OpenTelemetry,  Loki or ES?
+:::tip Already running Prometheus, OpenTelemetry, Loki, or Elasticsearch?
 You can start ingesting data immediately using your existing tools — no schema creation needed (GreptimeDB [creates tables automatically](/user-guide/ingest-data/overview.md#automatic-schema-generation)):
 - [Prometheus Remote Write](/user-guide/ingest-data/for-observability/prometheus.md)
 - [OpenTelemetry (OTLP)](/user-guide/ingest-data/for-observability/opentelemetry.md)
@@ -20,71 +20,230 @@ You can start ingesting data immediately using your existing tools — no schema
 Continue with this guide to see what you can do with the data once it's in.
 :::
 
-**You'll learn (10–15 minutes):**
-- Connect to GreptimeDB and create metrics, logs, and traces tables
-- Query and aggregate data with SQL
-- Search logs by keyword with full-text index
-- Compute p95 latency in time windows using range queries
+**What this guide covers:**
+- Write metrics with SQL and compare p95 latency across Pods
+- Search logs by keyword with a full-text index
 - **Correlate metrics, logs, and traces in a single query**
-- Combine SQL and PromQL
+- Run PromQL over HTTP and inside SQL
+
+The data is a small example from an online shop. The `payment` service runs in two Pods, and `payment-1` slows down at `2026-12-01 10:00:10`. All times are in UTC.
 
 ## Connect to GreptimeDB
 
-GreptimeDB supports [multiple protocols](/user-guide/protocols/overview.md) for interacting with the database. In this guide, we use SQL for simplicity.
-
-If your GreptimeDB instance is running on `127.0.0.1` with the MySQL client default port `4002` or the PostgreSQL client default port `4003`, connect using:
+Open the built-in Dashboard at `http://127.0.0.1:4000/dashboard` and run the SQL statements in this guide one at a time. You can also use a MySQL or PostgreSQL client:
 
 ```shell
 mysql -h 127.0.0.1 -P 4002
 ```
 
-Or
-
 ```shell
 psql -h 127.0.0.1 -p 4003 -d public
 ```
 
-You can also use the built-in Dashboard at `http://127.0.0.1:4000/dashboard` to run all the SQL queries in this guide.
+By default, [authentication](/user-guide/deployments-administration/authentication/overview.md) is off, and no username or password is required. For other ways to connect, see [Protocols](/user-guide/protocols/overview.md).
 
-By default, GreptimeDB does not have [authentication](/user-guide/deployments-administration/authentication/overview.md) enabled. You can connect without providing a username and password.
+<AnchorAlias id="create-tables" />
+<AnchorAlias id="normal-period-before-200010" />
+<AnchorAlias id="anomalous-period-after-200010" />
+<AnchorAlias id="metrics-table" />
+<AnchorAlias id="write-data" />
+<AnchorAlias id="query-data" />
 
-## Create tables
+## Write and query metrics
 
-We'll create three tables to simulate a real scenario: gRPC latency metrics, application logs, and request traces. Two application servers, `host1` and `host2`, are recording data. Starting from `2024-07-11 20:00:10`, `host1` begins experiencing issues.
-
-### Metrics table
+Create a table for the latency of gRPC calls, in milliseconds:
 
 ```sql
 CREATE TABLE grpc_latencies (
   ts TIMESTAMP TIME INDEX,
-  host STRING,
+  pod STRING,
   method_name STRING,
   latency DOUBLE,
-  PRIMARY KEY (host, method_name)
+  PRIMARY KEY (pod, method_name)
 );
 ```
 
-- `ts`: Timestamp when the metric was collected (the [time index](/user-guide/concepts/data-model.md)).
-- `host` and `method_name`: [Tag](/user-guide/concepts/data-model.md) columns identifying the time series.
-- `latency`: [Field](/user-guide/concepts/data-model.md) column containing the actual measurement.
+- `ts` is the [time index](/user-guide/concepts/data-model.md).
+- `pod` and `method_name` are [Tag](/user-guide/concepts/data-model.md) columns, which identify a time series.
+- `latency` is a [Field](/user-guide/concepts/data-model.md) column, which holds the measured value.
 
-### Logs table
+This guide creates tables with SQL. With protocols such as OpenTelemetry, Prometheus Remote Write, and InfluxDB Line Protocol, GreptimeDB [creates tables automatically](/user-guide/ingest-data/overview.md#automatic-schema-generation).
+
+Insert 15 seconds of data for both Pods:
+
+```sql
+INSERT INTO grpc_latencies (ts, pod, method_name, latency) VALUES
+  ('2026-12-01 10:00:06', 'payment-1', 'Charge', 103.0),
+  ('2026-12-01 10:00:06', 'payment-2', 'Charge', 113.0),
+  ('2026-12-01 10:00:07', 'payment-1', 'Charge', 103.5),
+  ('2026-12-01 10:00:07', 'payment-2', 'Charge', 107.0),
+  ('2026-12-01 10:00:08', 'payment-1', 'Charge', 104.0),
+  ('2026-12-01 10:00:08', 'payment-2', 'Charge', 96.0),
+  ('2026-12-01 10:00:09', 'payment-1', 'Charge', 104.5),
+  ('2026-12-01 10:00:09', 'payment-2', 'Charge', 114.0),
+  ('2026-12-01 10:00:10', 'payment-1', 'Charge', 150.0),
+  ('2026-12-01 10:00:10', 'payment-2', 'Charge', 110.0),
+  ('2026-12-01 10:00:11', 'payment-1', 'Charge', 200.0),
+  ('2026-12-01 10:00:11', 'payment-2', 'Charge', 102.0),
+  ('2026-12-01 10:00:12', 'payment-1', 'Charge', 1000.0),
+  ('2026-12-01 10:00:12', 'payment-2', 'Charge', 108.0),
+  ('2026-12-01 10:00:13', 'payment-1', 'Charge', 80.0),
+  ('2026-12-01 10:00:13', 'payment-2', 'Charge', 111.0),
+  ('2026-12-01 10:00:14', 'payment-1', 'Charge', 4200.0),
+  ('2026-12-01 10:00:14', 'payment-2', 'Charge', 95.0),
+  ('2026-12-01 10:00:15', 'payment-1', 'Charge', 90.0),
+  ('2026-12-01 10:00:15', 'payment-2', 'Charge', 115.0),
+  ('2026-12-01 10:00:16', 'payment-1', 'Charge', 3000.0),
+  ('2026-12-01 10:00:16', 'payment-2', 'Charge', 95.0),
+  ('2026-12-01 10:00:17', 'payment-1', 'Charge', 320.0),
+  ('2026-12-01 10:00:17', 'payment-2', 'Charge', 115.0),
+  ('2026-12-01 10:00:18', 'payment-1', 'Charge', 3500.0),
+  ('2026-12-01 10:00:18', 'payment-2', 'Charge', 95.0),
+  ('2026-12-01 10:00:19', 'payment-1', 'Charge', 100.0),
+  ('2026-12-01 10:00:19', 'payment-2', 'Charge', 115.0),
+  ('2026-12-01 10:00:20', 'payment-1', 'Charge', 2500.0),
+  ('2026-12-01 10:00:20', 'payment-2', 'Charge', 95.0);
+```
+
+Compare the two Pods from `10:00:10`:
+
+```sql
+SELECT
+  pod,
+  round(approx_percentile_cont(0.95) WITHIN GROUP (ORDER BY latency)) AS p95_latency,
+  max(latency) AS max_latency
+FROM grpc_latencies
+WHERE ts >= '2026-12-01 10:00:10'
+GROUP BY pod
+ORDER BY pod;
+```
+
+```text
++-----------+-------------+-------------+
+| pod       | p95_latency | max_latency |
++-----------+-------------+-------------+
+| payment-1 |        4165 |        4200 |
+| payment-2 |         115 |         115 |
++-----------+-------------+-------------+
+```
+
+The p95 latency of `payment-1` is 4165 ms, against 115 ms for `payment-2`.
+
+### Filter by tags and time index
+
+Read the latest values of `payment-1`:
+
+```sql
+SELECT *
+FROM grpc_latencies
+WHERE pod = 'payment-1' AND ts > '2026-12-01 10:00:15'
+ORDER BY ts;
+```
+
+```text
++---------------------+-----------+-------------+---------+
+| ts                  | pod       | method_name | latency |
++---------------------+-----------+-------------+---------+
+| 2026-12-01 10:00:16 | payment-1 | Charge      |    3000 |
+| 2026-12-01 10:00:17 | payment-1 | Charge      |     320 |
+| 2026-12-01 10:00:18 | payment-1 | Charge      |    3500 |
+| 2026-12-01 10:00:19 | payment-1 | Charge      |     100 |
+| 2026-12-01 10:00:20 | payment-1 | Charge      |    2500 |
++---------------------+-----------+-------------+---------+
+```
+
+### Range query
+
+Use a [range query](/reference/sql/range.md) to calculate the p95 latency in 5-second windows. `ts` is the start of each window:
+
+```sql
+SELECT
+  ts,
+  pod,
+  approx_percentile_cont(0.95) WITHIN GROUP (ORDER BY latency)
+    RANGE '5s' AS p95_latency
+FROM grpc_latencies
+ALIGN '5s'
+ORDER BY pod, ts;
+```
+
+```text
++---------------------+-----------+-------------+
+| ts                  | pod       | p95_latency |
++---------------------+-----------+-------------+
+| 2026-12-01 10:00:05 | payment-1 |       104.5 |
+| 2026-12-01 10:00:10 | payment-1 |        4200 |
+| 2026-12-01 10:00:15 | payment-1 |        3500 |
+| 2026-12-01 10:00:20 | payment-1 |        2500 |
+| 2026-12-01 10:00:05 | payment-2 |         114 |
+| 2026-12-01 10:00:10 | payment-2 |         111 |
+| 2026-12-01 10:00:15 | payment-2 |         115 |
+| 2026-12-01 10:00:20 | payment-2 |          95 |
++---------------------+-----------+-------------+
+```
+
+<AnchorAlias id="logs-table" />
+<AnchorAlias id="error-logs-during-the-anomaly" />
+<AnchorAlias id="search-logs-by-keyword" />
+
+## Write and search logs
+
+Create a table for application logs:
 
 ```sql
 CREATE TABLE app_logs (
   ts TIMESTAMP TIME INDEX,
-  host STRING,
-  api_path STRING,
+  pod STRING,
   log_level STRING,
   log_msg STRING FULLTEXT INDEX WITH('case_sensitive' = 'false'),
-  PRIMARY KEY (host, log_level)
+  PRIMARY KEY (pod, log_level)
 ) WITH ('append_mode'='true');
 ```
 
-- `log_msg` enables [full-text index](/user-guide/manage-data/data-index.md#full-text-index) for keyword search.
-- [`append_mode`](/user-guide/deployments-administration/performance-tuning/design-table.md#when-to-use-append-only-tables) optimizes for log workloads (no deduplication overhead).
+- The [full-text index](/user-guide/manage-data/data-index.md#full-text-index) on `log_msg` speeds up keyword search.
+- [`append_mode`](/user-guide/deployments-administration/performance-tuning/design-table.md#when-to-use-append-only-tables) keeps every row without deduplication, which suits logs.
 
-### Traces table
+Insert the logs of both Pods:
+
+```sql
+INSERT INTO app_logs (ts, pod, log_level, log_msg) VALUES
+  ('2026-12-01 10:00:11', 'payment-1', 'INFO', 'payment accepted order_id=1003'),
+  ('2026-12-01 10:00:12', 'payment-1', 'WARN', 'slow response from payment provider order_id=1005'),
+  ('2026-12-01 10:00:12', 'payment-2', 'INFO', 'payment accepted order_id=1006'),
+  ('2026-12-01 10:00:14', 'payment-1', 'ERROR', 'payment provider timeout order_id=1009'),
+  ('2026-12-01 10:00:14', 'payment-2', 'INFO', 'payment accepted order_id=1010'),
+  ('2026-12-01 10:00:16', 'payment-1', 'ERROR', 'payment provider timeout order_id=1013'),
+  ('2026-12-01 10:00:16', 'payment-2', 'INFO', 'payment accepted order_id=1014'),
+  ('2026-12-01 10:00:18', 'payment-1', 'ERROR', 'payment provider timeout order_id=1017'),
+  ('2026-12-01 10:00:20', 'payment-1', 'ERROR', 'payment provider timeout order_id=1021');
+```
+
+Search for a keyword with the `@@` operator. For more search functions, see [Full-Text Search](/user-guide/logs/fulltext-search.md).
+
+```sql
+SELECT ts, pod, log_level, log_msg
+FROM app_logs
+WHERE lower(log_msg) @@ 'timeout'
+ORDER BY ts;
+```
+
+```text
++---------------------+-----------+-----------+----------------------------------------+
+| ts                  | pod       | log_level | log_msg                                |
++---------------------+-----------+-----------+----------------------------------------+
+| 2026-12-01 10:00:14 | payment-1 | ERROR     | payment provider timeout order_id=1009 |
+| 2026-12-01 10:00:16 | payment-1 | ERROR     | payment provider timeout order_id=1013 |
+| 2026-12-01 10:00:18 | payment-1 | ERROR     | payment provider timeout order_id=1017 |
+| 2026-12-01 10:00:20 | payment-1 | ERROR     | payment provider timeout order_id=1021 |
++---------------------+-----------+-----------+----------------------------------------+
+```
+
+<AnchorAlias id="traces-table" />
+<AnchorAlias id="trace-spans-during-the-anomaly" />
+
+## Write traces
+
+Create a table for request spans. The [skipping index](/user-guide/manage-data/data-index.md#skipping-index) on `trace_id` speeds up lookups of a single trace:
 
 ```sql
 CREATE TABLE traces (
@@ -93,292 +252,106 @@ CREATE TABLE traces (
   span_id STRING,
   parent_span_id STRING,
   service_name STRING,
+  pod STRING,
   operation STRING,
   duration DOUBLE,
   status_code INT,
-  PRIMARY KEY (service_name)
+  PRIMARY KEY (service_name, pod)
 ) WITH ('append_mode'='true');
 ```
 
-For high-cardinality `trace_id`s, we have enabled the [skip index](/user-guide/manage-data/data-index.md#skipping-index).
-
-:::tip
-We use SQL to ingest data below, so we create the tables manually. However, GreptimeDB is [schemaless](/user-guide/ingest-data/overview.md#automatic-schema-generation) — when using protocols like OpenTelemetry, Prometheus Remote Write, or InfluxDB Line Protocol, tables are created automatically.
-:::
-
-## Write data
-
-Let's insert sample data simulating the scenario. Before `20:00:10`, both hosts are normal. After `20:00:10`, `host1` starts experiencing latency spikes.
-
-<img src="/unstable-latencies.png" alt="unstable latencies" width="600"/>
-
-### Normal period (before 20:00:10)
+Each request has a `PlaceOrder` span in the `checkout` service and a `Charge` span in `payment`:
 
 ```sql
-INSERT INTO grpc_latencies (ts, host, method_name, latency) VALUES
-  ('2024-07-11 20:00:06', 'host1', 'GetUser', 103.0),
-  ('2024-07-11 20:00:06', 'host2', 'GetUser', 113.0),
-  ('2024-07-11 20:00:07', 'host1', 'GetUser', 103.5),
-  ('2024-07-11 20:00:07', 'host2', 'GetUser', 107.0),
-  ('2024-07-11 20:00:08', 'host1', 'GetUser', 104.0),
-  ('2024-07-11 20:00:08', 'host2', 'GetUser', 96.0),
-  ('2024-07-11 20:00:09', 'host1', 'GetUser', 104.5),
-  ('2024-07-11 20:00:09', 'host2', 'GetUser', 114.0);
+INSERT INTO traces (ts, trace_id, span_id, parent_span_id, service_name, pod, operation, duration, status_code) VALUES
+  ('2026-12-01 10:00:12', 'trace1', 'span1', '', 'checkout', 'checkout-1', 'PlaceOrder', 1050.0, 0),
+  ('2026-12-01 10:00:12', 'trace1', 'span2', 'span1', 'payment', 'payment-1', 'Charge', 1000.0, 0),
+  ('2026-12-01 10:00:12', 'trace2', 'span3', '', 'checkout', 'checkout-1', 'PlaceOrder', 115.0, 0),
+  ('2026-12-01 10:00:12', 'trace2', 'span4', 'span3', 'payment', 'payment-2', 'Charge', 108.0, 0),
+  ('2026-12-01 10:00:14', 'trace3', 'span5', '', 'checkout', 'checkout-1', 'PlaceOrder', 4250.0, 2),
+  ('2026-12-01 10:00:14', 'trace3', 'span6', 'span5', 'payment', 'payment-1', 'Charge', 4200.0, 2),
+  ('2026-12-01 10:00:16', 'trace4', 'span7', '', 'checkout', 'checkout-1', 'PlaceOrder', 3060.0, 2),
+  ('2026-12-01 10:00:16', 'trace4', 'span8', 'span7', 'payment', 'payment-1', 'Charge', 3000.0, 2),
+  ('2026-12-01 10:00:18', 'trace5', 'span9', '', 'checkout', 'checkout-1', 'PlaceOrder', 3550.0, 2),
+  ('2026-12-01 10:00:18', 'trace5', 'span10', 'span9', 'payment', 'payment-1', 'Charge', 3500.0, 2),
+  ('2026-12-01 10:00:20', 'trace6', 'span11', '', 'checkout', 'checkout-1', 'PlaceOrder', 2560.0, 2),
+  ('2026-12-01 10:00:20', 'trace6', 'span12', 'span11', 'payment', 'payment-1', 'Charge', 2500.0, 2);
 ```
 
-### Anomalous period (after 20:00:10)
+## Correlate metrics, logs, and traces
 
-`host1`'s latency becomes unstable with spikes up to several thousand milliseconds:
-
-<details>
-<summary>Click to expand INSERT statements</summary>
-
-```sql
-INSERT INTO grpc_latencies (ts, host, method_name, latency) VALUES
-  ('2024-07-11 20:00:10', 'host1', 'GetUser', 150.0),
-  ('2024-07-11 20:00:10', 'host2', 'GetUser', 110.0),
-  ('2024-07-11 20:00:11', 'host1', 'GetUser', 200.0),
-  ('2024-07-11 20:00:11', 'host2', 'GetUser', 102.0),
-  ('2024-07-11 20:00:12', 'host1', 'GetUser', 1000.0),
-  ('2024-07-11 20:00:12', 'host2', 'GetUser', 108.0),
-  ('2024-07-11 20:00:13', 'host1', 'GetUser', 80.0),
-  ('2024-07-11 20:00:13', 'host2', 'GetUser', 111.0),
-  ('2024-07-11 20:00:14', 'host1', 'GetUser', 4200.0),
-  ('2024-07-11 20:00:14', 'host2', 'GetUser', 95.0),
-  ('2024-07-11 20:00:15', 'host1', 'GetUser', 90.0),
-  ('2024-07-11 20:00:15', 'host2', 'GetUser', 115.0),
-  ('2024-07-11 20:00:16', 'host1', 'GetUser', 3000.0),
-  ('2024-07-11 20:00:16', 'host2', 'GetUser', 95.0),
-  ('2024-07-11 20:00:17', 'host1', 'GetUser', 320.0),
-  ('2024-07-11 20:00:17', 'host2', 'GetUser', 115.0),
-  ('2024-07-11 20:00:18', 'host1', 'GetUser', 3500.0),
-  ('2024-07-11 20:00:18', 'host2', 'GetUser', 95.0),
-  ('2024-07-11 20:00:19', 'host1', 'GetUser', 100.0),
-  ('2024-07-11 20:00:19', 'host2', 'GetUser', 115.0),
-  ('2024-07-11 20:00:20', 'host1', 'GetUser', 2500.0),
-  ('2024-07-11 20:00:20', 'host2', 'GetUser', 95.0);
-```
-
-</details>
-
-### Error logs during the anomaly
-
-```sql
-INSERT INTO app_logs (ts, host, api_path, log_level, log_msg) VALUES
-  ('2024-07-11 20:00:10', 'host1', '/api/v1/resource', 'ERROR', 'Connection timeout'),
-  ('2024-07-11 20:00:10', 'host1', '/api/v1/billings', 'ERROR', 'Connection timeout'),
-  ('2024-07-11 20:00:11', 'host1', '/api/v1/resource', 'ERROR', 'Database unavailable'),
-  ('2024-07-11 20:00:11', 'host1', '/api/v1/billings', 'ERROR', 'Database unavailable'),
-  ('2024-07-11 20:00:12', 'host1', '/api/v1/resource', 'ERROR', 'Service overload'),
-  ('2024-07-11 20:00:12', 'host1', '/api/v1/billings', 'ERROR', 'Service overload'),
-  ('2024-07-11 20:00:13', 'host1', '/api/v1/resource', 'ERROR', 'Connection reset'),
-  ('2024-07-11 20:00:13', 'host1', '/api/v1/billings', 'ERROR', 'Connection reset'),
-  ('2024-07-11 20:00:14', 'host1', '/api/v1/resource', 'ERROR', 'Timeout'),
-  ('2024-07-11 20:00:14', 'host1', '/api/v1/billings', 'ERROR', 'Timeout'),
-  ('2024-07-11 20:00:15', 'host1', '/api/v1/resource', 'ERROR', 'Disk full'),
-  ('2024-07-11 20:00:15', 'host1', '/api/v1/billings', 'ERROR', 'Disk full'),
-  ('2024-07-11 20:00:16', 'host1', '/api/v1/resource', 'ERROR', 'Network issue'),
-  ('2024-07-11 20:00:16', 'host1', '/api/v1/billings', 'ERROR', 'Network issue');
-```
-
-### Trace spans during the anomaly
-
-```sql
-INSERT INTO traces (ts, trace_id, span_id, parent_span_id, service_name, operation, duration, status_code) VALUES
-  ('2024-07-11 20:00:12', 'abc123', 'span1', '', 'host1', 'POST /api/v1/resource', 1050.0, 2),
-  ('2024-07-11 20:00:12', 'abc123', 'span2', 'span1', 'host1', 'GetUser', 1000.0, 2),
-  ('2024-07-11 20:00:14', 'def456', 'span3', '', 'host1', 'POST /api/v1/billings', 4250.0, 2),
-  ('2024-07-11 20:00:14', 'def456', 'span4', 'span3', 'host1', 'CreateBilling', 4200.0, 2),
-  ('2024-07-11 20:00:16', 'ghi789', 'span5', '', 'host1', 'POST /api/v1/resource', 3100.0, 2),
-  ('2024-07-11 20:00:16', 'ghi789', 'span6', 'span5', 'host1', 'GetUser', 3000.0, 2),
-  ('2024-07-11 20:00:12', 'jkl012', 'span7', '', 'host2', 'POST /api/v1/resource', 115.0, 0),
-  ('2024-07-11 20:00:12', 'jkl012', 'span8', 'span7', 'host2', 'GetUser', 108.0, 0);
-```
-
-## Query data
-
-### Filter by tags and time index
-
-Query the latency of `host1` after `2024-07-11 20:00:15`:
-
-```sql
-SELECT *
-FROM grpc_latencies
-WHERE host = 'host1' AND ts > '2024-07-11 20:00:15';
-```
-
-```text
-+---------------------+-------+-------------+---------+
-| ts                  | host  | method_name | latency |
-+---------------------+-------+-------------+---------+
-| 2024-07-11 20:00:16 | host1 | GetUser     |    3000 |
-| 2024-07-11 20:00:17 | host1 | GetUser     |     320 |
-| 2024-07-11 20:00:18 | host1 | GetUser     |    3500 |
-| 2024-07-11 20:00:19 | host1 | GetUser     |     100 |
-| 2024-07-11 20:00:20 | host1 | GetUser     |    2500 |
-+---------------------+-------+-------------+---------+
-5 rows in set (0.14 sec)
-```
-
-Calculate the 95th percentile latency grouped by host:
-
-```sql
-SELECT
-  host,
-  approx_percentile_cont(0.95) WITHIN GROUP (ORDER BY latency) AS p95_latency
-FROM grpc_latencies
-WHERE ts >= '2024-07-11 20:00:10'
-GROUP BY host;
-```
-
-```text
-+-------+-------------------+
-| host  | p95_latency       |
-+-------+-------------------+
-| host1 | 4164.999999999999 |
-| host2 |               115 |
-+-------+-------------------+
-2 rows in set (0.11 sec)
-```
-
-### Search logs by keyword
-
-The `@@` operator performs [full-text search](/user-guide/logs/fulltext-search.md) on indexed columns:
-
-```sql
-SELECT *
-FROM app_logs
-WHERE lower(log_msg) @@ 'timeout'
-  AND ts > '2024-07-11 20:00:00'
-ORDER BY ts;
-```
-
-```text
-+---------------------+-------+------------------+-----------+--------------------+
-| ts                  | host  | api_path         | log_level | log_msg            |
-+---------------------+-------+------------------+-----------+--------------------+
-| 2024-07-11 20:00:10 | host1 | /api/v1/billings | ERROR     | Connection timeout |
-| 2024-07-11 20:00:10 | host1 | /api/v1/resource | ERROR     | Connection timeout |
-| 2024-07-11 20:00:14 | host1 | /api/v1/billings | ERROR     | Timeout            |
-| 2024-07-11 20:00:14 | host1 | /api/v1/resource | ERROR     | Timeout            |
-+---------------------+-------+------------------+-----------+--------------------+
-```
-
-### Range query
-
-Use [range queries](/reference/sql/range.md) to calculate the p95 latency in 5-second windows:
-
-```sql
-SELECT
-  ts,
-  host,
-  approx_percentile_cont(0.95) WITHIN GROUP (ORDER BY latency)
-    RANGE '5s' AS p95_latency
-FROM grpc_latencies
-ALIGN '5s' FILL PREV
-ORDER BY host, ts;
-```
-
-```text
-+---------------------+-------+-------------+
-| ts                  | host  | p95_latency |
-+---------------------+-------+-------------+
-| 2024-07-11 20:00:05 | host1 |       104.5 |
-| 2024-07-11 20:00:10 | host1 |        4200 |
-| 2024-07-11 20:00:15 | host1 |        3500 |
-| 2024-07-11 20:00:20 | host1 |        2500 |
-| 2024-07-11 20:00:05 | host2 |         114 |
-| 2024-07-11 20:00:10 | host2 |         111 |
-| 2024-07-11 20:00:15 | host2 |         115 |
-| 2024-07-11 20:00:20 | host2 |          95 |
-+---------------------+-------+-------------+
-8 rows in set (0.06 sec)
-```
-
-For the full syntax of time-window aggregation, see [RANGE QUERY](/reference/sql/range.md).
-
-### Correlate metrics, logs, and traces
-
-All three signals are in GreptimeDB, so one SQL query can correlate them. This query joins p95 latency, error counts, and slow spans by host in 5-second windows:
+The three signals are in one database, so one SQL query can join them. For each Pod and 5-second window, this query returns the p95 latency, the number of error logs, and the slow spans:
 
 ```sql
 WITH
-  -- Metrics: per-host p95 latency in 5s windows
   metrics AS (
     SELECT
-      ts, host,
+      ts, pod,
       approx_percentile_cont(0.95) WITHIN GROUP (ORDER BY latency)
         RANGE '5s' AS p95_latency
     FROM grpc_latencies
-    ALIGN '5s' FILL PREV
+    ALIGN '5s'
   ),
-  -- Logs: per-host ERROR count in 5s windows
   logs AS (
     SELECT
-      ts, host,
+      ts, pod,
       count(log_msg) RANGE '5s' AS num_errors
     FROM app_logs
     WHERE log_level = 'ERROR'
     ALIGN '5s'
   ),
-  -- Traces: per-host slow span count in 5s windows
   slow_traces AS (
     SELECT
       date_bin(INTERVAL '5' seconds, ts) AS ts,
-      service_name AS host,
-      COUNT(*) AS slow_spans,
-      MAX(duration) AS max_span_duration
+      pod,
+      count(*) AS slow_spans,
+      max(duration) AS max_span_duration
     FROM traces
-    WHERE duration > 500
-    GROUP BY date_bin(INTERVAL '5' seconds, ts), service_name
+    WHERE service_name = 'payment' AND duration > 500
+    GROUP BY 1, 2
   )
 SELECT
   m.ts,
-  m.host,
+  m.pod,
   m.p95_latency,
-  COALESCE(l.num_errors, 0) AS num_errors,
-  COALESCE(t.slow_spans, 0) AS slow_spans,
+  coalesce(l.num_errors, 0) AS num_errors,
+  coalesce(t.slow_spans, 0) AS slow_spans,
   t.max_span_duration
 FROM metrics m
-LEFT JOIN logs l ON m.host = l.host AND m.ts = l.ts
-LEFT JOIN slow_traces t ON m.host = t.host AND m.ts = t.ts
-ORDER BY m.ts, m.host;
+LEFT JOIN logs l ON m.pod = l.pod AND m.ts = l.ts
+LEFT JOIN slow_traces t ON m.pod = t.pod AND m.ts = t.ts
+ORDER BY m.ts, m.pod;
 ```
 
 ```text
-+---------------------+-------+-------------+------------+------------+-------------------+
-| ts                  | host  | p95_latency | num_errors | slow_spans | max_span_duration |
-+---------------------+-------+-------------+------------+------------+-------------------+
-| 2024-07-11 20:00:05 | host1 |       104.5 |          0 |          0 |              NULL |
-| 2024-07-11 20:00:05 | host2 |         114 |          0 |          0 |              NULL |
-| 2024-07-11 20:00:10 | host1 |        4200 |         10 |          4 |              4250 |
-| 2024-07-11 20:00:10 | host2 |         111 |          0 |          0 |              NULL |
-| 2024-07-11 20:00:15 | host1 |        3500 |          4 |          2 |              3100 |
-| 2024-07-11 20:00:15 | host2 |         115 |          0 |          0 |              NULL |
-| 2024-07-11 20:00:20 | host1 |        2500 |          0 |          0 |              NULL |
-| 2024-07-11 20:00:20 | host2 |          95 |          0 |          0 |              NULL |
-+---------------------+-------+-------------+------------+------------+-------------------+
-8 rows in set (0.02 sec)
++---------------------+-----------+-------------+------------+------------+-------------------+
+| ts                  | pod       | p95_latency | num_errors | slow_spans | max_span_duration |
++---------------------+-----------+-------------+------------+------------+-------------------+
+| 2026-12-01 10:00:05 | payment-1 |       104.5 |          0 |          0 |              NULL |
+| 2026-12-01 10:00:05 | payment-2 |         114 |          0 |          0 |              NULL |
+| 2026-12-01 10:00:10 | payment-1 |        4200 |          1 |          2 |              4200 |
+| 2026-12-01 10:00:10 | payment-2 |         111 |          0 |          0 |              NULL |
+| 2026-12-01 10:00:15 | payment-1 |        3500 |          2 |          2 |              3500 |
+| 2026-12-01 10:00:15 | payment-2 |         115 |          0 |          0 |              NULL |
+| 2026-12-01 10:00:20 | payment-1 |        2500 |          1 |          1 |              2500 |
+| 2026-12-01 10:00:20 | payment-2 |          95 |          0 |          0 |              NULL |
++---------------------+-----------+-------------+------------+------------+-------------------+
 ```
 
-**In the 5 seconds from `20:00:10`, `host1` has a p95 latency of 4200 ms, 10 error logs, and 4 slow spans (the longest took 4250 ms). `host2` is unaffected.** One SQL query covers all three signals, with no switching between Prometheus, Loki, and Jaeger.
+**From `10:00:10`, the p95 latency of `payment-1` rises to 4200 ms, together with timeout errors and slow `Charge` spans. `payment-2` is not affected.** Metrics, logs, and traces answer the question in one query, without switching between systems.
 
-### Query with PromQL
+To investigate a larger incident with 100,000 log lines, Kubernetes metrics, and traces, continue with [Sample Data](./sample-data.md).
 
-GreptimeDB natively supports [PromQL](/user-guide/query-data/promql.md). In the Dashboard, switch to the PromQL tab, select a time range that covers the sample data (`2024-07-11 20:00:00` to `20:00:20` UTC), and run:
+## Query with PromQL
 
-```promql
-quantile_over_time(0.95, grpc_latencies{host!=""}[5s])
-```
-
-You can also query via the Prometheus-compatible HTTP API:
+GreptimeDB supports [PromQL](/user-guide/query-data/promql.md) natively. Query the same table through the Prometheus-compatible HTTP API:
 
 ```bash
 curl -X POST \
-  --data-urlencode 'query=quantile_over_time(0.95, grpc_latencies{host!=""}[5s])' \
-  --data-urlencode 'start=2024-07-11 20:00:00Z' \
-  --data-urlencode 'end=2024-07-11 20:00:20Z' \
-  --data-urlencode 'step=15s' \
+  --data-urlencode 'query=round(quantile_over_time(0.95, grpc_latencies[5s]))' \
+  --data-urlencode 'start=2026-12-01T10:00:15Z' \
+  --data-urlencode 'end=2026-12-01T10:00:15Z' \
+  --data-urlencode 'step=5s' \
   'http://localhost:4000/v1/prometheus/api/v1/query_range'
 ```
 
@@ -394,26 +367,26 @@ curl -X POST \
       {
         "metric": {
           "__name__": "grpc_latencies",
-          "host": "host1",
-          "method_name": "GetUser"
+          "method_name": "Charge",
+          "pod": "payment-1"
         },
         "values": [
           [
-            1720728015.0,
-            "3560"
+            1796119215.0,
+            "3560.0"
           ]
         ]
       },
       {
         "metric": {
           "__name__": "grpc_latencies",
-          "host": "host2",
-          "method_name": "GetUser"
+          "method_name": "Charge",
+          "pod": "payment-2"
         },
         "values": [
           [
-            1720728015.0,
-            "114.2"
+            1796119215.0,
+            "114.0"
           ]
         ]
       }
@@ -426,68 +399,31 @@ curl -X POST \
 
 ### Mix SQL and PromQL
 
-Use [TQL](/reference/sql/tql.md) to embed PromQL inside SQL, so you can filter and join PromQL results with SQL:
+Use [TQL](/reference/sql/tql.md) to run PromQL from a SQL client:
 
 ```sql
-TQL EVAL ('2024-07-11 20:00:00Z', '2024-07-11 20:00:20Z', '15s')
-    quantile_over_time(0.95, grpc_latencies{host!=""}[5s]);
+TQL EVAL ('2026-12-01 10:00:00Z', '2026-12-01 10:00:20Z', '5s')
+  round(quantile_over_time(0.95, grpc_latencies[5s])) AS p95_latency;
 ```
 
 ```text
-+---------------------+---------------------------------------------------------+-------+-------------+
-| ts                  | prom_quantile_over_time(ts_range,latency,Float64(0.95)) | host  | method_name |
-+---------------------+---------------------------------------------------------+-------+-------------+
-| 2024-07-11 20:00:15 |                                                    3560 | host1 | GetUser     |
-| 2024-07-11 20:00:15 |                                                   114.2 | host2 | GetUser     |
-+---------------------+---------------------------------------------------------+-------+-------------+
++-------------+-----------+-------------+---------------------+
+| p95_latency | pod       | method_name | ts                  |
++-------------+-----------+-------------+---------------------+
+|         141 | payment-1 | Charge      | 2026-12-01 10:00:10 |
+|        3560 | payment-1 | Charge      | 2026-12-01 10:00:15 |
+|        3400 | payment-1 | Charge      | 2026-12-01 10:00:20 |
+|         114 | payment-2 | Charge      | 2026-12-01 10:00:10 |
+|         114 | payment-2 | Charge      | 2026-12-01 10:00:15 |
+|         115 | payment-2 | Charge      | 2026-12-01 10:00:20 |
++-------------+-----------+-------------+---------------------+
 ```
 
-You can even use PromQL as a CTE in a correlation query:
-
-```sql
-WITH
-  metrics AS (
-    TQL EVAL ('2024-07-11 20:00:00Z', '2024-07-11 20:00:20Z', '5s')
-      quantile_over_time(0.95, grpc_latencies{host!=""}[5s])
-  ),
-  logs AS (
-    SELECT
-      ts, host,
-      COUNT(log_msg) RANGE '5s' AS num_errors
-    FROM app_logs
-    WHERE log_level = 'ERROR'
-    ALIGN '5s'
-  )
-SELECT
-  m.*,
-  COALESCE(l.num_errors, 0) AS num_errors
-FROM metrics AS m
-LEFT JOIN logs AS l ON m.host = l.host AND m.ts = l.ts
-ORDER BY m.ts, m.host;
-```
-
-```text
-+---------------------+---------------------------------------------------------+-------+-------------+------------+
-| ts                  | prom_quantile_over_time(ts_range,latency,Float64(0.95)) | host  | method_name | num_errors |
-+---------------------+---------------------------------------------------------+-------+-------------+------------+
-| 2024-07-11 20:00:10 |                                      140.89999999999998 | host1 | GetUser     |         10 |
-| 2024-07-11 20:00:10 |                                                   113.8 | host2 | GetUser     |          0 |
-| 2024-07-11 20:00:15 |                                                    3560 | host1 | GetUser     |          4 |
-| 2024-07-11 20:00:15 |                                                   114.2 | host2 | GetUser     |          0 |
-| 2024-07-11 20:00:20 |                                                    3400 | host1 | GetUser     |          0 |
-| 2024-07-11 20:00:20 |                                                     115 | host2 | GetUser     |          0 |
-+---------------------+---------------------------------------------------------+-------+-------------+------------+
-```
+A PromQL range such as `[5s]` covers the 5 seconds before each timestamp, while the windows of the SQL range query start at `ts`. To join PromQL results with logs over the same windows, see [Combine the signals in one query](./sample-data.md#combine-the-signals-in-one-query).
 
 ## GreptimeDB Dashboard
 
-GreptimeDB includes a built-in [Dashboard](./installation/greptimedb-dashboard.md) at `http://localhost:4000/dashboard`. Use **Table Query** as the general query entry (SQL and PromQL), or switch to **Metrics Query**, **Logs Query**, and **Traces Query** for signal-specific views.
-
-```sql
-SELECT * FROM grpc_latencies;
-```
-
-![select gRPC latencies](/select-grpc-latencies.png)
+The built-in [Dashboard](./installation/greptimedb-dashboard.md) at `http://localhost:4000/dashboard` runs SQL and PromQL in **Table Query**. **Metrics Query**, **Logs Query**, and **Traces Query** provide a view for each signal.
 
 ## Next steps
 

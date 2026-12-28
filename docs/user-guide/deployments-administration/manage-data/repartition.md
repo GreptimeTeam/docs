@@ -85,7 +85,7 @@ If the nodes are healthy and the hotspot signal persists, you can move on to des
 :::warning Warning
 This feature is only available in distributed clusters and requires:
 
-- Using [shared object storage](/user-guide/deployments-administration/configuration.md#storage-options) (e.g., AWS S3)
+- Using [shared object storage](/user-guide/deployments-administration/configuration/storage.md) (e.g., AWS S3)
 - Using [GC](/user-guide/deployments-administration/manage-data/gc.md) on both metasrv and all datanodes
 
 Otherwise, you can't perform repartitioning.

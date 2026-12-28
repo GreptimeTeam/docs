@@ -76,7 +76,7 @@ accept_missing_history = false
 | 配置项                  | 描述 | 默认值 |
 | ----------------------- | ---- | ------ |
 | `provider`              | WAL 的提供者。设为 `experimental_object_store` 即使用对象存储 WAL。 | `"raft_engine"` |
-| `storage_provider`      | 存放 WAL 的存储提供商。留空表示使用 `[storage]` 中配置的默认对象存储；否则填写某个已配置存储提供商的 `name`，参见[存储引擎提供商](/user-guide/deployments-administration/configuration.md#存储引擎提供商)。 | `""` |
+| `storage_provider`      | 存放 WAL 的存储提供商。留空表示使用 `[storage]` 中配置的默认对象存储；否则填写某个已配置存储提供商的 `name`，参见[存储引擎提供商](/user-guide/deployments-administration/configuration/storage.md#存储引擎提供商)。 | `""` |
 | `prefix`                | WAL 在存储提供商中的存放路径。必须是非空的相对路径，不能包含空路径段或 `..`。 | `"wal"` |
 | `flush_interval`        | 把缓冲的写入持久化到对象存储的时间间隔，最小为 `10ms`。参见[延迟与请求成本](#延迟与请求成本)。 | `"100ms"` |
 | `max_batch_bytes`       | 缓冲数据达到这个大小时立即持久化到对象存储，不再等待 `flush_interval`。 | `"8MB"` |
@@ -102,7 +102,7 @@ wal/datanodes/0/epochs/0/objects/
 
 如果只想把 WAL 迁移到其他位置，请为它单独使用一个存储提供商：
 
-1. 如果新位置尚未配置，先在 `[[storage.providers]]` 中把它添加为存储提供商，参见[存储引擎提供商](/user-guide/deployments-administration/configuration.md#存储引擎提供商)。表所使用的存储提供商保持不变。
+1. 如果新位置尚未配置，先在 `[[storage.providers]]` 中把它添加为存储提供商，参见[存储引擎提供商](/user-guide/deployments-administration/configuration/storage.md#存储引擎提供商)。表所使用的存储提供商保持不变。
 2. 停止 GreptimeDB。
 3. 把旧位置 `<prefix>/` 下的所有文件复制到新位置的相同路径下。
 4. 把 `storage_provider` 设为新存储提供商的 `name`，然后启动 GreptimeDB。

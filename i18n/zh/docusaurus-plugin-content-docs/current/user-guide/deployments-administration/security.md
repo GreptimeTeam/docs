@@ -56,7 +56,7 @@ description: GreptimeDB 部署的安全概览，包括鉴权、TLS、各端口�
 | `4001` | Datanode、Flownode | gRPC | 其他组件的 Region 和 Flow 请求 |
 | `4000` | Datanode、Flownode | HTTP | 指标和健康检查 |
 
-不使用 GreptimeDB Operator 时，还可以在 Metasrv 上设置 `user_provider`，此后所有 `/admin/*` 请求都需要凭证，参见 [Metasrv 配置](/user-guide/deployments-administration/configuration.md#仅限于-metasrv-的配置)。使用 Operator 时请改用 NetworkPolicy，因为 Operator 调用维护模式 API 时不携带凭证。
+不使用 GreptimeDB Operator 时，还可以在 Metasrv 上设置 `user_provider`，此后所有 `/admin/*` 请求都需要凭证，参见 [Metasrv 配置](/user-guide/deployments-administration/configuration/metasrv.md)。使用 Operator 时请改用 NetworkPolicy，因为 Operator 调用维护模式 API 时不携带凭证。
 
 ### 在 Kubernetes 上限制内部端口
 
@@ -96,10 +96,10 @@ spec:
 
 | 流量 | 加密方式 |
 | --- | --- |
-| MySQL 和 PostgreSQL 客户端 | 设置 [`mysql.tls` 和 `postgres.tls`](/user-guide/deployments-administration/configuration.md#协议选项)。`watch = true` 时，证书更新后无需重启 |
-| gRPC 客户端 | 设置 [`grpc.tls`](/user-guide/deployments-administration/configuration.md#协议选项)，`mode` 设为 `"require"`。更新证书后需要重启进程 |
-| HTTP 客户端 | 在负载均衡器或 Ingress 上终止 HTTPS，或设置 [`http.tls`](/user-guide/deployments-administration/configuration.md#http-tls) |
-| Metasrv 到元数据存储 | 在 [Metasrv 配置](/user-guide/deployments-administration/configuration.md#仅限于-metasrv-的配置)中设置 `backend_tls` |
+| MySQL 和 PostgreSQL 客户端 | 设置 [`mysql.tls` 和 `postgres.tls`](/user-guide/deployments-administration/configuration/protocols.md)。`watch = true` 时，证书更新后无需重启 |
+| gRPC 客户端 | 设置 [`grpc.tls`](/user-guide/deployments-administration/configuration/protocols.md)，`mode` 设为 `"require"`。更新证书后需要重启进程 |
+| HTTP 客户端 | 在负载均衡器或 Ingress 上终止 HTTPS，或设置 [`http.tls`](/user-guide/deployments-administration/configuration/protocols.md#http-tls) |
+| Metasrv 到元数据存储 | 在 [Metasrv 配置](/user-guide/deployments-administration/configuration/metasrv.md)中设置 `backend_tls` |
 | Metasrv 和 Datanode 到 Kafka | 设置 [`wal.tls`](/user-guide/deployments-administration/wal/remote-wal/configuration.md#tls)，或 Helm Chart 中的 `remoteWal.kafka.tls` |
 | Datanode 到对象存储 | 使用云厂商的 HTTPS endpoint |
 

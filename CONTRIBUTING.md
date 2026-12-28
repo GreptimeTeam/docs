@@ -114,9 +114,9 @@ to stable, or documenting a feature backported from Nightly. Copying the
 Nightly tree or changing the version variable does not verify release coverage.
 
 - [ ] Read the English Nightly upgrade guide at
-  `docs/user-guide/deployments-administration/upgrade.md` and its Chinese
-  counterpart under `i18n/zh/docusaurus-plugin-content-docs/current/`, especially
-  entries under "Unreleased Nightly" or with Nightly-only wording.
+  `docs/user-guide/deployments-administration/upgrade.md`, its per-release
+  pages under `upgrade/`, and their Chinese counterparts under
+  `i18n/zh/docusaurus-plugin-content-docs/current/`, especially entries under "Unreleased Nightly" or with Nightly-only wording.
 - [ ] Verify each entry against the target GreptimeDB release tag, release-branch
   implementation, or authoritative release notes. A merge to `main` does not
   prove inclusion in a stable release. Record the evidence in the PR description.

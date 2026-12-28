@@ -56,7 +56,7 @@ Allow access only from cluster components, monitoring systems, and administrator
 | `4001` | Datanode, Flownode | gRPC | Region and Flow requests from the other components |
 | `4000` | Datanode, Flownode | HTTP | Metrics and health checks |
 
-Without GreptimeDB Operator, you can also set a `user_provider` on Metasrv, which then requires credentials for all `/admin/*` requests. See [Metasrv configuration](/user-guide/deployments-administration/configuration.md#metasrv-only-configuration). With GreptimeDB Operator, use a NetworkPolicy instead: the Operator calls the maintenance API without credentials.
+Without GreptimeDB Operator, you can also set a `user_provider` on Metasrv, which then requires credentials for all `/admin/*` requests. See [Metasrv configuration](/user-guide/deployments-administration/configuration/metasrv.md). With GreptimeDB Operator, use a NetworkPolicy instead: the Operator calls the maintenance API without credentials.
 
 ### Restrict internal ports on Kubernetes
 
@@ -96,10 +96,10 @@ In this example, the Operator runs in the `greptimedb-admin` namespace and Prome
 
 | Traffic | How to encrypt it |
 | --- | --- |
-| MySQL and PostgreSQL clients | Set [`mysql.tls` and `postgres.tls`](/user-guide/deployments-administration/configuration.md#protocol-options). With `watch = true`, a renewed certificate is loaded without a restart |
-| gRPC clients | Set [`grpc.tls`](/user-guide/deployments-administration/configuration.md#protocol-options) with `mode = "require"`. Restart the process after you renew the certificate |
-| HTTP clients | Terminate HTTPS at a load balancer or an Ingress, or set [`http.tls`](/user-guide/deployments-administration/configuration.md#http-tls) |
-| Metasrv to the metadata storage | Set `backend_tls` in the [Metasrv configuration](/user-guide/deployments-administration/configuration.md#metasrv-only-configuration) |
+| MySQL and PostgreSQL clients | Set [`mysql.tls` and `postgres.tls`](/user-guide/deployments-administration/configuration/protocols.md). With `watch = true`, a renewed certificate is loaded without a restart |
+| gRPC clients | Set [`grpc.tls`](/user-guide/deployments-administration/configuration/protocols.md) with `mode = "require"`. Restart the process after you renew the certificate |
+| HTTP clients | Terminate HTTPS at a load balancer or an Ingress, or set [`http.tls`](/user-guide/deployments-administration/configuration/protocols.md#http-tls) |
+| Metasrv to the metadata storage | Set `backend_tls` in the [Metasrv configuration](/user-guide/deployments-administration/configuration/metasrv.md) |
 | Metasrv and Datanode to Kafka | Set [`wal.tls`](/user-guide/deployments-administration/wal/remote-wal/configuration.md#tls), or `remoteWal.kafka.tls` in the Helm chart |
 | Datanode to object storage | HTTPS, with the endpoint of the provider |
 

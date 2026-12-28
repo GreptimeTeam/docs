@@ -93,7 +93,7 @@ store_exemplars = false
 
 Prometheus Remote Write 2.0 native histograms and cumulative or delta OTLP/HTTP
 exponential histograms are ingested by default when their respective protocols
-are enabled. See [Query Delta Exponential Histograms](/user-guide/ingest-data/for-observability/opentelemetry.md#query-delta-exponential-histograms)
+are enabled. See [Query Delta Exponential Histograms](/user-guide/ingest-data/for-observability/opentelemetry-metrics.md#query-delta-exponential-histograms)
 for raw delta query semantics.
 
 `prom_store.store_exemplars` controls exemplar storage for Prometheus Remote Write

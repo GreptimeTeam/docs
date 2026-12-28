@@ -5,9 +5,9 @@ description: 详细介绍了 GreptimeDB 的数据模型使用指南，以及常�
 
 # 数据建模指南
 
-表结构设计将极大影响写入和查询性能。
-在写入数据之前，你需要了解业务中涉及到的数据类型、数据规模以及常用查询，
-并根据这些数据特征进行数据建模。
+通过 OTLP、Prometheus Remote Write、Loki、Elasticsearch、InfluxDB 行协议等大多数协议写入时，GreptimeDB 会自动建表，可以先写入数据，使用默认的表结构。详见[自动生成表结构](/user-guide/ingest-data/overview.md#自动生成表结构)。
+
+使用 SQL、Flink 或 Spark 写入，或者数据规模和查询需要特定的主键、索引或分区时，再自行设计表。表结构同时影响写入和查询性能，应根据数据类型、数据规模和常用查询来设计。
 
 设计一张表时，主要需要做出以下几个决定：
 

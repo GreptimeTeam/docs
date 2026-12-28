@@ -9,7 +9,7 @@ description: Overview, principles, and how-tos of read replica feature in Grepti
 Read Replicas are a key feature in GreptimeDB's Enterprise Cluster Edition, designed to enhance the overall read-write performance and scalability of the database system.
 
 :::warning Warning
-Read Replicas (Follower Regions) require [object storage](/user-guide/deployments-administration/configuration.md#storage-options) (e.g., AWS S3).
+Read Replicas (Follower Regions) require [object storage](/user-guide/deployments-administration/configuration/storage.md) (e.g., AWS S3).
 Because Follower Regions may be scheduled onto different Datanodes, they must share access to Region data through object storage. Clusters using only local storage are not supported.
 
 Before allowing queries to read from Follower Regions, ensure that [GC](/user-guide/deployments-administration/manage-data/gc.md) is enabled on Metasrv and all Datanodes. Reading from Follower Regions is only supported when GC is enabled.

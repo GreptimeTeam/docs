@@ -28,7 +28,7 @@ enable_api_server = true
 api_server_addr = "0.0.0.0:4006"
 ```
 
-详见[配置文档](/user-guide/deployments-administration/configuration.md#协议选项)中的 `[http]` 选项。
+详见[配置文档](/user-guide/deployments-administration/configuration/protocols.md)中的 `[http]` 选项。
 
 以下各节介绍常用的 HTTP 路径：
 

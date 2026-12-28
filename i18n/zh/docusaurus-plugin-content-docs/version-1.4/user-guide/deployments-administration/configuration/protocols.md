@@ -92,7 +92,7 @@ store_exemplars = false
 
 启用相应协议后，GreptimeDB 默认支持写入 Prometheus Remote Write 2.0 原生直方图和
 OTLP/HTTP 累积或增量指数直方图。
-原始增量数据的查询语义请参阅[查询增量指数直方图](/user-guide/ingest-data/for-observability/opentelemetry.md#查询增量指数直方图)。
+原始增量数据的查询语义请参阅[查询增量指数直方图](/user-guide/ingest-data/for-observability/opentelemetry-metrics.md#查询增量指数直方图)。
 
 `prom_store.store_exemplars` 控制 Prometheus Remote Write v1 和 v2 的 exemplar 存储。OTLP 指标的 exemplar 存储由 `otlp.store_exemplars` 单独控制。
 要存储 exemplar，须设置 `prom_store.with_metric_engine = true`，且源指标须写入 Metric Engine 逻辑表。
