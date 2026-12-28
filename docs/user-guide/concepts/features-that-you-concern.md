@@ -27,9 +27,9 @@ Yes. TTL can be set at database or table level, and a table-level setting takes 
 
 ## What are the compression rates of GreptimeDB?
 
-Raw logs and metrics typically take about 1/10 of their original size on disk. Published results:
+Logs and metrics typically compress by more than 10x. The ratio depends on the data and the table schema. Published results:
 
-- 83 GB of raw etcd logs take 3.03 GB, against 6.59 GB in Loki ([report](https://greptime.com/blogs/2025-08-07-beyond-loki-greptimedb-log-scenario-performance-report)).
+- 83 GB of raw etcd logs take 3.03 GB, a ratio of 27x, against 6.59 GB in Loki ([report](https://greptime.com/blogs/2025-08-07-beyond-loki-greptimedb-log-scenario-performance-report)).
 - 10 GB of nginx logs take 1.3 GB as structured columns ([report](https://greptime.com/blogs/2025-03-10-log-benchmark-greptimedb)).
 - 103.6 million TSBS rows take 1.1 GB, against 20 GB in TimescaleDB ([report](https://greptime.com/blogs/2025-12-09-greptimedb-vs-timescaledb-benchmark)).
 

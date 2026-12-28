@@ -29,7 +29,7 @@ GreptimeDB derives its default write buffer, caches, and scan limits from the me
 
 ## Storage
 
-Raw logs and metrics typically take about 1/10 of their original size on disk. For a sizing decision, measure the ratio with a sample of your own data and calculate the storage from it:
+Logs and metrics typically compress by more than 10x. For a sizing decision, measure the ratio with a sample of your own data and calculate the storage from it:
 
 ```text
 storage = raw bytes per day × retention days × on-disk ratio
