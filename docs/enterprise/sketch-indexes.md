@@ -16,10 +16,10 @@ FROM estimate_distinct_count('request_log', 'host', INTERVAL '1 hour');
 
 | Function | Required index | Description |
 | --- | --- | --- |
-| `estimate_distinct_count` | HLL (HyperLogLog) | Estimates the number of distinct non-NULL values. |
-| `estimate_quantiles` | KLL (Karnin, Lang, and Liberty) | Estimates the value at each requested quantile. |
-| `estimate_rank` | KLL | Estimates the fractions of values below and at or below a threshold. |
-| `estimate_frequent_values` | MG (Misra-Gries) | Returns frequent values and bounds on their counts. |
+| `estimate_distinct_count` | HLL | Estimates the number of distinct non-NULL values. |
+| `estimate_quantiles` | KLL | Estimates the value at each requested quantile. |
+| `estimate_rank` | KLL | Estimates the fraction of values `< x` and the fraction `<= x` for a given threshold `x`. |
+| `estimate_frequent_values` | MG | Returns frequent values and bounds on their counts. |
 
 You need `SELECT` permission on the table. You can query Mito tables and physical tables in the Metric Engine. A query on a physical table covers all logical tables that share it. You cannot query a logical table directly with these functions.
 
@@ -41,7 +41,7 @@ CREATE TABLE request_log (
 <details>
   <summary>Insert the sample data for the following queries</summary>
 
-Run these statements in UTC. The two flushes and the compaction produce two SST files for the sampling example. You don't need to run these commands before querying an existing index.
+Run these statements in UTC. Call `FLUSH_TABLE` after each batch, then run `COMPACT_TABLE` to produce two SST files for the sampling example. You don't need these commands to query an existing index.
 
 ```sql
 INSERT INTO request_log VALUES
@@ -80,9 +80,9 @@ Adding an index does not immediately index existing SST files. A query over olde
 
 The following examples use the same ten requests from 00:00 to 00:10 UTC on January 1, 2025. The example table has one Region.
 
-### Estimate the distinct count
+### Approximate distinct count
 
-Count the distinct hosts in the request log:
+Estimate how many hosts handled requests:
 
 ```sql
 SELECT region_id, status, distinct_count
@@ -113,7 +113,7 @@ FROM estimate_quantiles('request_log', 'latency_ms', ARRAY[0.5, 0.9],
 
 P50 is 200 ms and P90 is 400 ms. Both rows describe the same ten requests. Two have no latency value, so the quantiles and ranks use the eight non-NULL values.
 
-### Estimate the rank of a value
+### Estimate the quantile rank
 
 Use `estimate_rank` to estimate the fraction of requests that took more than 200 ms:
 
@@ -178,18 +178,19 @@ FROM estimate_distinct_count('request_log', 'host',
 Use `sample_files` to limit how many SST files to read per Region. The function samples files, not rows. The optional `sample_seed` defaults to `0` and requires `sample_files`.
 
 ```sql
-SELECT status, candidate_files, sampled_files, covered_files, represented_rows
+SELECT status, population, candidate_files, sampled_files,
+       covered_files, represented_rows
 FROM estimate_distinct_count('request_log', 'host',
     TIMESTAMP '2025-01-01 00:00:00', TIMESTAMP '2025-01-01 00:10:00',
     sample_files => 1, sample_seed => 42);
 ```
 
 ```text
-+-----------+-----------------+---------------+---------------+------------------+
-| status    | candidate_files | sampled_files | covered_files | represented_rows |
-+-----------+-----------------+---------------+---------------+------------------+
-| available | 2               | 1             | 1             | 5                |
-+-----------+-----------------+---------------+---------------+------------------+
++-----------+---------------+-----------------+---------------+---------------+------------------+
+| status    | population    | candidate_files | sampled_files | covered_files | represented_rows |
++-----------+---------------+-----------------+---------------+---------------+------------------+
+| available | sampled_files | 2               | 1             | 1             | 5                |
++-----------+---------------+-----------------+---------------+---------------+------------------+
 ```
 
 The query selected one of two eligible files. Its index represents five rows. With `population = 'sampled_files'`, `available` means the index covers the sample. The function does not extrapolate to the other files. Without sampling, `population` is `all_eligible_files`.

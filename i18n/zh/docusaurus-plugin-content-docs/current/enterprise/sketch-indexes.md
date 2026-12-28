@@ -16,10 +16,10 @@ FROM estimate_distinct_count('request_log', 'host', INTERVAL '1 hour');
 
 | 函数 | 所需索引 | 用途 |
 | --- | --- | --- |
-| `estimate_distinct_count` | HLL（HyperLogLog） | 估算不同的非 `NULL` 值的数量。 |
-| `estimate_quantiles` | KLL（Karnin、Lang 和 Liberty） | 估算各个分位点对应的值。 |
-| `estimate_rank` | KLL | 分别估算小于指定值、小于或等于指定值的数据占比。 |
-| `estimate_frequent_values` | MG（Misra-Gries） | 查询高频值及其出现次数的上下界。 |
+| `estimate_distinct_count` | HLL | 对非 `NULL` 值进行近似去重计数。 |
+| `estimate_quantiles` | KLL | 估算各个分位点对应的值。 |
+| `estimate_rank` | KLL | 分别估算小于指定值和小于等于指定值的数据占比。 |
+| `estimate_frequent_values` | MG | 查询高频值及其出现次数的上下界。 |
 
 查询需要目标表的 `SELECT` 权限。支持查询 Mito 表和 Metric Engine 的物理表。查询物理表时，结果涵盖共用该物理表的所有逻辑表，不能单独查询其中一张逻辑表。
 
@@ -41,7 +41,7 @@ CREATE TABLE request_log (
 <details>
   <summary>写入后续查询所需的示例数据</summary>
 
-以下示例使用 UTC 时间。分两批写入数据并分别执行 Flush，再执行 Compaction，生成两个 SST 文件，供后面的采样示例使用。查询已有索引时无需手动执行这些管理命令。
+以下示例使用 UTC 时间。每批数据写入后执行一次 `FLUSH_TABLE`，再执行 `COMPACT_TABLE`，生成两个 SST 文件供后续采样。查询已有索引时无需手动执行这些管理命令。
 
 ```sql
 INSERT INTO request_log VALUES
@@ -80,9 +80,9 @@ ALTER TABLE request_log MODIFY COLUMN latency_ms SET KLL INDEX;
 
 以下示例查询 2025 年 1 月 1 日 00:00 至 00:10（UTC）的 10 条请求记录。示例表只有一个 Region。
 
-### 估算不同值的数量
+### 近似去重计数
 
-查询处理过请求的主机数量：
+估算处理请求的主机数量：
 
 ```sql
 SELECT region_id, status, distinct_count
@@ -135,7 +135,7 @@ FROM estimate_rank('request_log', 'latency_ms', 200,
 
 ### 查询高频值
 
-查询处理请求最多的主机。第三个参数指定每个 Region 最多返回多少个高频值。
+查询处理请求最多的主机。第三个参数指定每个 Region 返回的高频值数量上限。
 
 ```sql
 SELECT value, lower_count, upper_count
@@ -178,21 +178,22 @@ FROM estimate_distinct_count('request_log', 'host',
 用 `sample_files` 指定每个 Region 最多读取多少个 SST 文件。采样单位是文件，不是行。`sample_seed` 默认为 `0`，只能和 `sample_files` 一起使用。
 
 ```sql
-SELECT status, candidate_files, sampled_files, covered_files, represented_rows
+SELECT status, population, candidate_files, sampled_files,
+       covered_files, represented_rows
 FROM estimate_distinct_count('request_log', 'host',
     TIMESTAMP '2025-01-01 00:00:00', TIMESTAMP '2025-01-01 00:10:00',
     sample_files => 1, sample_seed => 42);
 ```
 
 ```text
-+-----------+-----------------+---------------+---------------+------------------+
-| status    | candidate_files | sampled_files | covered_files | represented_rows |
-+-----------+-----------------+---------------+---------------+------------------+
-| available | 2               | 1             | 1             | 5                |
-+-----------+-----------------+---------------+---------------+------------------+
++-----------+---------------+-----------------+---------------+---------------+------------------+
+| status    | population    | candidate_files | sampled_files | covered_files | represented_rows |
++-----------+---------------+-----------------+---------------+---------------+------------------+
+| available | sampled_files | 2               | 1             | 1             | 5                |
++-----------+---------------+-----------------+---------------+---------------+------------------+
 ```
 
-两个候选文件中选出了一个，该文件的索引覆盖了 5 条记录。此时 `population` 为 `sampled_files`，`available` 仅表示样本有完整的索引。结果不会按采样比例放大。不采样时，`population` 为 `all_eligible_files`。
+本次查询从 2 个 SST 文件中采样了 1 个，该文件的索引覆盖了 5 条记录。此时 `population` 为 `sampled_files`，`available` 仅表示样本有完整的索引。结果不会按采样比例放大。不采样时，`population` 为 `all_eligible_files`。
 
 ## 查询结果与限制
 
@@ -206,4 +207,4 @@ FROM estimate_distinct_count('request_log', 'host',
 | `not_configured` | 该 Region 未配置所需的索引。 |
 | `unavailable` | 无法读取该 Region 的索引。 |
 
-这些函数不读取 memtable 中尚未写入 SST 文件的数据。`represented_rows` 是索引所代表的行数，可能包含后来被覆盖或删除的记录。一次查询返回多个分位数或高频值时，每个 Region 的 `represented_rows` 只算一次。需要精确统计当前可见的行时，请直接查询原表。
+这些函数不读取 memtable 中尚未写入 SST 文件的数据。`represented_rows` 表示索引覆盖的行数，可能包含后来被覆盖或删除的记录。一次查询返回多个分位数或高频值时，每个 Region 的 `represented_rows` 只算一次。需要精确统计当前可见的行时，请直接查询原表。
