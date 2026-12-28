@@ -41,8 +41,8 @@ TEST SUITE: None
 NOTES:
 ***********************************************************************
  Welcome to use greptimedb-operator
- Chart version: <chart-version>
- GreptimeDB Operator version: <operator-version>
+ Chart version: 1.3.2
+ GreptimeDB Operator version: 1.4.0-beta.2
 ***********************************************************************
 
 Installed components:
@@ -268,8 +268,8 @@ TEST SUITE: None
 NOTES:
 ***********************************************************************
  Welcome to use greptimedb-cluster
- Chart version: <chart-version>
- GreptimeDB Cluster version: <greptimedb-version>
+ Chart version: 1.3.11
+ GreptimeDB Cluster version: 1.3.3
 ***********************************************************************
 
 Installed components:

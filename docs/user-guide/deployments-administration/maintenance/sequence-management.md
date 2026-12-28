@@ -14,7 +14,7 @@ In GreptimeDB:
 
 **Example:**
 - Suppose the current cluster has tables with IDs 1001, 1002, and 1003
-- The `next table ID` should be 1004
+- The next table ID to be assigned is 1004. The API can return a higher value, because Metasrv reserves IDs in ranges
 - When creating a new table, the system assigns ID 1004 to the new table and updates the `next table ID` to 1005
 - If during backup restoration, the `next table ID` is still 1002, it would conflict with existing table IDs 1002 and 1003 (you would encounter the error `Region 1024 is corrupted, reason: ` when starting the Datanode)
 

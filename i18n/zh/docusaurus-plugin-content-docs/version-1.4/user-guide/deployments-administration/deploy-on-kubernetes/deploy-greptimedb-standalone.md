@@ -38,8 +38,8 @@ TEST SUITE: None
 NOTES:
 ***********************************************************************
  Welcome to use greptimedb-standalone
- Chart version: <chart-version>
- GreptimeDB Standalone version: <greptimedb-version>
+ Chart version: 1.3.6
+ GreptimeDB Standalone version: 1.3.3
 ***********************************************************************
 
 Installed components:
@@ -98,8 +98,8 @@ TEST SUITE: None
 NOTES:
 ***********************************************************************
  Welcome to use greptimedb-standalone
- Chart version: <chart-version>
- GreptimeDB Standalone version: <greptimedb-version>
+ Chart version: 1.3.6
+ GreptimeDB Standalone version: 1.3.3
 ***********************************************************************
 
 Installed components:
