@@ -43,6 +43,8 @@ psql -h 127.0.0.1 -p 4003 -d public
 默认未开启[认证](/user-guide/deployments-administration/authentication/overview.md)，连接时不需要用户名和密码。其他连接方式参见[协议](/user-guide/protocols/overview.md)。
 
 <AnchorAlias id="建表" />
+<AnchorAlias id="正常阶段200010-之前" />
+<AnchorAlias id="异常阶段200010-之后" />
 <AnchorAlias id="metrics-表" />
 <AnchorAlias id="写入数据" />
 <AnchorAlias id="查询数据" />
@@ -181,6 +183,7 @@ ORDER BY pod, ts;
 ```
 
 <AnchorAlias id="logs-表" />
+<AnchorAlias id="异常期间的错误日志" />
 <AnchorAlias id="全文搜索日志" />
 
 ## 写入和搜索日志
@@ -236,6 +239,7 @@ ORDER BY ts;
 ```
 
 <AnchorAlias id="traces-表" />
+<AnchorAlias id="异常期间的-trace-span" />
 
 ## 写入链路追踪
 

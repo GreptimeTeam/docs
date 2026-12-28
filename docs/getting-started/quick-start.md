@@ -43,6 +43,8 @@ psql -h 127.0.0.1 -p 4003 -d public
 By default, [authentication](/user-guide/deployments-administration/authentication/overview.md) is off, and no username or password is required. For other ways to connect, see [Protocols](/user-guide/protocols/overview.md).
 
 <AnchorAlias id="create-tables" />
+<AnchorAlias id="normal-period-before-200010" />
+<AnchorAlias id="anomalous-period-after-200010" />
 <AnchorAlias id="metrics-table" />
 <AnchorAlias id="write-data" />
 <AnchorAlias id="query-data" />
@@ -181,6 +183,7 @@ ORDER BY pod, ts;
 ```
 
 <AnchorAlias id="logs-table" />
+<AnchorAlias id="error-logs-during-the-anomaly" />
 <AnchorAlias id="search-logs-by-keyword" />
 
 ## Write and search logs
@@ -236,6 +239,7 @@ ORDER BY ts;
 ```
 
 <AnchorAlias id="traces-table" />
+<AnchorAlias id="trace-spans-during-the-anomaly" />
 
 ## Write traces
 
