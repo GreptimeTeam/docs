@@ -27,7 +27,7 @@ flowchart LR
 ## 前提条件
 
 - 一个新的 GreptimeDB 实例，数据目录为空，以[单机模式](/getting-started/installation/greptimedb-standalone.md)运行，使用默认端口。本教程会修改和删除 `public` 数据库中的表
-- [Nginx](https://nginx.org/en/docs/install.html)
+- [Nginx](https://nginx.org/en/docs/install.html) 1.19.5 或更高版本
 - [Vector](https://vector.dev/docs/setup/installation/)
 - Python 3、`curl` 和 MySQL 客户端
 
