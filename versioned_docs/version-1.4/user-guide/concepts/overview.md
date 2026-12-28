@@ -9,7 +9,7 @@ description: Provides an overview of GreptimeDB, including its data model, archi
 GreptimeDB is an open-source [observability database](./why-greptimedb.md#what-an-observability-database-is). It uses one engine to process metrics, logs, and traces, and supports scalable deployments backed by object storage. The signals share Tag, Timestamp, and Field column semantics, but can remain in separate tables with different schemas and retention policies.
 
 **Start here:**
-- [Why GreptimeDB](./why-greptimedb.md) — Product scope, unified processing, scaling, protocol boundaries, and deployment options
+- [Why GreptimeDB](./why-greptimedb.md) — What GreptimeDB is, unified processing, storage cost, scaling, and how to evaluate it with your own data
 - [Data Model](./data-model.md) — Shared Tag, Timestamp, and Field semantics for metrics, logs, traces, and event data
 - [Architecture](./architecture.md) — Standalone and distributed deployments, compute-storage separation, and component responsibilities
 
@@ -17,8 +17,8 @@ GreptimeDB is an open-source [observability database](./why-greptimedb.md#what-a
 - [Semantic Layer](./semantic-layer.md) — Optional metadata describing what each table represents and which entities and relationships the telemetry describes
 - [Storage Location](./storage-location.md) — Local storage, object storage, and per-table storage providers
 - [Key Concepts](./key-concepts.md) — Tables, Regions, time index, data types, views, and Flow
-- [Common Questions](./features-that-you-concern.md) — FAQ on updates, deletion, TTL, compression, high cardinality, and other technical boundaries
-- [Observability 2.0 and wide events](./observability-2.md) — The role and trade-offs of wide events alongside native signals
+- [Common Questions](./features-that-you-concern.md) — FAQ on updates, deletion, TTL, compression, high cardinality, performance, and JSON
+- [Observability 2.0 and wide events](./observability-2.md) — How wide events work alongside native signals, and how to design them
 
 ## Further Reading
 

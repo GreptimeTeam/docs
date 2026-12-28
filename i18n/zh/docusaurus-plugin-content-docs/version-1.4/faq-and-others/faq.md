@@ -53,14 +53,14 @@ GreptimeDB 用一个引擎存储指标、日志和链路追踪，并用 SQL 和 
 
 ### Tag 列和 Field 列有什么区别？
 
-- **Tag** 列标识时间序列。它们组成 `PRIMARY KEY`，并决定数据的排序方式，按靠前的主键列过滤时读取的数据更少。
+- **Tag** 列标识一条时间序列，或把相关的记录归为一组，例如同一个服务的日志。它们组成 `PRIMARY KEY`，并决定数据的排序方式，按靠前的主键列过滤时读取的数据更少。
 - **Field** 列存储测量值或属性。
 
 例如在 `system_metrics` 表中，`host` 和 `idc` 是 Tag，`cpu_util` 和 `memory_util` 是 Field，`ts` 是每张表都有的时间索引。两类列都可以添加[索引](/user-guide/manage-data/data-index.md)。详见[数据模型](/user-guide/concepts/data-model.md)和[表设计指南](/user-guide/deployments-administration/performance-tuning/design-table.md)。
 
 ### GreptimeDB 支持无 Schema 写入吗？
 
-支持。使用 gRPC、InfluxDB 行协议、OpenTSDB、Prometheus Remote Write、OpenTelemetry、Loki 和 Elasticsearch Bulk API 写入时，GreptimeDB 会在首次写入时创建表和列。详见[自动生成表结构](/user-guide/ingest-data/overview.md#自动生成表结构)。
+支持。使用 gRPC、InfluxDB 行协议、OpenTSDB、Prometheus Remote Write、OpenTelemetry、Loki、Splunk HEC 和 Elasticsearch Bulk API 写入时，GreptimeDB 会在首次写入时创建表和列。详见[自动生成表结构](/user-guide/ingest-data/overview.md#自动生成表结构)。
 
 ### 使用自动建表时，如何指定默认的表选项（TTL、append mode 等）？
 
@@ -264,7 +264,7 @@ ORDER BY files DESC;
 
 访问控制有三种方式：
 
-- **应用层**：由服务把每个租户的请求路由到对应的数据库。开源版的[用户权限](/user-guide/deployments-administration/authentication/static.md#权限模式)分为只读、只写和读写，对所有数据库生效，不要把数据库账号直接交给租户。
+- **应用层**：由服务把每个租户的请求路由到对应的数据库。开源版的[用户权限](/user-guide/deployments-administration/authentication/static.md#权限模式)分为只读、只写和读写，对所有数据库生效，数据库账号由服务持有。
 - **独立部署**：每个租户使用一个 GreptimeDB 实例。
 - **企业版**：用 [RBAC 和 ACL](/enterprise/user.md) 为每个用户授予指定数据库和表的权限。
 
