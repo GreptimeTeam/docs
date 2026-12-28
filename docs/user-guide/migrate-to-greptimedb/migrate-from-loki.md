@@ -363,7 +363,7 @@ Import one time range at a time through a staging table, so that you can check e
    CREATE TABLE loki_app_logs_import LIKE loki_app_logs;
    ```
 
-2. Replay the logs with their original timestamps and with `X-Greptime-Log-Table-Name` set to `loki_app_logs_import`. In Alloy, use a separate set of components, so that the historical logs do not go to the dual-write sinks, and set `__path__` to the files of this range. `stage.timestamp` takes the time from the log line; without it, each entry gets the time at which Alloy reads it. The following example is for lines that start with an RFC 3339 timestamp:
+2. Replay the logs with their original timestamps and with `X-Greptime-Log-Table-Name` set to `loki_app_logs_import`. In Alloy, run the backfill as a separate process with its own configuration file and an empty `--storage.path`, so that the historical logs do not go to the dual-write sinks and the live collector keeps its file positions. Set `__path__` to the files of this range. `stage.timestamp` takes the time from the log line; without it, each entry gets the time at which Alloy reads it. The following example is for lines that start with an RFC 3339 timestamp:
 
    ```hcl
    loki.source.file "backfill" {
@@ -413,7 +413,7 @@ Import one time range at a time through a staging table, so that you can check e
    }
    ```
 
-3. Compare the row count with the source. If the counts differ, run `TRUNCATE TABLE loki_app_logs_import` and replay the range again.
+3. Compare the row count with the source. If the counts differ, stop the backfill process, run `TRUNCATE TABLE loki_app_logs_import`, and start the backfill again with a new, empty `--storage.path`. Alloy records in this directory how far it has read each file, and skips those lines if you reuse the directory.
 
 4. Copy the rows that are older than the start of dual write. Replace the timestamp with your start time in UTC, and keep the `Z` suffix so that the session time zone does not change it:
 

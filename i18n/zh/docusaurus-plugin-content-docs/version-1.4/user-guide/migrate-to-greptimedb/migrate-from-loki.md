@@ -363,7 +363,7 @@ SET FULLTEXT INDEX WITH (analyzer = 'English', case_sensitive = 'false', backend
    CREATE TABLE loki_app_logs_import LIKE loki_app_logs;
    ```
 
-2. 重放日志，保留原始时间戳，并将 `X-Greptime-Log-Table-Name` 设为 `loki_app_logs_import`。使用 Alloy 时，为回填单独配置一组组件，避免历史日志进入双写的 sink，并将 `__path__` 设为这个范围的日志文件。`stage.timestamp` 从日志行中取时间，如果没有配置，日志的时间戳是 Alloy 读取它的时间。以下示例适用于以 RFC 3339 时间开头的日志：
+2. 重放日志，保留原始时间戳，并将 `X-Greptime-Log-Table-Name` 设为 `loki_app_logs_import`。使用 Alloy 时，用单独的配置文件和空的 `--storage.path` 目录启动一个专用于回填的进程，避免历史日志进入双写的 sink，也不影响实时采集的读取位置。将 `__path__` 设为这个范围的日志文件。`stage.timestamp` 从日志行中取时间，如果没有配置，日志的时间戳是 Alloy 读取它的时间。以下示例适用于以 RFC 3339 时间开头的日志：
 
    ```hcl
    loki.source.file "backfill" {
@@ -413,7 +413,7 @@ SET FULLTEXT INDEX WITH (analyzer = 'English', case_sensitive = 'false', backend
    }
    ```
 
-3. 与源数据核对行数。如果不一致，执行 `TRUNCATE TABLE loki_app_logs_import`，然后重新重放这个范围。
+3. 与源数据核对行数。如果不一致，停止回填进程，执行 `TRUNCATE TABLE loki_app_logs_import`，再使用新的空 `--storage.path` 目录重新启动回填。Alloy 在该目录中记录每个文件的读取位置，沿用旧目录会跳过已读取的行。
 
 4. 复制双写开始之前的数据。将时间替换为实际的双写开始时间（UTC），并保留 `Z` 后缀，避免受会话时区影响：
 

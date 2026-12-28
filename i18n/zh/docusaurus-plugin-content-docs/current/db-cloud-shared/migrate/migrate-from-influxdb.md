@@ -113,8 +113,9 @@ GROUP BY
 ```flux [Flux]
 from(bucket: "public")
   |> range(start: -24h)
-  |> filter(fn: (r) => r._measurement == "monitor")
-  |> aggregateWindow(every: 1h, fn: max)
+  |> filter(fn: (r) => r._measurement == "monitor" and r._field == "cpu")
+  |> group(columns: ["host"])
+  |> aggregateWindow(every: 1h, fn: max, timeSrc: "_start")
 ```
 
 在 GreptimeDB SQL 中，类似的查询为：
@@ -128,13 +129,13 @@ FROM
     monitor
 WHERE
     greptime_timestamp > NOW() - '24 hours'::INTERVAL
-ALIGN '1h' TO NOW BY (host)
+ALIGN '1h' BY (host)
 ORDER BY greptime_timestamp DESC;
 ```
 
 在该 SQL 查询中，
 `RANGE` 子句确定了 `MAX(cpu)` 聚合函数的时间窗口，
-而 `ALIGN` 子句设置了时间序列数据的对齐时间。
+而 `ALIGN` 子句设置步长，并将窗口对齐到整点，与 `GROUP BY time(1h)` 一致。
 有关按时间窗口分组的更多详细信息，请参考[按时间窗口聚合数据](/user-guide/query-data/sql.md#按时间窗口聚合数据)文档。
 
 在 PromQL 中，类似的查询为：
