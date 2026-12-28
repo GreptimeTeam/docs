@@ -186,7 +186,7 @@ Prometheus 的查询沿用 PromQL。LogQL 和 Elasticsearch Query DSL 查询需�
 
 ### GreptimeDB 的扩展能力如何？
 
-集群通过增加 Datanode 水平扩展。每张表拆分为多个 Region，分布在不同的 Datanode 上，示意图见[对象存储与独立扩展](/user-guide/concepts/why-greptimedb.md#对象存储与独立扩展)。
+集群通过增加 Datanode 水平扩展。一张表有一个或多个 Region，分区后，这些 Region 可以分布在不同的 Datanode 上，示意图见[对象存储与独立扩展](/user-guide/concepts/why-greptimedb.md#对象存储与独立扩展)。
 
 - **分区**：用 `PARTITION` 子句定义范围分区或[哈希分区](/user-guide/deployments-administration/manage-data/table-sharding.md#哈希分区)（v1.4 及以上版本），之后可以用 [Repartition](/user-guide/deployments-administration/manage-data/repartition.md) 调整规则。Region 内的数据按时间组织。
 - **均衡**：用 [Region Migration](/user-guide/deployments-administration/manage-data/region-migration.md) 在 Datanode 之间移动 Region。企业版集群可以[自动](/enterprise/autopilot/overview.md)均衡和拆分 Region。

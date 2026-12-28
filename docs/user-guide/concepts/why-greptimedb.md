@@ -71,7 +71,7 @@ When persistent files are tied to compute nodes, adding capacity can require mov
 
 In distributed GreptimeDB deployments configured with shared object storage, persistent data files are kept in services such as Amazon S3, Google Cloud Storage, or Azure Blob Storage. Datanodes perform writes, compaction, and queries, while local disks can cache remote data. Compute and object-storage capacity can be adjusted separately without copying every persistent data file between Datanodes. See [Architecture](./architecture.md) and [Storage Location](./storage-location.md).
 
-![After a Datanode is added, a Region moves to it while the data files stay in shared object storage.](/cluster-scaling.svg)
+![Example: a partitioned table has six Regions on three Datanodes. After a Datanode is added, Region 6 is migrated to it, and the data files stay in shared object storage.](/cluster-scaling.svg)
 
 ### How the storage cost adds up
 

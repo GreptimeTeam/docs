@@ -186,7 +186,7 @@ Prometheus queries keep working as PromQL. Rewrite LogQL and Elasticsearch Query
 
 ### What are GreptimeDB's scalability characteristics?
 
-A cluster scales out by adding Datanodes. Each table is split into Regions, and the Regions are distributed across Datanodes. [Object Storage and Independent Scaling](/user-guide/concepts/why-greptimedb.md#object-storage-and-independent-scaling) has a diagram.
+A cluster scales out by adding Datanodes. A table has one or more Regions, and partitioning a table spreads its Regions across Datanodes. [Object Storage and Independent Scaling](/user-guide/concepts/why-greptimedb.md#object-storage-and-independent-scaling) has a diagram.
 
 - **Partitioning**: define ranges or [hash partitions](/user-guide/deployments-administration/manage-data/table-sharding.md#hash-partitioning) (v1.4 and later) with the `PARTITION` clause, and change the rules later with [Repartition](/user-guide/deployments-administration/manage-data/repartition.md). Within a Region, data is organized by time.
 - **Rebalancing**: move Regions between Datanodes with [Region Migration](/user-guide/deployments-administration/manage-data/region-migration.md). Enterprise clusters can balance and split Regions [automatically](/enterprise/autopilot/overview.md).
