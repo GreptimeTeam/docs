@@ -67,13 +67,13 @@ GreptimeDB 用一个引擎存储指标、日志和链路追踪，并用 SQL 和 
 可以在三个层级设置：
 
 - **按请求**：在请求中添加 `x-greptime-hints` 头，例如 `x-greptime-hints: ttl=7d, append_mode=true`。写入触发建表时会应用这些选项。详见 [HTTP Hints](/user-guide/protocols/http.md#hints)。
-- **按数据库**：数据库中新建的表继承数据库的选项。
+- **按数据库**：数据库中没有单独设置 `ttl` 和 `compaction.*` 的表使用数据库的设置。
 
   ```sql
-  CREATE DATABASE my_db WITH (ttl = '7d', append_mode = 'true');
+  CREATE DATABASE my_db WITH (ttl = '7d');
   ```
 
-  修改数据库的 `ttl` 和 `compaction.*` 时，没有单独设置的已有表也会生效。详见 [CREATE DATABASE](/reference/sql/create.md#create-database)。
+  修改这些设置对已有的表同样生效。详见 [CREATE DATABASE](/reference/sql/create.md#create-database)。
 - **按表**：建表后可以修改 `ttl`、`append_mode`、`compaction.*` 和 `sst_format`。
 
   ```sql
@@ -84,7 +84,7 @@ GreptimeDB 用一个引擎存储指标、日志和链路追踪，并用 SQL 和 
 
 ### 如何自定义 InfluxDB / Prometheus 协议写入时的默认列名？
 
-通过无 Schema 协议写入时，GreptimeDB 会为自动生成的列加上 `greptime_` 前缀。时间戳列在所有无 Schema 协议中默认命名为 `greptime_timestamp`。值列 `greptime_value` 仅用于单值协议（如 Prometheus Remote Write、OpenTelemetry Metrics），因为每条时间序列只有一个数值。多字段协议（如 InfluxDB Line Protocol）直接使用传入数据的字段名，只有时间戳列会使用默认前缀。
+通过无 Schema 协议写入时，GreptimeDB 会为自动生成的列加上 `greptime_` 前缀。时间戳列默认命名为 `greptime_timestamp`；OpenTelemetry 日志和链路追踪使用 `timestamp`，gRPC 写入使用客户端指定的列名。值列 `greptime_value` 仅用于单值协议（如 Prometheus Remote Write、OpenTelemetry Metrics），因为每条时间序列只有一个数值。多字段协议（如 InfluxDB Line Protocol）直接使用传入数据的字段名，只有时间戳列会使用默认前缀。
 
 要修改前缀，在 `standalone.toml` 或 `frontend.toml` 中设置 `default_column_prefix`：
 
