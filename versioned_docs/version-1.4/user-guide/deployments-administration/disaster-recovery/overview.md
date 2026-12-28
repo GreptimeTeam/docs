@@ -107,7 +107,7 @@ To protect against the loss of the whole region, use one of the cross-region sol
 
 ![Active-active failover](/active-active-failover.svg)
 
-This solution protects against the loss of a node or a site. It fits edge and small-to-medium scale deployments that run without remote WAL or object storage.
+This solution protects against the loss of a node or a site. It fits small and medium-sized or edge deployments that run without remote WAL or object storage.
 
 Two standalone nodes both serve reads and writes, and replicate data changes to each other asynchronously. If a peer or the inter-site network fails, the healthy node continues serving, retains pending changes on its local storage, and sends them after the peer recovers. Deploy the nodes in different regions for region-level DR.
 
@@ -158,7 +158,7 @@ Choose a solution by the failure you need to survive, then by RPO, RTO and cost.
 | ------------- | ------------------------- | ----- | ----- | ----- | ---------------- | --------- | --------|
 |  DR solution for Standalone| Single-Region | Backup Interval | Minute or Hour level | Low | Small deployments that run on a single node |  Optional | |
 |  DR solution based on single-region deployment in a single cluster | Single-Region, node and AZ level | 0 | Second or minute level | Medium | The common production baseline for a cluster that lives in one region | Required | Enable Region Failover |
-|  DR solution based on Active-Active Failover | Cross-Region | Depends on pending changes and the failure mode | Depends on external failover | Low | High requirements for availability and reliability in small-to-medium scenarios |  Optional | Commercial feature |
+|  DR solution based on Active-Active Failover | Cross-Region | Depends on pending changes and the failure mode | Depends on external failover | Low | High requirements for availability and reliability in small and medium-sized or edge deployments |  Optional | Commercial feature |
 |  DR solution based on cross-region deployment in a single cluster| Multi-Regions | 0 | Second or minute level | High | High requirements for availability and reliability in medium-to-large scenarios |  Required | |
 |  DR solution based on BR | Cross-Region when backups are stored in another region | Backup Interval | Minute or Hour level | Low | Workloads that accept an RPO of one backup interval | Optional | |
 
