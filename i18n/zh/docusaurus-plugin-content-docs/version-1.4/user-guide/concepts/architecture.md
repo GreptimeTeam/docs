@@ -7,7 +7,7 @@ description: GreptimeDB 单机与分布式架构概览，包括组件职责，�
 
 GreptimeDB 可以单机运行，也可以组成分布式集群。单机模式使用配置的本地存储或对象存储；分布式部署可以使用共享对象存储，把持久化数据文件与计算节点分离，分别调整计算和存储容量。
 
-各类状态分别存放：数据文件在本地存储或对象存储中，WAL 记录已接收的写入，Metasrv 管理集群元数据和 Region 路由，本地磁盘缓存远端数据。使用对象存储和 Remote WAL 时，Region 可以在另一台 Datanode 上重新打开，不需要复制数据文件。高可用部署参见 [Region Failover](/user-guide/deployments-administration/manage-data/region-failover.md)。
+使用对象存储和 Remote WAL 时，Region 可以在另一台 Datanode 上重新打开，不需要复制数据文件。高可用部署参见 [Region Failover](/user-guide/deployments-administration/manage-data/region-failover.md)。
 
 关于实时监控与历史分析为什么可以共用这套存储和查询基础，参见[为什么选择 GreptimeDB](./why-greptimedb.md#实时监控与历史分析共用一套系统)。
 

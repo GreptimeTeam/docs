@@ -15,7 +15,7 @@ All three signal types can be queried with SQL. Metrics also support PromQL, whi
 
 Yes, by upsert. Writing a row with the same primary key and time index as an existing row updates its Field values. The table's `merge_mode` controls the result: `last_row`, the default for tables created with SQL, keeps the latest row, and `last_non_null` updates only the Fields that have a value in the new row. To change the primary key or the timestamp, write a new row and delete the old one.
 
-Append-only tables keep every row, so a repeated key adds a row. In a partitioned table that needs updates, use primary key columns or the time index as partition columns, so that all versions of a row stay in one Region. See [Update Data](/user-guide/manage-data/overview.md#update-data), the [`merge_mode` reference](/reference/sql/create.md#create-a-table-with-merge-mode), and [Table Sharding](/user-guide/deployments-administration/manage-data/table-sharding.md#partition).
+Append-only tables keep every row, so a repeated key adds a row. See [Update Data](/user-guide/manage-data/overview.md#update-data), the [`merge_mode` reference](/reference/sql/create.md#create-a-table-with-merge-mode), and, for partitioned tables, [Table Sharding](/user-guide/deployments-administration/manage-data/table-sharding.md#partition).
 
 ## Does GreptimeDB support deletion?
 
@@ -33,13 +33,13 @@ Raw logs and metrics typically take about 1/10 of their original size on disk. P
 - 10 GB of nginx logs take 1.3 GB as structured columns ([report](https://greptime.com/blogs/2025-03-10-log-benchmark-greptimedb)).
 - 103.6 million TSBS rows take 1.1 GB, against 20 GB in TimescaleDB ([report](https://greptime.com/blogs/2025-12-09-greptimedb-vs-timescaledb-benchmark)).
 
-Parse log lines into columns with a [Pipeline](/user-guide/logs/use-custom-pipelines.md) for the best ratio. To measure the ratio on your data, load a sample, flush it, and divide the raw size by `sst_size`, as shown in [Evaluate with Your Own Data](./why-greptimedb.md#evaluate-with-your-own-data).
+Parse log lines into columns with a [Pipeline](/user-guide/logs/use-custom-pipelines.md) for the best ratio. To measure the ratio on your data, load a sample, flush it, and divide the raw size by `sst_size`, as shown in [Evaluate with Your Own Data](/getting-started/evaluate-with-your-own-data.md).
 
 ## How does GreptimeDB address the high cardinality issue?
 
 GreptimeDB is designed for unbounded cardinality and has been tested at a cardinality of 1 billion. Identifiers such as `trace_id`, user IDs, and container IDs can be stored and queried as ordinary columns.
 
-- **Flat SST format.** New tables use the [`flat` format](/reference/sql/create.md#create-a-table-with-sst-format), which keeps the primary key columns in columnar form and reduces per-series overhead in memory and in SST files. The [Flat Format article](https://greptime.com/blogs/2025-12-22-flat-format) describes the memtable and merge-path design.
+- **Storage format built for high cardinality.** New tables keep primary key columns in columnar form, which reduces the memory and storage used per series. The [Flat Format article](https://greptime.com/blogs/2025-12-22-flat-format) describes the design.
 - **Index per column.** Use a skipping index for high-cardinality columns such as `trace_id`, an inverted index for low-cardinality filters, and a full-text index for text search. See [Data Indexes](/user-guide/manage-data/data-index.md).
 - **Append-only tables.** Logs, traces, and other immutable records skip deduplication.
 - **Partitioning.** Partition a table to distribute its Regions across the Datanodes of a cluster.
@@ -66,7 +66,7 @@ Published benchmarks cover InfluxDB, TimescaleDB, Mimir, ClickHouse, Elasticsear
 - [JSONBench](https://greptime.com/blogs/2025-03-18-jsonbench-greptimedb-performance): GreptimeDB ranked first in the cold run over 1 billion JSON documents in March 2025.
 - [SQLite on Qualcomm SA8155P](https://greptime.com/blogs/2024-08-30-sqlite): 10 million TSBS rows take 87 MB in GreptimeDB Edge and 1,686 MB in SQLite.
 
-To measure your own workload, see [Evaluate with Your Own Data](./why-greptimedb.md#evaluate-with-your-own-data).
+To measure your own workload, see [Evaluate with Your Own Data](/getting-started/evaluate-with-your-own-data.md).
 
 ## Does GreptimeDB have disaster recovery solutions?
 
@@ -107,7 +107,7 @@ See [Geospatial Functions](/reference/sql/functions/geo.md).
 
 GreptimeDB provides two JSON column types:
 
-- [`JSON2`](/user-guide/logs/json2.md), available since v1.2 (Beta), stores subpaths in a structured columnar form for logs and other semi-structured data. It supports dot-path access, `json_get`, and optional type hints. Non-append-only tables support the `last_row` and `last_non_null` merge modes for JSON2 columns, which cannot be primary keys.
+- [`JSON2`](/user-guide/logs/json2.md), available since v1.2 (Beta), stores subpaths in a structured columnar form for logs and other semi-structured data. It supports dot-path access, `json_get`, and optional type hints.
 - The experimental [`JSON`](/reference/sql/data-types.md#json-type-experimental) type stores general JSON values and works with [JSON functions](/reference/sql/functions/json.md).
 
 For JSON2 subpaths with type hints, you can add [inverted](/user-guide/logs/json2.md#inverted-indexes-on-subpaths), [skipping](/user-guide/logs/json2.md#skipping-indexes-on-subpaths), and [full-text](/user-guide/logs/json2.md#full-text-indexes-on-subpaths) indexes. Use JSON2 or typed columns for attributes that need an index.

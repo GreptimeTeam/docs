@@ -17,7 +17,7 @@ GreptimeDB 的统一可观测数据模型以关系表为基础，并增加时间
 - `Timestamp` 列通过 `TIME INDEX` 声明为时间索引，用来记录事件或采样时间。GreptimeDB 据此按时间组织数据，并优化时间范围查询。
 - `Field` 列保存测量值、日志内容、trace 属性或其他数据，可以使用数值、字符串、JSON、时间戳等 GreptimeDB 支持的数据类型。
 
-对于有主键的表，持久化数据按 `(primary key, timestamp)` 排序。主键和时间戳相同的数据如何合并，由 [merge mode](/reference/sql/create.md#创建带有-merge-模式的表)决定。Append-only 表关闭去重；如果表没有主键，持久化数据按时间戳排序。GreptimeDB 将表数据存为不可变的 SST 文件，默认采用 Parquet 格式。Metric Engine 的物理表还可以使用实验性的 [Narthex 格式](/user-guide/ingest-data/for-observability/prometheus.md#写入-narthex)，按时间线组织样本。详见 [SST 文件中的数据布局](/contributor-guide/datanode/storage-engine.md#sst-文件中的数据布局)。
+数据按主键和时间戳排序存储。主键和时间戳都相同时，表默认只保留最后写入的一行；[append-only 表](/reference/sql/create.md#创建-append-only-表)保留所有行。文件布局参见[存储引擎](/contributor-guide/datanode/storage-engine.md#sst-文件中的数据布局)。
 
 通过大多数协议写入时，GreptimeDB 会按这套模型[自动建表](/user-guide/ingest-data/overview.md#自动生成表结构)。本页的 `CREATE TABLE` 语句用来说明列与模型的对应关系。需要自行选择主键和索引时，参见[表设计指南](/user-guide/deployments-administration/performance-tuning/design-table.md)。
 
@@ -67,7 +67,6 @@ CREATE TABLE access_logs (
 - 表没有 Tag 列或主键。
 - 其余列都是 Field。
 - [`append_mode`](/reference/sql/create.md#创建-append-only-表)会关闭去重和删除，适合不可变的日志记录，不适合需要更新或删除数据行的场景。
-- 表没有主键，持久化数据按 `access_time` 排序。
 
 列语义和表选项的语法参见[建表](/user-guide/deployments-administration/manage-data/basic-table-operations.md#创建表)和 [CREATE TABLE 参考](/reference/sql/create.md)。
 

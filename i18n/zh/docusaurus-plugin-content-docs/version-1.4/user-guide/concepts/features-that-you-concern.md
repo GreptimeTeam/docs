@@ -15,7 +15,7 @@ GreptimeDB 用同一个引擎处理指标、日志和链路追踪，并采用共
 
 支持，更新通过写入完成。写入一行与已有数据主键和时间索引相同的数据，就会更新它的 Field。更新方式由表的 `merge_mode` 决定：`last_row` 保留最后写入的整行，是 SQL 建表的默认值；`last_non_null` 只更新新行中有值的 Field。需要修改主键或时间戳时，写入新行并删除旧行。
 
-Append-only 表保留所有写入的行，主键重复时会新增一行。需要更新的分区表应使用主键列或时间索引列作为分区列，使同一行的各个版本落在同一个 Region。详见[更新数据](/user-guide/manage-data/overview.md#更新数据)、[`merge_mode`](/reference/sql/create.md#创建带有-merge-模式的表)和[表分片](/user-guide/deployments-administration/manage-data/table-sharding.md#分区)。
+Append-only 表保留所有写入的行，主键重复时会新增一行。详见[更新数据](/user-guide/manage-data/overview.md#更新数据)、[`merge_mode`](/reference/sql/create.md#创建带有-merge-模式的表)，分区表参见[表分片](/user-guide/deployments-administration/manage-data/table-sharding.md#分区)。
 
 ## 支持删除数据吗？
 
@@ -33,13 +33,13 @@ Append-only 表保留所有写入的行，主键重复时会新增一行。需�
 - 10 GB nginx 日志解析为结构化列后占用 1.3 GB（[报告](https://greptime.cn/blogs/2025-03-07-greptimedb-log-benchmark)）。
 - 1.036 亿行 TSBS 数据占用 1.1 GB，TimescaleDB 占用 20 GB（[报告](https://greptime.cn/blogs/2025-12-09-greptimedb-vs-timescaledb-benchmark)）。
 
-用 [Pipeline](/user-guide/logs/use-custom-pipelines.md) 把日志解析为列，可以得到更高的压缩率。测量自己的数据时，写入一份样本并 flush，用原始大小除以 `sst_size`，步骤见[用自己的数据评估](./why-greptimedb.md#用自己的数据评估)。
+用 [Pipeline](/user-guide/logs/use-custom-pipelines.md) 把日志解析为列，可以得到更高的压缩率。测量自己的数据时，写入一份样本并 flush，用原始大小除以 `sst_size`，步骤见[用自己的数据评估](/getting-started/evaluate-with-your-own-data.md)。
 
 ## 如何解决高基数问题？
 
 GreptimeDB 为无限基数设计，已在 10 亿基数下完成测试。`trace_id`、用户 ID、容器 ID 这类标识可以作为普通列直接存储和查询。
 
-- **`flat` SST 格式。** 新表默认使用 [`flat` 格式](/reference/sql/create.md#创建指定-sst-格式的表)，主键列按列存储，减少内存和 SST 文件中按序列维护的开销。[Flat Format 工程文章](https://greptime.cn/blogs/2025-12-22-flat-format)介绍了 memtable 和 merge path 的设计。
+- **面向高基数的存储格式。** 新表的主键列按列存储，减少每条时间线占用的内存和存储。设计细节见 [Flat Format 工程文章](https://greptime.cn/blogs/2025-12-22-flat-format)。
 - **按列选择索引。** `trace_id` 等高基数列用跳数索引，低基数过滤条件用倒排索引，文本检索用全文索引。详见[索引](/user-guide/manage-data/data-index.md)。
 - **Append-only 表。** 日志、链路追踪等不可变记录不需要去重计算。
 - **分区。** 为表设置分区，可以把 Region 分布到集群的各个 Datanode。
@@ -66,7 +66,7 @@ GreptimeDB 为无限基数设计，已在 10 亿基数下完成测试。`trace_i
 - [JSONBench](https://greptime.cn/blogs/2025-03-18-json-benchmark-greptimedb)：2025 年 3 月，10 亿条 JSON 文档冷查询排名第一。
 - [Qualcomm SA8155P 上的 SQLite](https://greptime.cn/blogs/2024-08-30-sqlite)：1000 万行 TSBS 数据，GreptimeDB Edge 占用 87 MB，SQLite 占用 1,686 MB。
 
-测量自己的负载，见[用自己的数据评估](./why-greptimedb.md#用自己的数据评估)。
+测量自己的负载，见[用自己的数据评估](/getting-started/evaluate-with-your-own-data.md)。
 
 ## 有灾难恢复方案吗？
 
@@ -107,7 +107,7 @@ WHERE h3_cell = h3_cell_to_string(h3_latlng_to_cell(30.25, 120.17, 8));
 
 GreptimeDB 提供两种 JSON 列类型：
 
-- [`JSON2`](/user-guide/logs/json2.md) 从 v1.2 开始提供（Beta），面向日志和其他半结构化数据，以结构化列式形式保存子路径，支持点号路径、`json_get` 和可选的 type hint。非 append-only 表中的 JSON2 列支持 `last_row` 和 `last_non_null` merge mode，但不能用作主键。
+- [`JSON2`](/user-guide/logs/json2.md) 从 v1.2 开始提供（Beta），面向日志和其他半结构化数据，以结构化列式形式保存子路径，支持点号路径、`json_get` 和可选的 type hint。
 - 实验性的 [`JSON`](/reference/sql/data-types.md#json-type-experimental) 类型用于存储通用 JSON 值，可以使用 [JSON 函数](/reference/sql/functions/json.md)读取和处理。
 
 声明了 type hint 的 JSON2 子路径可以建[倒排索引](/user-guide/logs/json2.md#子路径倒排索引)、[跳数索引](/user-guide/logs/json2.md#子路径跳数索引)和[全文索引](/user-guide/logs/json2.md#子路径全文索引)。需要索引的属性应使用 JSON2 或有明确类型的普通列存储。

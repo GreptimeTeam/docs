@@ -60,20 +60,20 @@ In a `system_metrics` table, `host` and `idc` are Tags, `cpu_util` and `memory_u
 
 ### Does GreptimeDB support schemaless data ingestion?
 
-Yes. With gRPC, InfluxDB Line Protocol, OpenTSDB, Prometheus Remote Write, OpenTelemetry, Loki, Splunk HEC, and the Elasticsearch Bulk API, GreptimeDB creates tables and columns on first write. See [Automatic Schema Generation](/user-guide/ingest-data/overview.md#automatic-schema-generation).
+Yes. With gRPC Unary and Stream writes, InfluxDB Line Protocol, OpenTSDB, Prometheus Remote Write, OpenTelemetry, Loki, Splunk HEC, and the Elasticsearch Bulk API, GreptimeDB creates tables and columns on first write. gRPC Bulk writes need an existing table. See [Automatic Schema Generation](/user-guide/ingest-data/overview.md#automatic-schema-generation).
 
 ### How do I set default table options (TTL, append mode, etc.) for auto-created tables?
 
 Set them at one of three levels:
 
 - **Per request**: send the `x-greptime-hints` header, for example `x-greptime-hints: ttl=7d, append_mode=true`. The options apply when the write creates the table. See [HTTP Hints](/user-guide/protocols/http.md#hints).
-- **Per database**: tables created in the database inherit its options.
+- **Per database**: tables in the database use its `ttl` and `compaction.*` settings unless they have their own.
 
   ```sql
-  CREATE DATABASE my_db WITH (ttl = '7d', append_mode = 'true');
+  CREATE DATABASE my_db WITH (ttl = '7d');
   ```
 
-  Changes to the database's `ttl` and `compaction.*` also apply to existing tables that have no setting of their own. See [CREATE DATABASE](/reference/sql/create.md#create-database).
+  Changes to these settings also apply to existing tables. See [CREATE DATABASE](/reference/sql/create.md#create-database).
 - **Per table**: change `ttl`, `append_mode`, `compaction.*`, or `sst_format` later.
 
   ```sql
@@ -84,7 +84,7 @@ Set `merge_mode` when the table is created; it cannot be changed later. A table 
 
 ### How do I customize the default column names for InfluxDB / Prometheus protocols?
 
-When writing via certain protocols, GreptimeDB generates default column names with a `greptime_` prefix. The timestamp column is named `greptime_timestamp` for all schemaless protocols. The value column `greptime_value` is used by single-value protocols such as Prometheus Remote Write and OpenTelemetry Metrics, where each time series carries only one numeric value. Multi-field protocols like InfluxDB Line Protocol use the field names from the input data directly — only the timestamp column gets the default prefix.
+When writing via certain protocols, GreptimeDB generates default column names with a `greptime_` prefix. The timestamp column is named `greptime_timestamp`, except for OpenTelemetry logs and traces, which use `timestamp`, and gRPC writes, which use the name set by the client. The value column `greptime_value` is used by single-value protocols such as Prometheus Remote Write and OpenTelemetry Metrics, where each time series carries only one numeric value. Multi-field protocols like InfluxDB Line Protocol use the field names from the input data directly — only the timestamp column gets the default prefix.
 
 To change the prefix, set the `default_column_prefix` option in your `standalone.toml` or `frontend.toml`:
 
