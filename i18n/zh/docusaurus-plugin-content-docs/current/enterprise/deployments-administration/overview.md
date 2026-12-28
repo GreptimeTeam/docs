@@ -36,4 +36,4 @@ GreptimeDB 企业版支持开源版[部署与管理](/user-guide/deployments-adm
 ## 备份与灾难恢复
 
 - [备份](./backup.md)：备份元数据和数据库。
-- [灾难恢复](./disaster-recovery/overview.md)：选择灾难恢复方案，包括双活互备。
+- [灾难恢复](./disaster-recovery/overview.md)：选择灾难恢复方案，包括双活互备（适合中小规模或边缘端）。

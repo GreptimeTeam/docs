@@ -36,4 +36,4 @@ GreptimeDB Enterprise supports everything in the open-source [Deployments & Admi
 ## Backup and disaster recovery
 
 - [Backup](./backup.md): back up metadata and databases.
-- [Disaster Recovery](./disaster-recovery/overview.md): choose a recovery solution, including active-active failover.
+- [Disaster Recovery](./disaster-recovery/overview.md): choose a recovery solution, including active-active failover for small and medium-sized or edge deployments.
