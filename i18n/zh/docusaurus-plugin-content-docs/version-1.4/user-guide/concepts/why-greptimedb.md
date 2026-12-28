@@ -71,7 +71,7 @@ GreptimeDB 用同一个引擎处理三类信号，并采用共同的 [Tag、Time
 
 分布式 GreptimeDB 使用共享对象存储时，持久化数据文件可以放在 Amazon S3、Google Cloud Storage、Azure Blob Storage 等服务中。Datanode 负责写入、compaction 和查询，本地磁盘可以缓存远端数据。计算容量与对象存储容量可以分别调整，不必在 Datanode 之间复制全部持久化文件。具体参见[架构](./architecture.md)和[存储位置](./storage-location.md)。
 
-![增加 Datanode 后，一个 Region 移到新节点，数据文件留在共享的对象存储中。](/cluster-scaling.zh.svg)
+![示例：一张分区表的六个 Region 分布在三个 Datanode 上。增加 Datanode 后，把 Region 6 迁移到新节点，数据文件留在共享的对象存储中。](/cluster-scaling.zh.svg)
 
 ### 存储成本如何计算
 
