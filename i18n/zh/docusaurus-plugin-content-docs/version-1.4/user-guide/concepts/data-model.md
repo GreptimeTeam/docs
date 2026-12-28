@@ -19,33 +19,45 @@ GreptimeDB 的统一可观测数据模型以关系表为基础，并增加时间
 
 数据按主键和时间戳排序存储。主键和时间戳都相同时，表默认只保留最后写入的一行；[append-only 表](/reference/sql/create.md#创建-append-only-表)保留所有行。文件布局参见[存储引擎](/contributor-guide/datanode/storage-engine.md#sst-文件中的数据布局)。
 
-通过大多数协议写入时，GreptimeDB 会按这套模型[自动建表](/user-guide/ingest-data/overview.md#自动生成表结构)。本页的 `CREATE TABLE` 语句用来说明列与模型的对应关系。需要自行选择主键和索引时，参见[表设计指南](/user-guide/deployments-administration/performance-tuning/design-table.md)。
+通过大多数协议写入时，GreptimeDB 会按这套模型[自动建表](/user-guide/ingest-data/overview.md#自动生成表结构)。需要自行选择主键和索引时，参见[表设计指南](/user-guide/deployments-administration/performance-tuning/design-table.md)。
 
 ### Metrics
 
-下面的表用于保存主机资源指标：
+Prometheus Remote Write 为每个指标创建一张表。例如，Prometheus 采集到以下样本：
 
-```sql
-CREATE TABLE IF NOT EXISTS system_metrics (
-    host STRING,
-    idc STRING,
-    cpu_util DOUBLE,
-    memory_util DOUBLE,
-    disk_util DOUBLE,
-    ts TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
-    PRIMARY KEY(host, idc),
-    TIME INDEX(ts)
-);
+```text
+http_requests_total{job="payment", instance="10.244.1.14:8080", namespace="shop", pod="payment-6c8d9f7b54-2vnfx", method="POST", code="200"} 2331
+http_requests_total{job="payment", instance="10.244.1.14:8080", namespace="shop", pod="payment-6c8d9f7b54-2vnfx", method="POST", code="504"} 169
 ```
 
-![system_metrics 表中，host 和 idc 是 Tag 列，ts 是 Timestamp 列和时间索引，其余测量值是 Field 列。](/time-series-data-model.zh.svg)
+样本写入时，GreptimeDB 自动创建 `http_requests_total` 表：
 
-- `host` 和 `idc` 是通过 `PRIMARY KEY` 声明的 Tag 列。
-- `ts` 是通过 `TIME INDEX` 声明的 Timestamp 列。
-- `cpu_util`、`memory_util`、`disk_util` 是 Field 列。
-- 使用默认的 [`last_row` merge mode](/reference/sql/create.md#创建带有-merge-模式的表)时，查询会为每组相同的 `host`、`idc`、`ts` 保留最后写入的一行。
+```sql
+DESC TABLE http_requests_total;
+```
 
-Prometheus metrics 与 GreptimeDB 表的映射方式，参见 [Prometheus 数据模型](/user-guide/ingest-data/for-observability/prometheus.md#数据模型)。
+```text
++--------------------+----------------------+------+------+---------+---------------+
+| Column             | Type                 | Key  | Null | Default | Semantic Type |
++--------------------+----------------------+------+------+---------+---------------+
+| code               | String               | PRI  | YES  |         | TAG           |
+| greptime_timestamp | TimestampMillisecond | PRI  | NO   |         | TIMESTAMP     |
+| greptime_value     | Float64              |      | YES  |         | FIELD         |
+| instance           | String               | PRI  | YES  |         | TAG           |
+| job                | String               | PRI  | YES  |         | TAG           |
+| method             | String               | PRI  | YES  |         | TAG           |
+| namespace          | String               | PRI  | YES  |         | TAG           |
+| pod                | String               | PRI  | YES  |         | TAG           |
++--------------------+----------------------+------+------+---------+---------------+
+```
+
+- 每个 label 是一个 Tag 列，一组 label 值标识一条时间序列。
+- `greptime_timestamp` 是 Timestamp 列，也是时间索引。
+- `greptime_value` 是 Field 列，保存样本值。
+
+每个样本对应一行。这张表包含在[样例数据](/getting-started/sample-data.md)中，可以用 PromQL 或 SQL 查询。映射规则参见 [Prometheus 数据模型](/user-guide/ingest-data/for-observability/prometheus.md#数据模型)。
+
+[InfluxDB 行协议](/user-guide/protocols/influxdb-line-protocol.md)等协议可以在一行中写入多个测量值，每个测量值对应一个 Field 列。
 
 ### Logs
 

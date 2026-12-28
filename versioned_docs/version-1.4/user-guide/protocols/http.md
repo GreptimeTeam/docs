@@ -14,7 +14,7 @@ The base URL of the API is `http(s)://<host>:<port>/`.
 - For the GreptimeDB instance running on the local machine,
   with default port configuration `4000`,
   the base URL is `http://localhost:4000/`.
-  You can change the server host and port in the [configuration](/user-guide/deployments-administration/configuration.md#protocol-options) file.
+  You can change the server host and port in the [configuration](/user-guide/deployments-administration/configuration/protocols.md) file.
 
 In the following sections, we use `http://<API-host>/` as the base URL to demonstrate the API usage.
 

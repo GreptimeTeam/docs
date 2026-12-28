@@ -106,7 +106,7 @@ helm install etcd \
   --version VAR::etcdChartVersion \
   --set replicaCount=3 \
   --set auth.rbac.create=false \
-  --set auth.rbac.token.enabled=false \
+  --set auth.token.enabled=false \
   --create-namespace \
   --set global.security.allowInsecureImages=true \
   --set image.registry=docker.io \
@@ -352,13 +352,9 @@ kubectl -n ${namespace} port-forward svc/${cluster}-frontend 4000:4000 4001:4001
 ```
 
 :::warning
-If you want to expose the service to the public, you can use the `kubectl port-forward` command with the `--address` option:
+`kubectl port-forward` listens on `localhost` by default. Do not use it with `--address 0.0.0.0` to expose the cluster, because authentication is disabled in this example.
 
-```bash
-kubectl -n default port-forward --address 0.0.0.0 svc/mycluster-frontend 4000:4000 4001:4001 4002:4002 4003:4003
-```
-
-Please make sure you have the proper security settings in place before exposing the service to the public.
+To accept connections from outside the Kubernetes cluster, first enable [authentication](/user-guide/deployments-administration/deploy-on-kubernetes/common-helm-chart-configurations.md#authentication-configuration) and TLS, then expose the frontend through a LoadBalancer service.
 :::
 
 Open the browser and navigate to `http://localhost:4000/dashboard` to access by the [GreptimeDB Dashboard](https://github.com/GrepTimeTeam/dashboard).
@@ -376,7 +372,7 @@ The cleanup operation will remove the metadata and data of the GreptimeDB cluste
 Stop the port-forwarding for the GreptimeDB cluster:
 
 ```bash
-pkill -f kubectl port-forward
+pkill -f "port-forward svc/mycluster-frontend"
 ```
 
 ### Uninstall the GreptimeDB cluster
@@ -397,10 +393,13 @@ kubectl -n default delete pvc -l app.greptime.io/component=mycluster-datanode
 
 ### Cleanup the etcd cluster
 
-You can use the following command to clean up the etcd cluster:
+If the etcd cluster also stores data for other GreptimeDB clusters or applications, skip this step.
+
+If you installed etcd only for this guide, uninstall it and delete its PVCs:
 
 ```bash
-kubectl -n etcd-cluster exec etcd-0 -- etcdctl del "" --from-key=true
+helm -n etcd-cluster uninstall etcd
+kubectl -n etcd-cluster delete pvc -l app.kubernetes.io/instance=etcd
 ```
 
 ### Destroy the Kubernetes cluster

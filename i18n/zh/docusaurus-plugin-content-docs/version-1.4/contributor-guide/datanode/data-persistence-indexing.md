@@ -87,5 +87,5 @@ GreptimeDB 把一个 SST 文件分割成多个索引数据段，每个数据段�
 GreptimeDB 使用 [OpenDAL][2] 为本地文件系统和对象存储提供统一访问层。修改配置的存储 backend 不会迁移已有数据。
 
 [1]: https://parquet.apache.org
-[2]: https://github.com/datafuselabs/opendal
+[2]: https://github.com/apache/opendal
 [3]: https://iceberg.apache.org/puffin-spec

@@ -5,13 +5,13 @@ description: Overview of disaster recovery (DR) solutions in GreptimeDB, includi
 
 # Disaster Recovery
 
-GreptimeDB is a distributed database designed to withstand disasters. It provides different solutions for disaster recovery (DR).
+GreptimeDB is a distributed database designed to withstand disasters. It provides disaster recovery (DR) solutions that range from backups of a single node to a cluster that spans three regions.
 
 This document contains:
 * Basic concepts in DR.
 * The deployment architecture of GreptimeDB and Backup & Restore (BR).
-* GreptimeDB provides the DR solutions.
-* Compares these DR solutions.
+* The DR solutions that GreptimeDB provides, and what each one protects against.
+* A comparison of these DR solutions.
 
 ## Basic Concepts
 
@@ -52,66 +52,66 @@ At the same time, the WAL component is pluggable, e.g. using Kafka as the WAL se
 
 ![BR-explain](/BR-explain.svg)
 
-The Backup & Restore (BR) tool can perform a full snapshot backup of databases or tables at a specific time and supports incremental backup.
-When a cluster encounters a disaster, you can restore the cluster from backup data. Generally speaking, BR is the last resort for disaster recovery.
+The Backup & Restore (BR) tool backs up databases in full or for a specified time range. For new backups, use [Export/Import V2](./export-import-v2.md), which creates verifiable snapshots and resumes interrupted jobs.
+When a cluster encounters a disaster, you can restore the cluster from backup data. Use BR together with the other solutions as an additional copy of your data.
 
 ## Solutions introduction
 
 ### DR solution for GreptimeDB Standalone
 
-If the Standalone is running on the local disk for WAL and data, then:
-* RPO: depends on backup frequency.
-* RTO: doesn't make sense in standalone mode, mostly depends on the size of the data to be restored, your failure response time, and the operational infrastructure.
+This solution protects a single node. It fits small deployments that run without a cluster.
 
-A good start is to deploy GreptimeDB Standalone into an IaaS platform that has a backup and recovery solution. For example, Amazon EC2 with EBS volumes provides a comprehensive [Backup and Recovery solution](https://docs.aws.amazon.com/prescriptive-guidance/latest/backup-recovery/backup-recovery-ec2-ebs.html).
+If the Standalone keeps its WAL and data on the local disk, recover it from backups:
+* RPO: the backup interval.
+* RTO: minutes or hours, determined by the size of the data to restore.
 
-But if running the Standalone with remote WAL and object storage, there is a better DR solution:
+On an IaaS platform, use the platform's disk snapshots. For example, Amazon EC2 with EBS volumes provides a [Backup and Recovery solution](https://docs.aws.amazon.com/prescriptive-guidance/latest/backup-recovery/backup-recovery-ec2-ebs.html).
+
+For a lower RPO and RTO, run the Standalone with remote WAL and object storage:
 ![DR-Standalone](/DR-Standalone.svg)
 
-Write the WAL to the Kafka cluster and store the data in object storage, so that the ingested data no longer depends on the node's local disk.
+The WAL is written to the Kafka cluster and the data is stored in object storage, so the ingested data survives the loss of the node and its local disk. This topology is designed for **RPO=0** and an **RTO in minutes**.
 
-The node is not fully stateless, though: a standalone instance keeps its metadata — catalogs, schemas and table definitions — in a local key-value store under `<data_home>/metadata` (see [Storage Location](/user-guide/concepts/storage-location.md)). Kafka and object storage cannot rebuild it. Losing the host together with its disk means losing that metadata unless you have backed it up separately, so include it in the plan with [Metadata Export & Import](/user-guide/deployments-administration/disaster-recovery/back-up-&-restore-meta-data.md).
-
-**RPO=0** and an **RTO in minutes** are the design targets of this topology. They hold as long as the Kafka cluster and the object storage both survive the failure you are planning for, the WAL covering unflushed writes is still present, and the metadata can be restored. Verify them with a failure drill against your own deployment.
+To recover on a new host, you need three things: the Kafka cluster with the WAL of unflushed writes, the object storage, and the metadata. A standalone instance keeps its metadata (catalogs, schemas and table definitions) under `<data_home>/metadata` on the local disk (see [Storage Location](/user-guide/concepts/storage-location.md)). Back it up with [Metadata Export & Import](/user-guide/deployments-administration/disaster-recovery/back-up-&-restore-meta-data.md).
 
 ### DR solution based on single-region deployment in a single cluster
 
 ![Single-region-single-cluster](/Single-region-single-cluster.svg)
 
-Before a cluster spans regions, it has to survive the loss of a single node or of a single AZ inside one region. An AZ here is the same logical unit of disaster recovery used in the cross-region solutions: a data center, or a compartment of a data center. This topology is the common production baseline, and the cross-region solutions below are built on top of it.
+This solution protects against the loss of a node or an AZ inside one region, and is designed for zero RPO and a second- or minute-level RTO. It is the common production baseline, and the cross-region solutions below are built on top of it. An AZ here is a logical unit of disaster recovery: a data center, or a compartment of a data center.
 
 The cluster lives in one region, with its roles spread over the AZs that region offers:
 
 * **Frontend** is stateless. Run several replicas behind a load balancer so that a failed replica only affects the requests in flight on it. See [Role Replicas Configuration](/user-guide/deployments-administration/deploy-on-kubernetes/common-helm-chart-configurations.md#role-replicas-configuration).
-* **Metasrv** runs as several replicas that elect a leader; losing a follower is transparent, and losing the leader costs a re-election. The metadata itself lives in an external backend — etcd, MySQL or PostgreSQL — that Metasrv does not replicate for you, so give that backend its own high availability and its own backups. See [Metadata Management](/user-guide/deployments-administration/manage-metadata/overview.md) and [Metadata Export & Import](/user-guide/deployments-administration/disaster-recovery/back-up-&-restore-meta-data.md).
-* **Datanode** holds the regions. When one fails, [Region Failover](/user-guide/deployments-administration/manage-data/region-failover.md) reopens its regions on the surviving Datanodes. It is **disabled by default**, and it requires [shared storage](/user-guide/deployments-administration/configuration.md#storage-options) together with remote WAL. Enabling it on local WAL with `allow_region_failover_on_local_wal=true` is possible but may lose data, because the WAL of the failed node stays on that node's disk.
-* **Kafka** (remote WAL) and the **object storage** hold the state that has to outlive the node. Give Kafka a replication factor that tolerates the broker loss you are planning for, and spread brokers and Datanodes over the AZs instead of packing them into one.
+* **Metasrv** runs as several replicas that elect a leader; losing a follower is transparent, and losing the leader costs a re-election. The metadata lives in an external backend: etcd, MySQL or PostgreSQL. Run that backend with high availability and back it up. See [Metadata Management](/user-guide/deployments-administration/manage-metadata/overview.md) and [Metadata Export & Import](/user-guide/deployments-administration/disaster-recovery/back-up-&-restore-meta-data.md).
+* **Datanode** holds the regions. When one fails, [Region Failover](/user-guide/deployments-administration/manage-data/region-failover.md) reopens its regions on the surviving Datanodes. Enable it on a cluster that uses [shared storage](/user-guide/deployments-administration/configuration/storage.md) and remote WAL. With local WAL, the unflushed data of the failed node stays on that node's disk, so use remote WAL to recover without data loss.
+* **Kafka** (remote WAL) and the **object storage** hold the state that outlives the node. Give Kafka a replication factor that tolerates the loss of a broker, and spread brokers and Datanodes over the AZs.
 
 Latencies:
-- Same-region round trips only; neither writes nor replication pay a cross-region penalty
+- Reads, writes and replication use same-region round trips only
 
 Supports High Availability:
 - A single node is unavailable with almost the same performance, once its regions are reopened elsewhere
-- A single AZ is unavailable with degraded performance, unless the surviving AZs were sized to absorb its share of the load
-- The region itself is not covered; it is a single failure domain in this topology
+- A single AZ is unavailable and the cluster keeps serving, with the same performance if the surviving AZs are sized for the full load
 
-This solution targets zero RPO and a second- or minute-level RTO for a node or AZ failure. As with the other solutions, the numbers depend on conditions you have to check:
+To reach this RPO and RTO:
 
-- Region Failover is **disabled by default** and must be enabled explicitly.
-- The surviving Datanodes need spare capacity to carry the failed node's regions, otherwise failover only moves the overload.
-- The recovery time is dominated by WAL replay: the more regions share one Kafka topic, the more redundant data has to be read before those regions serve again. Read [The recovery time of Region Failover](/user-guide/deployments-administration/manage-data/region-failover.md#the-recovery-time-of-region-failover) for the model behind that.
+1. Enable [Region Failover](/user-guide/deployments-administration/manage-data/region-failover.md), which is off by default.
+2. Reserve capacity on the surviving Datanodes for the regions of a failed node.
+3. Keep WAL replay short. See [The recovery time of Region Failover](/user-guide/deployments-administration/manage-data/region-failover.md#the-recovery-time-of-region-failover).
+4. Run a failover drill before going live.
 
-Confirm the resulting RPO and RTO with a failure drill. If the region as a whole, the Kafka cluster or the object storage becomes unavailable, you need one of the solutions below, or regular backups kept in another region.
+To protect against the loss of the whole region, use one of the cross-region solutions below, or store regular backups in another region.
 
 ### DR solution based on Active-Active Failover
 
 ![Active-active failover](/active-active-failover.svg)
 
-In some edge or small-to-medium scale scenarios, or if you lack the resources to deploy remote WAL or object storage, Active-Active Failover offers a better solution compared to Standalone DR. Two actively serving standalone nodes replicate data changes asynchronously. If a peer or the inter-site network fails, the healthy node continues serving, retains pending changes on its local storage, and sends them after the peer recovers.
+This solution protects against the loss of a node or a site. It fits edge and small-to-medium scale deployments that run without remote WAL or object storage.
 
-Pending changes remain recoverable only while the source node's local storage is available. Losing a node and its local storage before replication completes can leave the peer without those changes.
+Two standalone nodes both serve reads and writes, and replicate data changes to each other asynchronously. If a peer or the inter-site network fails, the healthy node continues serving, retains pending changes on its local storage, and sends them after the peer recovers. Deploy the nodes in different regions for region-level DR.
 
-Deploying nodes in different regions can also meet region-level DR requirements, but the scalability is limited.
+The RPO is the amount of changes that have not been replicated when a node and its local storage are lost together. Keep the replication delay low and monitor it. The RTO is determined by the external load balancer, client driver, or service discovery that switches the traffic.
 
 :::tip NOTE
 
@@ -125,44 +125,47 @@ For more information about this solution, see [DR solution based on Active-Activ
 
 ![Cross-region-single-cluster](/Cross-region-single-cluster.svg)
 
-For medium-to-large scale scenarios requiring zero RPO, this solution is highly recommended. In this deployment architecture, the entire cluster spans across three regions, with each region capable of handling both read and write requests. Data replication is achieved using remote WAL and object storage, both of which must have cross-region DR enabled.
-If Region 1 becomes completely unavailable due to a disaster, the table regions within it will be opened and recovered in the other regions.
-In the event that Region 1 becomes completely unavailable due to a disaster, the table regions within it will be opened and recovered in the other regions. Region 3 serves as a replica to adhere to the majority protocol of Metasrv.
+This solution protects against the loss of a whole region. It fits medium-to-large scale deployments that require zero RPO, and is designed for region-level fault tolerance, scalable writes, zero RPO and a second- or minute-level RTO.
 
-This solution targets region-level fault tolerance, scalable write capability, zero RPO, and a second- or minute-level RTO. Reaching those numbers depends on the whole dependency chain, not on the cluster layout alone:
+The cluster spans three regions. Remote WAL and object storage, both with cross-region DR enabled, replicate the data. If Region 1 becomes unavailable, its table regions are opened and recovered in the other regions. Region 3 serves as a replica for the majority protocol of Metasrv.
 
-- Region Failover is **disabled by default** and must be enabled explicitly.
-- Kafka, the object storage, the metadata backend and the traffic entry point all have to span the failure domain you are protecting against. Metasrv running in three regions does not replicate an external MySQL or PostgreSQL metadata backend for you.
-- The automatic Datanode selector picks targets by round-robin, lease or load. It is not an availability-zone-aware placement policy, so surviving regions need enough healthy capacity to take over.
+To reach this RPO and RTO:
 
-Confirm the resulting RPO and RTO with an end-to-end failure drill. For more information about this solution, see [DR solution based on cross-region deployment in a single cluster](./dr-solution-based-on-cross-region-deployment-in-single-cluster.md).
+1. Enable [Region Failover](/user-guide/deployments-administration/manage-data/region-failover.md), which is off by default.
+2. Deploy Kafka, the object storage, the metadata backend and the traffic entry point across regions. If the metadata backend is MySQL or PostgreSQL, set up its cross-region replication.
+3. Reserve capacity in the surviving regions for the full load. The Datanode selector assigns regions by round-robin, lease or load.
+
+For the possible layouts of data centers and regions, see [DR solution based on cross-region deployment in a single cluster](./dr-solution-based-on-cross-region-deployment-in-single-cluster.md).
 
 ### DR solution based on BR
 
 ![/BR-DR](/BR-DR.svg)
 
-In this architecture, GreptimeDB Cluster 1 is deployed in region 1. The BR process continuously and regularly backs up the data from Cluster 1 to region 2. If region 1 experiences a disaster rendering Cluster 1 unrecoverable, you can use the backup data to restore a new cluster (Cluster 2) in region 2 to resume services.
+This solution protects against the loss of a whole cluster or region at a low cost. It fits workloads that accept an RPO of one backup interval.
 
-The DR solution based on BR provides an RPO depending on the backup frequency and an RTO that varies with the size of the data to be restored.
+GreptimeDB Cluster 1 is deployed in region 1. The BR process regularly backs up the data from Cluster 1 to region 2. If a disaster in region 1 makes Cluster 1 unrecoverable, restore the backup to a new cluster (Cluster 2) in region 2 to resume services.
 
-Read [Backup & restore data](./back-up-&-restore-data.md) for details.
+The RPO is the backup interval. The RTO is the time needed to restore the data, in minutes or hours depending on the data size.
+
+Read [Export and Import Data with Export/Import V2](./export-import-v2.md) for details.
 
 ### Solution Comparison
 
-By comparing these DR solutions, you can decide on the final option based on their specific scenarios, requirements, and cost. The RPO and RTO columns are the design targets of each topology under the conditions described above, not values guaranteed for every deployment; confirm them with a failure drill.
+Choose a solution by the failure you need to survive, then by RPO, RTO and cost. The RPO and RTO columns are the design targets of each topology.
 
 
 |     DR solution | Error Tolerance Objective |  RPO | RTO | TCO | Scenarios | Remote WAL & Object Storage | Notes |
 | ------------- | ------------------------- | ----- | ----- | ----- | ---------------- | --------- | --------|
-|  DR solution for Standalone| Single-Region | Backup Interval | Minute or Hour level | Low | Low requirements for availability and reliability in small scenarios |  Optional | |
-|  DR solution based on single-region deployment in a single cluster | Single-Region, node and AZ level | 0 | Second or minute level | Medium | The common production baseline for a cluster that lives in one region | Required | Region Failover is disabled by default |
+|  DR solution for Standalone| Single-Region | Backup Interval | Minute or Hour level | Low | Small deployments that run on a single node |  Optional | |
+|  DR solution based on single-region deployment in a single cluster | Single-Region, node and AZ level | 0 | Second or minute level | Medium | The common production baseline for a cluster that lives in one region | Required | Enable Region Failover |
 |  DR solution based on Active-Active Failover | Cross-Region | Depends on pending changes and the failure mode | Depends on external failover | Low | High requirements for availability and reliability in small-to-medium scenarios |  Optional | Commercial feature |
 |  DR solution based on cross-region deployment in a single cluster| Multi-Regions | 0 | Second or minute level | High | High requirements for availability and reliability in medium-to-large scenarios |  Required | |
-|  DR solution based on BR | Single-Region | Backup Interval | Minute or Hour level | Low | Acceptable requirements for availability and reliability | Optional | |
+|  DR solution based on BR | Cross-Region when backups are stored in another region | Backup Interval | Minute or Hour level | Low | Workloads that accept an RPO of one backup interval | Optional | |
 
 
 ## References
 
+* [Export and Import Data with Export/Import V2](./export-import-v2.md)
 * [Backup & restore data](./back-up-&-restore-data.md)
 * [DR solution based on Active-Active Failover ](/enterprise/deployments-administration/disaster-recovery/dr-solution-based-on-active-active-failover.md)
 * [DR solution based on cross-region deployment in a single cluster](./dr-solution-based-on-cross-region-deployment-in-single-cluster.md)

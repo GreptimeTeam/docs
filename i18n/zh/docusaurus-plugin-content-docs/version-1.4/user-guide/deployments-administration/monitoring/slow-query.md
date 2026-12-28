@@ -5,35 +5,19 @@ description: 介绍如何在 GreptimeDB 中配置和使用慢查询日志进行�
 
 # 慢查询（实验性功能）
 
-GreptimeDB 提供了慢查询日志功能，帮助您发现和修复慢查询。默认情况下，慢查询会输出到系统表 `greptime_private.slow_queries` 中，阈值为 `30s`，采样率为 `1.0`，TTL 为 `90d`。
+GreptimeDB 提供了慢查询日志功能，帮助你发现和修复慢查询。默认情况下，慢查询会输出到系统表 `greptime_private.slow_queries` 中，阈值为 `30s`，采样率为 `1.0`，TTL 为 `90d`。
 
-`greptime_private.slow_queries` 表的架构如下：
+该表在记录第一条慢查询时创建，列说明请参阅 [slow_queries](/reference/sql/greptime-private/slow_queries.md)。
+
+以下查询列出最近一小时内最慢的查询，`cost` 的单位为毫秒：
 
 ```sql
-+--------------+----------------------+------+------+---------+---------------+
-| Column       | Type                 | Key  | Null | Default | Semantic Type |
-+--------------+----------------------+------+------+---------+---------------+
-| cost         | UInt64               |      | NO   |         | FIELD         |
-| threshold    | UInt64               |      | NO   |         | FIELD         |
-| query        | String               |      | NO   |         | FIELD         |
-| is_promql    | Boolean              |      | NO   |         | FIELD         |
-| timestamp    | TimestampNanosecond  | PRI  | NO   |         | TIMESTAMP     |
-| promql_range | UInt64               |      | NO   |         | FIELD         |
-| promql_step  | UInt64               |      | NO   |         | FIELD         |
-| promql_start | TimestampMillisecond |      | NO   |         | FIELD         |
-| promql_end   | TimestampMillisecond |      | NO   |         | FIELD         |
-+--------------+----------------------+------+------+---------+---------------+
+SELECT timestamp, cost, query
+FROM greptime_private.slow_queries
+WHERE timestamp > now() - '1 hour'::INTERVAL
+ORDER BY cost DESC
+LIMIT 10;
 ```
-
-- `cost`: 查询的执行时间，单位为毫秒。
-- `threshold`: 慢查询的阈值，单位为毫秒。
-- `query`: 查询语句。
-- `is_promql`: 是否为 PromQL 查询。
-- `timestamp`: 查询的时间戳。
-- `promql_range`: 查询的时间范围。仅当 `is_promql` 为 `true` 时使用。
-- `promql_step`: 查询的时间步长。仅当 `is_promql` 为 `true` 时使用。
-- `promql_start`: 查询的开始时间。仅当 `is_promql` 为 `true` 时使用。
-- `promql_end`: 查询的结束时间。仅当 `is_promql` 为 `true` 时使用。
 
 在集群模式下，你可以在 frontend 配置中配置慢查询（与单机模式相同），例如：
 

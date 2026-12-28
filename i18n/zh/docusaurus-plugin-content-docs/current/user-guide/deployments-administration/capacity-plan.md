@@ -97,7 +97,7 @@ GreptimeDB 根据主机内存或容器的内存限制计算写缓冲区、缓存
 
 为每张表或每个数据库设置[保留策略](/user-guide/concepts/features-that-you-concern.md#可以按表设置-ttl-或保留策略吗)，将存储用量控制在规划范围内。
 
-存储选项参见[存储配置](/user-guide/deployments-administration/configuration.md#存储选项)。
+存储选项参见[存储配置](/user-guide/deployments-administration/configuration/storage.md)。
 
 ## WAL
 

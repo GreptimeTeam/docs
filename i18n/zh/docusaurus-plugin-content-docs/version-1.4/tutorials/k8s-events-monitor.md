@@ -129,7 +129,7 @@ transform:
 该 Pipeline 的处理逻辑如下：
 
 - `Body` 和 `ObservedTimestamp` 是 [OTLP 日志 Pipeline 输入](/user-guide/ingest-data/for-observability/opentelemetry.md#自定义-pipeline-输入)中的字段，`Body` 是 JSON 字符串形式的 watch 通知。
-- [`vrl` 处理器](/reference/pipeline/pipeline-config.md#vrl)解析 body，并用选出的字段替换整个 Pipeline 上下文，因此 `managedFields` 等不需要的字段不会被存储。
+- [`vrl` 处理器](/reference/pipeline/processors.md#vrl)解析 body，并用选出的字段替换整个 Pipeline 上下文，因此 `managedFields` 等不需要的字段不会被存储。
 - `timestamp` 是 Collector 收到通知的时间。事件重复发生时，Kubernetes 会更新已有的 Event 对象，更新以 `MODIFIED` 通知的形式到达。事件记录器会对这些更新做批量写回、聚合或限流，因此一条通知可能对应多次发生，部分发生也可能没有对应的通知。
 - `count` 是发送通知时 Event 对象中记录的发生次数。通过 `events.k8s.io/v1` API 写入的事件把次数记录在 `series.count` 中，通过核心 `v1` API 写入的事件（例如 kubelet 产生的事件）记录在 `deprecatedCount` 中。两个字段都没有时，`count` 为 `1`。由于上述批量写回，该值可能落后于实际发生次数。
 - `k8s_namespace`、`object_kind` 和 `event_type` 是 tag，它们的基数较低。

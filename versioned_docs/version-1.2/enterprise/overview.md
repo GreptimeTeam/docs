@@ -27,13 +27,13 @@ which are described in detail in the documentation in this section:
 - **Database Functional Features**
   - Advanced Prometheus Remote Write and OpenTelemetry OTLP ingestion
   - [Triggers](./trigger.md): Periodically evaluate your rules and trigger external
-    webhook. Compatible with Prometheus AlterManager.
+    webhook. Compatible with Prometheus Alertmanager.
   - [Automatic region load balance](./autopilot/region-balancer.md): Auto balance
     datanodes workload by moving regions between them.
   - [Scheduled Compaction](./deployments-administration/scheduled-compaction.md): Periodically submit regular compaction requests for all physical Regions, with HTTP endpoints for manual triggers and job queries.
   - [Read Replica](./read-replicas/overview.md): Read-only datanode instances for heavy query workloads such as
     analytical queries.
-  - [Iceberg Metadata](./iceberg.md): Expose GreptimeDB tables through an Apache Iceberg REST catalog
+  - [Iceberg Metadata](./iceberg.md) (early preview): Expose GreptimeDB tables through an Apache Iceberg REST catalog
     so pyiceberg, Spark, Trino, DuckDB, and other engines can read the data directly from object storage.
 - **Management Features**
   - [Greptime Enterprise Management Console](./console-ui.md): An enhanced version of our dashboard UI,

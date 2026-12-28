@@ -49,7 +49,7 @@ The Datanode side performs the actual deletion while protecting files still in u
 [region_engine.mito]
 [region_engine.mito.gc]
 enable = true                   # Turn on datanode GC worker; must match meta.
-lingering_time = "10m"           # Keep known-removed files this long for active queries.
+lingering_time = "1h"           # Keep known-removed files this long for active queries.
 unknown_file_lingering_time = "1d" # Keep files without expel time; rare safeguard.
 ```
 

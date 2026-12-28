@@ -32,7 +32,7 @@ remote_read:
 #    password: greptime_pwd
 ```
 
-- URL 中的 host 和 port 表示 GreptimeDB 服务器。在此示例中，服务器运行在 `localhost:4000` 上。你可以将其替换为你自己的服务器地址。有关 GreptimeDB 中 HTTP 协议的配置，请参阅 [协议选项](/user-guide/deployments-administration/configuration.md#protocol-options)。
+- URL 中的 host 和 port 表示 GreptimeDB 服务器。在此示例中，服务器运行在 `localhost:4000` 上。你可以将其替换为你自己的服务器地址。有关 GreptimeDB 中 HTTP 协议的配置，请参阅 [协议选项](/user-guide/deployments-administration/configuration/protocols.md)。
 - URL 中的 `db` 参数表示要写入的数据库。它是可选的。默认情况下，数据库设置为 `public`。
 - `basic_auth` 是身份鉴权配置。如果 GreptimeDB 启用了鉴权，请填写用户名和密码。请参阅 [鉴权认证文档](/user-guide/deployments-administration/authentication/overview.md)。
 
@@ -48,6 +48,25 @@ remote_write:
 该请求头适用于 Remote Write 1.0 和 2.0，包括由 GreptimeDB 合并批次后执行的写入。
 禁用 WAL 后，进程重启会导致尚未刷盘的数据丢失。
 详情请参阅[为单个写入请求禁用 WAL](/user-guide/protocols/http.md#为单个写入请求禁用-wal)。
+
+### 确认数据已写入
+
+重启 Prometheus 或重新加载配置。收到首批样本后，GreptimeDB 会为每个指标创建一张表。Prometheus 会为每个采集目标写入 `up` 指标，可以在 URL 指定的数据库中查询它：
+
+```sql
+SELECT * FROM up ORDER BY greptime_timestamp DESC LIMIT 2;
+```
+
+```text varies
++-------------------------+----------------+----------------+------------+
+| greptime_timestamp      | greptime_value | instance       | job        |
++-------------------------+----------------+----------------+------------+
+| 2026-12-28 04:41:59.710 |              1 | localhost:9090 | prometheus |
+| 2026-12-28 04:41:57.706 |              1 | localhost:9090 | prometheus |
++-------------------------+----------------+----------------+------------+
+```
+
+如果提示表不存在，在 Prometheus 日志中搜索 `remote`。写入失败的日志包含请求的 URL 和 GreptimeDB 返回的错误。
 
 ### Remote Read 标签匹配
 
@@ -379,7 +398,7 @@ Prometheus Remote Write 通过 metric engine 逻辑表批量处理进行配置�
 
 ### 请求超时与重试
 
-当 [`http.timeout`](/user-guide/deployments-administration/configuration.md#协议选项) 设置为非零值，
+当 [`http.timeout`](/user-guide/deployments-administration/configuration/protocols.md) 设置为非零值，
 且发往 `/v1/prometheus/write` 的 Remote Write 请求处理时间超过该值时，
 GreptimeDB 会返回 `504 Gateway Timeout` 而不是 `408 Request Timeout`。
 Prometheus 及其他 Remote Write 发送端会对 `5xx` 响应进行重试，

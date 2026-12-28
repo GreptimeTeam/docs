@@ -149,7 +149,7 @@ For a simple verification, run the following on the leader:
 ```sql
 CREATE TABLE follower_demo (
     ts TIMESTAMP TIME INDEX,
-    value DOUBLE
+    val DOUBLE
 );
 INSERT INTO follower_demo VALUES ('2026-01-01 00:00:00', 1.0);
 ADMIN FLUSH_TABLE('follower_demo');

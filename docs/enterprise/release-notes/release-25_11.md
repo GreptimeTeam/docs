@@ -1,6 +1,6 @@
 ---
 keywords: [release notes, greptimedb enterprise]
-description: Release notes for GreptimeDB Enterprise version 25.05, highlighting new features like elasticsearch compatibility, read replicas and triggers.
+description: Release notes for GreptimeDB Enterprise version 25.11, covering bulk ingestion for Prometheus remote write and alert state management for triggers.
 ---
 
 # GreptimeDB Enterprise 25.11
@@ -23,9 +23,8 @@ There is no client API change required for adopting bulk ingestion.
 
 ### Feature completion of Triggers
 
-Trigger has seen massive improves for its feature set. Adding support for
-Prometheus equivalent for `for` and `keep_firing_for`, to bring in state
-management of trigger events.
+Triggers now support `for` and `keep_firing_for`, equivalent to the Prometheus
+alerting rule fields of the same name, to manage the state of trigger events.
 
 [Read more from trigger documentation](../trigger.md).
 

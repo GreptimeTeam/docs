@@ -30,6 +30,8 @@ GreptimeDB 可以单机运行，也可以组成分布式集群。两种方式使
 - **扩容**：增加 Datanode，再把 Region 迁移过去。表的 Region 数量不足时，先[拆分分区](/user-guide/deployments-administration/manage-data/repartition.md)。
 - **故障恢复**：配合 Remote WAL，[Region Failover](/user-guide/deployments-administration/manage-data/region-failover.md) 可以在其他 Datanode 上自动重新打开故障节点的 Region。
 
+生产集群的扩容步骤，以及各组件故障时的影响，参见[生产部署](/user-guide/deployments-administration/production-deployment.md)。
+
 ## 组件
 
 集群包含三个核心组件，以及用于 Flow 的可选组件：

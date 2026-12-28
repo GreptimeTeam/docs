@@ -89,7 +89,7 @@ Disable WAL by setting the table option `skip_wal='true'`:
 
 ```sql
 CREATE TABLE logs(
-  message STRING,
+  `message` STRING,
   ts TIMESTAMP TIME INDEX
 ) WITH (skip_wal = 'true');
 ```

@@ -47,7 +47,7 @@ EXPLAIN ANALYZE VERBOSE <SQL>;
 
 索引会占用存储和内存，并可能增加 flush 和 compaction 延迟，因此不要为每一列都创建索引。有关索引如何补充主键排序以及如何选择索引类型，请参阅表设计指南中的[索引](/user-guide/deployments-administration/performance-tuning/design-table.md#索引)。有关索引语法和管理方式，请参阅[数据索引](/user-guide/manage-data/data-index.md)。
 
-添加索引后，请使用 `EXPLAIN ANALYZE VERBOSE` 重新运行同一查询，并比较 `scan_cost` 和 `rows_precise_filtered`。索引裁剪也会体现在对应索引类型的 `rg_*_filtered` 和 `rows_*_filtered` 计数器中。目前，新添加的索引仅对新 flush 的数据生效：后续 flush 生成 SST 文件时会为其构建索引，但不会为已有 SST 文件添加索引。
+添加索引后，请使用 `EXPLAIN ANALYZE VERBOSE` 重新运行同一查询，并比较 `scan_cost` 和 `rows_precise_filtered`。索引裁剪也会体现在对应索引类型的 `rg_*_filtered` 和 `rows_*_filtered` 计数器中。新添加的索引对后续 flush 生成的 SST 文件生效。如需为已有 SST 文件构建索引，请执行 `ADMIN build_index('<table_name>')`，参见[构建索引](/reference/sql/admin.md#构建索引)。
 
 ### 指标
 
@@ -56,7 +56,7 @@ EXPLAIN ANALYZE VERBOSE <SQL>;
 | 指标 | 类型 | 描述 |
 |---|---|---|
 | greptime_mito_read_stage_elapsed_bucket | histogram | 存储引擎中查询不同阶段的耗时。 |
-| greptime_mito_scan_max_concurrent_files | histogram | 每次 region 扫描限制评估或 compaction reader 计划并发扫描的文件数（查询包含 memtable 数据源），通过 `type` 标签区分 `query` 和 `compaction`。反映的是计划并发扫描数，而非当前同时打开的文件数。详见[扫描内存计量](/user-guide/deployments-administration/configuration.md#扫描内存计量)。 |
+| greptime_mito_scan_max_concurrent_files | histogram | 每次 region 扫描限制评估或 compaction reader 计划并发扫描的文件数（查询包含 memtable 数据源），通过 `type` 标签区分 `query` 和 `compaction`。反映的是计划并发扫描数，而非当前同时打开的文件数。详见[扫描内存计量](/user-guide/deployments-administration/configuration/region-engine.md#扫描内存计量)。 |
 | greptime_mito_cache_bytes | gauge | 缓存内容的大小。`type` 标签表示缓存类型。 |
 | greptime_mito_cache_hit | counter | 缓存命中总数。`type` 标签表示缓存类型。 |
 | greptime_mito_cache_miss | counter | 缓存未命中总数。`type` 标签表示缓存类型。 |
@@ -68,7 +68,7 @@ EXPLAIN ANALYZE VERBOSE <SQL>;
 
 将 `greptime_mito_cache_bytes{type="..."}` 作为判断缓存压力的主要信号。如果该指标经常接近对应缓存的配置容量，可以考虑增大该缓存。如果该指标长期远低于容量，可以考虑减小该缓存，为其他缓存释放内存或磁盘空间。使用 `greptime_mito_cache_hit`、`greptime_mito_cache_miss` 和 `greptime_mito_cache_eviction` 作为辅助信号，判断调整某个缓存是否有价值。
 
-以下示例列出了主要的缓存大小配置。部分缓存的默认大小会根据系统内存自动调整。各选项的默认值请参阅[配置](/user-guide/deployments-administration/configuration.md#region-engine-options)。
+以下示例列出了主要的缓存大小配置。部分缓存的默认大小会根据系统内存自动调整。各选项的默认值请参阅[配置](/user-guide/deployments-administration/configuration/region-engine.md)。
 
 ```toml
 [[region_engine]]
@@ -129,7 +129,7 @@ GreptimeDB 默认使用 `flat` 格式将数据存储在 SST 文件中。它适�
 
 ### 禁用预写式日志(WAL)
 
-如果您是从 Kafka 等可以重放的数据源消费并写入到 GreptimeDB，可以通过禁用 WAL 来进一步提升写入吞吐量。
+如果你是从 Kafka 等可以重放的数据源消费并写入到 GreptimeDB，可以通过禁用 WAL 来进一步提升写入吞吐量。
 
 请注意，当 WAL 被禁用后，未刷新到磁盘或对象存储的数据将无法恢复，需要从原始数据源重新恢复，比如重新从 Kafka 读取或重新抓取日志。
 
@@ -137,7 +137,7 @@ GreptimeDB 默认使用 `flat` 格式将数据存储在 SST 文件中。它适�
 
 ```sql
 CREATE TABLE logs(
-  message STRING,
+  `message` STRING,
   ts TIMESTAMP TIME INDEX
 ) WITH (skip_wal = 'true');
 ```

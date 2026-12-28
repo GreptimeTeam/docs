@@ -133,7 +133,7 @@ Add the following section to the Datanode configuration:
 [wal]
 provider = "kafka"
 broker_endpoints = ["<automq-broker>:9092"]
-overwrite_entry_start_id = true
+overwrite_entry_start_id = false
 ```
 
 Check these Kafka settings:
@@ -145,5 +145,5 @@ Check these Kafka settings:
 
 - [Remote WAL configuration](/user-guide/deployments-administration/wal/remote-wal/configuration.md) lists all the options, including SASL and TLS.
 - [Deploy a GreptimeDB cluster with Remote WAL](/user-guide/deployments-administration/deploy-on-kubernetes/configure-remote-wal.md) shows a complete Helm chart example.
-- [Storage options](/user-guide/deployments-administration/configuration.md#storage-options) describes how to store the data files in object storage too.
+- [Storage options](/user-guide/deployments-administration/configuration/storage.md) describes how to store the data files in object storage too.
 - [AutoMQ's GreptimeDB integration guide](https://docs.automq.com/automq/integrations/observability/greptimedb) explains how to store AutoMQ metrics in GreptimeDB.

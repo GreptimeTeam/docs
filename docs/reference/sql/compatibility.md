@@ -54,4 +54,4 @@ Write string values in single quotes on every connection.
 | `CREATE MATERIALIZED VIEW` | [`CREATE FLOW`](/user-guide/flow-computation/overview.md), which keeps the result up to date as data arrives. |
 | `FOREIGN KEY` and `CHECK` | Validate in the application, and join on shared columns at query time. |
 | Multi-statement transactions | Keep rows that must commit together in your OLTP database. Each statement takes effect when it runs. `BEGIN` and `COMMIT` are accepted so that MySQL and PostgreSQL drivers work, and `ROLLBACK` leaves completed writes in place. |
-| `LIMIT`, `OFFSET`, or `HAVING` in a correlated `LATERAL` subquery | `row_number()` to select the top rows of each group, and a `WHERE` filter on the join result instead of `HAVING`. |
+| `LIMIT`, `OFFSET`, or `HAVING` in a correlated `LATERAL` subquery | `row_number()` to select the top rows of each group, and a filter on the join instead of `HAVING`: in the `ON` condition for `LEFT JOIN`, or in `WHERE` for `INNER JOIN`. |

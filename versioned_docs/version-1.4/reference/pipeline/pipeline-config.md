@@ -110,6 +110,7 @@ We currently provide the following built-in Processors:
 
 - <AnchorAlias id="date" />[`date`](/reference/pipeline/processors.md#date): parses formatted time string fields, such as `2024-07-12T16:18:53.048`.
 - <AnchorAlias id="epoch" />[`epoch`](/reference/pipeline/processors.md#epoch): parses numeric timestamp fields, such as `1720772378893`.
+- <AnchorAlias id="decolorize" />[`decolorize`](/reference/pipeline/processors.md#decolorize): removes ANSI color codes from log data.
 - <AnchorAlias id="dissect" /><AnchorAlias id="dissect-pattern" /><AnchorAlias id="dissect-modifiers" /><AnchorAlias id="dissect-examples" />[`dissect`](/reference/pipeline/processors.md#dissect): splits log data fields.
 - <AnchorAlias id="gsub" />[`gsub`](/reference/pipeline/processors.md#gsub): replaces log data fields.
 - <AnchorAlias id="join" /><AnchorAlias id="join-example" />[`join`](/reference/pipeline/processors.md#join): merges array-type fields in logs.

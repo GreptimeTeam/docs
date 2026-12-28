@@ -17,7 +17,7 @@ description: 监控 GreptimeDB 集群的关键指标，包括 CPU、内存、磁
 | --- | --- | --- |
 | `sum(process_resident_memory_bytes{}) by (instance, pod)` | 进程的内存占用 | 占用率持续大于阈值 |
 | `sum(rate(process_cpu_seconds_total{}[$__rate_interval]) * 1000) by (instance, pod)` | 进程的 CPU 暂用，CPU 显示的是 millicore | 利用率持续大于阈值 |
-| `sum by(instance, pod) (greptime_mito_write_stall_total{instance=~"$datanode"})` | datanode 积压的写入请求数量 | 持续 n 分钟大于 0 |
+| `sum by(instance, pod) (rate(greptime_mito_write_stall_total{instance=~"$datanode"}[$__rate_interval]))` | datanode 每秒被阻塞的写入请求数 | 持续 n 分钟大于 0 |
 | `sum(rate(greptime_table_operator_ingest_rows{instance=~"$frontend"}[$__rate_interval]))` | 当前每秒写入的行数 | 持续 n 分钟跌 0（或低于阈值） |
 | `greptime_mito_compaction_failure_total` | compaction 失败 | 最近新增大于 0 |
 | `greptime_mito_flush_failure_total` | flush 失败 | 最近新增大于 0 |

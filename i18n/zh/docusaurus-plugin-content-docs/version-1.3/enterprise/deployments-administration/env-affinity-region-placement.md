@@ -96,7 +96,11 @@ fallback_selector = "base_selector"
 
 ## Kubernetes 示例
 
-以下 Helm values 展示了一个跨两个可用区部署的集群。Frontend 和 datanode 通过 heartbeat extension 上报 `REGION` 和 `AZ`，Metasrv 启用 env affinity 放置。
+以下 Helm values 展示了一个跨 `az-a` 和 `az-b` 两个可用区部署的集群。Frontend 和 datanode 通过 heartbeat extension 上报 `REGION` 和 `AZ`，Metasrv 启用 env affinity 放置。每个 [datanode group](/enterprise/deployments-administration/deploy-on-kubernetes/configure-datanode-groups.md) 通过 node selector 固定在对应的可用区。
+
+请将 `az-a` 和 `az-b` 替换为节点上 `topology.kubernetes.io/zone` 标签的实际值。Frontend 从该标签读取 `AZ`，因此 datanode group 必须使用相同的值。
+
+Frontend Pod 上的该标签由 Kubernetes 的 [Pod 拓扑标签](https://kubernetes.io/docs/concepts/scheduling-eviction/assign-pod-node/#pod-topology-labels)功能提供，Kubernetes 1.35 及以上版本默认启用。在 1.33 和 1.34 上，需要启用 feature gate `PodTopologyLabelsAdmission`。如果使用更早的版本，或无法启用该 feature gate，请[为每个可用区部署一个 frontend group](#为每个可用区部署一个-frontend-group)。缺少该标签时，frontend 的 `AZ` 为空，匹配不到任何 datanode，在 `fallback_selector = "error"` 时建表会失败。
 
 ```yaml
 frontend:
@@ -113,12 +117,17 @@ frontend:
             fieldRef:
               fieldPath: metadata.labels['topology.kubernetes.io/zone']
 
+datanode:
+  enabled: false
+
 datanodeGroups:
   - name: az-a
     replicas: 3
     config: |
       heartbeat_env_vars = ["REGION", "AZ"]
     template:
+      nodeSelector:
+        topology.kubernetes.io/zone: az-a
       main:
         env:
           - name: REGION
@@ -130,6 +139,8 @@ datanodeGroups:
     config: |
       heartbeat_env_vars = ["REGION", "AZ"]
     template:
+      nodeSelector:
+        topology.kubernetes.io/zone: az-b
       main:
         env:
           - name: REGION
@@ -147,6 +158,47 @@ meta:
     affinity_keys = ["REGION", "AZ"]
     fallback_selector = "error"
 ```
+
+### 为每个可用区部署一个 frontend group
+
+[Frontend group](/user-guide/deployments-administration/deploy-on-kubernetes/configure-frontend-groups.md) 直接设置 `AZ`，不依赖 Pod 拓扑标签。将上例中的 `frontend` 部分替换为以下配置：
+
+```yaml
+frontend:
+  enabled: false
+
+frontendGroups:
+  - name: az-a
+    replicas: 1
+    config: |
+      heartbeat_env_vars = ["REGION", "AZ"]
+    template:
+      nodeSelector:
+        topology.kubernetes.io/zone: az-a
+      main:
+        env:
+          - name: REGION
+            value: us-east
+          - name: AZ
+            value: az-a
+  - name: az-b
+    replicas: 1
+    config: |
+      heartbeat_env_vars = ["REGION", "AZ"]
+    template:
+      nodeSelector:
+        topology.kubernetes.io/zone: az-b
+      main:
+        env:
+          - name: REGION
+            value: us-east
+          - name: AZ
+            value: az-b
+```
+
+每个 frontend group 都有独立的 Service。请让各可用区的客户端连接本可用区 frontend group 的 Service。
+
+### 验证 Region 放置
 
 应用配置后，可以分别通过不同环境中的 frontend 创建表，并使用 `SHOW REGION` 检查新 Region 的放置位置。更多信息请参阅 [SHOW 语句的扩展](/reference/sql/show.md#show-语句的扩展)。
 

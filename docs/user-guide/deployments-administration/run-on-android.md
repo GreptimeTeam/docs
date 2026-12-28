@@ -53,8 +53,16 @@ EOF
 
 ## Start GreptimeDB from command line
 
+The configuration accepts connections from the local network, so create a user file to require authentication. Replace `<password>` with your own password:
+
 ```bash
-./greptime --log-dir=$(pwd)/logs standalone start -c ./config.toml
+echo 'greptime_user=<password>' > ./users
+```
+
+Start GreptimeDB with the user file:
+
+```bash
+./greptime --log-dir=$(pwd)/logs standalone start -c ./config.toml --user-provider=static_user_provider:file:./users
 ```
 
 ## Connect to GreptimeDB running on Android
@@ -63,7 +71,7 @@ EOF
 You can now connect to the GreptimeDB instance running on Android from another device with MySQL client installed.
 
 ```bash
-mysql -h <ANDROID_DEVICE_IP_ADDR> -P 4002
+mysql -h <ANDROID_DEVICE_IP_ADDR> -P 4002 -u greptime_user -p
 ```
 
 And play like on any other platforms!

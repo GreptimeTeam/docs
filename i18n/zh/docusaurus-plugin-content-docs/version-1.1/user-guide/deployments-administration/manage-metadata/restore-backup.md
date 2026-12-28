@@ -23,7 +23,7 @@ GreptimeDB 通过其 CLI 工具提供元数据备份和恢复功能。该功能�
 
 1. 使用 CLI 工具恢复元数据，按照[备份和恢复](/user-guide/deployments-administration/disaster-recovery/back-up-&-restore-meta-data.md)指南中的导入元数据步骤操作
 2. 重启 GreptimeDB 集群以应用恢复的元数据
-3. 将[待分配表 ID](/user-guide/deployments-administration/maintenance/sequence-management.md) 设置为原集群的待分配表 ID
+3. 按照[判断是否需要设置待分配表 ID](/user-guide/deployments-administration/maintenance/sequence-management.md#判断是否需要设置待分配表-id)中的步骤，确保待分配表 ID 大于原集群已分配的所有表 ID。完成这一步之前，不要建表或恢复写入
 4. 调用[表元数据修复](/user-guide/deployments-administration/maintenance/table-reconciliation.md)函数，修复表元数据不一致问题
 
 ## 迁移
@@ -32,6 +32,9 @@ GreptimeDB 通过其 CLI 工具提供元数据备份和恢复功能。该功能�
 
 将元数据从一个存储后端迁移到另一个存储后端的步骤：
 
-1. 从源存储备份元数据
-2. 将元数据恢复到目标存储
-3. 重启整个 GreptimeDB 集群（所有组件）以应用恢复的元数据
+1. [暂停元数据变更](/user-guide/deployments-administration/maintenance/prevent-metadata-changes.md)，等待正在运行的 Procedure 结束
+2. 从源存储备份元数据
+3. 将元数据恢复到目标存储
+4. 将 Metasrv 指向目标存储：修改 [Metasrv 配置](/user-guide/deployments-administration/manage-metadata/configuration.md)中的 `backend` 和 `store_addrs`，或 [Helm Chart 配置](/user-guide/deployments-administration/deploy-on-kubernetes/common-helm-chart-configurations.md#配置-metasrv-后端存储)中的 `meta.backendStorage`
+5. 重启整个 GreptimeDB 集群（所有组件）以应用恢复的元数据
+6. 恢复元数据变更

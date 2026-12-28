@@ -189,7 +189,7 @@ For how to diagnose and compact such tables, see the [FAQ](/faq-and-others/faq.m
 - `Exceeded memory limit: ... requested, ... used globally`: the scan exceeds `region_engine.mito.scan_memory_limit`.
 - `Resources exhausted: Additional allocation failed ...`: sorting, aggregation, or a join exceeds `query.memory_pool_size`.
 
-**Fix**: Select only the columns you need, narrow the time range, or split the query. If the node has free memory, raise the limit that the message refers to. See [Scan memory accounting](/user-guide/deployments-administration/configuration.md#scan-memory-accounting) and [Query options](/user-guide/deployments-administration/configuration.md#query-options).
+**Fix**: Select only the columns you need, narrow the time range, or split the query. If the node has free memory, raise the limit that the message refers to. See [Scan memory accounting](/user-guide/deployments-administration/configuration/region-engine.md#scan-memory-accounting) and [Query options](/user-guide/deployments-administration/configuration.md#query-options).
 
 ## Resource usage
 

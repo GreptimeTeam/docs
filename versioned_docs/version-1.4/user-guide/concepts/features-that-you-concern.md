@@ -54,7 +54,7 @@ Yes. [Flow](/user-guide/flow-computation/overview.md) continuously computes over
 
 ## Can I store data in object storage in the cloud?
 
-Yes. Persistent data files can be stored in Amazon S3, Google Cloud Storage, Azure Blob Storage, Alibaba Cloud OSS, and supported S3-compatible services. See [Storage Location](./storage-location.md) and [Storage Options](/user-guide/deployments-administration/configuration.md#storage-options).
+Yes. Persistent data files can be stored in Amazon S3, Google Cloud Storage, Azure Blob Storage, Alibaba Cloud OSS, and supported S3-compatible services. See [Storage Location](./storage-location.md) and [Storage Options](/user-guide/deployments-administration/configuration/storage.md).
 
 ## How is GreptimeDB's performance compared to other solutions?
 

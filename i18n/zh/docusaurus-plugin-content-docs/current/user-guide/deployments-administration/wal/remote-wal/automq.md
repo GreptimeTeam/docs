@@ -133,7 +133,7 @@ broker_endpoints = ["<automq-broker>:9092"]
 [wal]
 provider = "kafka"
 broker_endpoints = ["<automq-broker>:9092"]
-overwrite_entry_start_id = true
+overwrite_entry_start_id = false
 ```
 
 使用 AutoMQ 时，请检查以下 Kafka 设置：
@@ -145,5 +145,5 @@ overwrite_entry_start_id = true
 
 - [Remote WAL 配置](/user-guide/deployments-administration/wal/remote-wal/configuration.md)：全部配置项，包括 SASL 和 TLS。
 - [部署启用 Remote WAL 的 GreptimeDB 集群](/user-guide/deployments-administration/deploy-on-kubernetes/configure-remote-wal.md)：完整的 Helm chart 示例。
-- [存储选项](/user-guide/deployments-administration/configuration.md#存储选项)：如何把数据文件也存放到对象存储。
+- [存储选项](/user-guide/deployments-administration/configuration/storage.md)：如何把数据文件也存放到对象存储。
 - [AutoMQ 的 GreptimeDB 集成指南](https://docs.automq.com/automq/integrations/observability/greptimedb)：如何把 AutoMQ 的监控指标存入 GreptimeDB。

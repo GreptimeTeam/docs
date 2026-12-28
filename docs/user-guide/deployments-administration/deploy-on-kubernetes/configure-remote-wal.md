@@ -31,7 +31,7 @@ The configuration structure has changed between chart versions:
 Always refer to the latest [values.yaml](https://github.com/GreptimeTeam/helm-charts/blob/main/charts/greptimedb-cluster/values.yaml) in the Helm chart repository for the most up-to-date configuration structure.
 :::
 
-This example assumes you have a Kafka cluster running in the `kafka-cluster` namespace, and an etcd cluster running in the `etcd-cluster` namespace. The `values.yaml` file is as follows:
+This example assumes you have a Kafka cluster running in the `kafka` namespace, and an etcd cluster running in the `etcd-cluster` namespace. The `values.yaml` file is as follows:
 
 ```yaml
 meta:
@@ -49,11 +49,11 @@ datanode:
   configData: |
     [wal]
     provider = "kafka"
-    overwrite_entry_start_id = true
+    overwrite_entry_start_id = false
 remoteWal:
   enabled: true
   kafka:
-    brokerEndpoints: ["kafka.kafka-cluster.svc.cluster.local:9092"]
+    brokerEndpoints: ["kafka.kafka.svc.cluster.local:9092"]
 ```
 
 ## Deploy GreptimeDB Cluster
