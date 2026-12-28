@@ -324,6 +324,11 @@ CREATE TABLE bools(
 INSERT INTO bools(b, ts) VALUES (TRUE, '2024-01-01 00:00:00'), (FALSE, '2024-01-01 00:00:01');
 ```
 
+<AnchorAlias id="vector-type" />
+<AnchorAlias id="概述" />
+<AnchorAlias id="基本介绍" />
+<AnchorAlias id="定义向量类型列" />
+
 ## 向量类型
 
 `VECTOR(<dim>)` 存储固定长度的 `Float32` 数组。`<dim>` 是元素个数，必须为正整数，建列后不能更改。
@@ -334,6 +339,8 @@ CREATE TABLE vecs (
   vec_col VECTOR(3)
 );
 ```
+
+<AnchorAlias id="向量写入" />
 
 写入时用方括号包围的字符串表示向量，GreptimeDB 会将其转换为列的类型。也可以用 `parse_vec` 显式转换：
 
@@ -350,6 +357,8 @@ INSERT INTO vecs (ts, vec_col) VALUES
 ```sql
 SELECT ts, vec_to_string(vec_col) FROM vecs;
 ```
+
+<AnchorAlias id="向量计算" />
 
 四则运算、聚合和距离函数见[向量函数](/reference/sql/functions/vector.md)。
 
