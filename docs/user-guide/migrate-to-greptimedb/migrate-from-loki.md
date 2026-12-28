@@ -431,7 +431,7 @@ Import one time range at a time through a staging table, so that you can check e
 
 If the `INSERT` in step 4 fails or the connection is lost, some or all of the rows can already be in `loki_app_logs`. Keep the staging table and run the following statement, which copies only the missing rows and can be repeated. List all columns of your table:
 
-```sql
+```sql only=http,mysql
 INSERT INTO loki_app_logs (greptime_timestamp, line, structured_metadata, app, `level`)
 SELECT greptime_timestamp, line, structured_metadata, app, `level`
 FROM (

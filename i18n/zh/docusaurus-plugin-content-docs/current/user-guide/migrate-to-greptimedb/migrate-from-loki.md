@@ -431,7 +431,7 @@ SET FULLTEXT INDEX WITH (analyzer = 'English', case_sensitive = 'false', backend
 
 如果第 4 步的 `INSERT` 失败或连接中断，部分或全部数据可能已经写入 `loki_app_logs`。保留暂存表，执行下面的语句。它只复制缺少的行，可以重复执行。语句中要列出表的所有列：
 
-```sql
+```sql only=http,mysql
 INSERT INTO loki_app_logs (greptime_timestamp, line, structured_metadata, app, `level`)
 SELECT greptime_timestamp, line, structured_metadata, app, `level`
 FROM (
