@@ -155,7 +155,7 @@ CREATE TABLE IF NOT EXISTS app_logs (
 
 GreptimeDB 保存文档正文，不保存 `_bulk` 操作元数据中的 `_id`。要让文档的新版本替换旧版本，需要把 ID 存为一列：
 
-1. 将 ID 写入每个文档的正文，例如字段 `doc_id`。更新时用 `index` 操作发送完整文档，`update` 和 `delete` 操作会被拒绝。
+1. 将 Elasticsearch 的文档 ID 写入每个文档的正文，例如字段 `doc_id`。更新时用 `index` 操作发送完整文档，`update` 和 `delete` 操作会被拒绝。
 2. 在 Pipeline 的 `select` 列表中加入 `doc_id`，并将它设为 Tag。其他 Tag 只使用不会变化的字段。例如，如果 `level` 可能变化，将 `transform` 中第一个 `fields` 项替换为：
 
    ```yaml
@@ -169,6 +169,9 @@ GreptimeDB 保存文档正文，不保存 `_bulk` 操作元数据中的 `_id`。
    ```
 
 3. 用修改后的 Pipeline 重新生成建表语句，去掉 `append_mode` 后建表。主键与 Pipeline 中的 Tag 一致：``PRIMARY KEY (`service`, doc_id)``。
+4. 配置[双写](#双写-elasticsearch-和-greptimedb)时，Elasticsearch 输出的 `_id` 也取自这个字段，保证之后导入的 ID 一致：
+   - Logstash：加入 `document_id => "%{doc_id}"`。
+   - Vector：在 sink 中加入 `id_key: doc_id`，并将 `bulk.action` 设为 `index`。
 
 时间戳和所有主键列都相同时，新行才会替换旧行，因此更新文档时 `@timestamp` 要保持原值。如果主键不包含 ID，Tag 和时间戳相同的不同文档会合并成一行。详见[写入语义](/user-guide/ingest-data/write-semantics.md#去重表)。
 

@@ -155,7 +155,7 @@ CREATE TABLE IF NOT EXISTS app_logs (
 
 GreptimeDB stores the document body and does not store the `_id` in the `_bulk` action metadata. To let a new version of a document replace the previous one, store the ID in a column:
 
-1. Write the ID into the body of every document, for example as `doc_id`. Send updates as complete documents with the `index` action. The `update` and `delete` actions are rejected.
+1. Write the Elasticsearch document ID into the body of every document, for example as `doc_id`. Send updates as complete documents with the `index` action. The `update` and `delete` actions are rejected.
 2. In the pipeline, add `doc_id` to the `select` list, and make it a tag. Use only fields that never change as the other tags. If `level` can change, for example, replace the first `fields` entry in `transform` with:
 
    ```yaml
@@ -169,6 +169,9 @@ GreptimeDB stores the document body and does not store the `_id` in the `_bulk` 
    ```
 
 3. Generate the DDL again from the changed pipeline, remove `append_mode`, and create the table. The primary key contains the same columns as the tags: ``PRIMARY KEY (`service`, doc_id)``.
+4. When you configure [dual write](#write-to-elasticsearch-and-greptimedb-at-the-same-time), set `_id` in the Elasticsearch output from the same field, so that the import later finds the same ID:
+   - Logstash: add `document_id => "%{doc_id}"`.
+   - Vector: add `id_key: doc_id` to the sink, and set `bulk.action` to `index`.
 
 A row replaces the previous one when the timestamp and all primary key columns are the same, so an update must keep the original `@timestamp`. Without the ID in the primary key, different documents with the same tags and timestamp are stored as one row. See [Write semantics](/user-guide/ingest-data/write-semantics.md#deduplicating-tables).
 
