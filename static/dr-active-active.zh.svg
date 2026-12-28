@@ -1,0 +1,16 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="840" height="292" viewBox="0 0 840 292" role="img" aria-labelledby="title desc" font-family="-apple-system,BlinkMacSystemFont,'Segoe UI',Inter,'PingFang SC','Noto Sans CJK SC',sans-serif">
+<title id="title">双活互备</title>
+<desc id="desc">两个站点各运行一个 Standalone 节点，都可以读写，并双向异步复制数据变更。流量由外部的负载均衡、客户端驱动或服务发现切换。</desc>
+<defs><marker id="a" markerWidth="7" markerHeight="7" refX="6" refY="3.5" orient="auto-start-reverse"><path d="M0.5,0.5 L6.5,3.5 L0.5,6.5 z" fill="#8B819C"/></marker><marker id="g" markerWidth="7" markerHeight="7" refX="6" refY="3.5" orient="auto-start-reverse"><path d="M0.5,0.5 L6.5,3.5 L0.5,6.5 z" fill="#2A8F57"/></marker></defs>
+<rect x="0.5" y="0.5" width="839" height="291" rx="10" fill="#fff" stroke="#E8E3EE"/>
+<rect x="250" y="24" width="340" height="54" rx="8" fill="#fff" stroke="#CFC8DA" stroke-width="1.25"/><text x="420.0" y="57.0" text-anchor="middle" font-size="15" font-weight="600" fill="#2E1F47">负载均衡、客户端驱动或服务发现</text>
+<path d="M340 80 L340 104 L190 104 L190 134" fill="none" stroke="#8B819C" stroke-width="1.5" marker-end="url(#a)"/>
+<path d="M500 80 L500 104 L650 104 L650 134" fill="none" stroke="#8B819C" stroke-width="1.5" marker-end="url(#a)"/>
+<rect x="40" y="140" width="300" height="128" rx="10" fill="none" stroke="#CFC8DA" stroke-width="1.25" stroke-dasharray="6 5"/><text x="54" y="162" text-anchor="start" font-size="13" font-weight="600" fill="#6B6280">站点 A</text>
+<rect x="56" y="172" width="268" height="80" rx="8" fill="#F4EEFE" stroke="#7A2FF2" stroke-width="1.75"/><text x="190.0" y="208.0" text-anchor="middle" font-size="15" font-weight="600" fill="#2E1F47">GreptimeDB Standalone</text><text x="190.0" y="229.0" text-anchor="middle" font-size="13" font-weight="400" fill="#6B6280">可读写，保存完整数据</text>
+<rect x="500" y="140" width="300" height="128" rx="10" fill="none" stroke="#CFC8DA" stroke-width="1.25" stroke-dasharray="6 5"/><text x="514" y="162" text-anchor="start" font-size="13" font-weight="600" fill="#6B6280">站点 B</text>
+<rect x="516" y="172" width="268" height="80" rx="8" fill="#F4EEFE" stroke="#7A2FF2" stroke-width="1.75"/><text x="650.0" y="208.0" text-anchor="middle" font-size="15" font-weight="600" fill="#2E1F47">GreptimeDB Standalone</text><text x="650.0" y="229.0" text-anchor="middle" font-size="13" font-weight="400" fill="#6B6280">可读写，保存完整数据</text>
+<path d="M344 206 L496 206" fill="none" stroke="#8B819C" stroke-width="1.5" marker-end="url(#a)" marker-start="url(#a)"/>
+<text x="420" y="194" text-anchor="middle" font-size="13" font-weight="600" fill="#6B6280">异步复制</text>
+<text x="420" y="228" text-anchor="middle" font-size="13" font-weight="400" fill="#6B6280">双向</text>
+</svg>

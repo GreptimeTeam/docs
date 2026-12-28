@@ -1,179 +1,121 @@
 ---
-keywords: [灾难恢复, DR 解决方案, 备份与恢复, RTO, RPO, 组件架构, 单区域部署, Region Failover, 双活互备, 跨区域部署, 数据恢复]
-description: 介绍 GreptimeDB 的灾难恢复（DR）解决方案，包括基本概念、组件架构、单集群单区域部署等不同的 DR 解决方案及其比较。
+keywords: [灾难恢复, DR 解决方案, 备份与恢复, RTO, RPO, 单区域部署, Region Failover, 双活互备, 跨区域部署, 数据恢复]
+description: 按需要应对的故障、RPO 和 RTO 选择 GreptimeDB 的灾难恢复（DR）方案，从单节点备份到跨区域集群。
 ---
 
 # 灾难恢复
 
-GreptimeDB 是面向容灾设计的分布式数据库，提供多种灾难恢复（DR）解决方案，从单节点备份到跨三个区域的集群。
+GreptimeDB 提供多种灾难恢复（DR）方案，从单节点备份到跨三个区域的集群。本页帮助你选择方案，并说明每种方案的部署要求。
 
-本文档包括以下内容：
-* DR 中的基本概念
-* GreptimeDB 中备份与恢复（BR）的部署架构。
-* GreptimeDB 的 DR 解决方案，以及每种方案应对的故障。
-* DR 解决方案的比较。
+<AnchorAlias id="解决方案比较" />
+
+## 选择方案
+
+先确定需要应对的故障，再比较 RPO、RTO 和成本。表中的 RPO 和 RTO 是各拓扑的设计目标。
+
+| 方案 | 可应对的故障 | RPO | RTO | 成本 | 适用场景 |
+| --- | --- | --- | --- | --- | --- |
+| [Standalone 加备份](#greptimedb-standalone-的-dr-方案) | 单个节点 | 备份间隔 | 分钟到小时级 | 低 | 单节点的小型部署 |
+| [Standalone 加 Remote WAL 和对象存储](#greptimedb-standalone-的-dr-方案) | 节点及其磁盘 | 0 | 分钟级 | 低到中 | 单节点部署，但主机损坏后数据仍需保留 |
+| [单区域集群](#基于单集群单区域部署的-dr-解决方案) | 单个节点或可用区 | 0 | 秒到分钟级 | 中 | 大多数生产集群 |
+| [双活互备](#基于双活互备的-dr-解决方案)（企业版） | 单个节点或站点 | 尚未复制的变更 | 取决于流量切换 | 低 | 中小规模或边缘端部署，无需分布式集群 |
+| [跨区域集群](#基于单集群跨区域部署的-dr-解决方案) | 单个机房或区域 | 0 | 秒到分钟级 | 高 | 对可用性要求最高的中大型部署 |
+| [备份与恢复](#基于备份恢复的-dr-解决方案) | 整个集群；备份存放在其他区域时，可应对区域故障 | 备份间隔 | 分钟到小时级 | 低 | 可以接受丢失一个备份间隔内的数据 |
+
+以上方案都建议配合备份使用。误执行的 `DELETE` 或 `DROP TABLE` 同样会被复制，备份则保留了之前的状态。
 
 ## 基本概念
 
-* **恢复时间目标（RTO）**：指灾难发生后业务流程可以停止的最长时间，而不会对业务产生负面影响。
-* **恢复点目标（RPO）**：指自上一个数据恢复点以来可接受的最大时间量，决定了上一个恢复点和服务中断之间可接受的数据丢失量。
+- **恢复点目标（RPO）**：业务能够接受丢失多久的最新数据。
+- **恢复时间目标（RTO）**：业务能够接受服务中断多久。
 
-下图说明了这两个概念：
+![时间轴：RPO 对应灾难发生前丢失的数据，RTO 对应灾难发生后的停机时间](/dr-rto-rpo.zh.svg)
 
-![RTO-RPO-explain](/RTO-RPO-explain.svg)
+<AnchorAlias id="组件架构" />
+<AnchorAlias id="greptimedb" />
 
-* **预写式日志（WAL）**：持久记录每个数据修改，以确保数据的完整性和一致性。
+## 需要保护的状态
 
-GreptimeDB 存储引擎是一个典型的 [LSM 树](https://en.wikipedia.org/wiki/Log-structured_merge-tree)：
+Frontend、Datanode 和 Metasrv 节点都可以替换。恢复所依赖的状态保存在三个地方：
 
-![LSM-tree-explain](/LSM-tree-explain.svg)
+![计算节点可替换，需要保护的状态在对象存储、WAL 和元数据后端中](/dr-state.zh.svg)
 
-写入的数据首先持久化到 WAL，然后应用到内存中的 Memtable。
-在特定条件下（例如超过内存阈值时），
-Memtable 将被刷新并持久化为 SSTable。
-因此，WAL 和 SSTable 的备份恢复是 GreptimeDB 灾难恢复的关键。
+| 状态 | 内容 | 保护方式 |
+| --- | --- | --- |
+| 数据文件 | 已 flush 的数据和索引 | 保存在对象存储中，不依赖节点。Amazon S3 等服务还可以把存储桶[复制到其他区域](https://docs.aws.amazon.com/zh_cn/AmazonS3/latest/userguide/replication.html) |
+| 预写日志（WAL） | 已确认但尚未 flush 的写入 | 使用 [Remote WAL](/user-guide/deployments-administration/wal/remote-wal/configuration.md) 时，由 Kafka 保存多个副本。使用本地 WAL 时，只在单个节点的磁盘上 |
+| 元数据 | 数据库、表结构，以及每个 [Region](/user-guide/concepts/key-concepts.md) 的位置 | 集群：高可用部署的 etcd、MySQL 或 PostgreSQL，并定期做[元数据快照](/user-guide/deployments-administration/disaster-recovery/back-up-&-restore-meta-data.md)。Standalone：备份元数据目录 |
 
-* **Region**：表的连续段，也可以被视为某些关系数据库中的分区。请阅读[表分片](/contributor-guide/frontend/table-sharding.md#region)以获取更多详细信息。
+要实现 RPO 为 0，三者都必须在故障后仍然可用。使用 `skip_wal` 写入的数据，flush 之后才受保护。
 
-## 组件架构
+<AnchorAlias id="解决方案介绍" />
 
-### GreptimeDB
-
-在深入了解具体的解决方案之前，让我们从灾难恢复的角度看一下 GreptimeDB 组件的架构：
-
-![Component-architecture](/Component-architecture.svg)
-
-GreptimeDB 基于存储计算分离的云原生架构设计：
-
-* **Frontend**：数据插入和查询的服务层，将请求转发到 Datanode 并处理和合并 Datanode 的响应。
-* **Datanode**：GreptimeDB 的存储层，是一个 LSM 存储引擎。Region 是在 Datanode 中存储和调度数据的基本单元。Region 是一个表分区，是一组数据行的集合。Region 中的数据保存在对象存储中（例如 AWS S3）。未刷新的 Memtable 数据被写入 WAL，并可以在灾难发生时恢复。
-* **WAL**：持久化内存中未刷新的 Memtable 数据。当 Memtable 被刷新到 SSTable 文件时，WAL 将被截断。它可以是基于本地磁盘的（本地 WAL）或基于 Kafka 集群的（远程 WAL）。
-* **对象存储**：持久化 SSTable 数据和索引。
-
-GreptimeDB 将数据存储在对象存储（如 [AWS S3](https://docs.aws.amazon.com/AmazonS3/latest/userguide/DataDurability.html)）或兼容的服务中，这些服务在年度范围内提供了 99.999999999％ 的持久性和 99.99％ 的可用性。像 S3 这样的服务提供了[单区域或跨区域的复制](https://docs.aws.amazon.com/AmazonS3/latest/userguide/replication.html)，天然具备灾难恢复能力。
-
-同时，WAL 组件是可插拔的，例如使用 Kafka 作为 WAL 服务以提供成熟的[灾难恢复解决方案](https://www.confluent.io/blog/disaster-recovery-multi-datacenter-apache-kafka-deployments/)。
-
-### 备份与恢复
-
-![BR-explain](/BR-explain.svg)
-
-备份与恢复（BR）工具可以备份数据库的全部数据，也可以只备份指定时间范围的数据。新建备份请使用 [Export/Import V2](./export-import-v2.md)，其快照可以校验，任务中断后可以继续。
-当集群遇到灾难时，你可以使用备份数据恢复集群。
-BR 可以与其他方案配合使用，为数据多保留一份副本。
-
-## 解决方案介绍
+## 方案说明
 
 ### GreptimeDB Standalone 的 DR 方案
 
-该方案应对单个节点的故障，适合不使用集群的小型部署。
+**使用本地存储。** WAL 和数据文件都在本地磁盘上时，通过备份恢复节点。可以使用 [Export/Import V2](./export-import-v2.md) 快照，或所在平台的磁盘快照，例如 [Amazon EBS 快照](https://docs.aws.amazon.com/zh_cn/prescriptive-guidance/latest/backup-recovery/backup-recovery-ec2-ebs.html)。
 
-如果 WAL 和数据都在 Standalone 的本地磁盘上，使用备份恢复：
+**使用 Remote WAL 和对象存储。** 写入的数据都保存在主机之外，节点及其磁盘损坏后仍可恢复：
 
-* RPO：备份间隔。
-* RTO：分钟或小时级，取决于要恢复的数据大小。
+![新主机导入元数据备份，从对象存储读取数据文件，并从 Kafka 回放 WAL](/dr-standalone-recovery.zh.svg)
 
-在 IaaS 平台上，可以使用平台的磁盘快照。例如亚马逊 EC2 结合 EBS 卷提供了[备份和恢复解决方案](https://docs.aws.amazon.com/zh_cn/prescriptive-guidance/latest/backup-recovery/backup-recovery-ec2-ebs.html)。
-
-如需更低的 RPO 和 RTO，使用远程 WAL 和对象存储运行 Standalone：
-
-![DR-Standalone](/DR-Standalone.svg)
-
-WAL 写入 Kafka，数据存入对象存储，因此节点及其本地磁盘损坏后，已写入的数据仍然可以恢复。该拓扑的设计目标是 **RPO=0** 和**分钟级 RTO**。
-
-在新主机上恢复需要三部分：保存着未 flush 写入的 Kafka 集群、对象存储和元数据。单机实例的元数据（catalog、schema 和表定义）保存在本地磁盘的 `<data_home>/metadata` 下，参见[存储位置](/user-guide/concepts/storage-location.md)。请使用[元数据导出与导入](/user-guide/deployments-administration/disaster-recovery/back-up-&-restore-meta-data.md)备份元数据。
+Standalone 的元数据保存在本地磁盘的 `<data_home>/metadata` 目录，参见[存储位置](/user-guide/concepts/storage-location.md)。新主机只能恢复备份中已有的表，因此创建、修改或删除表之后，请重新[备份元数据](/user-guide/deployments-administration/disaster-recovery/back-up-&-restore-meta-data.md)。
 
 ### 基于单集群单区域部署的 DR 解决方案
 
-![Single-region-single-cluster](/Single-region-single-cluster.svg)
+这是最常见的生产部署方式。集群位于一个区域内，分布在多个可用区（AZ）。一个 AZ 可以是一个机房，也可以是机房内相互隔离的一部分。
 
-该方案应对一个区域内单个节点或单个 AZ 的故障，设计目标是零 RPO 和秒级或分钟级 RTO。它是常见的生产基线，下面的跨区域方案都建立在它之上。这里的 AZ 是灾难恢复的逻辑单元：一个机房，或机房中的一部分。
+![集群分布在三个 AZ，Datanode 1 不可用后，Region Failover 在其他 AZ 的 Datanode 上重新打开它的 Region](/dr-single-region.zh.svg)
 
-集群部署在一个区域内，各角色分散在该区域的多个 AZ 上：
+Datanode 故障后，Region Failover 会在其他 Datanode 上重新打开它的 Region。这些 Datanode 从对象存储读取数据文件，并从 Kafka 回放尚未 flush 的写入。Frontend 没有状态，其余 Metasrv 节点会重新选出 leader。
 
-* **Frontend** 是无状态的。在负载均衡后面部署多个副本，某个副本挂掉只影响它上面正在处理的请求。参见[服务运行副本数配置](/user-guide/deployments-administration/deploy-on-kubernetes/common-helm-chart-configurations.md#服务运行副本数配置)。
-* **Metasrv** 以多副本运行并选举 leader，丢一个 follower 对上层透明，丢掉 leader 的代价是一次重新选举。元数据存放在外部后端（etcd、MySQL 或 PostgreSQL），请为该后端配置高可用并定期备份。参见[元数据管理](/user-guide/deployments-administration/manage-metadata/overview.md)与[元数据导出与导入](/user-guide/deployments-administration/disaster-recovery/back-up-&-restore-meta-data.md)。
-* **Datanode** 承载 Region。某个 Datanode 故障时，[Region Failover](/user-guide/deployments-administration/manage-data/region-failover.md) 会把它的 Region 在存活节点上重新打开。启用该功能的集群需要使用[共享存储](/user-guide/deployments-administration/configuration.md#storage-options)和 Remote WAL。使用本地 WAL 时，故障节点尚未 flush 的数据留在它自己的磁盘上，因此请使用 Remote WAL，避免恢复时丢失数据。
-* **Kafka**（Remote WAL）和**对象存储**保存着节点故障后仍需保留的状态。Kafka 的副本数要能容忍 broker 故障，broker 和 Datanode 应分散到多个 AZ。
+要达到表中的 RPO 和 RTO：
 
-延迟：
-- 读写和复制都只有区域内的往返
+1. 使用[共享存储](/user-guide/deployments-administration/configuration/storage.md)和 [Remote WAL](/user-guide/deployments-administration/wal/remote-wal/configuration.md)，并启用 [Region Failover](/user-guide/deployments-administration/manage-data/region-failover.md)（默认关闭）。
+2. 将 Kafka broker 分布到各个 AZ。每个 WAL topic 设置三个副本，并设置 `min.insync.replicas = 2`，写入到达两个 broker 之后才会被确认。
+3. 跨 AZ 部署高可用的元数据后端，参见[元数据管理](/user-guide/deployments-administration/manage-metadata/overview.md)。
+4. 至少部署两个 Frontend 和两个 Metasrv，并为 Datanode 预留容量，使剩余的 AZ 能够承担全部负载。
+5. 缩短 WAL 回放时间，参见 [Region Failover 的恢复用时](/user-guide/deployments-administration/manage-data/region-failover.md#region-failover-的恢复用时)。
+6. 上线前做一次故障切换演练，测出实际的恢复时间。
 
-支持的高可用能力：
-- 单个节点不可用，其 Region 在别处重新打开后，性能几乎不受影响
-- 单个 AZ 不可用，集群继续提供服务；存活 AZ 的容量按全部负载规划时，性能不变
-
-要达到上述 RPO 和 RTO：
-
-1. 启用 [Region Failover](/user-guide/deployments-administration/manage-data/region-failover.md)，该功能默认关闭。
-2. 在存活的 Datanode 上预留接管故障节点 Region 的容量。
-3. 缩短 WAL 回放时间，参见 [Region Failover 的恢复用时](/user-guide/deployments-administration/manage-data/region-failover.md#region-failover-的恢复用时)。
-4. 上线前执行一次故障切换演练。
-
-如需应对整个区域的故障，请使用下面的跨区域方案，或者将备份定期存放到另一个区域。
+完整的 Helm 示例和各类故障下的表现，参见[生产环境部署](/user-guide/deployments-administration/production-deployment.md)。
 
 ### 基于双活互备的 DR 解决方案
 
-![Active-active failover](/active-active-failover.svg)
+两个 Standalone 节点互为备份，适合中小规模或边缘端部署，无需搭建分布式集群。
 
-该方案应对节点级或站点级故障，适合不使用 Remote WAL 和对象存储的中小规模或边缘端部署。
+![两个站点各有一个可读写的 Standalone 节点，双向异步复制，由外部组件切换流量](/dr-active-active.zh.svg)
 
-两个 Standalone 节点都提供读写服务，并相互异步复制数据变更。对端或站点间网络故障时，健康节点继续服务，将待同步的数据变更保留在本地存储，并在对端恢复后继续发送。将两个节点部署在不同区域，可以实现区域级容灾。
+两个节点都提供读写服务。某个节点或站点间的网络故障时，健康节点继续服务，把待同步的变更保留在本地存储，对端恢复后继续发送。把两个节点部署在不同区域，可以应对区域故障。
 
-RPO 是节点及其本地存储同时丢失时尚未复制到对端的数据变更，请监控复制延迟并保持在较低水平。RTO 由切换流量的外部负载均衡器、客户端驱动或服务发现系统决定。
+如果节点和它的本地存储同时丢失，尚未复制的变更也会丢失，因此需要监控复制延迟。恢复时间取决于切换流量的负载均衡、客户端驱动或服务发现。
 
-:::tip 注意
-**双活互备功能仅在 GreptimeDB 企业版中提供。**
-:::
-
-有关此解决方案的更多信息，请参阅[基于双活互备的 DR 解决方案](/enterprise/deployments-administration/disaster-recovery/dr-solution-based-on-active-active-failover.md)。
+双活互备是 GreptimeDB 企业版功能，参见[基于双活互备的 DR 解决方案](/enterprise/deployments-administration/disaster-recovery/dr-solution-based-on-active-active-failover.md)。
 
 ### 基于单集群跨区域部署的 DR 解决方案
 
-![Cross-region-single-cluster](/Cross-region-single-cluster.svg)
+一个集群跨越多个机房和区域。某个机房或区域不可用时，Region Failover 在其余机房重新打开它的 Region。
 
-该方案应对整个区域的故障，适合要求零 RPO 的中大型部署，设计目标是区域级容错、可扩展的写入能力、零 RPO 以及秒级或分钟级 RTO。
+![三个区域的五个机房都提供读写服务，Remote WAL 和对象存储跨机房复制](/dr-5dc-serving-3-regions.zh.svg)
 
-整个集群跨越三个区域，远程 WAL 和对象存储都启用跨区域容灾，由它们复制数据。Region 1 不可用时，其中的表 Region 会在其他区域打开并恢复。Region 3 作为副本，用于满足 Metasrv 的多数派协议。
+Kafka、对象存储和元数据后端也必须能够应对区域故障。Kafka 完成复制后写入才会被确认，因此区域之间的延迟会计入写入延迟。
 
-要达到上述 RPO 和 RTO：
+四种布局各自可应对的故障和容量要求，参见[基于单集群跨区域部署的 DR 解决方案](./dr-solution-based-on-cross-region-deployment-in-single-cluster.md)。
 
-1. 启用 [Region Failover](/user-guide/deployments-administration/manage-data/region-failover.md)，该功能默认关闭。
-2. 跨区域部署 Kafka、对象存储、元数据后端和流量入口。元数据后端为 MySQL 或 PostgreSQL 时，请为其配置跨区域复制。
-3. 在存活区域预留承载全部负载的容量。Datanode selector 按 round-robin、lease 或负载分配 Region。
-
-机房与区域的可选布局，请参阅[基于单集群跨区域部署的 DR 解决方案](./dr-solution-based-on-cross-region-deployment-in-single-cluster.md)。
+<AnchorAlias id="备份与恢复" />
 
 ### 基于备份恢复的 DR 解决方案
 
-![/BR-DR](/BR-DR.svg)
+定期把集群备份到其他区域的存储中。集群无法恢复时，用备份恢复出一个新集群。
 
-该方案以较低的成本应对整个集群或区域的故障，适合可以接受 RPO 为一个备份间隔的业务。
+![集群 1 定期把快照写入区域 B 的备份存储，用快照在区域 B 恢复出集群 2](/dr-backup-restore.zh.svg)
 
-GreptimeDB Cluster 1 部署在 Region 1，BR 进程定期将数据从 Cluster 1 备份到 Region 2。如果 Region 1 的灾难导致 Cluster 1 无法恢复，将备份数据恢复到 Region 2 中的新集群（Cluster 2），即可恢复服务。
-
-RPO 为备份间隔。RTO 为恢复数据所需的时间，根据数据大小为分钟级或小时级。
-
-阅读[使用 Export/Import V2 导出和导入数据](./export-import-v2.md)获取详细信息。
-
-### 解决方案比较
-
-先按需要应对的故障选择方案，再比较 RPO、RTO 和成本。表中的 RPO 和 RTO 是各拓扑的设计目标。
-
-
-|     DR 解决方案 | 容错目标 |  RPO | RTO | TCO | 场景 | 远程 WAL 和对象存储 | 备注 |
-| ------------- | ------------------------- | ----- | ----- | ----- | ---------------- | --------- | --------|
-|  独立模式的 DR 解决方案 | 单区域 | 备份间隔 | 分钟或小时级 | 低 | 单节点运行的小型部署 |  可选 | |
-|  基于单集群单区域部署的 DR 解决方案 | 单区域，节点与 AZ 级 | 0 | 秒级或分钟级 | 中 | 部署在单个区域内的集群，常见的生产基线 | 必需 | 需启用 Region Failover |
-|  基于双活互备的 DR 解决方案 | 跨区域 | 取决于待同步的数据变更和故障类型 | 取决于外部故障切换 | 低 | 中小规模或边缘端部署，对可用性和可靠性要求较高 |  可选 | 商业功能 |
-|  基于单集群跨区域部署的 DR 解决方案 | 多区域 | 0 | 秒级或分钟级 | 高 | 中大型场景中对可用性和可靠性要求较高 |  必需 | |
-|  基于 BR 的 DR 解决方案 | 备份存放在另一区域时为跨区域 | 备份间隔 | 分钟或小时级 | 低 | 可以接受 RPO 为一个备份间隔的业务 | 可选 | |
-
+新建备份请使用 [Export/Import V2](./export-import-v2.md)。它生成可校验的快照，可以备份全部数据或指定时间范围的数据，任务中断后可以继续。恢复时间就是导入数据所需的时间，请通过恢复演练测出实际值。
 
 ## 参考资料
 
-* [使用 Export/Import V2 导出和导入数据](./export-import-v2.md)
-* [备份与恢复数据](./back-up-&-restore-data.md)
-* [基于双活互备的 DR 解决方案](/enterprise/deployments-administration/disaster-recovery/dr-solution-based-on-active-active-failover.md)
-* [基于单集群跨区域部署的 DR 解决方案](./dr-solution-based-on-cross-region-deployment-in-single-cluster.md)
-* [S3 对象副本概述](https://docs.aws.amazon.com/AmazonS3/latest/userguide/replication.html)
+- [使用 Export/Import V2 导出和导入数据](./export-import-v2.md)
+- [数据导出与导入](./back-up-&-restore-data.md)，用于处理旧工具创建的备份
+- [元数据导出与导入](./back-up-&-restore-meta-data.md)
+- [从元数据快照恢复集群](/user-guide/deployments-administration/manage-metadata/restore-cluster-from-metadata.md)

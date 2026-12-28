@@ -1,0 +1,20 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="840" height="380" viewBox="0 0 840 380" role="img" aria-labelledby="title desc" font-family="-apple-system,BlinkMacSystemFont,'Segoe UI',Inter,'PingFang SC','Noto Sans CJK SC',sans-serif">
+<title id="title">Recovering a standalone instance on a new host</title>
+<desc id="desc">After the original host is lost, a new standalone instance restores the metadata backup, reads the data files in object storage, and replays the writes in Kafka that were not flushed.</desc>
+<defs><marker id="a" markerWidth="7" markerHeight="7" refX="6" refY="3.5" orient="auto-start-reverse"><path d="M0.5,0.5 L6.5,3.5 L0.5,6.5 z" fill="#8B819C"/></marker><marker id="g" markerWidth="7" markerHeight="7" refX="6" refY="3.5" orient="auto-start-reverse"><path d="M0.5,0.5 L6.5,3.5 L0.5,6.5 z" fill="#2A8F57"/></marker></defs>
+<rect x="0.5" y="0.5" width="839" height="379" rx="10" fill="#fff" stroke="#E8E3EE"/>
+<rect x="24" y="40" width="240" height="64" rx="8" fill="#FFF6F5" stroke="#C2413B" stroke-width="1.5"/><text x="144.0" y="68.0" text-anchor="middle" font-size="15" font-weight="600" fill="#C2413B">Original host: unavailable</text><text x="144.0" y="89.0" text-anchor="middle" font-size="13" font-weight="400" fill="#6B6280">GreptimeDB Standalone</text>
+<rect x="576" y="40" width="240" height="64" rx="8" fill="#F4EEFE" stroke="#7A2FF2" stroke-width="1.75"/><text x="696.0" y="68.0" text-anchor="middle" font-size="15" font-weight="600" fill="#2E1F47">New host</text><text x="696.0" y="89.0" text-anchor="middle" font-size="13" font-weight="400" fill="#6B6280">GreptimeDB Standalone</text>
+<rect x="290" y="150" width="260" height="58" rx="8" fill="#F7F5F2" stroke="#CFC8DA" stroke-width="1.25"/><text x="420.0" y="175.0" text-anchor="middle" font-size="15" font-weight="600" fill="#2E1F47">Object storage</text><text x="420.0" y="196.0" text-anchor="middle" font-size="13" font-weight="400" fill="#6B6280">Data files</text>
+<path d="M144 106 L144 179 L284 179" fill="none" stroke="#8B819C" stroke-width="1.5" marker-end="url(#a)"/>
+<path d="M552 179 L696 179 L696 110" fill="none" stroke="#2A8F57" stroke-width="1.5" marker-end="url(#g)"/>
+<text x="624" y="171" text-anchor="middle" font-size="13" font-weight="600" fill="#2A8F57">Read</text>
+<rect x="290" y="224" width="260" height="58" rx="8" fill="#F7F5F2" stroke="#CFC8DA" stroke-width="1.25"/><text x="420.0" y="249.0" text-anchor="middle" font-size="15" font-weight="600" fill="#2E1F47">Kafka (WAL)</text><text x="420.0" y="270.0" text-anchor="middle" font-size="13" font-weight="400" fill="#6B6280">Writes that are not flushed yet</text>
+<path d="M144 106 L144 253 L284 253" fill="none" stroke="#8B819C" stroke-width="1.5" marker-end="url(#a)"/>
+<path d="M552 253 L696 253 L696 110" fill="none" stroke="#2A8F57" stroke-width="1.5" marker-end="url(#g)"/>
+<text x="624" y="245" text-anchor="middle" font-size="13" font-weight="600" fill="#2A8F57">Replay</text>
+<rect x="290" y="298" width="260" height="58" rx="8" fill="#F7F5F2" stroke="#CFC8DA" stroke-width="1.25"/><text x="420.0" y="323.0" text-anchor="middle" font-size="15" font-weight="600" fill="#2E1F47">Metadata backup</text><text x="420.0" y="344.0" text-anchor="middle" font-size="13" font-weight="400" fill="#6B6280">Table definitions</text>
+<path d="M144 106 L144 327 L284 327" fill="none" stroke="#8B819C" stroke-width="1.5" marker-end="url(#a)"/>
+<path d="M552 327 L696 327 L696 110" fill="none" stroke="#2A8F57" stroke-width="1.5" marker-end="url(#g)"/>
+<text x="624" y="319" text-anchor="middle" font-size="13" font-weight="600" fill="#2A8F57">Restore</text>
+</svg>
