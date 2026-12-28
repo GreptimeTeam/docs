@@ -3,9 +3,9 @@ keywords: [update data, delete data, truncate table, data retention, TTL policie
 description: Updating, deleting, and truncating data in GreptimeDB, and expiring it with TTL policies.
 ---
 
-<AnchorAlias id="manage-data" />
-
 # Update, Delete, and TTL
+
+<AnchorAlias id="manage-data" />
 
 GreptimeDB has no `UPDATE` statement. Rows are updated by inserting over them, and how that insert behaves depends on the table's merge mode. This page covers updating, deleting, and expiring data. Table and Region maintenance — sharding, migration, compaction — is in [Table and Region Operations](/user-guide/deployments-administration/manage-data/overview.md).
 

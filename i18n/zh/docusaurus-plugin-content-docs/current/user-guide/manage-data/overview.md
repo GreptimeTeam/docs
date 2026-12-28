@@ -3,9 +3,9 @@ keywords: [数据管理, 数据更新, 数据删除, TTL 策略, 数据保留]
 description: 在 GreptimeDB 中更新、删除和清空数据，以及用 TTL 策略控制数据留存。
 ---
 
-<AnchorAlias id="管理数据" />
-
 # 更新、删除与 TTL
+
+<AnchorAlias id="管理数据" />
 
 GreptimeDB 没有 `UPDATE` 语句，更新通过覆盖写入完成，具体行为取决于表的 merge 模式。本页覆盖数据的更新、删除和过期。表和 Region 的运维操作——分片、迁移、compaction——见[表与 Region 运维](/user-guide/deployments-administration/manage-data/overview.md)。
 
