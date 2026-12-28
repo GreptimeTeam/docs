@@ -11,7 +11,9 @@ Teams usually evaluate a new observability backend when separate signal stores, 
 
 GreptimeDB is an open-source observability database. It stores and queries metrics, logs, and traces with one engine and a shared SQL layer. It can run as a standalone process on local storage or as a distributed cluster backed by object storage.
 
-GreptimeDB's storage, indexing, retention, and query paths are built for append-heavy, time-indexed data such as observability and IoT data. Keep records that need multi-row ACID transactions in an OLTP database, and use GreptimeDB alongside it through the MySQL or PostgreSQL protocol.
+GreptimeDB's storage, indexing, retention, and query paths are built for append-heavy, time-indexed data such as observability and IoT data. Keep records that need multi-row ACID transactions in an OLTP database, and use GreptimeDB alongside it.
+
+![Collectors write metrics, logs, and traces to GreptimeDB through existing protocols. SQL, PromQL, and the Jaeger API query them in one engine, and data files are stored in object storage.](/greptimedb-overview.svg)
 
 ## What an Observability Database Is
 
@@ -58,7 +60,7 @@ Incident response needs fast queries over recent data. Trend analysis, capacity 
 
 In distributed deployments backed by object storage, GreptimeDB handles both workloads with the same engine, storage system, and query layer. Recent data can be served from memory and local caches, while persistent data remains in object storage for longer-range queries. Historical analysis does not require a separate analytics database and data-copy pipeline.
 
-![In a distributed deployment backed by object storage, real-time monitoring and historical analysis have different workload profiles but share GreptimeDB's engine, storage system, and query layer.](/shared-system-realtime-historical.svg)
+![Real-time monitoring and historical analysis use the same GreptimeDB engine and the same copy of the data. Memory and local cache speed up recent data, and object storage holds the data files.](/shared-system-realtime-historical.svg)
 
 <AnchorAlias id="cost-effective-with-object-storage" />
 <AnchorAlias id="elastic-scaling-with-kubernetes" />
@@ -68,6 +70,8 @@ In distributed deployments backed by object storage, GreptimeDB handles both wor
 When persistent files are tied to compute nodes, adding capacity can require moving data, rebalancing local disks, or provisioning storage and compute together. That makes a storage-heavy observability cluster harder to change as retention grows.
 
 In distributed GreptimeDB deployments configured with shared object storage, persistent data files are kept in services such as Amazon S3, Google Cloud Storage, or Azure Blob Storage. Datanodes perform writes, compaction, and queries, while local disks can cache remote data. Compute and object-storage capacity can be adjusted separately without copying every persistent data file between Datanodes. See [Architecture](./architecture.md) and [Storage Location](./storage-location.md).
+
+![After a Datanode is added, a Region moves to it while the data files stay in shared object storage.](/cluster-scaling.svg)
 
 ### How the storage cost adds up
 
@@ -104,7 +108,7 @@ Log queries use SQL. LogQL and Elasticsearch Query DSL queries, and the dashboar
 
 The open-source edition includes standalone and cluster deployment, object storage, SQL and PromQL, Flow, indexing, Region Failover, backup and restore, and the ingestion interfaces listed above.
 
-GreptimeDB Enterprise adds read replicas, workload isolation through Datanode groups, automatic Region balancing and repartitioning, RBAC, LDAP and SSO, audit logging, and active-active failover. The [Enterprise overview](/enterprise/overview.md#compare-open-source-and-enterprise) compares the two editions by capability.
+GreptimeDB Enterprise adds read replicas, workload isolation through Datanode groups, automatic Region balancing and repartitioning, RBAC, LDAP and SSO, audit logging, active-active failover for small and medium-sized or edge deployments, and [Greptime Onset](/enterprise/overview.md#compare-open-source-and-enterprise) (preview), an agent for operations and root cause analysis. The [Enterprise overview](/enterprise/overview.md#compare-open-source-and-enterprise) compares the two editions by capability.
 
 ## Configuration Choices
 
@@ -119,6 +123,7 @@ You run one system and tune each workload separately:
 
 ## What Production Users Report
 
+- [OpenAI](https://greptime.com/blogs/2026-11-04-openai-spark-observability) stores the metrics, events, and logs of Apache Spark in GreptimeDB, as its engineers described in two public talks. Metrics recorded for every Spark task add millions to tens of millions of time series a day, and billions a year. GreptimeDB handles this cardinality, keeps the three signals in one system, and stores the data as Parquet on S3, where Spark and Trino can also analyze it.
 - [OceanBase Cloud](https://greptime.com/blogs/2025-07-22-user-case-obcloud-log-management-greptimedb) runs 80+ GreptimeDB Enterprise clusters, the largest holding 50 TB. Together they store 300 TB of log and SQL audit data under a seven-day retention period and sustain around 1 GB/s of writes. Overall log storage cost fell by 60%+ after the move from Loki.
 - [Poizon](https://greptime.com/blogs/2025-05-06-poizon-observability-greptimedb-monitoring-use-case) uses Flow to maintain 10-second, 1-minute, and 10-minute rollups from detailed events. Pre-aggregation reduced P99 query latency from seconds to milliseconds.
 

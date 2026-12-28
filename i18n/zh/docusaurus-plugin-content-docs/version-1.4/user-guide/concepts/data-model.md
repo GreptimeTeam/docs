@@ -9,7 +9,7 @@ description: 介绍 GreptimeDB 的统一可观测数据模型，包括关系表�
 
 GreptimeDB 的统一可观测数据模型以关系表为基础，并增加时间索引以及 `Tag`、`Timestamp`、`Field` 三类列语义。Metrics、logs、traces 和事件数据共用这套模型，并分别存放在各自的表中。
 
-![Metrics、logs 和 traces 仍然使用独立的表，同时共享 schema 概念、存储系统和查询层。](/unified-observability-model.zh.svg)
+![指标、日志和 trace 使用各自的表，都由 Tag、Timestamp 和 Field 三类列组成，共用一个查询引擎。](/unified-observability-model.zh.svg)
 
 每张表都有表名和唯一的时间索引。各类列的含义如下：
 

@@ -39,6 +39,8 @@ Parse log lines into columns with a [Pipeline](/user-guide/logs/use-custom-pipel
 
 GreptimeDB is designed for unbounded cardinality and has been tested at a cardinality of 1 billion. Identifiers such as `trace_id`, user IDs, and container IDs can be stored and queried as ordinary columns.
 
+[OpenAI](https://greptime.com/blogs/2026-11-04-openai-spark-observability) records metrics for every Spark task in GreptimeDB, which adds millions to tens of millions of time series a day.
+
 - **Storage format built for high cardinality.** New tables keep primary key columns in columnar form, which reduces the memory and storage used per series. The [Flat Format article](https://greptime.com/blogs/2025-12-22-flat-format) describes the design.
 - **Index per column.** Use a skipping index for high-cardinality columns such as `trace_id`, an inverted index for low-cardinality filters, and a full-text index for text search. See [Data Indexes](/user-guide/manage-data/data-index.md).
 - **Append-only tables.** Logs, traces, and other immutable records skip deduplication.
@@ -75,7 +77,7 @@ Yes. Choose by deployment mode and recovery target:
 - A standalone instance recovers from Remote WAL and object storage.
 - A cluster recovers failed Datanodes with [Region Failover](/user-guide/deployments-administration/manage-data/region-failover.md) and can span regions.
 - Any deployment can use backup and restore.
-- [GreptimeDB Enterprise](/enterprise/overview.md#compare-open-source-and-enterprise) adds active-active failover.
+- [GreptimeDB Enterprise](/enterprise/overview.md#compare-open-source-and-enterprise) adds active-active failover: two nodes back each other up, for small and medium-sized or edge deployments that don't need a distributed cluster.
 
 Region Failover is off by default; enable it in the Metasrv configuration. Back up metadata separately, because object storage holds only the data files. The [Disaster Recovery](/user-guide/deployments-administration/disaster-recovery/overview.md) page compares the RPO and RTO of each solution.
 

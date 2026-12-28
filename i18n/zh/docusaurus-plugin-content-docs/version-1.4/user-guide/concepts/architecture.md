@@ -13,7 +13,7 @@ GreptimeDB 可以单机运行，也可以组成分布式集群。单机模式使
 
 ## 高层架构
 
-![GreptimeDB 分布式架构，包括数据路径、控制路径和各类存储的职责。](/greptimedb-distributed-architecture.zh.svg)
+![客户端访问 Frontend，Frontend 根据 Metasrv 的元数据把读写请求发给 Datanode。Datanode 把写入记录到 WAL，把数据文件保存到对象存储。](/greptimedb-distributed-architecture.zh.svg)
 
 ## 组件
 

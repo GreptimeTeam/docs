@@ -39,6 +39,8 @@ Append-only 表保留所有写入的行，主键重复时会新增一行。详�
 
 GreptimeDB 为无限基数设计，已在 10 亿基数下完成测试。`trace_id`、用户 ID、容器 ID 这类标识可以作为普通列直接存储和查询。
 
+[OpenAI](https://greptime.cn/blogs/2026-11-04-openai-spark-observability) 用 GreptimeDB 记录每个 Spark task 的指标，每天新增数百万到数千万条时间序列。
+
 - **面向高基数的存储格式。** 新表的主键列按列存储，减少每条时间线占用的内存和存储。设计细节见 [Flat Format 工程文章](https://greptime.cn/blogs/2025-12-22-flat-format)。
 - **按列选择索引。** `trace_id` 等高基数列用跳数索引，低基数过滤条件用倒排索引，文本检索用全文索引。详见[索引](/user-guide/manage-data/data-index.md)。
 - **Append-only 表。** 日志、链路追踪等不可变记录不需要去重计算。
@@ -75,7 +77,7 @@ GreptimeDB 为无限基数设计，已在 10 亿基数下完成测试。`trace_i
 - 单机实例使用 Remote WAL 和对象存储恢复。
 - 集群使用 [Region Failover](/user-guide/deployments-administration/manage-data/region-failover.md) 恢复故障 Datanode 上的 Region，也可以跨区域部署。
 - 所有部署都可以使用备份与恢复。
-- [企业版](/enterprise/overview.md#开源版与企业版对比)增加双活互备。
+- [企业版](/enterprise/overview.md#开源版与企业版对比)增加双活互备：两个节点互为备份，适合中小规模或边缘端部署，无需搭建分布式集群。
 
 Region Failover 默认关闭，需要在 Metasrv 配置中开启。对象存储只保存数据文件，元数据需要单独备份。各方案的 RPO 和 RTO 见[灾难恢复](/user-guide/deployments-administration/disaster-recovery/overview.md)。
 

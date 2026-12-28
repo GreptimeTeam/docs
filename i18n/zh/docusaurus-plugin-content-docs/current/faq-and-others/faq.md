@@ -31,11 +31,13 @@ GreptimeDB 为持续写入、按时间查询的数据设计：
 - 更新通过写入完成：写入一行主键和时间戳相同的数据。详见[更新数据](/user-guide/manage-data/overview.md#更新数据)。
 - 数据通过 [TTL](/user-guide/manage-data/overview.md#使用-ttl-策略保留数据) 过期，`DELETE` 用于少量数据的修正。
 
-需要多行事务的业务数据继续放在 OLTP 数据库中，同一个应用可以通过 MySQL 或 PostgreSQL 协议查询 GreptimeDB。
+需要多行事务的业务数据可以继续放在 OLTP 数据库中，与 GreptimeDB 并用。
 
 ### 哪里可以找到开箱即用的 Demo？
 
-[demo-scene](https://github.com/GreptimeTeam/demo-scene) 仓库提供指标、日志、IoT 等场景的端到端示例，用 Docker Compose 即可在本地运行。
+在浏览器中体验，打开[在线 Demo](https://live.cloud.greptime.cn/)。它持续接收指标、日志和链路追踪数据，在内置控制台中即可查询，无需安装或注册。
+
+在本地运行，使用 [demo-scene](https://github.com/GreptimeTeam/demo-scene) 仓库。它提供指标、日志、IoT 等场景的端到端示例，用 Docker Compose 启动。
 
 ### GreptimeDB 的性能表现如何？
 
@@ -43,11 +45,20 @@ GreptimeDB 为持续写入、按时间查询的数据设计：
 
 在公开的对比测试中，GreptimeDB 的写入吞吐是 [TimescaleDB](https://greptime.cn/blogs/2025-12-09-greptimedb-vs-timescaledb-benchmark) 的 2.2 倍，存储占用为 1.1 GB，对方为 20 GB；83 GB 原始日志在 GreptimeDB 中占用 3.03 GB，在 [Loki](https://greptime.cn/blogs/2025-08-07-beyond-loki-greptimedb-log-scenario-performance-report.html) 中占用 6.59 GB。与 InfluxDB、Mimir、ClickHouse、Elasticsearch 和 SQLite 的对比结果见[常见问题](/user-guide/concepts/features-that-you-concern.md#性能对比其他方案怎么样)。
 
-架构和功能对比见 [GreptimeDB 与其他系统的对比](https://greptime.cn/compare/)。
+<AnchorAlias id="greptimedb-和-influxdb-有什么区别" />
 
-### GreptimeDB 和 InfluxDB 有什么区别？
+### GreptimeDB 和其他产品有什么区别？
 
-GreptimeDB 用一个引擎存储指标、日志和链路追踪，并用 SQL 和 PromQL 查询。分布式集群完全开源，计算与对象存储分离。GreptimeDB 支持 InfluxDB 行协议，现有的 Telegraf 和客户端可以直接写入。详见 [GreptimeDB vs InfluxDB](https://greptime.cn/compare/influxdb) 和[从 InfluxDB 迁移](/user-guide/migrate-to-greptimedb/migrate-from-influxdb.md)。
+GreptimeDB 用一个引擎存储指标、日志和链路追踪，用 SQL 和 PromQL 查询，计算与对象存储分离，分布式集群完全开源。
+
+对比页面介绍架构、功能和迁移方式，可以按目前使用的系统查看：
+
+- 指标：[Prometheus](https://greptime.cn/compare/prometheus)、[VictoriaMetrics](https://greptime.cn/compare/victoria-stack)、[InfluxDB](https://greptime.cn/compare/influxdb)
+- 日志：[Loki](https://greptime.cn/compare/loki)、[Elasticsearch](https://greptime.cn/compare/elasticsearch)
+- 链路追踪：[Grafana Tempo](https://greptime.cn/compare/grafana-tempo)
+- 分析型数据库：[ClickHouse](https://greptime.cn/compare/clickhouse)
+
+其他产品见[全部对比](https://greptime.cn/compare/)。迁移方法见[如何从其他数据库迁移到 GreptimeDB？](#如何从其他数据库迁移到-greptimedb)
 
 ## 数据模型与 Schema
 
@@ -156,10 +167,11 @@ GreptimeDB 接受任意时间戳的写入，没有写入时间窗口或顺序要
 
 ### 如何将 Grafana 连接到 GreptimeDB？
 
-使用以下三种数据源之一：
+按要查看的内容选择数据源，同一个 Grafana 中可以添加多个：
 
-- [GreptimeDB 插件](/user-guide/integrations/grafana.md#greptimedb-数据源插件)：支持 SQL 和 PromQL。
-- [Prometheus 数据源](/user-guide/integrations/grafana.md#prometheus-数据源)：沿用现有的 PromQL 仪表盘。
+- [GreptimeDB 插件](/user-guide/integrations/grafana.md#greptimedb-数据源插件)：用 SQL 查看指标、日志和 trace。
+- [Prometheus 数据源](/user-guide/integrations/grafana.md#prometheus-数据源)：用 PromQL 查看指标，沿用现有仪表盘。
+- [Jaeger 数据源](/user-guide/query-data/jaeger.md#配置-jaeger-插件)：搜索和查看 trace。
 - [MySQL 数据源](/user-guide/integrations/grafana.md#mysql-数据源)：使用 Grafana 内置的数据源执行 SQL。
 
 ### 如何从其他数据库迁移到 GreptimeDB？
@@ -174,7 +186,7 @@ Prometheus 的查询沿用 PromQL。LogQL 和 Elasticsearch Query DSL 查询需�
 
 ### GreptimeDB 的扩展能力如何？
 
-集群通过增加 Datanode 水平扩展。每张表拆分为多个 Region，分布在不同的 Datanode 上。
+集群通过增加 Datanode 水平扩展。每张表拆分为多个 Region，分布在不同的 Datanode 上，示意图见[对象存储与独立扩展](/user-guide/concepts/why-greptimedb.md#对象存储与独立扩展)。
 
 - **分区**：用 `PARTITION` 子句定义范围分区或[哈希分区](/user-guide/deployments-administration/manage-data/table-sharding.md#哈希分区)（v1.4 及以上版本），之后可以用 [Repartition](/user-guide/deployments-administration/manage-data/repartition.md) 调整规则。Region 内的数据按时间组织。
 - **均衡**：用 [Region Migration](/user-guide/deployments-administration/manage-data/region-migration.md) 在 Datanode 之间移动 Region。企业版集群可以[自动](/enterprise/autopilot/overview.md)均衡和拆分 Region。
@@ -270,7 +282,7 @@ ORDER BY files DESC;
 
 ### 有哪些灾备方案？
 
-GreptimeDB 支持单机 Remote WAL 加对象存储恢复、集群 Region Failover、跨区域单集群，以及备份与恢复，企业版增加双活互备。各方案的 RPO 和 RTO 见[灾难恢复概述](/user-guide/deployments-administration/disaster-recovery/overview.md)。
+GreptimeDB 支持单机 Remote WAL 加对象存储恢复、集群 Region Failover、跨区域单集群，以及备份与恢复，企业版增加双活互备：两个节点互为备份，适合中小规模或边缘端部署，无需搭建分布式集群。各方案的 RPO 和 RTO 见[灾难恢复概述](/user-guide/deployments-administration/disaster-recovery/overview.md)。
 
 Region Failover 默认关闭，开启方法见 [Region Failover](/user-guide/deployments-administration/manage-data/region-failover.md)。
 
@@ -329,7 +341,7 @@ Key: /__procedure_poison/table/<table_id>
 
 开源版是完整的分布式数据库，包含全部写入协议、SQL 和 PromQL、Flow、对象存储和 Region Failover。安全方面提供用户名和密码认证、按用户设置的读写权限，以及 TLS。
 
-企业版增加 RBAC 和库表级 ACL、LDAP 和 SSO、审计日志、读副本、自动 Region 均衡与拆分、双活互备，以及管理控制台。逐项对比见[开源版与企业版对比](/enterprise/overview.md#开源版与企业版对比)。
+企业版增加 RBAC 和库表级 ACL、LDAP 和 SSO、审计日志、读副本、自动 Region 均衡与拆分、双活互备（适合中小规模或边缘端），以及管理控制台，其中的智能体 Greptime Onset（预览）提供智能运维和根因分析。逐项对比见[开源版与企业版对比](/enterprise/overview.md#开源版与企业版对比)。
 
 ### GreptimeDB Dashboard 有没有鉴权功能？
 
