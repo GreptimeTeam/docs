@@ -344,7 +344,7 @@ const config: Config = {
     // Serve the root version under /<lastVersion>/ too, so a URL written with
     // an explicit version number resolves instead of returning 404. Each alias
     // is a redirect page pointing back at the root path, which stays canonical.
-    ['@docusaurus/plugin-client-redirects', {
+    ['./src/plugins/client-redirects.ts', {
       createRedirects(existingPath: string) {
         const redirects: string[] = [];
         const alias = stableVersionAliasPath(existingPath, lastVersion, prefixedVersions);

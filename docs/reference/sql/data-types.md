@@ -329,6 +329,10 @@ CREATE TABLE bools(
 INSERT INTO bools(b, ts) VALUES (TRUE, '2024-01-01 00:00:00'), (FALSE, '2024-01-01 00:00:01');
 ```
 
+<AnchorAlias id="overview" />
+<AnchorAlias id="basic-introduction-to-vector-type" />
+<AnchorAlias id="defining-a-vector-type-column" />
+
 ## Vector Type
 
 `VECTOR(<dim>)` stores a fixed-length array of `Float32` values. `<dim>` is the number of elements. It must be a positive integer and cannot be changed after the column is created.
@@ -339,6 +343,8 @@ CREATE TABLE vecs (
   vec_col VECTOR(3)
 );
 ```
+
+<AnchorAlias id="inserting-vector-data" />
 
 Write a vector as a string in square brackets. GreptimeDB converts the string to the column type. You can also convert it explicitly with `parse_vec`:
 
@@ -355,6 +361,8 @@ Use `vec_to_string` to display a vector:
 ```sql
 SELECT ts, vec_to_string(vec_col) FROM vecs;
 ```
+
+<AnchorAlias id="vector-calculations" />
 
 For arithmetic, aggregation, and distance functions, see [Vector Functions](/reference/sql/functions/vector.md).
 
