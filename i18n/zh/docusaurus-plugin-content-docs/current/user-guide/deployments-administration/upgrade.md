@@ -110,7 +110,7 @@ v0.16 和 v0.17 可以直接升级到 v1.0。更早的版本须先升级到 v0.1
 - 如果配置了 `max_in_flight_write_bytes`，请重新测试写入峰值。解码缓冲区和数据转换的预估内存现在也计入配额。如果写入被拒绝，请减小批次或降低并发。
 - 监控 Compaction 失败。输入的数据文件缺失时，Compaction 现在会失败，旧版本则会跳过该文件。请从备份中恢复缺失的对象。
 - 如果启用了 Region Failover，`failure_detector.min_std_deviation` 不能小于 `1ms`，否则 Metasrv 无法启动。
-- 如果使用 GreptimeDB Operator v0.4.3，请在每个 Metasrv 上设置环境变量 `GREPTIME_METASRV_LEGACY_RPC_MAINTENANCE=true`。该版本的 Operator 会向 gRPC 端口发送维护模式请求。
+- 如果使用早于 v0.6.0 的 GreptimeDB Operator，请在每个 Metasrv 上设置环境变量 `GREPTIME_METASRV_LEGACY_RPC_MAINTENANCE=true`。这些版本的 Operator 会向 gRPC 端口发送维护模式请求。
 
 #### 指标 exemplar 存储
 
