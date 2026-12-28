@@ -5,9 +5,13 @@ description: Overview of GreptimeDB standalone and distributed architecture, com
 
 # Architecture
 
-GreptimeDB can run as one standalone process or as a distributed cluster. Standalone deployments use the configured local or object-storage backend. Distributed deployments can use shared object storage to separate persistent data files from compute, allowing compute and storage capacity to be adjusted independently.
+GreptimeDB runs as one standalone process or as a distributed cluster. Both use the same SQL, PromQL, and ingestion protocols, and both can keep data files in object storage, so storage grows independently of compute.
 
-With object storage and Remote WAL, a Region can be reopened on another Datanode without copying its data files. For a highly available deployment, see [Region Failover](/user-guide/deployments-administration/manage-data/region-failover.md).
+| Deployment | When to use it |
+| --- | --- |
+| Standalone | One node handles the workload: development, edge devices, and small to medium-sized production systems |
+| [Active-active failover](/enterprise/deployments-administration/disaster-recovery/overview.md) (Enterprise) | Two nodes back each other up, for small and medium-sized or edge deployments that don't need a distributed cluster |
+| Distributed cluster | The workload needs more than one node, or compute has to scale out and recover automatically when a node fails |
 
 For why real-time monitoring and historical analysis can share this storage and query foundation, see [Why GreptimeDB](./why-greptimedb.md#one-system-for-real-time-monitoring-and-historical-analysis).
 
@@ -15,14 +19,27 @@ For why real-time monitoring and historical analysis can share this storage and 
 
 ![Clients connect to the Frontend, which uses metadata from Metasrv to send reads and writes to Datanodes. Datanodes record writes in the WAL and store data files in object storage.](/greptimedb-distributed-architecture.svg)
 
+## How data is distributed
+
+A table has one or more Regions, and each Region holds part of the table's rows. [Partition rules](/user-guide/deployments-administration/manage-data/table-sharding.md) decide which Region a row belongs to. In a cluster, the Regions of a table are placed on different Datanodes, which share the writes and queries.
+
+![Example: a partitioned table has six Regions on three Datanodes. After a Datanode is added, Region 6 is migrated to it, and the data files stay in shared object storage.](/cluster-scaling.svg)
+
+With shared object storage, [moving a Region](/user-guide/deployments-administration/manage-data/region-migration.md) to another Datanode doesn't copy its data files. A cluster uses this in two ways:
+
+- **Scale out**: add Datanodes and migrate Regions to them. If a table has too few Regions, [split its partitions](/user-guide/deployments-administration/manage-data/repartition.md) first.
+- **Recover from a failure**: with Remote WAL, [Region Failover](/user-guide/deployments-administration/manage-data/region-failover.md) can reopen the Regions of a failed Datanode on other Datanodes automatically.
+
+For the steps to scale a production cluster and the effect of each component failure, see [Production Deployment](/user-guide/deployments-administration/production-deployment.md).
+
 ## Components
 
-Distributed mode has three core components and an optional Flow runtime:
+A cluster has three core components and an optional one for Flow:
 
-- [**Metasrv**](/contributor-guide/metasrv/overview.md): Manages catalogs, schemas, tables, Region routes, procedures, and scheduling metadata.
-- [**Frontend**](/contributor-guide/frontend/overview.md): Accepts client protocols, authenticates requests, plans distributed queries, and routes reads and writes using Metasrv metadata.
-- [**Datanode**](/contributor-guide/datanode/overview.md): Hosts Regions, executes reads and writes, records WAL entries, performs compaction, and persists data files to the configured local or object-storage provider.
-- [**Flownode (optional)**](/contributor-guide/flownode/overview.md): Runs [Flow](/user-guide/flow-computation/overview.md) tasks that continuously compute and materialize derived data in sink tables.
+- **Frontend**: Accepts [client protocols](/user-guide/protocols/overview.md), authenticates requests, plans distributed queries, and routes reads and writes. It is stateless, so you can add or remove Frontends at any time.
+- **Datanode**: Hosts Regions, executes reads and writes, records the [WAL](/user-guide/deployments-administration/wal/overview.md), and stores data files in the configured [storage location](./storage-location.md).
+- **Metasrv**: Manages [metadata](/user-guide/deployments-administration/manage-metadata/overview.md), such as table definitions and Region locations, and schedules Regions across Datanodes.
+- **Flownode (optional)**: Runs [Flow](/user-guide/flow-computation/overview.md) tasks that continuously compute and materialize derived data in sink tables.
 
 In standalone mode, one GreptimeDB process provides these database functions without separate service deployment.
 
