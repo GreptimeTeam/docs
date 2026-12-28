@@ -152,7 +152,7 @@ For more information on PromQL, please refer to the [PromQL](https://prometheus.
 
 For a seamless migration of data from InfluxDB to GreptimeDB, you can follow these steps:
 
-![Double write to GreptimeDB and InfluxDB](/migrate-influxdb-to-greptimedb.drawio.svg)
+![Clients first write to both databases, then the historical data is imported into GreptimeDB, and finally clients write to GreptimeDB only.](/migration-dual-write.svg)
 
 1. Write data to both GreptimeDB and InfluxDB so the two run in parallel during migration.
 2. Export all historical data from InfluxDB and import the data into GreptimeDB.

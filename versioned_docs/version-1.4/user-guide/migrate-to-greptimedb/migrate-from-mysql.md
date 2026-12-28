@@ -155,7 +155,7 @@ Set `time_zone` to the time zone that you chose for the export. During dual writ
 
 The following diagram shows the migration steps:
 
-![migrate mysql data steps](/migration-mysql.jpg)
+![Clients first write to both databases, then the historical data is imported into GreptimeDB, and finally clients write to GreptimeDB only.](/migration-dual-write.svg)
 
 ### Validate the data and switch over
 

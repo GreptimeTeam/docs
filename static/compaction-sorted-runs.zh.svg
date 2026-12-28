@@ -1,0 +1,28 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="840" height="212" viewBox="0 0 840 212" role="img" aria-labelledby="title desc" font-family="-apple-system,BlinkMacSystemFont,'Segoe UI',Inter,'PingFang SC','Noto Sans CJK SC',sans-serif">
+<title id="title">两个 sorted run</title>
+<desc id="desc">五个 SST 文件分为两个 sorted run：第一个包含 [0,10]、[12,23] 和 [24,30]，第二个包含 [22,25] 和 [26,33]。同一个 run 内的时间范围不重叠。</desc>
+<defs><marker id="a" markerWidth="7" markerHeight="7" refX="6" refY="3.5" orient="auto-start-reverse"><path d="M0.5,0.5 L6.5,3.5 L0.5,6.5 z" fill="#8B819C"/></marker><marker id="g" markerWidth="7" markerHeight="7" refX="6" refY="3.5" orient="auto-start-reverse"><path d="M0.5,0.5 L6.5,3.5 L0.5,6.5 z" fill="#2A8F57"/></marker></defs>
+<rect x="0.5" y="0.5" width="839" height="211" rx="10" fill="#fff" stroke="#E8E3EE"/>
+<text x="24" y="57" text-anchor="start" font-size="14" font-weight="600" fill="#2E1F47">Sorted run 1</text>
+<rect x="150.0" y="30" width="194.0" height="42" rx="6" fill="#F4EEFE" stroke="#7A2FF2" stroke-width="1.5"/>
+<text font-family="ui-monospace,SFMono-Regular,Menlo,Consolas,monospace" x="247.0" y="56" text-anchor="middle" font-size="12" font-weight="600" fill="#2E1F47">[0, 10]</text>
+<rect x="382.79999999999995" y="30" width="213.39999999999998" height="42" rx="6" fill="#F4EEFE" stroke="#7A2FF2" stroke-width="1.5"/>
+<text font-family="ui-monospace,SFMono-Regular,Menlo,Consolas,monospace" x="489.5" y="56" text-anchor="middle" font-size="12" font-weight="600" fill="#2E1F47">[12, 23]</text>
+<rect x="615.5999999999999" y="30" width="116.39999999999999" height="42" rx="6" fill="#F4EEFE" stroke="#7A2FF2" stroke-width="1.5"/>
+<text font-family="ui-monospace,SFMono-Regular,Menlo,Consolas,monospace" x="673.8" y="56" text-anchor="middle" font-size="12" font-weight="600" fill="#2E1F47">[24, 30]</text>
+<text x="24" y="127" text-anchor="start" font-size="14" font-weight="600" fill="#2E1F47">Sorted run 2</text>
+<rect x="576.8" y="100" width="58.199999999999996" height="42" rx="6" fill="#EDF8F1" stroke="#2A8F57" stroke-width="1.5"/>
+<text font-family="ui-monospace,SFMono-Regular,Menlo,Consolas,monospace" x="605.9" y="126" text-anchor="middle" font-size="11" font-weight="600" fill="#2E1F47">[22, 25]</text>
+<rect x="654.4" y="100" width="135.79999999999998" height="42" rx="6" fill="#EDF8F1" stroke="#2A8F57" stroke-width="1.5"/>
+<text font-family="ui-monospace,SFMono-Regular,Menlo,Consolas,monospace" x="722.3" y="126" text-anchor="middle" font-size="12" font-weight="600" fill="#2E1F47">[26, 33]</text>
+<path d="M150 172 L812 172" fill="none" stroke="#8B819C" stroke-width="1.5" marker-end="url(#a)"/>
+<text x="812" y="194" text-anchor="end" font-size="13" font-weight="400" fill="#6B6280">时间</text>
+<line x1="150.0" y1="167" x2="150.0" y2="177" stroke="#8B819C" stroke-width="1.5"/>
+<text font-family="ui-monospace,SFMono-Regular,Menlo,Consolas,monospace" x="150.0" y="194" text-anchor="middle" font-size="12" font-weight="400" fill="#6B6280">0</text>
+<line x1="344.0" y1="167" x2="344.0" y2="177" stroke="#8B819C" stroke-width="1.5"/>
+<text font-family="ui-monospace,SFMono-Regular,Menlo,Consolas,monospace" x="344.0" y="194" text-anchor="middle" font-size="12" font-weight="400" fill="#6B6280">10</text>
+<line x1="538.0" y1="167" x2="538.0" y2="177" stroke="#8B819C" stroke-width="1.5"/>
+<text font-family="ui-monospace,SFMono-Regular,Menlo,Consolas,monospace" x="538.0" y="194" text-anchor="middle" font-size="12" font-weight="400" fill="#6B6280">20</text>
+<line x1="732.0" y1="167" x2="732.0" y2="177" stroke="#8B819C" stroke-width="1.5"/>
+<text font-family="ui-monospace,SFMono-Regular,Menlo,Consolas,monospace" x="732.0" y="194" text-anchor="middle" font-size="12" font-weight="400" fill="#6B6280">30</text>
+</svg>

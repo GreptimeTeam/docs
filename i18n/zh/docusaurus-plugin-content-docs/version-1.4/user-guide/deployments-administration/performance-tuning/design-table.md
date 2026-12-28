@@ -240,7 +240,13 @@ GreptimeDB 使用基于 LSM-Tree 的存储引擎，
 这些版本在查询时再合并。
 默认的合并行为是 `last_row`，意味着只保留最近插入的行。
 
-![merge-mode-last-row](/merge-mode-last-row.png)
+例如，对 `system_metrics` 的第二次写入与第一次的 `host` 和 `ts` 相同，但只提供了 `cpu_util`。使用 `last_row` 时，第二行会替换第一行：
+
+|  | `host` | `cpu_util` | `memory_util` | `disk_util` | `ts` |
+| --- | --- | --- | --- | --- | --- |
+| 第一次写入 | host-1 | 30.2 | 55.6 | 10.4 | 08:00:00 |
+| 第二次写入 | host-1 | 27.3 | NULL | NULL | 08:00:00 |
+| **查询结果** | host-1 | 27.3 | NULL | NULL | 08:00:00 |
 
 在 `last_row` 合并模式下，
 对于相同主键和时间值，只返回最新的行，
@@ -251,7 +257,13 @@ GreptimeDB 使用基于 LSM-Tree 的存储引擎，
 该模式在查询时会选取每个字段的最新的非空值，
 这样可以在更新时只提供需要更改的 field 的值。
 
-![merge-mode-last-non-null](/merge-mode-last-non-null.png)
+使用 `last_non_null` 时，同样的两次写入会返回新的 `cpu_util`，并保留其他字段的值：
+
+|  | `host` | `cpu_util` | `memory_util` | `disk_util` | `ts` |
+| --- | --- | --- | --- | --- | --- |
+| 第一次写入 | host-1 | 30.2 | 55.6 | 10.4 | 08:00:00 |
+| 第二次写入 | host-1 | 27.3 | NULL | NULL | 08:00:00 |
+| **查询结果** | host-1 | 27.3 | 55.6 | 10.4 | 08:00:00 |
 
 通过 InfluxDB line protocol 自动创建的表默认使用 `last_non_null`，以便与 InfluxDB 的更新行为保持一致；你可以通过 [`influxdb.default_merge_mode`](/user-guide/deployments-administration/configuration.md) 选项配置该行为。
 
@@ -406,7 +418,7 @@ GreptimeDB 中的索引十分灵活。
 在监控或 IoT 场景中，通常同时收集多个指标。
 我们建议将同时收集的指标放在单个表中，以提高读写吞吐量和数据压缩效率。
 
-![wide_table](/wide_table.png)
+例如，[去重和 Append-Only](#去重和-append-only) 中的 `system_metrics` 表把 CPU、内存和磁盘使用率保存在同一行，而不是为每个指标单独建表。
 
 ### Prometheus 指标和 Metric Engine
 

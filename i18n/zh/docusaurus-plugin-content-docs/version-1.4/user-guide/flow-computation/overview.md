@@ -20,12 +20,12 @@ Flow 只使用批处理调度器，源表需要持久化数据。TQL 查询和�
 
 ## 程序模型
 
-在将数据插入 source 表后，数据会提供给 Flow 引擎处理。
-Flow 随后执行指定的计算并将结果更新到 sink 表中。
+数据照常写入 source 表。
+Flow 定期对写入了新数据的时间窗口执行指定的查询，并把结果写入 sink 表。
 source 表和 sink 表都是普通的 GreptimeDB 表，可以用 SQL 查询，并分别设置 TTL 和索引。
 处理过程如下图所示：
 
-![连续聚合](/flow-ani.svg)
+![数据写入 source 表，Flow 定期查询变化的时间窗口，并把结果写入 sink 表，两张表都可以用 SQL 查询。](/flow-process.zh.svg)
 
 ## 快速入门示例
 

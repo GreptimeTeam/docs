@@ -399,15 +399,12 @@ ALIGN '5s' TO '2023-12-01T00:00:00' BY (host) ORDER BY ts ASC;
 
 这些时间窗口是左闭右开区间，满足条件 `[对齐时间, 对齐时间 + 范围)`。
 
-下方的图片可以帮助你更直观的理解时间范围窗口：
+`ALIGN` 步长和 `RANGE` 长度共同决定窗口如何覆盖数据：
 
-当查询的步频大于时间范围窗口时，数据将只会被计算在一个时间范围窗口中。
+- `ALIGN` 大于 `RANGE` 时，窗口之间有间隔，间隔内的数据不参与计算。
+- `ALIGN` 小于 `RANGE` 时，窗口互相重叠，同一行数据会参与多个窗口的计算。
 
-![align > range](/align_greater_than_range.png)
-
-当查询的步频小于时间范围窗口时，数据将会被计算在多个时间范围窗口中。
-
-![align < range](/align_less_than_range.png)
+![ALIGN 为 10s、RANGE 为 5s 时，每个窗口只覆盖步长的前一半；ALIGN 为 5s、RANGE 为 10s 时，相邻窗口重叠一半。](/range-query-windows.zh.svg)
 
 ### 对齐到特定时间戳
 

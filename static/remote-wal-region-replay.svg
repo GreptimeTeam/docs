@@ -1,0 +1,58 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="840" height="206" viewBox="0 0 840 206" role="img" aria-labelledby="title desc" font-family="-apple-system,BlinkMacSystemFont,'Segoe UI',Inter,'PingFang SC','Noto Sans CJK SC',sans-serif">
+<title id="title">Recovering one Region of a shared topic</title>
+<desc id="desc">To recover Region 3, the Datanode reads from the earliest position that the Region needs to the latest entry. Of the 21 entries read, 3 belong to Region 3 and the rest belong to other Regions of the topic.</desc>
+<defs><marker id="a" markerWidth="7" markerHeight="7" refX="6" refY="3.5" orient="auto-start-reverse"><path d="M0.5,0.5 L6.5,3.5 L0.5,6.5 z" fill="#8B819C"/></marker><marker id="g" markerWidth="7" markerHeight="7" refX="6" refY="3.5" orient="auto-start-reverse"><path d="M0.5,0.5 L6.5,3.5 L0.5,6.5 z" fill="#2A8F57"/></marker></defs>
+<rect x="0.5" y="0.5" width="839" height="205" rx="10" fill="#fff" stroke="#E8E3EE"/>
+<text x="24" y="34" text-anchor="start" font-size="14" font-weight="600" fill="#2E1F47">One Kafka topic shared by 8 Regions</text>
+<rect x="52" y="92" width="32" height="40" rx="0" fill="#fff" stroke="#CFC8DA" stroke-width="1.25"/>
+<text x="68.0" y="118" text-anchor="middle" font-size="14" font-weight="400" fill="#6B6280">1</text>
+<rect x="84" y="92" width="32" height="40" rx="0" fill="#fff" stroke="#CFC8DA" stroke-width="1.25"/>
+<text x="100.0" y="118" text-anchor="middle" font-size="14" font-weight="400" fill="#6B6280">2</text>
+<rect x="116" y="92" width="32" height="40" rx="0" fill="#7A2FF2" stroke="#7A2FF2" stroke-width="1.25"/>
+<text x="132.0" y="118" text-anchor="middle" font-size="14" font-weight="600" fill="#fff">3</text>
+<rect x="148" y="92" width="32" height="40" rx="0" fill="#F4EEFE" stroke="#CFC8DA" stroke-width="1.25"/>
+<text x="164.0" y="118" text-anchor="middle" font-size="14" font-weight="400" fill="#6B6280">4</text>
+<rect x="180" y="92" width="32" height="40" rx="0" fill="#F4EEFE" stroke="#CFC8DA" stroke-width="1.25"/>
+<text x="196.0" y="118" text-anchor="middle" font-size="14" font-weight="400" fill="#6B6280">5</text>
+<rect x="212" y="92" width="32" height="40" rx="0" fill="#F4EEFE" stroke="#CFC8DA" stroke-width="1.25"/>
+<text x="228.0" y="118" text-anchor="middle" font-size="14" font-weight="400" fill="#6B6280">6</text>
+<rect x="244" y="92" width="32" height="40" rx="0" fill="#F4EEFE" stroke="#CFC8DA" stroke-width="1.25"/>
+<text x="260.0" y="118" text-anchor="middle" font-size="14" font-weight="400" fill="#6B6280">7</text>
+<rect x="276" y="92" width="32" height="40" rx="0" fill="#F4EEFE" stroke="#CFC8DA" stroke-width="1.25"/>
+<text x="292.0" y="118" text-anchor="middle" font-size="14" font-weight="400" fill="#6B6280">8</text>
+<rect x="308" y="92" width="32" height="40" rx="0" fill="#F4EEFE" stroke="#CFC8DA" stroke-width="1.25"/>
+<text x="324.0" y="118" text-anchor="middle" font-size="14" font-weight="400" fill="#6B6280">7</text>
+<rect x="340" y="92" width="32" height="40" rx="0" fill="#F4EEFE" stroke="#CFC8DA" stroke-width="1.25"/>
+<text x="356.0" y="118" text-anchor="middle" font-size="14" font-weight="400" fill="#6B6280">5</text>
+<rect x="372" y="92" width="32" height="40" rx="0" fill="#F4EEFE" stroke="#CFC8DA" stroke-width="1.25"/>
+<text x="388.0" y="118" text-anchor="middle" font-size="14" font-weight="400" fill="#6B6280">4</text>
+<rect x="404" y="92" width="32" height="40" rx="0" fill="#F4EEFE" stroke="#CFC8DA" stroke-width="1.25"/>
+<text x="420.0" y="118" text-anchor="middle" font-size="14" font-weight="400" fill="#6B6280">7</text>
+<rect x="436" y="92" width="32" height="40" rx="0" fill="#F4EEFE" stroke="#CFC8DA" stroke-width="1.25"/>
+<text x="452.0" y="118" text-anchor="middle" font-size="14" font-weight="400" fill="#6B6280">8</text>
+<rect x="468" y="92" width="32" height="40" rx="0" fill="#F4EEFE" stroke="#CFC8DA" stroke-width="1.25"/>
+<text x="484.0" y="118" text-anchor="middle" font-size="14" font-weight="400" fill="#6B6280">4</text>
+<rect x="500" y="92" width="32" height="40" rx="0" fill="#F4EEFE" stroke="#CFC8DA" stroke-width="1.25"/>
+<text x="516.0" y="118" text-anchor="middle" font-size="14" font-weight="400" fill="#6B6280">6</text>
+<rect x="532" y="92" width="32" height="40" rx="0" fill="#7A2FF2" stroke="#7A2FF2" stroke-width="1.25"/>
+<text x="548.0" y="118" text-anchor="middle" font-size="14" font-weight="600" fill="#fff">3</text>
+<rect x="564" y="92" width="32" height="40" rx="0" fill="#F4EEFE" stroke="#CFC8DA" stroke-width="1.25"/>
+<text x="580.0" y="118" text-anchor="middle" font-size="14" font-weight="400" fill="#6B6280">7</text>
+<rect x="596" y="92" width="32" height="40" rx="0" fill="#F4EEFE" stroke="#CFC8DA" stroke-width="1.25"/>
+<text x="612.0" y="118" text-anchor="middle" font-size="14" font-weight="400" fill="#6B6280">6</text>
+<rect x="628" y="92" width="32" height="40" rx="0" fill="#F4EEFE" stroke="#CFC8DA" stroke-width="1.25"/>
+<text x="644.0" y="118" text-anchor="middle" font-size="14" font-weight="400" fill="#6B6280">4</text>
+<rect x="660" y="92" width="32" height="40" rx="0" fill="#F4EEFE" stroke="#CFC8DA" stroke-width="1.25"/>
+<text x="676.0" y="118" text-anchor="middle" font-size="14" font-weight="400" fill="#6B6280">2</text>
+<rect x="692" y="92" width="32" height="40" rx="0" fill="#7A2FF2" stroke="#7A2FF2" stroke-width="1.25"/>
+<text x="708.0" y="118" text-anchor="middle" font-size="14" font-weight="600" fill="#fff">3</text>
+<rect x="724" y="92" width="32" height="40" rx="0" fill="#F4EEFE" stroke="#CFC8DA" stroke-width="1.25"/>
+<text x="740.0" y="118" text-anchor="middle" font-size="14" font-weight="400" fill="#6B6280">4</text>
+<rect x="756" y="92" width="32" height="40" rx="0" fill="#F4EEFE" stroke="#CFC8DA" stroke-width="1.25"/>
+<text x="772.0" y="118" text-anchor="middle" font-size="14" font-weight="400" fill="#6B6280">5</text>
+<path d="M132.0 66 L132.0 88" fill="none" stroke="#8B819C" stroke-width="1.5" marker-end="url(#a)"/>
+<text x="132.0" y="58" text-anchor="start" font-size="13" font-weight="400" fill="#6B6280">Earliest position that Region 3 needs</text>
+<text x="788" y="58" text-anchor="end" font-size="13" font-weight="400" fill="#6B6280">Latest</text>
+<path d="M118 160 L786 160" fill="none" stroke="#8B819C" stroke-width="1.5" marker-end="url(#a)" marker-start="url(#a)"/>
+<text x="452.0" y="184" text-anchor="middle" font-size="13" font-weight="600" fill="#2E1F47">Range read to recover Region 3: 21 entries, 3 of which belong to Region 3</text>
+</svg>

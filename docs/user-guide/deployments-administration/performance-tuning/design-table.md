@@ -242,7 +242,13 @@ which does not overwrite old data in place but allows multiple versions of data 
 These versions are merged during the query process.
 The default merge behavior is `last_row`, meaning the most recently inserted row takes precedence.
 
-![merge-mode-last-row](/merge-mode-last-row.png)
+For example, the second write to `system_metrics` has the same `host` and `ts` as the first and provides only `cpu_util`. With `last_row`, the second row replaces the first:
+
+|  | `host` | `cpu_util` | `memory_util` | `disk_util` | `ts` |
+| --- | --- | --- | --- | --- | --- |
+| First write | host-1 | 30.2 | 55.6 | 10.4 | 08:00:00 |
+| Second write | host-1 | 27.3 | NULL | NULL | 08:00:00 |
+| **Query result** | host-1 | 27.3 | NULL | NULL | 08:00:00 |
 
 In `last_row` merge mode,
 the latest row is returned for queries with the same primary key and time value,
@@ -253,7 +259,13 @@ the `merge_mode` option can be set to `last_non_null`.
 This mode retains the latest non-null value for each field during queries,
 allowing updates to provide only the values that need to change.
 
-![merge-mode-last-non-null](/merge-mode-last-non-null.png)
+With `last_non_null`, the same two writes return the new `cpu_util` and keep the other values:
+
+|  | `host` | `cpu_util` | `memory_util` | `disk_util` | `ts` |
+| --- | --- | --- | --- | --- | --- |
+| First write | host-1 | 30.2 | 55.6 | 10.4 | 08:00:00 |
+| Second write | host-1 | 27.3 | NULL | NULL | 08:00:00 |
+| **Query result** | host-1 | 27.3 | 55.6 | 10.4 | 08:00:00 |
 
 Tables auto-created via the InfluxDB line protocol default to `last_non_null` to align with InfluxDB's update behavior, configurable via the [`influxdb.default_merge_mode`](/user-guide/deployments-administration/configuration.md) option.
 
@@ -416,7 +428,7 @@ With each table's schema settled, decide how to spread your data across tables: 
 In monitoring or IoT scenarios, multiple metrics are often collected simultaneously.
 We recommend placing metrics collected simultaneously into a single table to improve read/write throughput and data compression efficiency.
 
-![wide_table](/wide_table.png)
+For example, the `system_metrics` table in [Deduplication and Append-Only](#deduplication-and-append-only) stores CPU, memory, and disk usage in one row, instead of one table for each metric.
 
 ### Prometheus metrics and the metric engine
 

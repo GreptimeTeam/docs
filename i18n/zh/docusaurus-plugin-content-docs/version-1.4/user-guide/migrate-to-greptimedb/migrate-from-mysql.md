@@ -133,7 +133,7 @@ mysql -h127.0.0.1 -P4002 -ugreptime_user -p --init-command="SET time_zone='+08:0
 
 数据迁移步骤如下图所示：
 
-![migrate mysql data steps](/migration-mysql.jpg)
+![客户端先同时写入两个数据库，再把历史数据导入 GreptimeDB，最后只写入 GreptimeDB。](/migration-dual-write.zh.svg)
 
 ### 核对数据并切换
 

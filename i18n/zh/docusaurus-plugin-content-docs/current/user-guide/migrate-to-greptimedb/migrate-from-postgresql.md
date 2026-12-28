@@ -113,7 +113,7 @@ CSV 格式的选项和限制见 [COPY FROM STDIN](/user-guide/protocols/postgres
 
 数据迁移步骤如下图所示：
 
-![migrate postgresql data steps](/migration-postgresql.jpg)
+![客户端先同时写入两个数据库，再把历史数据导入 GreptimeDB，最后只写入 GreptimeDB。](/migration-dual-write.zh.svg)
 
 ### 核对数据并切换
 

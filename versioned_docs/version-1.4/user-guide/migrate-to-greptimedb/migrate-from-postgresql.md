@@ -138,7 +138,7 @@ For the options and limits of the CSV format, see [COPY FROM STDIN](/user-guide/
 
 The following diagram shows the migration steps:
 
-![migrate postgresql data steps](/migration-postgresql.jpg)
+![Clients first write to both databases, then the historical data is imported into GreptimeDB, and finally clients write to GreptimeDB only.](/migration-dual-write.svg)
 
 ### Validate the data and switch over
 
