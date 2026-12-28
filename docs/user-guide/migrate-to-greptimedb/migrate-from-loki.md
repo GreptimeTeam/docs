@@ -415,12 +415,19 @@ Import one time range at a time through a staging table, so that you can check e
 
 3. Compare the row count with the source. If the counts differ, stop the backfill process, run `TRUNCATE TABLE loki_app_logs_import`, and start the backfill again with a new, empty `--storage.path`. Alloy records in this directory how far it has read each file, and skips those lines if you reuse the directory.
 
-4. Copy the rows that are older than the start of dual write. Replace the timestamp with your start time in UTC, and keep the `Z` suffix so that the session time zone does not change it:
+4. Copy the rows that are older than the start of dual write. Replace the timestamp with your start time in UTC, and keep the `Z` suffix so that the session time zone does not change it. The columns here are those of the Alloy example; list all columns of your own table on both sides:
 
    ```sql
-   INSERT INTO loki_app_logs
-   SELECT * FROM loki_app_logs_import
+   INSERT INTO loki_app_logs (greptime_timestamp, line, structured_metadata, job, env, filename)
+   SELECT greptime_timestamp, line, structured_metadata, job, env, filename
+   FROM loki_app_logs_import
    WHERE greptime_timestamp < '2026-12-15T08:00:00Z';
+   ```
+
+   The two statements list the columns by name because each new label adds a column at the end of its table, so the column order of the two tables can differ. If the staging table has a label column that `loki_app_logs` does not have, add the column to `loki_app_logs` first:
+
+   ```sql
+   ALTER TABLE loki_app_logs ADD COLUMN IF NOT EXISTS <label> STRING;
    ```
 
 5. After the `INSERT` succeeds, empty the staging table:
@@ -431,7 +438,7 @@ Import one time range at a time through a staging table, so that you can check e
 
 If the `INSERT` in step 4 fails or the connection is lost, some or all of the rows can already be in `loki_app_logs`. Keep the staging table. If the connection was lost, the original `INSERT` can still be running on the server: wait until [`SHOW PROCESSLIST`](/reference/sql/show.md#show-processlist) no longer lists it, because overlapping copies insert duplicate rows.
 
-Then run the following statement, which copies only the missing rows. It can be repeated after the previous run has ended. The columns here are those of the Alloy example; list all columns of your own table:
+Then run the following statement, which copies only the missing rows. It can be repeated after the previous run has ended. List the same columns as in step 4:
 
 ```sql
 INSERT INTO loki_app_logs (greptime_timestamp, line, structured_metadata, job, env, filename)
