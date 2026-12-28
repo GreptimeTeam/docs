@@ -1,3 +1,7 @@
+[default]
+# The CMCD key `ot` (object type) in the Pipeline processor example
+extend-ignore-re = ["cmcd_ot", "\\bot=v\\b"]
+
 [default.extend-words]
 # random strings
 yello = "yello"
