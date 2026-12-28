@@ -390,7 +390,7 @@ Flow 计算了一小时前的窗口。脚本发送了 10 条消息，`readings` 
 
 ## 创建 Grafana 面板
 
-添加 GreptimeDB 数据源，服务器地址为 `http://localhost:4000`，数据库为 `public`。
+添加 GreptimeDB 数据源，服务器地址为 `http://localhost:4000`，数据库为 `public`。如果 Grafana 运行在容器中，服务器地址参见 [Connection 配置](/user-guide/integrations/grafana.md#connection-配置)。
 对于以下每个面板，打开 **Explore** 并选择 **GreptimeDB** 数据源，
 将 **Editor Type** 设为 **SQL Editor**，选择 **Query Type**，粘贴查询后点击 **Run Query**。
 点击 **Add** 可以将结果添加到仪表盘。

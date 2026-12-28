@@ -390,7 +390,7 @@ The Flow computed the window from one hour ago, and `readings` is 5 although the
 
 ## Build the Grafana Panels
 
-Add a GreptimeDB data source with the server address `http://localhost:4000` and the database `public`.
+Add a GreptimeDB data source with the server address `http://localhost:4000` and the database `public`. If Grafana runs in a container, see [Connection settings](/user-guide/integrations/grafana.md#connection-settings) for the address.
 For each of the following panels, open **Explore** and select the **GreptimeDB** data source.
 Then set **Editor Type** to **SQL Editor**, select the **Query Type**, paste the query, and click **Run Query**.
 To put the result on a dashboard, click **Add**.
