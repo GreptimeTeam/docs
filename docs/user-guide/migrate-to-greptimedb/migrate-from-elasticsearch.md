@@ -149,7 +149,7 @@ CREATE TABLE IF NOT EXISTS app_logs (
 );
 ```
 
-`_bulk` requests append rows. If an application updates documents by ID, create the table without `append_mode`, and add the ID column to the primary key. A row with the same primary key and timestamp then replaces the previous one. See [Write semantics](/user-guide/concepts/write-semantics.md#deduplicating-tables).
+`_bulk` requests append rows. If an application updates documents by ID, create the table without `append_mode`, and add the ID column to the primary key. A row with the same primary key and timestamp then replaces the previous one. See [Write semantics](/user-guide/ingest-data/write-semantics.md#deduplicating-tables).
 
 ## Write to Elasticsearch and GreptimeDB at the same time
 
@@ -433,4 +433,4 @@ After step 3, Elasticsearch does not have the logs written since then. Add the E
 - [Elasticsearch ingestion](/user-guide/ingest-data/for-observability/elasticsearch.md)
 - [Manage Pipelines](/user-guide/logs/manage-pipelines.md)
 - [Data Index](/user-guide/manage-data/data-index.md)
-- [Write semantics](/user-guide/concepts/write-semantics.md)
+- [Write semantics](/user-guide/ingest-data/write-semantics.md)

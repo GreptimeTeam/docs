@@ -44,5 +44,6 @@ GreptimeDB 支持写入时无需预先定义表结构：数据到达时自动创
 
 ## 下一步
 
+- [写入语义](./write-semantics.md)——写入成功的含义，以及哪些请求可以安全重发。
 - [查询数据](/user-guide/query-data/overview.md)——SQL、PromQL 和 Jaeger 兼容接口。
 - [更新、删除与 TTL](/user-guide/manage-data/overview.md)——覆盖写入、删除数据，以及用 TTL 控制留存。

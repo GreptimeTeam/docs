@@ -15,7 +15,6 @@ GreptimeDB 是开源的[可观测性数据库](./why-greptimedb.md#什么是可�
 
 **深入了解：**
 - [语义层](./semantic-layer.md) — 描述每张表代表什么、遥测数据描述了哪些实体和关系的可选元数据
-- [写入语义](./write-semantics.md) — 写入成功的含义、安全重试、部分失败，以及各 WAL 模式下的持久性
 - [存储位置](./storage-location.md) — 本地存储、对象存储和按表选择的存储后端
 - [核心概念](./key-concepts.md) — 表、Region、时间索引、数据类型、View 和 Flow
 - [常见问题](./features-that-you-concern.md) — 更新、删除、TTL、压缩、高基数等技术边界
