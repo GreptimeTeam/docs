@@ -11,7 +11,8 @@ GreptimeDB does this through `ALTER TABLE` partition, split, and merge operation
 Repartition is only supported in distributed clusters.
 
 :::warning
-Do not repartition tables that use the [object store WAL](/enterprise/deployments-administration/object-store-wal.md#preview-limitations) in production. Acknowledged writes can be lost or replaced by older values.
+If repartitioning rolls back, you can lose writes acknowledged during the operation.
+Even if it succeeds, an older value can overwrite an update made during repartitioning to the same primary key and timestamp.
 :::
 
 ## How it works

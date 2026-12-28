@@ -173,4 +173,3 @@ Do not confuse `discard_pending_tails` with [`ADMIN discard_unflushed`](/referen
 ### Preview limitations
 
 - **Migration rollback**: if a migration times out and rolls back while the target Datanode is still completing the handover, the target can still commit a change to the region's manifest. The source Datanode then has to reload the region. Writes recorded in the WAL are kept, but `skip_wal` rows written to the source after the rollback can be lost.
-- **Repartition**: do not repartition tables that use this WAL in production, either manually or with [Auto Repartition](/enterprise/autopilot/auto-repartition.md). If a repartition fails and rolls back, or if the table receives writes during the repartition, acknowledged writes can be lost or replaced by older values.

@@ -19,7 +19,7 @@ Auto Repartition 依赖 GreptimeDB 的重分区能力，仅支持分布式集群
 - 使用[共享对象存储](/user-guide/deployments-administration/configuration.md#storage-options)，例如 AWS S3；
 - 在 Metasrv 和所有 Datanode 上启用 [GC](/user-guide/deployments-administration/manage-data/gc.md)。
 
-Auto Repartition 对整个集群生效。不要在使用[对象存储 WAL](/enterprise/deployments-administration/object-store-wal.md#预览阶段的限制)的生产集群中配置 `plugins.auto_repartition`，否则已确认的写入可能丢失，或被旧值覆盖。
+Auto Repartition 对整个集群生效。
 :::
 
 ## 快速开始

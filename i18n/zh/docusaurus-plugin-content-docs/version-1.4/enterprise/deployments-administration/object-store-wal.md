@@ -173,4 +173,3 @@ Datanode 选项 `accept_missing_history` 和 `on_corrupted_segment` 在这里不
 ### 预览阶段的限制
 
 - **迁移回滚**：如果迁移超时并回滚，而目标 Datanode 仍在完成交接，目标 Datanode 仍可能提交对该 Region manifest 的修改，源 Datanode 随后需要重新加载该 Region。已写入 WAL 的数据会保留，但回滚之后在源 Datanode 上写入的 `skip_wal` 行可能丢失。
-- **Repartition**：不要在生产环境中对使用该 WAL 的表执行 repartition，无论是手动执行还是通过 [Auto Repartition](/enterprise/autopilot/auto-repartition.md)。如果 repartition 失败并回滚，或者表在 repartition 期间有写入，已确认的写入可能丢失，或被旧值覆盖。
