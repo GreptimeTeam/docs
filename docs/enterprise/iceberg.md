@@ -73,7 +73,7 @@ export is pure metadata laid down beside the data GreptimeDB already writes.
 | Column | Field |
 | Time index column | A `timestamp` field |
 
-Schema changes from `ALTER TABLE` (added / renamed / dropped columns) are reflected in the Iceberg schema without
+Schema changes from `ALTER TABLE` (added / dropped columns) are reflected in the Iceberg schema without
 any restart.
 
 ### Type mapping

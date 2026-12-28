@@ -60,7 +60,7 @@ To safely update the `next table ID`, follow this step-by-step process:
 3. **Enable cluster recovery mode** - Setting the `next table ID` is only allowed in recovery mode. See [Cluster Recovery Mode](/user-guide/deployments-administration/maintenance/recovery-mode.md) for more details.
 4. **Set the next table ID** - Use the HTTP interface to set the `next table ID`.
 5. **Restart metasrv nodes** - This ensures the new `next table ID` is properly applied. After the restart, confirm that recovery mode is still enabled and that the Procedure Manager is still paused, then verify the new `next table ID`.
-6. **Disable cluster recovery mode** - Then resume the Procedure Manager to return to normal cluster operations.
+6. **Disable cluster recovery mode** - Then resume the Procedure Manager to return to normal cluster operations. If you are recovering a cluster from a metadata snapshot, skip this step: keep recovery mode on and the Procedure Manager paused, and continue with [starting Datanode and Frontend](/user-guide/deployments-administration/manage-metadata/restore-cluster-from-metadata.md#step-6-start-datanodes-and-frontends).
 
 :::warning
 Recovery mode does not block DDL on its own. It only gates the `set-next-id` endpoint and relaxes Datanode startup checks. Pausing the Procedure Manager is what stops new metadata changes.

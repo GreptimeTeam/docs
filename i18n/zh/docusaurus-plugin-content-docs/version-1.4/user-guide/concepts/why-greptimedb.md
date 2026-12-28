@@ -1,6 +1,6 @@
 ---
 keywords: [开源可观测性数据库, metrics, logs, traces, 对象存储, 计算存储分离]
-description: 说明团队为什么评估 GreptimeDB、GreptimeDB 如何处理 metrics、logs 和 traces，开源版与企业版各自提供的能力，以及如何用自己的数据评估。
+description: 说明团队为什么评估 GreptimeDB、GreptimeDB 如何处理 metrics、logs 和 traces，以及开源版与企业版各自提供的能力。
 ---
 
 # 为什么选择 GreptimeDB
@@ -19,7 +19,7 @@ GreptimeDB 的存储、索引、留存和查询路径为持续追加的时间索
 
 - **统一的逻辑模型和查询引擎。** 每种信号都是一张使用 [Tag、Timestamp、Field](./data-model.md) 列的表。SQL 可以查询任意表，PromQL 运行在同一个查询引擎上。
 - **保留写入时的语义。** 写入协议声明的语义，例如 OTLP 指标的类型、单位和 temporality，会记录为表选项，并通过[语义层](./semantic-layer.md)对外可见。实验性的[语义图](/user-guide/semantic-layer/semantic-graph.md)根据所查时间窗口内的遥测数据推导实体关系，例如哪些服务之间有调用、某个 Pod 当时运行在哪个节点上。
-- **按信号设计物理存储。** Prometheus 和 OTLP 指标写入 Metric Engine，多张逻辑指标表共享一张物理表；OTLP trace 写入按 `trace_id` 分区、带跳数索引的 append-only 表。表选项和写入 hint 可以覆盖这些默认设置。存储格式不影响表结构：同一指标采用 Parquet 或实验性的 [Narthex 格式](/user-guide/ingest-data/for-observability/prometheus.md#写入-narthex)存储时，列完全相同，同样的 SQL 查询对两种格式都适用。
+- **按信号设计物理存储。** Prometheus 和 OTLP 指标写入 Metric Engine，多张逻辑指标表共享一张物理表；OTLP trace 写入按 `trace_id` 分区、带跳数索引的 append-only 表。表选项和写入 hint 可以覆盖这些默认设置。
 
 关于这个概念的由来，以及它与可观测性平台、通用分析型数据库的区别，参见博客文章 [Observability Database：数据库该理解遥测数据吗？](https://greptime.cn/blogs/2026-08-26-what-is-an-observability-database)。
 
@@ -79,12 +79,14 @@ GreptimeDB 用同一个引擎处理三类信号，并采用共同的 [Tag、Time
 | 数据压缩 | 日志和指标按列压缩存储，约为原始大小的 1/10 | 约 10 倍 |
 | 合计 | 5 × 10 | 最高 50 倍 |
 
-单价为 2026 年 12 月 AWS 美国东部（弗吉尼亚北部）区域的 [S3](https://aws.amazon.com/s3/pricing/) 和 [EBS](https://aws.amazon.com/ebs/pricing/) 公开价格。计算范围是数据存储费用，不含计算、缓存盘和对象存储请求；代入所在区域和卷类型的单价，以及[自己数据的压缩率](#用自己的数据评估)，可以算出自己的降幅。
+单价为 2026 年 12 月 AWS 美国东部（弗吉尼亚北部）区域的 [S3](https://aws.amazon.com/s3/pricing/) 和 [EBS](https://aws.amazon.com/ebs/pricing/) 公开价格。计算范围是数据存储费用，不含计算、缓存盘和对象存储请求；代入所在区域和卷类型的单价，以及[自己数据的压缩率](/getting-started/evaluate-with-your-own-data.md)，可以算出自己的降幅。
 
 <AnchorAlias id="易于集成" />
 <AnchorAlias id="灵活部署从边缘到云" />
 
-## 协议和查询边界
+<AnchorAlias id="协议和查询边界" />
+
+## 协议与查询
 
 迁移成本常常不在数据库部署本身，而在采集端、仪表盘和客户端代码。GreptimeDB 支持通过多种现有协议写入数据：
 
@@ -98,7 +100,9 @@ GreptimeDB 用同一个引擎处理三类信号，并采用共同的 [Tag、Time
 
 日志使用 SQL 查询。用 LogQL 和 Elasticsearch Query DSL 编写的查询，以及依赖它们的仪表盘和告警，需要在切换前改写。各系统的改动范围见[迁移指南](/user-guide/migrate-to-greptimedb/overview.md)。
 
-## 开源版与 Enterprise 的边界
+<AnchorAlias id="开源版与-enterprise-的边界" />
+
+## 开源版与企业版
 
 开源版包括单机和集群部署、对象存储、SQL、PromQL、Flow、索引、Region Failover、备份恢复，以及上面列出的写入接口。
 
@@ -120,7 +124,7 @@ GreptimeDB 企业版增加读副本、通过 Datanode group 隔离负载、自�
 - [OceanBase Cloud](https://greptime.cn/blogs/2025-07-22-user-case-obcloud-log-storage-greptimedb) 运行着 80+ 套 GreptimeDB 企业版集群，最大的单集群保存 50 TB 数据。这些集群共保存 300 TB 日志与 SQL 审计数据，留存周期为 7 天，持续写入吞吐约 1 GB/s。从 Loki 迁移后，整体日志存储成本下降 60%+。
 - [得物](https://greptime.cn/blogs/2025-05-06-poizon-greptimedb-observability)使用 Flow 从明细事件持续维护 10 秒、1 分钟和 10 分钟粒度的聚合结果。预聚合将 P99 查询延迟从秒级降到毫秒级。
 
-对比测试的结果和条件见[常见问题](./features-that-you-concern.md#性能对比其他方案怎么样)。规划容量时，[用自己的数据测一轮](#用自己的数据评估)。
+对比测试的结果和条件见[常见问题](./features-that-you-concern.md#性能对比其他方案怎么样)。规划容量时，[用自己的数据测一轮](/getting-started/evaluate-with-your-own-data.md)。
 
 ## 用 agent 排查故障的实测结果
 
@@ -142,80 +146,9 @@ GreptimeDB 企业版增加读副本、通过 Datanode group 隔离负载、自�
 
 [GreptimeDB 对比页面](https://greptime.cn/compare/)按产品列出了架构、协议与查询差异、迁移路径和基准测试条件。从当前正在使用的系统进入对应页面。
 
-## 用自己的数据评估
-
-准备一份已知原始大小的日志样本，写入后比较原始大小和落盘大小，再运行团队常用的查询。以下步骤适用于按[快速开始](/getting-started/quick-start.md)启动的单机实例。
-
-1. 导出一份有代表性的样本，保存为 `sample.ndjson`，每行一个 JSON 对象。下面的命令假定字段为 `ts`（毫秒级 Unix 时间戳）、`service`、`level`、`message` 和 `duration_ms`，请按实际数据修改字段名。记录行数和字节数：
-
-   ```shell
-   wc -l -c sample.ndjson
-   ```
-
-2. 写入数据。内置的 `greptime_identity` Pipeline 会根据 JSON 字段自动创建一张 append-only 表：
-
-   ```shell
-   curl -X POST \
-     "http://localhost:4000/v1/ingest?db=public&table=eval_logs&pipeline_name=greptime_identity&custom_time_index=ts;epoch;ms" \
-     -H "Content-Type: application/x-ndjson" \
-     --data-binary @sample.ndjson
-   ```
-
-   HTTP 请求体默认上限为 64 MB，样本更大时拆成多个文件依次写入。
-
-3. 用 MySQL 客户端执行 flush，再查询表的大小：
-
-   ```sql
-   ADMIN flush_table('eval_logs');
-
-   SELECT
-     sum(r.region_rows) AS row_count,
-     sum(r.sst_size) AS sst_bytes,
-     sum(r.index_size) AS index_bytes
-   FROM information_schema.region_statistics r
-   JOIN information_schema.tables t ON r.table_id = t.table_id
-   WHERE t.table_schema = 'public' AND t.table_name = 'eval_logs';
-   ```
-
-   `row_count` 应与第 1 步的行数一致。用原始字节数除以 `sst_bytes`，得到相对 NDJSON 的压缩率。要和现有系统比较，使用同一批数据在现有系统中的磁盘占用。
-
-   自动创建的表没有索引，因此这里的 `index_bytes` 为 `0`。要把索引计算在内，先按生产环境的[索引](/user-guide/manage-data/data-index.md)建表再写入，并把 `sst_bytes` 和 `index_bytes` 相加。
-
-4. 运行三类典型查询：某个服务的最近日志、关键词计数、按时间窗口聚合。
-
-   ```sql
-   SELECT ts, `level`, `message`
-   FROM eval_logs
-   WHERE service = 'checkout'
-   ORDER BY ts DESC
-   LIMIT 100;
-
-   SELECT count(*)
-   FROM eval_logs
-   WHERE matches_term(`message`, 'timeout');
-
-   SELECT
-     date_bin('10 minutes'::INTERVAL, ts) AS time_window,
-     service,
-     count(*) AS row_count,
-     approx_percentile_cont(0.95) WITHIN GROUP (ORDER BY duration_ms) AS p95_ms
-   FROM eval_logs
-   GROUP BY time_window, service
-   ORDER BY time_window, service;
-   ```
-
-   后续执行可能命中缓存，每条查询应多运行几次。在查询前加 `EXPLAIN ANALYZE` 可以查看各算子的耗时。
-
-5. 删除样本表：
-
-   ```sql
-   DROP TABLE eval_logs;
-   ```
-
-评估指标场景时，可以把 GreptimeDB 加为 [Prometheus remote write](/user-guide/ingest-data/for-observability/prometheus.md) 的第二个写入目标，在两套系统上运行相同的 PromQL 对比结果。集群规模的估算方法见[容量规划](/user-guide/deployments-administration/capacity-plan.md)。
-
 ## 下一步
 
 - 通过[快速开始](/getting-started/quick-start.md)在本地验证写入和查询。
+- [用自己的数据评估](/getting-started/evaluate-with-your-own-data.md)：用一份日志样本测量压缩率，并运行典型查询。
 - 对照[产品比较](https://greptime.cn/compare/)检查当前技术栈的差异。
 - 生产切换前，通过[迁移指南](/user-guide/migrate-to-greptimedb/overview.md)确认协议、查询、仪表盘和历史数据的改动范围。

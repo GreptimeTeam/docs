@@ -297,6 +297,20 @@ spec:
 
 Use `mycluster-frontend` and `mycluster-meta` for the other two budgets.
 
+## Scale the cluster
+
+Change `replicas` in `values.yaml` and apply it with the same `helm upgrade` command. Frontend is stateless, so it can be scaled in either direction at any time.
+
+**Add Datanodes.** Metasrv considers the new Datanodes when it places the Regions of new tables. Existing Regions stay where they are. To use the new Datanodes for existing tables, [migrate Regions](/user-guide/deployments-administration/manage-data/region-migration.md) to them. If a table has fewer Regions than Datanodes, [split its partitions](/user-guide/deployments-administration/manage-data/repartition.md) first.
+
+**Remove Datanodes.** Kubernetes removes the Pod with the highest number first, and the number in the Pod name is the Datanode ID. For example, `mycluster-datanode-3` is Datanode `3`.
+
+1. [Drain the Datanode](/user-guide/deployments-administration/maintenance/drain-datanode.md) with the highest ID, and check that it has no leader Region.
+2. Decrease `datanode.replicas` by one and apply the values.
+3. Repeat these steps for each Datanode that you remove.
+
+A drained Datanode stays unschedulable, even if you remove it and add it back later. After you add it back, [restore scheduling](/user-guide/deployments-administration/maintenance/drain-datanode.md#restore-scheduling).
+
 ## Choose WAL durability
 
 | WAL | What survives | Condition and setting |

@@ -17,12 +17,13 @@ After a timeout or a lost connection, resend the same request with the same time
 | Prometheus Remote Write | Deduplicating | No duplicates |
 | OTLP metrics | Deduplicating | No duplicates |
 | InfluxDB line protocol | Deduplicating (`merge_mode = 'last_non_null'`) | No duplicates if each line has a timestamp |
+| OpenTSDB | Deduplicating | No duplicates |
 | gRPC Unary and Stream | Deduplicating | No duplicates |
 | gRPC Bulk | Create the table first | Depends on the table |
 | SQL `INSERT` | Create the table first | Depends on the table |
 | OTLP traces | Append-only | Rows are stored again |
 | OTLP logs | Append-only | Rows are stored again |
-| Loki push, Elasticsearch `_bulk`, `/v1/ingest` with a pipeline | Append-only | Rows are stored again |
+| Loki push, Elasticsearch `_bulk`, Splunk HEC, `/v1/ingest` with a pipeline | Append-only | Rows are stored again |
 
 To check an existing table, run `SHOW CREATE TABLE`. The table is append-only if the output contains `append_mode = 'true'`.
 
@@ -52,7 +53,7 @@ Choose one of the following approaches when a resend must not leave extra rows:
   CREATE TABLE audit_events (
     ts TIMESTAMP(9) TIME INDEX,
     event_id STRING,
-    message STRING,
+    `message` STRING,
     PRIMARY KEY (event_id)
   );
   ```

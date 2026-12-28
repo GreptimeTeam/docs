@@ -139,7 +139,7 @@ datanode:
   replicas: 3
 ```
 
-You can achieve horizontal scaling by configuring the number of replicas.
+You can achieve horizontal scaling by configuring the number of replicas. Before you remove Datanodes, move their Regions away as described in [Scale the cluster](/user-guide/deployments-administration/production-deployment.md#scale-the-cluster).
 
 ### Environment Variable Configuration
 
@@ -675,7 +675,7 @@ meta:
   configData: |
     [wal]
     provider = "kafka"
-    replication_factor = 1
+    replication_factor = 3
     auto_prune_interval = "30m"
 datanode:
   configData: |

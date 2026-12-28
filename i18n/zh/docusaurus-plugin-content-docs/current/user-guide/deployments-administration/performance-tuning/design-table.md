@@ -410,7 +410,7 @@ GreptimeDB 中的索引十分灵活。
 
 ### Prometheus 指标和 Metric Engine
 
-Prometheus Remote Write 默认使用 [Metric Engine](/user-guide/deployments-administration/manage-data/metric-engine.md)。每个指标都有自己的逻辑表，即使多个指标共用一张物理表，也可以按指标名查询。
+Prometheus Remote Write 和 OTLP 指标默认使用 [Metric Engine](/user-guide/deployments-administration/manage-data/metric-engine.md)。每个指标都有自己的逻辑表，即使多个指标共用一张物理表，也可以按指标名查询。
 
 在集群中，可以[为物理表分区](/user-guide/deployments-administration/manage-data/metric-engine.md#为物理表分区)，将写入负载分散到多个 Datanode。例如，如果使用 Parquet 格式，且大多数查询都按 Kubernetes 命名空间过滤，可以考虑[按 `namespace` 标签分区](/user-guide/ingest-data/for-observability/prometheus.md#在-greptimedb-集群上使用-metric-engine)。选择分区边界时，请检查写入负载在各个分区之间是否均衡。
 

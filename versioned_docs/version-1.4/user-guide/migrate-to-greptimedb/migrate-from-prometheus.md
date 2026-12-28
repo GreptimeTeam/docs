@@ -320,7 +320,7 @@ Prometheus holds the full data until you shorten its retention, so do that last.
 
 - [Prometheus Remote Write](/user-guide/ingest-data/for-observability/prometheus.md)
 - [PromQL](/user-guide/query-data/promql.md)
-- [Write semantics](/user-guide/concepts/write-semantics.md)
+- [Write semantics](/user-guide/ingest-data/write-semantics.md)
 - [Setting Up GreptimeDB for Long-Term Prometheus Storage](https://greptime.com/blogs/2024-08-09-prometheus-backend-tutorial)
 - [Scale Prometheus - Deploying GreptimeDB Cluster as Long-Term Storage for Prometheus in K8s](https://greptime.com/blogs/2024-10-07-scale-prometheus)
 - [User Story — Why We Switched from Thanos to GreptimeDB for Prometheus Long-Term Storage](https://greptime.com/blogs/2024-10-16-thanos-migration-to-greptimedb)

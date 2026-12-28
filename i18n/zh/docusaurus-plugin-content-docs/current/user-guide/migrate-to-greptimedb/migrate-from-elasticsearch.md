@@ -149,7 +149,7 @@ CREATE TABLE IF NOT EXISTS app_logs (
 );
 ```
 
-`_bulk` 请求以追加方式写入。如果应用按 ID 更新文档，建表时去掉 `append_mode`，并把 ID 列加入主键，这样主键和时间戳都相同的新行会替换旧行。详见[写入语义](/user-guide/concepts/write-semantics.md#去重表)。
+`_bulk` 请求以追加方式写入。如果应用按 ID 更新文档，建表时去掉 `append_mode`，并把 ID 列加入主键，这样主键和时间戳都相同的新行会替换旧行。详见[写入语义](/user-guide/ingest-data/write-semantics.md#去重表)。
 
 ## 双写 Elasticsearch 和 GreptimeDB
 
@@ -322,7 +322,7 @@ FROM (
 ) AS missing_rows;
 ```
 
-`copy_number` 为内容完全相同的日志编号，因此每一条都会保留。
+`copy_number` 为内容完全相同的日志编号，因此每一条都会保留。如果第 5 步的 `INSERT` 中断，也使用这条语句，并将 `WHERE` 中的时间改为该次导入的范围。
 
 全部导入后，删除暂存表：
 
@@ -433,4 +433,4 @@ ORDER BY time_window;
 - [Elasticsearch 写入](/user-guide/ingest-data/for-observability/elasticsearch.md)
 - [管理 Pipeline](/user-guide/logs/manage-pipelines.md)
 - [数据索引](/user-guide/manage-data/data-index.md)
-- [写入语义](/user-guide/concepts/write-semantics.md)
+- [写入语义](/user-guide/ingest-data/write-semantics.md)
