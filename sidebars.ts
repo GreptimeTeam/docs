@@ -471,6 +471,7 @@ const sidebars: SidebarsConfig = {
           items: [
             'user-guide/deployments-administration/upgrade-procedure',
             'user-guide/deployments-administration/upgrade',
+            'user-guide/deployments-administration/upgrade/v1-4',
             'user-guide/deployments-administration/upgrade/v1-3',
             'user-guide/deployments-administration/upgrade/v1-2',
             'user-guide/deployments-administration/upgrade/v1-0',
