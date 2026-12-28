@@ -24,26 +24,27 @@ description: 了解 GreptimeDB 的表协调机制，该机制可检测并修复 
 1. 从[元数据备份](/user-guide/deployments-administration/manage-metadata/restore-backup.md)中恢复集群
 2. 将[待分配表 ID](/user-guide/deployments-administration/maintenance/sequence-management.md) 设置为原集群的待分配表 ID
 
+包括在恢复模式下启动集群在内的完整流程，参见[从元数据快照恢复集群](/user-guide/deployments-administration/manage-metadata/restore-cluster-from-metadata.md)。
+
 ## 修复场景
 
 ### `Table not found` 错误
 
 当集群从特定元数据恢复后，写入和查询可能出现 `Table not found` 错误。
 
-- **场景一**：原集群在备份元数据后新增了表，导致新增表的元数据没有包含在备份中，从而查询这些新增表时出现 `Table not found` 错误。这种情况下，新建表将丢失，同时你必须手动设置 [待分配表 ID](/user-guide/deployments-administration/maintenance/sequence-management.md)，确保恢复后的集群在新创建表时不会因为表 ID 冲突导致创建失败。
+- **场景一**：原集群在备份元数据后新增了表，导致新增表的元数据没有包含在备份中，从而查询这些新增表时出现 `Table not found` 错误。恢复后的集群中没有这些表，需要重新建表并从数据备份导入数据，同时设置 [待分配表 ID](/user-guide/deployments-administration/maintenance/sequence-management.md)，避免新表重复使用这些表的 ID。
 
-- **场景二**：原集群在备份元数据后将原有表重命名，这种情况下新表名将丢失。
+- **场景二**：原集群在备份元数据后将原有表重命名，恢复后表名为旧名，需要重新执行重命名。
 
 ### `Empty region directory` 错误
 
-当集群从特定元数据恢复后，启动 Datanode 时出现 `Empty region directory` 错误。这通常是因为原集群在备份元数据后删除了表（即执行 `DROP TABLE`），导致删除表的元数据没有包含在备份中，从而启动 Datanode 时出现该错误。针对这种情况，你需要在启动集群时，在 Metasrv 启动后开启 [Recovery Mode](/user-guide/deployments-administration/maintenance/recovery-mode.md)，确保 Datanode 可以正常启动。
+当集群从特定元数据恢复后，启动 Datanode 时出现 `Empty region directory` 错误。这通常是因为原集群在备份元数据后删除了表（即执行 `DROP TABLE`）。备份中仍有这些表，但它们的数据文件已经不存在。在 Metasrv 启动之后、启动 Datanode 之前，开启 [Recovery Mode](/user-guide/deployments-administration/maintenance/recovery-mode.md)。集群启动后，对这些表重新执行 `DROP TABLE`。
 
-- **Mito Engine 表**：表元信息不可修复，需要手动执行 `DROP TABLE` 命令删除不存在的表。
-- **Metric Engine 表**：表元信息可以修复，需要手动执行 `ADMIN reconcile_table('table_name')` 命令修复表元信息。
+修复任务会在物理表中重新创建缺失的 Metric Engine 逻辑表，因此备份之后删除的逻辑表会重新变为可读。如果不再需要，同样将其删除。
 
 ### `No field named` 错误
 
-当集群从特定元数据恢复后，写入和查询可能出现 `No field named` 错误。这通常是因为原集群在备份元数据后删除了列（即执行 `DROP COLUMN`），导致删除列的元数据没有包含在备份中，从而查询这些已删除列时出现该错误。针对这种情况，你需要手动执行 `ADMIN reconcile_table('table_name')` 命令修复表元信息。
+当集群从特定元数据恢复后，写入和查询可能出现 `No field named` 错误。这通常是因为原集群在备份元数据后删除了列（即执行 `DROP COLUMN`）。备份中仍有这些列，但 Region 中已经没有。针对这种情况，你需要手动执行 `ADMIN reconcile_table('table_name')` 命令修复表元信息。
 
 ### `schema has a different type` 错误
 
@@ -55,7 +56,7 @@ description: 了解 GreptimeDB 的表协调机制，该机制可检测并修复 
 
 ### 列缺少索引
 
-当集群从特定元数据恢复后，写入和查询可能正常运行，但是 `SHOW CREATE TABLE`/`SHOW INDEX FROM [table_name]` 显示某些列未包含预期索引。这是因为原集群在备份元数据后修改了索引（即执行 `MODIFY INDEX [column_name] SET [index_type] INDEX`），导致索引变更后的元数据未包含在备份中。针对这种情况，你需要手动执行 `ADMIN reconcile_table('table_name')` 命令修复表元信息。
+当集群从特定元数据恢复后，写入和查询可能正常运行，但是 `SHOW CREATE TABLE`/`SHOW INDEX FROM [table_name]` 显示某些列未包含预期索引。这是因为原集群在备份元数据后修改了索引（即执行 `MODIFY COLUMN [column_name] SET [index_type] INDEX`），导致索引变更后的元数据未包含在备份中。针对这种情况，你需要手动执行 `ADMIN reconcile_table('table_name')` 命令修复表元信息。
 
 ### 添加列后的主键顺序
 

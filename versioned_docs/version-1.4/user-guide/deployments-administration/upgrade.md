@@ -13,6 +13,8 @@ For each upgrade, review the changes introduced after your current version up
 to and including your target version. Reviewing intermediate releases does not
 mean you need to install each one; follow the supported upgrade paths below.
 
+For the commands, the order of the components, verification, and rollback, see [Upgrade Procedure](/user-guide/deployments-administration/upgrade-procedure.md).
+
 For complete version history and feature additions, see the [Release Notes](/release-notes/).
 
 ## Trying v1.4 from v1.3

@@ -29,7 +29,7 @@ The [Write-Ahead Logging](/contributor-guide/datanode/wal.md#introduction)(WAL) 
 
 - **High RTO**: Because the WAL resides on the same node as the Datanode, the [Recovery Time Objective](https://en.wikipedia.org/wiki/Disaster_recovery#Recovery_Time_Objective) (RTO) is relatively high. After a Datanode restarts, it must replay the WAL to restore the latest data, during which time the node remains unavailable.
 
-- **Single-Point Access Limitation**: The local WAL is tightly coupled with the Datanode process and only supports a single consumer, which limits features such as region hot standby and [Region Migration](/user-guide/deployments-administration/manage-data/region-migration.md).
+- **Single-Point Access Limitation**: Only the Datanode that wrote the local WAL can read it. [Region Migration](/user-guide/deployments-administration/manage-data/region-migration.md) works while the source Datanode is running, because the Region is flushed before the handover. After a Datanode failure, other Datanodes cannot replay its unflushed writes, so use Remote WAL for [Region Failover](/user-guide/deployments-administration/manage-data/region-failover.md) without data loss.
 
 ## Remote WAL
 
