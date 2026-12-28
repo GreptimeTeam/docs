@@ -84,7 +84,9 @@ Prices are the AWS list prices for US East (N. Virginia) in December 2026, for [
 <AnchorAlias id="easy-to-integrate" />
 <AnchorAlias id="flexible-architecture-from-edge-to-cloud" />
 
-## Protocols and Query Boundaries
+<AnchorAlias id="protocols-and-query-boundaries" />
+
+## Protocols and Queries
 
 Replacing collection agents, dashboards, and client code can cost more than deploying a new database. GreptimeDB therefore accepts data through several established protocols:
 
@@ -98,7 +100,9 @@ Existing collectors connect by changing the write endpoint and, for some protoco
 
 Log queries use SQL. LogQL and Elasticsearch Query DSL queries, and the dashboards and alerts built on them, must be rewritten before cutover. The [migration guides](/user-guide/migrate-to-greptimedb/overview.md) list the changes for each source system.
 
-## Open-Source and Enterprise Scope
+<AnchorAlias id="open-source-and-enterprise-scope" />
+
+## Open-Source and Enterprise Editions
 
 The open-source edition includes standalone and cluster deployment, object storage, SQL and PromQL, Flow, indexing, Region Failover, backup and restore, and the ingestion interfaces listed above.
 

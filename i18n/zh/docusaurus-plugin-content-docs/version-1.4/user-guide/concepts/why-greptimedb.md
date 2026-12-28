@@ -84,7 +84,9 @@ GreptimeDB 用同一个引擎处理三类信号，并采用共同的 [Tag、Time
 <AnchorAlias id="易于集成" />
 <AnchorAlias id="灵活部署从边缘到云" />
 
-## 协议和查询边界
+<AnchorAlias id="协议和查询边界" />
+
+## 协议与查询
 
 迁移成本常常不在数据库部署本身，而在采集端、仪表盘和客户端代码。GreptimeDB 支持通过多种现有协议写入数据：
 
@@ -98,7 +100,9 @@ GreptimeDB 用同一个引擎处理三类信号，并采用共同的 [Tag、Time
 
 日志使用 SQL 查询。用 LogQL 和 Elasticsearch Query DSL 编写的查询，以及依赖它们的仪表盘和告警，需要在切换前改写。各系统的改动范围见[迁移指南](/user-guide/migrate-to-greptimedb/overview.md)。
 
-## 开源版与 Enterprise 的边界
+<AnchorAlias id="开源版与-enterprise-的边界" />
+
+## 开源版与企业版
 
 开源版包括单机和集群部署、对象存储、SQL、PromQL、Flow、索引、Region Failover、备份恢复，以及上面列出的写入接口。
 
