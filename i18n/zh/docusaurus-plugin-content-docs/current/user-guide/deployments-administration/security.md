@@ -149,7 +149,7 @@ base:
       fsGroup: 1000
 ```
 
-`monitoring.enabled` 为 `true` 时，监控实例需要在 `monitoring.standalone.base.securityContext` 下设置相同的字段。该配置要求 Chart 1.3.9 或更高版本。
+`monitoring.enabled` 为 `true` 时，监控实例需要在 `monitoring.standalone.base.securityContext` 下设置相同的字段。
 
 使用 `greptimedb-standalone` Chart 时，在 `podSecurityContext` 下设置相同的字段。使用 Docker 时，通过 `--user` 指定用户，并挂载该用户拥有的数据目录。如果现有部署以 root 运行，已有文件属于 root，请先在数据副本上测试，再修改该部署。
 

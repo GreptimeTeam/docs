@@ -149,7 +149,7 @@ base:
       fsGroup: 1000
 ```
 
-If `monitoring.enabled` is `true`, set the same fields under `monitoring.standalone.base.securityContext` for the monitoring instance. This value requires chart version 1.3.9 or later.
+If `monitoring.enabled` is `true`, set the same fields under `monitoring.standalone.base.securityContext` for the monitoring instance.
 
 In the `greptimedb-standalone` chart, set the same fields under `podSecurityContext`. In Docker, pass `--user` and mount a data directory that the user owns. Test the change on a copy of the data before you apply it to a deployment that has run as root, because its existing files belong to root.
 
