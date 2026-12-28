@@ -303,7 +303,9 @@ SET FULLTEXT INDEX WITH (
     case_sensitive = 'false',
     backend = 'bloom'
 );
+```
 
+```sql no-run
 -- Change full-text index configuration
 ALTER TABLE logs
 MODIFY COLUMN message
