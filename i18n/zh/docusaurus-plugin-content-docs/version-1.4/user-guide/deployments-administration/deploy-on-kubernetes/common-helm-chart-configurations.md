@@ -139,7 +139,7 @@ datanode:
   replicas: 3
 ```
 
-你可以通过配置其副本数来实现水平扩缩。
+你可以通过配置其副本数来实现水平扩缩。减少 Datanode 之前，先按照[扩缩容](/user-guide/deployments-administration/production-deployment.md#扩缩容)迁走其上的 Region。
 
 ### 环境变量配置
 
@@ -174,7 +174,7 @@ datanode:
     num_workers = 8
 ```
 
-你可以通过 [config.md](https://github.com/GreptimeTeam/greptimedb/blob/main/config/config.md) 了解 GreptimeDB 的配置项。
+GreptimeDB 的全部配置项参见[配置项参考](/reference/configuration-options.md)。
 
 除了使用 `${role}.configData` 字段注入配置文件，你还可以通过 `${role}.configFile` 来指定相应的文件，如下所示：
 

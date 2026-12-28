@@ -67,7 +67,7 @@ otelcol.auth.basic "credentials" {
 
 GreptimeDB 未开启认证时，删除 `otelcol.auth.basic` 块和 exporter 中的 `auth` 属性。凭据为空时 Alloy 会拒绝加载该配置。
 
-有关从 OpenTelemetry 到 GreptimeDB 的指标数据模型转换的详细信息，请参阅 OpenTelemetry 指南中的[数据模型](/user-guide/ingest-data/for-observability/opentelemetry.md#数据模型)部分。
+有关从 OpenTelemetry 到 GreptimeDB 的指标数据模型转换的详细信息，请参阅 OpenTelemetry 指南中的[数据模型](/user-guide/ingest-data/for-observability/opentelemetry-metrics.md#数据模型)部分。
 
 ### 日志
 

@@ -14,7 +14,7 @@ The base URL of the API is `http(s)://<host>:<port>/`.
 - For the GreptimeDB instance running on the local machine,
   with default port configuration `4000`,
   the base URL is `http://localhost:4000/`.
-  You can change the server host and port in the [configuration](/user-guide/deployments-administration/configuration.md#protocol-options) file.
+  You can change the server host and port in the [configuration](/user-guide/deployments-administration/configuration/protocols.md) file.
 
 In the following sections, we use `http://<API-host>/` as the base URL to demonstrate the API usage.
 
@@ -183,7 +183,7 @@ curl -X POST \
   - `json`: JSON object whose `data` field is an array of rows, each a map from column name to value
   - `table`: ASCII table format for console output
   - `null`: Concise text-only output of the row count and elapsed time, useful for evaluating query performance.
-- `limit`: The maximum number of rows to return. Optional.
+- `limit`: The maximum number of rows to return for each statement. Optional. It applies to the `greptimedb_v1`, `json`, `table`, and CSV formats. For the other formats, use `LIMIT` in the SQL statement.
 
 ### Body
 
@@ -475,131 +475,29 @@ curl -X POST \
   http://localhost:4000/v1/sql/parse
 ```
 
+The response is the parsed syntax tree. This example keeps only the fields that lead to the table name:
+
 ```json
 [
   {
     "Query": {
       "inner": {
-        "with": null,
         "body": {
           "Select": {
-            "select_token": {
-              "token": {
-                "Word": {
-                  "value": "SELECT",
-                  "quote_style": null,
-                  "keyword": "SELECT"
-                }
-              },
-              "span": {
-                "start": {
-                  "line": 1,
-                  "column": 1
-                },
-                "end": {
-                  "line": 1,
-                  "column": 7
-                }
-              }
-            },
-            "optimizer_hint": null,
-            "distinct": null,
-            "select_modifiers": null,
-            "top": null,
-            "top_before_distinct": false,
-            "projection": [
-              {
-                "Wildcard": {
-                  "wildcard_token": {
-                    "token": "Mul",
-                    "span": {
-                      "start": {
-                        "line": 1,
-                        "column": 8
-                      },
-                      "end": {
-                        "line": 1,
-                        "column": 9
-                      }
-                    }
-                  },
-                  "opt_ilike": null,
-                  "opt_exclude": null,
-                  "opt_except": null,
-                  "opt_replace": null,
-                  "opt_rename": null
-                }
-              }
-            ],
-            "exclude": null,
-            "into": null,
             "from": [
               {
                 "relation": {
                   "Table": {
                     "name": [
-                      {
-                        "Identifier": {
-                          "value": "monitor",
-                          "quote_style": null,
-                          "span": {
-                            "start": {
-                              "line": 1,
-                              "column": 15
-                            },
-                            "end": {
-                              "line": 1,
-                              "column": 22
-                            }
-                          }
-                        }
-                      }
-                    ],
-                    "alias": null,
-                    "args": null,
-                    "with_hints": [],
-                    "version": null,
-                    "with_ordinality": false,
-                    "partitions": [],
-                    "json_path": null,
-                    "sample": null,
-                    "index_hints": []
+                      { "Identifier": { "value": "monitor" } }
+                    ]
                   }
-                },
-                "joins": []
+                }
               }
-            ],
-            "lateral_views": [],
-            "prewhere": null,
-            "selection": null,
-            "connect_by": [],
-            "group_by": {
-              "Expressions": [
-                [],
-                []
-              ]
-            },
-            "cluster_by": [],
-            "distribute_by": [],
-            "sort_by": [],
-            "having": null,
-            "named_window": [],
-            "qualify": null,
-            "window_before_qualify": false,
-            "value_table_mode": null,
-            "flavor": "Standard"
+            ]
           }
-        },
-        "order_by": null,
-        "limit_clause": null,
-        "fetch": null,
-        "locks": [],
-        "for_clause": null,
-        "settings": null,
-        "format_clause": null,
-        "pipe_operators": []
-      },
-      "hybrid_cte": null
+        }
+      }
     }
   }
 ]

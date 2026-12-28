@@ -15,11 +15,11 @@ Region Failover 提供了从 Region 故障中恢复的能力。使用 Kafka WAL 
 - 使用 Kafka WAL (Remote WAL) 或[企业版集群的对象存储 WAL](/enterprise/deployments-administration/object-store-wal.md)（预览），或者使用 Local WAL 并设置 `allow_region_failover_on_local_wal=true`（在 Local WAL 上启用 Region Failover，Failover 过程中可能会导致数据丢失）
 - 使用[共享存储](/user-guide/deployments-administration/configuration.md#storage-options) (例如：AWS S3)
 
-如果想要在本地 WAL 上启用 Region Failover，需要设置 `allow_region_failover_on_local_wal=true` 在 [metasrv](/user-guide/deployments-administration/configuration.md#metasrv-only-configuration) 配置文件中。不建议启用此选项，因为它可能会导致数据丢失。
+如果想要在本地 WAL 上启用 Region Failover，需要设置 `allow_region_failover_on_local_wal=true` 在 [metasrv](/user-guide/deployments-administration/configuration/metasrv.md) 配置文件中。不建议启用此选项，因为它可能会导致数据丢失。
 
 ### 通过配置文件
 
-在 [metasrv](/user-guide/deployments-administration/configuration.md#metasrv-only-configuration) 配置文件中设置 `enable_region_failover=true`.
+在 [metasrv](/user-guide/deployments-administration/configuration/metasrv.md) 配置文件中设置 `enable_region_failover=true`.
 另外，你还需要将 `region_failure_detector_initialization_delay` 设置为较大的值，并在 `region_failure_detector_initialization_delay` 期间内，启动[集群维护模式](/user-guide/deployments-administration/maintenance/maintenance-mode.md)，以避免在 Datanode 启动或升级期间触发不必要的 Region Failover。
 
 ### 通过 GreptimeDB Operator
@@ -49,7 +49,7 @@ Datanode 在同一批次中恢复同一 Topic 的多个 Region 时，只读取�
 - 读取从这些 Region 所需的最早位置开始，包含写入该 Topic 的所有 Region 的数据。
 - 同一 Topic 的 Region 分散到多个 Datanode 上恢复时，每个 Datanode 各读取一次该 Topic。
 
-例如，为 [metasrv](/user-guide/deployments-administration/configuration.md#metasrv-only-configuration) 配置 128 个 Topic，如果整个集群包含 1024 个 Region（物理 Region），那么每 8 个 Region 将共享一个 Topic。如果一个 Datanode 在同一批次中恢复某个 Topic 的全部 8 个 Region，只需读取一次该 Topic。如果只恢复图 1 中的 Region 3，则还会读到其他 7 个 Region 的数据。
+例如，为 [metasrv](/user-guide/deployments-administration/configuration/metasrv.md) 配置 128 个 Topic，如果整个集群包含 1024 个 Region（物理 Region），那么每 8 个 Region 将共享一个 Topic。如果一个 Datanode 在同一批次中恢复某个 Topic 的全部 8 个 Region，只需读取一次该 Topic。如果只恢复图 1 中的 Region 3，则还会读到其他 7 个 Region 的数据。
 
 ![Read Amplification](/remote-wal-read-amplification.png)
 

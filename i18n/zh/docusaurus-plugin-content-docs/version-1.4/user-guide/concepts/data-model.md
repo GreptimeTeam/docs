@@ -7,9 +7,9 @@ description: 介绍 GreptimeDB 的统一可观测数据模型，包括关系表�
 
 ## 模型
 
-GreptimeDB 的统一可观测数据模型以关系表为基础，并增加时间索引以及 `Tag`、`Timestamp`、`Field` 三类列语义。Metrics、logs、traces 和事件数据共用这套模型，同时保存在针对各自 workload 设计的不同表中。
+GreptimeDB 的统一可观测数据模型以关系表为基础，并增加时间索引以及 `Tag`、`Timestamp`、`Field` 三类列语义。Metrics、logs、traces 和事件数据共用这套模型，并分别存放在各自的表中。
 
-![Metrics、logs 和 traces 仍然使用独立的表，同时共享 schema 概念、存储系统和查询层。](/unified-observability-model.zh.svg)
+![指标、日志和 trace 使用各自的表，都由 Tag、Timestamp 和 Field 三类列组成，共用一个查询引擎。](/unified-observability-model.zh.svg)
 
 每张表都有表名和唯一的时间索引。各类列的含义如下：
 
@@ -17,35 +17,47 @@ GreptimeDB 的统一可观测数据模型以关系表为基础，并增加时间
 - `Timestamp` 列通过 `TIME INDEX` 声明为时间索引，用来记录事件或采样时间。GreptimeDB 据此按时间组织数据，并优化时间范围查询。
 - `Field` 列保存测量值、日志内容、trace 属性或其他数据，可以使用数值、字符串、JSON、时间戳等 GreptimeDB 支持的数据类型。
 
-对于有主键的表，持久化数据按 `(primary key, timestamp)` 排序。主键和时间戳相同的数据如何合并，由 [merge mode](/reference/sql/create.md#创建带有-merge-模式的表)决定。Append-only 表关闭去重；如果表没有主键，持久化数据按时间戳排序。GreptimeDB 将表数据存为不可变的 Parquet SST 文件，详见 [SST 文件中的数据布局](/contributor-guide/datanode/storage-engine.md#sst-文件中的数据布局)。
+数据按主键和时间戳排序存储。主键和时间戳都相同时，表默认只保留最后写入的一行；[append-only 表](/reference/sql/create.md#创建-append-only-表)保留所有行。文件布局参见[存储引擎](/contributor-guide/datanode/storage-engine.md#sst-文件中的数据布局)。
 
-Schema 会影响写放大、压缩率、索引大小和查询裁剪效果。选择主键和索引前，请阅读[表设计指南](/user-guide/deployments-administration/performance-tuning/design-table.md)。
+通过大多数协议写入时，GreptimeDB 会按这套模型[自动建表](/user-guide/ingest-data/overview.md#自动生成表结构)。需要自行选择主键和索引时，参见[表设计指南](/user-guide/deployments-administration/performance-tuning/design-table.md)。
 
 ### Metrics
 
-下面的表用于保存主机资源指标：
+Prometheus Remote Write 为每个指标创建一张表。例如，Prometheus 采集到以下样本：
 
-```sql
-CREATE TABLE IF NOT EXISTS system_metrics (
-    host STRING,
-    idc STRING,
-    cpu_util DOUBLE,
-    memory_util DOUBLE,
-    disk_util DOUBLE,
-    ts TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
-    PRIMARY KEY(host, idc),
-    TIME INDEX(ts)
-);
+```text
+http_requests_total{job="payment", instance="10.244.1.14:8080", namespace="shop", pod="payment-6c8d9f7b54-2vnfx", method="POST", code="200"} 2331
+http_requests_total{job="payment", instance="10.244.1.14:8080", namespace="shop", pod="payment-6c8d9f7b54-2vnfx", method="POST", code="504"} 169
 ```
 
-![system_metrics 表中，host 和 idc 是 Tag 列，ts 是 Timestamp 列和时间索引，其余测量值是 Field 列。](/time-series-data-model.zh.svg)
+样本写入时，GreptimeDB 自动创建 `http_requests_total` 表：
 
-- `host` 和 `idc` 是通过 `PRIMARY KEY` 声明的 Tag 列。
-- `ts` 是通过 `TIME INDEX` 声明的 Timestamp 列。
-- `cpu_util`、`memory_util`、`disk_util` 是 Field 列。
-- 使用默认的 [`last_row` merge mode](/reference/sql/create.md#创建带有-merge-模式的表)时，查询会为每组相同的 `host`、`idc`、`ts` 保留最后写入的一行。
+```sql
+DESC TABLE http_requests_total;
+```
 
-Prometheus metrics 与 GreptimeDB 表的映射方式，参见 [Prometheus 数据模型](/user-guide/ingest-data/for-observability/prometheus.md#数据模型)。
+```text
++--------------------+----------------------+------+------+---------+---------------+
+| Column             | Type                 | Key  | Null | Default | Semantic Type |
++--------------------+----------------------+------+------+---------+---------------+
+| code               | String               | PRI  | YES  |         | TAG           |
+| greptime_timestamp | TimestampMillisecond | PRI  | NO   |         | TIMESTAMP     |
+| greptime_value     | Float64              |      | YES  |         | FIELD         |
+| instance           | String               | PRI  | YES  |         | TAG           |
+| job                | String               | PRI  | YES  |         | TAG           |
+| method             | String               | PRI  | YES  |         | TAG           |
+| namespace          | String               | PRI  | YES  |         | TAG           |
+| pod                | String               | PRI  | YES  |         | TAG           |
++--------------------+----------------------+------+------+---------+---------------+
+```
+
+- 每个 label 是一个 Tag 列，一组 label 值标识一条时间序列。
+- `greptime_timestamp` 是 Timestamp 列，也是时间索引。
+- `greptime_value` 是 Field 列，保存样本值。
+
+每个样本对应一行。这张表包含在[样例数据](/getting-started/sample-data.md)中，可以用 PromQL 或 SQL 查询。映射规则参见 [Prometheus 数据模型](/user-guide/ingest-data/for-observability/prometheus.md#数据模型)。
+
+[InfluxDB 行协议](/user-guide/protocols/influxdb-line-protocol.md)等协议可以在一行中写入多个测量值，每个测量值对应一个 Field 列。
 
 ### Logs
 
@@ -66,8 +78,8 @@ CREATE TABLE access_logs (
 - `access_time` 是 Timestamp 列。
 - 表没有 Tag 列或主键。
 - 其余列都是 Field。
-- [`append_mode`](/reference/sql/create.md#创建-append-only-表)会关闭去重和删除，适合不可变的日志记录，不适合需要更新或删除数据行的 workload。
-- 表没有主键，持久化数据按 `access_time` 排序。
+- [`append_mode`](/reference/sql/create.md#创建-append-only-表)会关闭去重和删除，适合不可变的日志记录，不适合需要更新或删除数据行的场景。
+- 没有主键时，持久化数据按 `access_time` 排序。
 
 列语义和表选项的语法参见[建表](/user-guide/deployments-administration/manage-data/basic-table-operations.md#创建表)和 [CREATE TABLE 参考](/reference/sql/create.md)。
 
@@ -90,4 +102,4 @@ Trace 写入、存储和 SQL 查询都是一等能力。GreptimeDB 还提供 Jae
 
 GreptimeDB 使用 SQL 管理表 schema，详见[表管理](/user-guide/deployments-administration/manage-data/basic-table-operations.md)和[自动生成表结构](/user-guide/ingest-data/overview.md#自动生成表结构)。
 
-表还可以携带可选的[表语义层](./semantic-layer.md)，向机器消费者说明信号身份和写入元数据。[Observability 2.0 与宽事件](./observability-2.md)介绍了在这套模型中保留更多上下文的一种可选做法。
+表还可以携带可选的[表语义层](./semantic-layer.md)，供 agent 和其他工具识别信号类型和写入元数据。[Observability 2.0 与宽事件](./observability-2.md)介绍了在这套模型中保留更多上下文的一种可选做法。

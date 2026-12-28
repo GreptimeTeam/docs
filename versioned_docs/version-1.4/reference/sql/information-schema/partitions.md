@@ -54,9 +54,9 @@ Main columns:
 * `table_name`: The name of the table containing the partition(region).
 * `partition_name`: The name of the partition(region).
 * `partition_ordinal_position`: All partitions are indexed in the same order as they are defined, with 1 being the number assigned to the first partition. 
-* `partition_method`: This value is always `RANGE`, including for tables partitioned with [`iceberg_hash`](/reference/sql/functions/partition.md).
-* `partition_expression`: The partition columns, separated by commas. The value is the same for all partitions of a table.
-* `partition_description`: The rule that bounds the partition, for example `a >= 10 AND a < 20`.
+* `partition_method`: This value is always `RANGE`, for both range and hash partition rules.
+* `partition_expression`: The partition columns of the table.
+* `partition_description`: The rule that rows in this partition match.
 * `create_time`:  The time that the partition was created.
 * `greptime_partition_id`: GreptimeDB extended field, it's the Region Id.
 
@@ -73,22 +73,32 @@ PARTITION ON COLUMNS (a) (
   a >= 10 AND a < 20,
   a >= 20
 );
+```
 
--- Query the partitions of the table
-SELECT partition_name, partition_method, partition_expression, partition_description, greptime_partition_id
-FROM PARTITIONS
+Query the partitions of the table:
+
+```sql
+SELECT
+  partition_name,
+  partition_method,
+  partition_expression,
+  partition_description,
+  greptime_partition_id
+FROM information_schema.partitions
 WHERE table_schema = 'public' AND table_name = 'test_p'
 ORDER BY partition_ordinal_position;
 ```
 
-Outputs:
+The output is as follows:
 
-```text
+```
 +----------------+------------------+----------------------+-----------------------+-----------------------+
 | partition_name | partition_method | partition_expression | partition_description | greptime_partition_id |
 +----------------+------------------+----------------------+-----------------------+-----------------------+
-| p0             | RANGE            | a                    | a < 10                |         4402341478400 |
-| p1             | RANGE            | a                    | a >= 10 AND a < 20    |         4402341478401 |
-| p2             | RANGE            | a                    | a >= 20               |         4402341478402 |
+| p0             | RANGE            | a                    | a < 10                |         4428111282176 |
+| p1             | RANGE            | a                    | a >= 10 AND a < 20    |         4428111282177 |
+| p2             | RANGE            | a                    | a >= 20               |         4428111282178 |
 +----------------+------------------+----------------------+-----------------------+-----------------------+
 ```
+
+For a table with [hash partitions](/user-guide/deployments-administration/manage-data/table-sharding.md#hash-partitioning) (v1.4 and later), `partition_description` shows the hash rule, such as `iceberg_hash(host) < 0`.

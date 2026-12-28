@@ -11,21 +11,9 @@
     "message": "Observability 2.0 与宽事件",
     "description": "The ZH label for Observability 2.0 and wide events"
   },
-  "sidebar.docs.doc.Migrate from Loki": {
-    "message": "从 Loki 迁移",
-    "description": "The ZH label for Migrate from Loki"
-  },
-  "sidebar.docs.category.Getting Started": {
-    "message": "立即开始",
-    "description": "The label for category Getting Started in sidebar docs"
-  },
   "sidebar.docs.category.Installation": {
     "message": "安装",
     "description": "The label for category Installation in sidebar docs"
-  },
-  "sidebar.docs.category.User Guide": {
-    "message": "用户指南",
-    "description": "The label for category User Guide in sidebar docs"
   },
   "sidebar.docs.category.Concepts": {
     "message": "基础概念",
@@ -34,10 +22,6 @@
   "sidebar.docs.category.Migrate to GreptimeDB": {
     "message": "迁移到 GreptimeDB",
     "description": "The label for category Migrate to GreptimeDB in sidebar docs"
-  },
-  "sidebar.docs.category.Write Data": {
-    "message": "写入数据",
-    "description": "The label for category Write Data in sidebar docs"
   },
   "sidebar.docs.category.Query Data": {
     "message": "查询数据",
@@ -50,14 +34,6 @@
   "sidebar.docs.category.Logs": {
     "message": "日志",
     "description": "The label for category Logs in sidebar docs"
-  },
-  "sidebar.docs.category.Client Libraries": {
-    "message": "客户端库",
-    "description": "The label for category Client Libraries in sidebar docs"
-  },
-  "sidebar.docs.category.Administration": {
-    "message": "运维管理",
-    "description": "The label for category Operations in sidebar docs"
   },
   "sidebar.docs.category.Authentication": {
     "message": "鉴权",
@@ -75,18 +51,6 @@
     "message": "性能调优",
     "description": "The label for category Performance Tuning in sidebar docs"
   },
-  "sidebar.docs.category.Deployments": {
-    "message": "部署",
-    "description": "The label for category Deployments in sidebar docs"
-  },
-  "sidebar.docs.category.Deploy on Kubernetes": {
-    "message": "部署到 Kubernetes",
-    "description": "The label for category Deploy on Kubernetes in sidebar docs"
-  },
-  "sidebar.docs.category.Manage GreptimeDB Operator": {
-    "message": "管理 GreptimeDB Operator",
-    "description": "The label for category Deploy on Kubernetes in sidebar docs"
-  },
   "sidebar.docs.category.Disaster Recovery": {
     "message": "灾难恢复",
     "description": "The label for category Disaster Recovery in sidebar docs"
@@ -102,18 +66,6 @@
   "sidebar.docs.category.GreptimeCloud": {
     "message": "GreptimeCloud",
     "description": "The label for category GreptimeCloud in sidebar docs"
-  },
-  "sidebar.docs.category.Integrations": {
-    "message": "集成",
-    "description": "The label for category Integrations in sidebar docs"
-  },
-  "sidebar.docs.category.Prometheus": {
-    "message": "Prometheus",
-    "description": "The label for category Prometheus in sidebar docs"
-  },
-  "sidebar.docs.category.SDK Libraries": {
-    "message": "SDK Libraries",
-    "description": "The label for category SDK Libraries in sidebar docs"
   },
   "sidebar.docs.category.Migrate to GreptimeCloud": {
     "message": "迁移到 GreptimeCloud",
@@ -191,14 +143,6 @@
     "message": "指南",
     "description": "The label for category How To in sidebar docs"
   },
-  "sidebar.docs.category.FAQ and Others": {
-    "message": "常见问题及其他",
-    "description": "The label for category FAQ and Others in sidebar docs"
-  },
-  "sidebar.docs.category.Release Notes": {
-    "message": "发版说明",
-    "description": "The label for link Release Notes in sidebar docs, linking to /release-notes"
-  },
   "sidebar.docs.link.Releases": {
     "message": "版本列表",
     "description": "The label for link Release Notes in sidebar docs, linking to /release-notes"
@@ -207,29 +151,13 @@
     "message": "写入数据",
     "description": "The label for category Ingest Data in sidebar docs"
   },
-  "sidebar.docs.category.For observability": {
-    "message": "可观测场景",
-    "description": "The label for category For observability in sidebar docs"
-  },
-  "sidebar.docs.category.For IoT": {
-    "message": "物联网（IoT）场景",
-    "description": "The label for category For IoT in sidebar docs"
-  },
   "sidebar.docs.category.gRPC SDKs": {
     "message": "gRPC SDKs",
     "description": "The label for category gRPC SDKs in sidebar docs"
   },
-  "sidebar.docs.category.Manage Data": {
-    "message": "管理数据",
-    "description": "The label for category Manage Data in sidebar docs"
-  },
   "sidebar.docs.category.Manage Metadata": {
     "message": "管理元数据",
     "description": "The label for category Manage Metadata in sidebar docs"
-  },
-  "sidebar.docs.category.Protocols": {
-    "message": "协议",
-    "description": "The label for category Manage Data in sidebar docs"
   },
   "sidebar.docs.category.Monitoring": {
     "message": "监控",
@@ -246,10 +174,6 @@
   "sidebar.docs.category.Semantic Layer": {
     "message": "语义层",
     "description": "The label for category Semantic Layer in sidebar docs"
-  },
-  "sidebar.docs.category.Vector Storage": {
-    "message": "向量存储",
-    "description": "The label for category Vector Storage in sidebar docs"
   },
   "sidebar.docs.category.Read Replicas": {
     "message": "读副本",
@@ -270,5 +194,109 @@
   "sidebar.docs.doc.Update, Delete, and TTL": {
     "message": "更新、删除与 TTL",
     "description": "The label for doc Update, Delete, and TTL in sidebar docs"
+  },
+  "sidebar.docs.category.Get Started": {
+    "message": "快速上手",
+    "description": "The label for category Get Started in sidebar docs"
+  },
+  "sidebar.docs.category.Guides": {
+    "message": "使用指南",
+    "description": "The label for category Guides in sidebar docs"
+  },
+  "sidebar.docs.category.Table Design and Management": {
+    "message": "表设计与管理",
+    "description": "The label for category Table Design and Management in sidebar docs"
+  },
+  "sidebar.docs.category.Metrics, Logs, and Traces": {
+    "message": "指标、日志和链路追踪",
+    "description": "The label for category Metrics, Logs, and Traces in sidebar docs"
+  },
+  "sidebar.docs.category.Applications and IoT": {
+    "message": "应用与物联网",
+    "description": "The label for category Applications and IoT in sidebar docs"
+  },
+  "sidebar.docs.category.Traces": {
+    "message": "链路追踪",
+    "description": "The label for category Traces in sidebar docs"
+  },
+  "sidebar.docs.category.Visualization and Alerting": {
+    "message": "可视化与告警",
+    "description": "The label for category Visualization and Alerting in sidebar docs"
+  },
+  "sidebar.docs.category.AI and Developer Tools": {
+    "message": "AI 与开发工具",
+    "description": "The label for category AI and Developer Tools in sidebar docs"
+  },
+  "sidebar.docs.category.Deploy & Operate": {
+    "message": "部署与运维",
+    "description": "The label for category Deploy & Operate in sidebar docs"
+  },
+  "sidebar.docs.category.Plan": {
+    "message": "规划",
+    "description": "The label for category Plan in sidebar docs"
+  },
+  "sidebar.docs.category.Kubernetes": {
+    "message": "Kubernetes",
+    "description": "The label for category Kubernetes in sidebar docs"
+  },
+  "sidebar.docs.category.Configuration": {
+    "message": "配置",
+    "description": "The label for category Configuration in sidebar docs"
+  },
+  "sidebar.docs.category.Security": {
+    "message": "安全",
+    "description": "The label for category Security in sidebar docs"
+  },
+  "sidebar.docs.category.Storage and WAL": {
+    "message": "存储与 WAL",
+    "description": "The label for category Storage and WAL in sidebar docs"
+  },
+  "sidebar.docs.category.Backup and Disaster Recovery": {
+    "message": "备份与灾难恢复",
+    "description": "The label for category Backup and Disaster Recovery in sidebar docs"
+  },
+  "sidebar.docs.category.Upgrade": {
+    "message": "升级",
+    "description": "The label for category Upgrade in sidebar docs"
+  },
+  "sidebar.docs.category.Queries": {
+    "message": "查询",
+    "description": "The label for category Queries in sidebar docs"
+  },
+  "sidebar.docs.category.Data Definition": {
+    "message": "数据定义",
+    "description": "The label for category Data Definition in sidebar docs"
+  },
+  "sidebar.docs.category.Data Changes": {
+    "message": "数据变更",
+    "description": "The label for category Data Changes in sidebar docs"
+  },
+  "sidebar.docs.category.Inspection and Administration": {
+    "message": "查看与管理",
+    "description": "The label for category Inspection and Administration in sidebar docs"
+  },
+  "sidebar.docs.category.Greptime Private": {
+    "message": "Greptime Private",
+    "description": "The label for category Greptime Private in sidebar docs"
+  },
+  "sidebar.docs.category.Protocols and APIs": {
+    "message": "协议与 API",
+    "description": "The label for category Protocols and APIs in sidebar docs"
+  },
+  "sidebar.docs.category.Pipeline": {
+    "message": "Pipeline",
+    "description": "The label for category Pipeline in sidebar docs"
+  },
+  "sidebar.docs.category.Autopilot": {
+    "message": "Autopilot",
+    "description": "The label for category Autopilot in sidebar docs"
+  },
+  "sidebar.docs.category.Releases": {
+    "message": "发布说明",
+    "description": "The label for category Releases in sidebar docs"
+  },
+  "sidebar.docs.category.Resources": {
+    "message": "资源",
+    "description": "The label for category Resources in sidebar docs"
   }
 }

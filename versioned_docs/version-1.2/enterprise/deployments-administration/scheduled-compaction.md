@@ -5,7 +5,7 @@ description: Configure scheduled compaction in GreptimeDB Enterprise and manage 
 
 # Scheduled Compaction
 
-Scheduled Compaction is a GreptimeDB Enterprise feature that periodically submits regular compaction requests for all physical Regions that have a leader in a cluster. It runs on the leader Metasrv, uses a cron expression and an IANA time zone to determine the schedule, and stores recent job reports in the Metasrv KV backend.
+Scheduled Compaction is a GreptimeDB Enterprise feature that periodically submits regular compaction requests for all physical Regions that have a leader in a cluster. It runs on the leader Metasrv, uses a cron expression and an IANA time zone to determine the schedule, and keeps the reports of recent jobs.
 
 This feature complements GreptimeDB's automatic and [manual compaction](/user-guide/deployments-administration/manage-data/compaction.md#strict-window-compaction-strategy-swcs-and-manual-compaction). Use it when you want to compact all Regions regularly during a predictable maintenance window.
 
@@ -39,7 +39,7 @@ The cron expression includes seconds. For example, `0 0 0 * * *` runs at midnigh
 
 Only the leader Metasrv runs the scheduler. After leadership changes, the new leader continues scheduling future jobs from the configured cron expression.
 
-Before starting the scheduler, a new leader marks jobs left in `running` state as `cancelled` and writes a warning log. This status change does not cancel Region requests that were already submitted by the previous leader. Cancelled jobs are terminal and participate in history pruning the next time a job completes.
+A job that was running when the leadership changed is reported as `cancelled`. Region compactions that it already submitted continue.
 
 ## HTTP endpoints
 

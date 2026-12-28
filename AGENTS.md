@@ -24,6 +24,8 @@ currently allows Node.js 18 or newer.
 | Check Chinese links and anchors | `DOC_LANG=zh pnpm check:links` |
 | Run unit tests | `pnpm test` |
 | Run TypeScript checks | `pnpm typecheck` |
+| Check the SQL examples of a page | `node scripts/check-examples.mjs --disposable --root docs --page <path>` |
+| Regenerate the configuration reference | `pnpm sync-config-reference` |
 | Preview the latest-version backport | `pnpm backport:dry` |
 | Apply the latest-version backport | `pnpm backport` |
 
@@ -45,9 +47,13 @@ must not touch lockfiles.
   `i18n/zh/docusaurus-plugin-content-docs/`: navigation.
 - `variables/`: version-specific `VAR::<name>` values.
 - `src/`: Docusaurus components, theme overrides, plugins, and scripts.
+- `scripts/`: SQL example checker, backport, and content generators.
 - `skills/`: source files for published agent skills.
 - `static/`: site assets and generated skill copies.
 - `blog/`: release notes.
+
+The sidebar groups pages by user task. See
+[Navigation](CONTRIBUTING.md#navigation) for the section a new page belongs to.
 
 ## Rules agents must follow
 
@@ -76,7 +82,16 @@ must not touch lockfiles.
   compatibility contract.
 - Edit `skills/<name>/SKILL.md`, not generated files under `static/skills/` or
   `static/SKILL.md`. Do not edit `build/`, `.docusaurus/`, or JavaScript
-  transpiled from tracked TypeScript.
+  transpiled from tracked TypeScript. `reference/configuration-options.md` and
+  `static/sample-data/` are also generated; run their scripts instead.
+- CI runs the SQL blocks of the pages listed in `scripts/check-examples.json`.
+  Add new pages with SQL to that file. Mark syntax templates and examples that
+  need an external system with `` ```sql no-run ``, rejected statements with
+  `expect-error`, and protocol-specific ones with `only=mysql`. Do not use
+  `no-run` to hide a failing example. See
+  [SQL examples](CONTRIBUTING.md#sql-examples).
+- Run `check-examples.mjs` only against an empty, disposable GreptimeDB
+  instance: the examples drop databases, tables, and flows.
 - When cutting a documentation version, promoting it to a stable release, or
   backporting a feature, review the Nightly upgrade guide against the target
   GreptimeDB release. Move applicable unreleased entries into release-specific
@@ -119,9 +134,10 @@ versions, languages, generated files, and lockfile changes.
 | Change | Required checks |
 | --- | --- |
 | Documentation text only | Build the affected locale |
+| SQL examples | `check-examples.mjs` for the changed pages, in both languages |
 | Links, headings, routes, versions, or localization | Both strict link commands |
 | Components, plugins, theme, or configuration | `pnpm test`, `pnpm typecheck`, and affected builds |
 | Navigation | Build each affected locale and inspect the sidebar |
 
-CI also checks Markdown, spelling, front matter, and the PR title. Build success
+CI also checks SQL examples, Markdown, spelling, front matter, and the PR title. Build success
 does not replace manual review of technical claims and link destinations.

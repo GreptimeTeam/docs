@@ -6,6 +6,7 @@ import llmsTxtGenerator from './src/plugins/llms-txt-generator';
 import versionNoindex from './src/plugins/version-noindex';
 import robotsTxtGenerator from './src/plugins/robots-txt-generator';
 import faqSchema from './src/plugins/faq-schema';
+import stripNulBytes from './src/plugins/strip-nul-bytes';
 import { resolveLastmod } from './src/plugins/sitemap-lastmod';
 import { resolveLastVersion, stableVersionAliasPath } from './src/site-versions';
 import versions from './versions.json';
@@ -344,7 +345,7 @@ const config: Config = {
     // Serve the root version under /<lastVersion>/ too, so a URL written with
     // an explicit version number resolves instead of returning 404. Each alias
     // is a redirect page pointing back at the root path, which stays canonical.
-    ['@docusaurus/plugin-client-redirects', {
+    ['./src/plugins/client-redirects.ts', {
       createRedirects(existingPath: string) {
         const redirects: string[] = [];
         const alias = stableVersionAliasPath(existingPath, lastVersion, prefixedVersions);
@@ -359,11 +360,32 @@ const config: Config = {
         if (existingPath === arrangementTarget) {
           redirects.push('/nightly/contributor-guide/flownode/arrangement/');
         }
+        // The vector type page became a section of the data types page in v1.4.
+        const dataTypes = '/reference/sql/data-types/';
+        const version = existingPath.match(/^\/(\d+\.\d+)\//)?.[1] ?? (existingPath.startsWith('/nightly/') ? undefined : lastVersion);
+        const hasVectorPage = version !== undefined && (version.startsWith('0.') || ['1.0', '1.1', '1.2', '1.3'].includes(version));
+        if (existingPath.endsWith(dataTypes) && !hasVectorPage) {
+          const vectorType = (p: string) => p.replace(dataTypes, '/user-guide/vectors/vector-type/');
+          redirects.push(vectorType(existingPath));
+          if (alias) {
+            redirects.push(vectorType(alias));
+          }
+        }
+        // Standalone disaster recovery is a section of the overview; its former page was empty.
+        const drOverview = '/disaster-recovery/overview/';
+        if (existingPath.endsWith(`deployments-administration${drOverview}`) && !existingPath.includes('/enterprise/')) {
+          const standalone = (p: string) => p.replace(drOverview, '/disaster-recovery/dr-solution-for-standalone/');
+          redirects.push(standalone(existingPath));
+          if (alias) {
+            redirects.push(standalone(alias));
+          }
+        }
         return redirects.length > 0 ? redirects : undefined;
       },
     }],
     robotsTxtGenerator,
     [faqSchema, { lastVersion }],
+    stripNulBytes,
     function injectLocaleSwitchScript() {
       return {
         name: 'inject-locale-switch-script',

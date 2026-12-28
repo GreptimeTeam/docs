@@ -17,7 +17,7 @@ Review the current Loki deployment and decide how logs should be stored in Grept
 
 * Identify every writer that sends logs to Loki, such as Grafana Alloy, OpenTelemetry Collector, Promtail, Fluent Bit, Vector, or custom clients.
 * Plan the target GreptimeDB database and table name. If no table header is provided, GreptimeDB writes Loki logs to `loki_logs`.
-* Review Loki stream labels. GreptimeDB stores labels as tag columns. Send identifiers such as request IDs, user IDs, and trace IDs as structured metadata, which GreptimeDB stores in a field column.
+* Review Loki stream labels. GreptimeDB stores labels as tag columns, which form the primary key and suit common filters such as service, environment, and log level. Extract identifiers such as request IDs, user IDs, and trace IDs into field columns with a pipeline, and add a [skipping index](/user-guide/manage-data/data-index.md#skipping-index) to look them up quickly.
 * Decide whether raw log lines are enough or whether you need a GreptimeDB pipeline to parse log lines into structured columns.
 * Plan historical migration. GreptimeDB does not import Loki chunk or index files directly; migrate historical logs by replaying from the original log sources, archives, or exported records through GreptimeDB's log ingestion APIs.
 
@@ -287,6 +287,67 @@ LIMIT 10;
 
 For full-text search on parsed message fields, see [Full-Text Search](/user-guide/logs/fulltext-search.md).
 
+### Rewrite LogQL queries in SQL
+
+The following examples query a `loki_app_logs` table that was written without a pipeline and has the stream labels `app` and `level`.
+
+A stream selector or a line filter becomes a condition in the `WHERE` clause:
+
+| LogQL | SQL condition |
+| --- | --- |
+| `{app="api"}` | `app = 'api'` |
+| `{app="api", level!="info"}` | `` app = 'api' AND `level` != 'info' `` |
+| `{app=~"api\|web"}` | `app ~ '^(api\|web)$'` |
+| `\|= "timeout"` | `line LIKE '%timeout%'` |
+| `!= "healthz"` | `line NOT LIKE '%healthz%'` |
+| `\|~ "timeout\|refused"` | `line ~ 'timeout\|refused'` |
+| `!~ "healthz\|metrics"` | `line !~ 'healthz\|metrics'` |
+| `\|~ "(?i)connection"` | `line ILIKE '%connection%'` |
+| `\| trace_id="t7"` (structured metadata) | `json_get_string(structured_metadata, 'trace_id') = 't7'` |
+| `\| json \| status >= 500` | `json_get_int(parse_json(line), 'status') >= 500` |
+
+The replacements for `| json` in this section require that every line selected by the label conditions is valid JSON. Otherwise, `parse_json` returns an error. If an application writes both JSON and plain text, add a condition on a label that identifies the JSON lines, or parse the lines into columns during ingestion with a [pipeline](/user-guide/logs/use-custom-pipelines.md).
+
+A metric query becomes an aggregation:
+
+| LogQL | SQL |
+| --- | --- |
+| `sum by (level) (count_over_time({app="api"}[1h]))` | `` SELECT `level`, count(*) AS total FROM loki_app_logs WHERE app = 'api' AND greptime_timestamp > now() - '1 hour'::INTERVAL GROUP BY `level` `` |
+| `topk(3, sum by (path) (count_over_time({app="api"} \| json [1h])))` | `SELECT json_get_string(parse_json(line), 'path') AS path, count(*) AS total FROM loki_app_logs WHERE app = 'api' AND greptime_timestamp > now() - '1 hour'::INTERVAL GROUP BY path ORDER BY total DESC LIMIT 3` |
+| `quantile_over_time(0.95, {app="api"} \| json \| unwrap duration_ms [1h]) by (level)` | `` SELECT `level`, approx_percentile_cont(json_get_float(parse_json(line), 'duration_ms'), 0.95) AS p95 FROM loki_app_logs WHERE app = 'api' AND greptime_timestamp > now() - '1 hour'::INTERVAL GROUP BY `level` `` |
+| `sum(count_over_time({app="api", level="error"}[1h])) / sum(count_over_time({app="api"}[1h]))` | `` SELECT count(CASE WHEN `level` = 'error' THEN 1 END)::DOUBLE / count(*) AS error_ratio FROM loki_app_logs WHERE app = 'api' AND greptime_timestamp > now() - '1 hour'::INTERVAL `` |
+
+For a query over time, such as `sum by (level) (rate({app="api"} |= "timeout" [5m]))` with a step of one minute, use a [range query](/reference/sql/range.md). `RANGE` is the window of the LogQL query, and `ALIGN` is its step:
+
+```sql only=http,mysql
+SELECT
+  greptime_timestamp,
+  `level`,
+  count(*) RANGE '5m' / 300.0 AS logs_per_second
+FROM loki_app_logs
+WHERE app = 'api'
+  AND line LIKE '%timeout%'
+  AND greptime_timestamp > now() - '1 hour'::INTERVAL
+ALIGN '1m' BY (`level`)
+ORDER BY greptime_timestamp, `level`;
+```
+
+A range query labels each window with its start time, and LogQL uses the end time. Shift one of the results by the window length when you compare the two charts.
+
+To count each row in only one window, group the rows with `date_bin('5 minutes'::INTERVAL, greptime_timestamp)` instead.
+
+To speed up searches in `line`, add a full-text index:
+
+```sql
+ALTER TABLE loki_app_logs
+MODIFY COLUMN line
+SET FULLTEXT INDEX WITH (analyzer = 'English', case_sensitive = 'false', backend = 'bloom');
+```
+
+Then search for whole words with [`matches_term(line, 'timeout')`](/user-guide/logs/fulltext-search.md), which uses the index to skip data that does not contain the word.
+
+If you query the same JSON fields often, extract them into columns with a [pipeline](#parse-loki-log-lines-with-a-pipeline); filters and aggregations then read these columns directly.
+
 ### Migrate historical logs
 
 For a full historical migration, replay data into GreptimeDB rather than copying Loki storage files.
@@ -296,15 +357,123 @@ Common approaches include:
 * Export selected Loki query results into newline-delimited records, convert them to Loki push JSON, and write them to GreptimeDB.
 * Backfill only the retention window that must remain searchable after cutover, then rely on dual-write for new data.
 
-During backfill, keep the original timestamps in nanoseconds so GreptimeDB preserves event time.
-Run imports in bounded time ranges to make validation and retries manageable.
+Import one time range at a time through a staging table, so that you can check each range and repeat a failed import:
+
+1. After dual write has created `loki_app_logs`, create the staging table:
+
+   ```sql
+   CREATE TABLE loki_app_logs_import LIKE loki_app_logs;
+   ```
+
+2. Replay the logs with their original timestamps and with `X-Greptime-Log-Table-Name` set to `loki_app_logs_import`. In Alloy, run the backfill as a separate process with its own configuration file and an empty `--storage.path`, so that the historical logs do not go to the dual-write sinks and the live collector keeps its file positions. Set `__path__` to the files of this range. `stage.timestamp` takes the time from the log line; without it, each entry gets the time at which Alloy reads it. The following example is for lines that start with an RFC 3339 timestamp:
+
+   ```hcl
+   loki.source.file "backfill" {
+     targets = [
+       {__path__ = "/var/log/app/archive/*.log"},
+     ]
+     forward_to = [loki.process.backfill.receiver]
+
+     file_match {
+       enabled = true
+     }
+   }
+
+   loki.process "backfill" {
+     forward_to = [loki.write.backfill.receiver]
+
+     stage.regex {
+       expression = "^(?P<time>\\S+)"
+     }
+
+     stage.timestamp {
+       source = "time"
+       format = "RFC3339Nano"
+     }
+
+     stage.static_labels {
+       values = {
+         job = "app",
+         env = "prod",
+       }
+     }
+   }
+
+   loki.write "backfill" {
+     endpoint {
+       url = "http://greptimedb:4000/v1/loki/api/v1/push"
+       headers = {
+         "X-Greptime-DB-Name"        = "public",
+         "X-Greptime-Log-Table-Name" = "loki_app_logs_import",
+       }
+
+       basic_auth {
+         username = "<greptime_user>"
+         password = "<greptimedb_password>"
+       }
+     }
+   }
+   ```
+
+3. Compare the row count with the source. If the counts differ, stop the backfill process, run `TRUNCATE TABLE loki_app_logs_import`, and start the backfill again with a new, empty `--storage.path`. Alloy records in this directory how far it has read each file, and skips those lines if you reuse the directory.
+
+4. Copy the rows that are older than the start of dual write. Replace the timestamp with your start time in UTC, and keep the `Z` suffix so that the session time zone does not change it. The columns here are those of the Alloy example; list all columns of your own table on both sides:
+
+   ```sql
+   INSERT INTO loki_app_logs (greptime_timestamp, line, structured_metadata, job, env, filename)
+   SELECT greptime_timestamp, line, structured_metadata, job, env, filename
+   FROM loki_app_logs_import
+   WHERE greptime_timestamp < '2026-12-15T08:00:00Z';
+   ```
+
+   The two statements list the columns by name because each new label adds a column at the end of its table, so the column order of the two tables can differ. If the staging table has a label column that `loki_app_logs` does not have, add the column to `loki_app_logs` first:
+
+   ```sql no-run
+   ALTER TABLE loki_app_logs ADD COLUMN IF NOT EXISTS <label> STRING;
+   ```
+
+5. After the `INSERT` succeeds, empty the staging table:
+
+   ```sql
+   TRUNCATE TABLE loki_app_logs_import;
+   ```
+
+If the `INSERT` in step 4 fails or the connection is lost, some or all of the rows can already be in `loki_app_logs`. Keep the staging table. If the connection was lost, the original `INSERT` can still be running on the server: wait until [`SHOW PROCESSLIST`](/reference/sql/show.md#show-processlist) no longer lists it, because overlapping copies insert duplicate rows.
+
+Then run the following statement, which copies only the missing rows. It can be repeated after the previous run has ended. List the same columns as in step 4:
+
+```sql
+INSERT INTO loki_app_logs (greptime_timestamp, line, structured_metadata, job, env, filename)
+SELECT greptime_timestamp, line, structured_metadata, job, env, filename
+FROM (
+  SELECT greptime_timestamp, line, structured_metadata, job, env, filename,
+    row_number() OVER (
+      PARTITION BY greptime_timestamp, line, structured_metadata, job, env, filename
+      ORDER BY greptime_timestamp
+    ) AS copy_number
+  FROM loki_app_logs_import
+  WHERE greptime_timestamp < '2026-12-15T08:00:00Z'
+  EXCEPT
+  SELECT greptime_timestamp, line, structured_metadata, job, env, filename,
+    row_number() OVER (
+      PARTITION BY greptime_timestamp, line, structured_metadata, job, env, filename
+      ORDER BY greptime_timestamp
+    ) AS copy_number
+  FROM loki_app_logs
+  WHERE greptime_timestamp < '2026-12-15T08:00:00Z'
+) AS missing_rows;
+```
+
+`copy_number` numbers log records with identical content, so every record is kept. For a large table, add the start of the imported range to both `WHERE` clauses.
+
+Repeat steps 2 to 5 for each time range, and then drop the staging table.
 
 ### Cut over reads and writes
 
 Before disabling Loki writes, validate:
 
 * Recent logs are present in GreptimeDB for every important service, namespace, and environment.
-* Row counts or sampled records match Loki for the same time windows.
+* Row counts or sampled records match Loki for the same time windows. Loki stores entries with the same labels, timestamp, and line once, so compare distinct entries if the collector retried requests.
 * GreptimeDB retention settings match the required log retention period.
 * Dashboards and alerts have been moved from LogQL to SQL or GreptimeDB log queries.
 * Full-text or skipping indexes exist for the columns used by frequent searches.

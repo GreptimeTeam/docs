@@ -9,7 +9,7 @@ description: 介绍 Metasrv 用于状态检查、集群控制、Drain Datanode �
 默认情况下，Metasrv 仅通过 HTTP 端口（`http.addr`，默认 `127.0.0.1:4000`）提供 `/admin` 接口。RPC 端口（默认 `3002`）可按需开放维护模式接口。
 :::
 
-Admin API 用于查询 Metasrv 状态、控制集群和修复元数据。默认情况下，`/admin/*` 允许匿名访问，请限制对 HTTP 端口的网络访问。配置 Metasrv 的 [`user_provider`](/user-guide/deployments-administration/configuration.md#metasrv-only-configuration) 后，所有管理请求（包括 `GET /admin/health`）都需要认证和管理权限。静态和文件监听两种 User Provider 允许默认权限、`rw` 和 `wo` 用户访问，拒绝 `ro` 用户。请使用 [HTTP TLS](/user-guide/deployments-administration/configuration.md#http-tls) 保护凭据。
+Admin API 用于查询 Metasrv 状态、控制集群和修复元数据。默认情况下，`/admin/*` 允许匿名访问，请限制对 HTTP 端口的网络访问。配置 Metasrv 的 [`user_provider`](/user-guide/deployments-administration/configuration/metasrv.md) 后，所有管理请求（包括 `GET /admin/health`）都需要认证和管理权限。静态和文件监听两种 User Provider 允许默认权限、`rw` 和 `wo` 用户访问，拒绝 `ro` 用户。请使用 [HTTP TLS](/user-guide/deployments-administration/configuration/protocols.md#http-tls) 保护凭据。
 本页介绍以下 API：
 
 - /health

@@ -56,7 +56,7 @@ The following metrics help diagnose query performance issues:
 | Metric | Type | Description |
 |---|---|---|
 | greptime_mito_read_stage_elapsed_bucket | histogram | The elapsed time of different phases of a query in the storage engine. |
-| greptime_mito_scan_max_concurrent_files | histogram | Planned maximum concurrent files (including memtable sources for queries) per region scan limit evaluation or compaction reader, labeled by `type` (`query` or `compaction`). Reflects planned scan concurrency rather than live open files. See [Scan memory accounting](/user-guide/deployments-administration/configuration.md#scan-memory-accounting). |
+| greptime_mito_scan_max_concurrent_files | histogram | Planned maximum concurrent files (including memtable sources for queries) per region scan limit evaluation or compaction reader, labeled by `type` (`query` or `compaction`). Reflects planned scan concurrency rather than live open files. See [Scan memory accounting](/user-guide/deployments-administration/configuration/region-engine.md#scan-memory-accounting). |
 | greptime_mito_cache_bytes | gauge | Size of cached contents. The `type` label indicates the cache type. |
 | greptime_mito_cache_hit | counter | Total count of cache hit. The `type` label indicates the cache type. |
 | greptime_mito_cache_miss | counter | Total count of cache miss. The `type` label indicates the cache type. |
@@ -69,7 +69,7 @@ If `greptime_mito_scan_max_concurrent_files` with `type="query"` shows many scan
 
 Use `greptime_mito_cache_bytes{type="..."}` as the primary signal for cache pressure. If the metric is often close to the configured capacity of the corresponding cache, consider increasing that cache size. If the metric stays far below capacity, consider reducing that cache size to free memory or disk space for other caches. Use `greptime_mito_cache_hit`, `greptime_mito_cache_miss`, and `greptime_mito_cache_eviction` as supporting signals to judge whether resizing a cache is useful.
 
-The following example lists the main cache size configurations. Some default cache sizes are adjusted according to system memory. See [Configuration](/user-guide/deployments-administration/configuration.md#region-engine-options) for the default values of these options.
+The following example lists the main cache size configurations. Some default cache sizes are adjusted according to system memory. See [Configuration](/user-guide/deployments-administration/configuration/region-engine.md) for the default values of these options.
 
 ```toml
 [[region_engine]]

@@ -130,7 +130,7 @@ with cur.copy("COPY app_logs FROM STDIN WITH (FORMAT otlp, signal 'logs')") as c
 | `promote_all_resource_attrs` | Metrics | Boolean, default `false`. Promote all resource attributes except those listed in `resource_attrs`. |
 | `resource_attrs` | Metrics | Semicolon-separated string, e.g. `'service.name;host.id'`. Lists attributes to keep, or to exclude if `promote_all_resource_attrs` is `true`. |
 | `promote_scope_attrs` | Metrics | Boolean, default `false`. Promote scope attributes. |
-| `translation_strategy` | Metrics | String, default `'UnderscoreEscapingWithSuffixes'`. See [accepted metric and label name translation strategies](/user-guide/ingest-data/for-observability/opentelemetry.md#prometheus-compatibility). |
+| `translation_strategy` | Metrics | String, default `'UnderscoreEscapingWithSuffixes'`. See [accepted metric and label name translation strategies](/user-guide/ingest-data/for-observability/opentelemetry-metrics.md#prometheus-compatibility). |
 | `table_name` | Logs, traces | String. Overrides the destination, like `x-greptime-log-table-name` or `x-greptime-trace-table-name`. See the routing rules below. |
 | `pipeline_name` | Logs, traces | String. Selects a pipeline, like `x-greptime-pipeline-name`. Required for traces; omit for direct log ingestion. See [trace data model versions](/user-guide/traces/data-model.md#data-model-versioning). |
 | `pipeline_version` | Logs, traces | String. Selects a pipeline version, like `x-greptime-pipeline-version`. |

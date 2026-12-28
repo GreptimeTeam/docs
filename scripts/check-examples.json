@@ -1,6 +1,7 @@
 {
   "run": [
     "getting-started/quick-start.md",
+    "user-guide/deployments-administration/performance-tuning/design-table.md",
     "user-guide/migrate-to-greptimedb/migrate-from-clickhouse.md",
     "user-guide/migrate-to-greptimedb/migrate-from-mysql.md",
     "user-guide/migrate-to-greptimedb/migrate-from-postgresql.md",
@@ -38,7 +39,13 @@
     "user-guide/query-data/promql.md",
     "user-guide/semantic-layer/declaring-entities.md",
     "user-guide/semantic-layer/table-semantics.md",
-    "user-guide/vectors/vector-type.md"
+    "user-guide/logs/fulltext-search.md",
+    "user-guide/query-data/view.md",
+    "getting-started/sample-data.md",
+    "getting-started/evaluate-with-your-own-data.md",
+    "tutorials/iot-mqtt-downsampling.md",
+    "user-guide/deployments-administration/upgrade-procedure.md",
+    "user-guide/migrate-to-greptimedb/migrate-from-elasticsearch.md"
   ],
   "parse": [
     "reference/pipeline/built-in-pipelines.md",
@@ -87,13 +94,17 @@
     "reference/sql/where.md",
     "reference/sql/with.md",
     "tutorials/k8s-events-monitor.md",
+    "tutorials/nginx-access-logs.md",
+    "tutorials/otel-fault-correlation.md",
+    "user-guide/deployments-administration/manage-metadata/restore-cluster-from-metadata.md",
+    "user-guide/deployments-administration/upgrade/v1-0.md",
+    "user-guide/ingest-data/write-semantics.md",
     "user-guide/concepts/observability-2.md",
     "user-guide/concepts/storage-location.md",
     "user-guide/ingest-data/for-observability/elasticsearch.md",
     "user-guide/ingest-data/for-observability/loki.md",
     "user-guide/ingest-data/for-observability/prometheus.md",
     "user-guide/ingest-data/for-observability/splunk.md",
-    "user-guide/logs/fulltext-search.md",
     "user-guide/logs/manage-pipelines.md",
     "user-guide/logs/use-custom-pipelines.md",
     "user-guide/manage-data/data-index.md",
@@ -101,8 +112,16 @@
     "user-guide/migrate-to-greptimedb/migrate-from-loki.md",
     "user-guide/query-data/cte.md",
     "user-guide/query-data/sql.md",
-    "user-guide/query-data/view.md",
     "user-guide/traces/extend-trace.md",
+    "user-guide/traces/read-write.md"
+  ],
+  "sample": [
+    "getting-started/sample-data.md",
+    "getting-started/evaluate-with-your-own-data.md",
+    "user-guide/concepts/data-model.md",
+    "user-guide/logs/fulltext-search.md",
+    "user-guide/query-data/promql.md",
+    "user-guide/query-data/view.md",
     "user-guide/traces/read-write.md"
   ]
 }

@@ -9,7 +9,7 @@ description: Describes GreptimeDB's unified observability data model, including 
 
 GreptimeDB uses a unified observability data model based on relational tables with a time index and `Tag`, `Timestamp`, and `Field` column semantics. Metrics, logs, traces, and events share this model while remaining in separate tables with workload-specific schemas.
 
-![Metrics, logs, and traces remain in separate tables while sharing schema concepts, storage, and query layers.](/unified-observability-model.svg)
+![Metric, log, and trace tables are separate. Each is made of Tag, Timestamp, and Field columns, and all of them share one query engine.](/unified-observability-model.svg)
 
 Every GreptimeDB table has a name and exactly one time index. Columns have the following roles:
 
@@ -17,35 +17,47 @@ Every GreptimeDB table has a name and exactly one time index. Columns have the f
 - The `Timestamp` column is declared as the table's time index. It records event or sample time, helps GreptimeDB organize data by time, and enables efficient time-range queries.
 - `Field` columns store measurements, log content, trace attributes, or other values. They can use numeric, string, JSON, timestamp, and other supported data types.
 
-For tables with primary-key columns, persisted rows are ordered by `(primary key, timestamp)`. Tables can merge rows with the same primary key and timestamp according to their [merge mode](/reference/sql/create.md#create-a-table-with-merge-mode). Append-only tables disable deduplication and, when they have no primary key, order persisted rows by timestamp. GreptimeDB stores table data in immutable Parquet SST files; see [Data Layout in SST Files](/contributor-guide/datanode/storage-engine.md#data-layout-in-sst-files) for details.
+Rows are stored in the order of primary key and timestamp. When two rows have the same primary key and timestamp, a table keeps the latest one by default; [append-only tables](/reference/sql/create.md#create-an-append-only-table) keep every row. For the file layout, see [Storage Engine](/contributor-guide/datanode/storage-engine.md#data-layout-in-sst-files).
 
-Schema design affects write amplification, compression, index size, and query pruning. See the [Schema Design Guide](/user-guide/deployments-administration/performance-tuning/design-table.md) before choosing primary-key columns and indexes.
+Most ingestion protocols [create tables automatically](/user-guide/ingest-data/overview.md#automatic-schema-generation) with this model. To choose primary-key columns and indexes yourself, see the [Schema Design Guide](/user-guide/deployments-administration/performance-tuning/design-table.md).
 
 ### Metrics
 
-The following table stores host resource metrics:
+Prometheus Remote Write creates one table for each metric. For example, Prometheus scrapes these samples:
 
-```sql
-CREATE TABLE IF NOT EXISTS system_metrics (
-    host STRING,
-    idc STRING,
-    cpu_util DOUBLE,
-    memory_util DOUBLE,
-    disk_util DOUBLE,
-    ts TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
-    PRIMARY KEY(host, idc),
-    TIME INDEX(ts)
-);
+```text
+http_requests_total{job="payment", instance="10.244.1.14:8080", namespace="shop", pod="payment-6c8d9f7b54-2vnfx", method="POST", code="200"} 2331
+http_requests_total{job="payment", instance="10.244.1.14:8080", namespace="shop", pod="payment-6c8d9f7b54-2vnfx", method="POST", code="504"} 169
 ```
 
-![The system_metrics table maps host and idc to Tag columns, ts to the Timestamp column and time index, and the remaining measurements to Field columns.](/time-series-data-model.svg)
+GreptimeDB creates the `http_requests_total` table when the samples arrive:
 
-- `host` and `idc` are Tag columns declared by `PRIMARY KEY`.
-- `ts` is the Timestamp column declared by `TIME INDEX`.
-- `cpu_util`, `memory_util`, and `disk_util` are Field columns.
-- With the default [`last_row` merge mode](/reference/sql/create.md#create-a-table-with-merge-mode), queries keep the latest row for each `host`, `idc`, and `ts` combination.
+```sql
+DESC TABLE http_requests_total;
+```
 
-See [Prometheus Data Model](/user-guide/ingest-data/for-observability/prometheus.md#data-model) for the mapping between Prometheus metrics and GreptimeDB tables.
+```text
++--------------------+----------------------+------+------+---------+---------------+
+| Column             | Type                 | Key  | Null | Default | Semantic Type |
++--------------------+----------------------+------+------+---------+---------------+
+| code               | String               | PRI  | YES  |         | TAG           |
+| greptime_timestamp | TimestampMillisecond | PRI  | NO   |         | TIMESTAMP     |
+| greptime_value     | Float64              |      | YES  |         | FIELD         |
+| instance           | String               | PRI  | YES  |         | TAG           |
+| job                | String               | PRI  | YES  |         | TAG           |
+| method             | String               | PRI  | YES  |         | TAG           |
+| namespace          | String               | PRI  | YES  |         | TAG           |
+| pod                | String               | PRI  | YES  |         | TAG           |
++--------------------+----------------------+------+------+---------+---------------+
+```
+
+- Each label is a Tag column. The combination of label values identifies a time series.
+- `greptime_timestamp` is the Timestamp column and the time index.
+- `greptime_value` is the Field column that holds the sample value.
+
+Each sample is one row. The table is in the [sample data](/getting-started/sample-data.md), and you can query it with PromQL or SQL. See [Prometheus Data Model](/user-guide/ingest-data/for-observability/prometheus.md#data-model) for the mapping.
+
+Other protocols, such as [InfluxDB Line Protocol](/user-guide/protocols/influxdb-line-protocol.md), can write several measurements in one row. Each measurement is then a separate Field column.
 
 ### Logs
 
@@ -90,4 +102,4 @@ The table model provides several practical properties:
 
 GreptimeDB manages table schemas with SQL. See [Table Management](/user-guide/deployments-administration/manage-data/basic-table-operations.md) and [Automatic Schema Generation](/user-guide/ingest-data/overview.md#automatic-schema-generation).
 
-Tables can also carry an optional [table semantic layer](./semantic-layer.md) describing signal identity and ingestion metadata for machine consumers. Read [Observability 2.0 and wide events](./observability-2.md) for one optional way to retain more context in this model.
+Tables can also carry an optional [table semantic layer](./semantic-layer.md) that describes signal identity and ingestion metadata to agents and other tools. Read [Observability 2.0 and wide events](./observability-2.md) for one optional way to retain more context in this model.

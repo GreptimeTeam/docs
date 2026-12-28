@@ -11,7 +11,7 @@ description: 指导用户从 PostgreSQL 迁移到 GreptimeDB，包括创建数�
 
 请注意，尽管 GreptimeDB 支持 PostgreSQL 的协议，并不意味着 GreptimeDB 实现了 PostgreSQL
 的所有功能。你可以参考
-- [ANSI 兼容性](/reference/sql/compatibility.md)查看在 GreptimeDB 中使用 SQL 的约束。
+- [SQL 兼容性](/reference/sql/compatibility.md)：GreptimeDB 支持的 SQL，以及语句的迁移方法。
 - [数据建模指南](/user-guide/deployments-administration/performance-tuning/design-table.md)创建合适的表结构。
 - [数据索引指南](/user-guide/manage-data/data-index.md)用于索引规划。
 

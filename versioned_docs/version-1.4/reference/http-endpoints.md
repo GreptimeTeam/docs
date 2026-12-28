@@ -28,7 +28,7 @@ enable_api_server = true
 api_server_addr = "0.0.0.0:4006"
 ```
 
-See the [configuration documentation](/user-guide/deployments-administration/configuration.md#protocol-options) for all `[http]` options.
+See the [configuration documentation](/user-guide/deployments-administration/configuration/protocols.md) for all `[http]` options.
 
 The following sections describe the commonly used HTTP paths:
 

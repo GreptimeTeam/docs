@@ -139,7 +139,7 @@ datanode:
   replicas: 3
 ```
 
-You can achieve horizontal scaling by configuring the number of replicas.
+You can achieve horizontal scaling by configuring the number of replicas. Before you remove Datanodes, move their Regions away as described in [Scale the cluster](/user-guide/deployments-administration/production-deployment.md#scale-the-cluster).
 
 ### Environment Variable Configuration
 
@@ -174,7 +174,7 @@ datanode:
     num_workers = 8
 ```
 
-You can learn about GreptimeDB configuration options through [config.md](https://github.com/GreptimeTeam/greptimedb/blob/main/config/config.md).
+For all GreptimeDB options, see [Configuration Options](/reference/configuration-options.md).
 
 In addition to using the `${role}.configData` field to inject configuration files, you can also specify corresponding files through `${role}.configFile`, as shown below:
 

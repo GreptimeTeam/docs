@@ -10,6 +10,7 @@ on:
       - 'i18n/zh/docusaurus-plugin-content-docs/version-1.4/**'
       - 'variables/**'
       - 'scripts/check-examples.*'
+      - 'static/sample-data/**'
       - '.github/workflows/check-examples.yml'
 
 permissions:

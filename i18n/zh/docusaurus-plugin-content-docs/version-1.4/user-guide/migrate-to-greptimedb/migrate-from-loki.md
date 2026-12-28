@@ -17,7 +17,7 @@ GreptimeDB 的 Loki 兼容端点用于日志写入。
 
 * 梳理所有向 Loki 写入日志的组件，例如 Grafana Alloy、OpenTelemetry Collector、Promtail、Fluent Bit、Vector 或自定义客户端。
 * 规划目标 GreptimeDB 数据库和表名。如果没有提供表名 Header，GreptimeDB 会将 Loki 日志写入 `loki_logs`。
-* 检查 Loki stream labels。GreptimeDB 会将 labels 存储为标签列。request ID、user ID、trace ID 等标识建议作为 structured metadata 发送，GreptimeDB 会将其存储在 field 列中。
+* 检查 Loki stream label。GreptimeDB 将 label 存储为 Tag 列并组成主键，适合服务名、环境、日志级别等常用过滤条件。Request ID、user ID、trace ID 等标识可以用 Pipeline 提取为 Field 列，并添加[跳数索引](/user-guide/manage-data/data-index.md#跳数索引)来加速查询。
 * 确认是否只需要保存原始日志行，还是需要使用 GreptimeDB Pipeline 将日志行解析为结构化列。
 * 规划历史数据迁移。GreptimeDB 不会直接导入 Loki chunk 或 index 文件；请通过原始日志源、归档文件或导出的记录，将历史日志重放到 GreptimeDB 的日志写入 API。
 
@@ -287,6 +287,67 @@ LIMIT 10;
 
 如需在解析后的 message 字段上使用全文检索，请参阅[全文检索](/user-guide/logs/fulltext-search.md)。
 
+### 用 SQL 改写 LogQL 查询
+
+以下示例查询 `loki_app_logs` 表。该表未使用 Pipeline 写入，stream label 为 `app` 和 `level`。
+
+Stream selector 和行过滤表达式对应 `WHERE` 子句中的条件：
+
+| LogQL | SQL 条件 |
+| --- | --- |
+| `{app="api"}` | `app = 'api'` |
+| `{app="api", level!="info"}` | `` app = 'api' AND `level` != 'info' `` |
+| `{app=~"api\|web"}` | `app ~ '^(api\|web)$'` |
+| `\|= "timeout"` | `line LIKE '%timeout%'` |
+| `!= "healthz"` | `line NOT LIKE '%healthz%'` |
+| `\|~ "timeout\|refused"` | `line ~ 'timeout\|refused'` |
+| `!~ "healthz\|metrics"` | `line !~ 'healthz\|metrics'` |
+| `\|~ "(?i)connection"` | `line ILIKE '%connection%'` |
+| `\| trace_id="t7"`（structured metadata） | `json_get_string(structured_metadata, 'trace_id') = 't7'` |
+| `\| json \| status >= 500` | `json_get_int(parse_json(line), 'status') >= 500` |
+
+本节中 `| json` 的替换写法要求按标签筛选出的每一行都是合法的 JSON，否则 `parse_json` 会报错。如果应用同时输出 JSON 和纯文本，增加一个能区分 JSON 行的标签条件，或者在写入时用 [Pipeline](/user-guide/logs/use-custom-pipelines.md) 将日志解析成列。
+
+指标查询对应聚合查询：
+
+| LogQL | SQL |
+| --- | --- |
+| `sum by (level) (count_over_time({app="api"}[1h]))` | `` SELECT `level`, count(*) AS total FROM loki_app_logs WHERE app = 'api' AND greptime_timestamp > now() - '1 hour'::INTERVAL GROUP BY `level` `` |
+| `topk(3, sum by (path) (count_over_time({app="api"} \| json [1h])))` | `SELECT json_get_string(parse_json(line), 'path') AS path, count(*) AS total FROM loki_app_logs WHERE app = 'api' AND greptime_timestamp > now() - '1 hour'::INTERVAL GROUP BY path ORDER BY total DESC LIMIT 3` |
+| `quantile_over_time(0.95, {app="api"} \| json \| unwrap duration_ms [1h]) by (level)` | `` SELECT `level`, approx_percentile_cont(json_get_float(parse_json(line), 'duration_ms'), 0.95) AS p95 FROM loki_app_logs WHERE app = 'api' AND greptime_timestamp > now() - '1 hour'::INTERVAL GROUP BY `level` `` |
+| `sum(count_over_time({app="api", level="error"}[1h])) / sum(count_over_time({app="api"}[1h]))` | `` SELECT count(CASE WHEN `level` = 'error' THEN 1 END)::DOUBLE / count(*) AS error_ratio FROM loki_app_logs WHERE app = 'api' AND greptime_timestamp > now() - '1 hour'::INTERVAL `` |
+
+按时间查看变化的查询，例如步长为一分钟的 `sum by (level) (rate({app="api"} |= "timeout" [5m]))`，使用[范围查询](/reference/sql/range.md)。`RANGE` 对应 LogQL 的窗口，`ALIGN` 对应步长：
+
+```sql only=http,mysql
+SELECT
+  greptime_timestamp,
+  `level`,
+  count(*) RANGE '5m' / 300.0 AS logs_per_second
+FROM loki_app_logs
+WHERE app = 'api'
+  AND line LIKE '%timeout%'
+  AND greptime_timestamp > now() - '1 hour'::INTERVAL
+ALIGN '1m' BY (`level`)
+ORDER BY greptime_timestamp, `level`;
+```
+
+范围查询用窗口的开始时间标记结果，LogQL 使用结束时间。对比两张图时，把其中一个结果平移一个窗口长度。
+
+如果每行数据只统计到一个窗口，改用 `date_bin('5 minutes'::INTERVAL, greptime_timestamp)` 分组。
+
+要加快对 `line` 的搜索，为它添加全文索引：
+
+```sql
+ALTER TABLE loki_app_logs
+MODIFY COLUMN line
+SET FULLTEXT INDEX WITH (analyzer = 'English', case_sensitive = 'false', backend = 'bloom');
+```
+
+然后用 [`matches_term(line, 'timeout')`](/user-guide/logs/fulltext-search.md) 按整词搜索，查询时会借助索引跳过不含该词的数据。
+
+如果经常查询同一批 JSON 字段，用 [Pipeline](#使用-pipeline-解析-loki-日志行) 把它们提取成列，过滤和聚合就可以直接读取这些列。
+
 ### 迁移历史日志
 
 完整迁移历史日志时，应将数据重放到 GreptimeDB，而不是复制 Loki 存储文件。
@@ -296,15 +357,123 @@ LIMIT 10;
 * 将选定的 Loki 查询结果导出为按行分隔的记录，转换为 Loki Push JSON 后写入 GreptimeDB。
 * 仅回填切换后必须可查询的保留窗口，并通过双写覆盖新增数据。
 
-回填时，请保留原始纳秒时间戳，以便 GreptimeDB 保留事件发生时间。
-建议按有限时间范围分批导入，便于验证和重试。
+每次导入一个时间范围，先写入暂存表，便于逐段核对，导入失败时也可以重来：
+
+1. 双写自动创建 `loki_app_logs` 之后，创建暂存表：
+
+   ```sql
+   CREATE TABLE loki_app_logs_import LIKE loki_app_logs;
+   ```
+
+2. 重放日志，保留原始时间戳，并将 `X-Greptime-Log-Table-Name` 设为 `loki_app_logs_import`。使用 Alloy 时，用单独的配置文件和空的 `--storage.path` 目录启动一个专用于回填的进程，避免历史日志进入双写的 sink，也不影响实时采集的读取位置。将 `__path__` 设为这个范围的日志文件。`stage.timestamp` 从日志行中取时间，如果没有配置，日志的时间戳是 Alloy 读取它的时间。以下示例适用于以 RFC 3339 时间开头的日志：
+
+   ```hcl
+   loki.source.file "backfill" {
+     targets = [
+       {__path__ = "/var/log/app/archive/*.log"},
+     ]
+     forward_to = [loki.process.backfill.receiver]
+
+     file_match {
+       enabled = true
+     }
+   }
+
+   loki.process "backfill" {
+     forward_to = [loki.write.backfill.receiver]
+
+     stage.regex {
+       expression = "^(?P<time>\\S+)"
+     }
+
+     stage.timestamp {
+       source = "time"
+       format = "RFC3339Nano"
+     }
+
+     stage.static_labels {
+       values = {
+         job = "app",
+         env = "prod",
+       }
+     }
+   }
+
+   loki.write "backfill" {
+     endpoint {
+       url = "http://greptimedb:4000/v1/loki/api/v1/push"
+       headers = {
+         "X-Greptime-DB-Name"        = "public",
+         "X-Greptime-Log-Table-Name" = "loki_app_logs_import",
+       }
+
+       basic_auth {
+         username = "<greptime_user>"
+         password = "<greptimedb_password>"
+       }
+     }
+   }
+   ```
+
+3. 与源数据核对行数。如果不一致，停止回填进程，执行 `TRUNCATE TABLE loki_app_logs_import`，再使用新的空 `--storage.path` 目录重新启动回填。Alloy 在该目录中记录每个文件的读取位置，沿用旧目录会跳过已读取的行。
+
+4. 复制双写开始之前的数据。将时间替换为实际的双写开始时间（UTC），并保留 `Z` 后缀，避免受会话时区影响。这里使用上面 Alloy 示例中的列，请在两处都换成自己表的所有列：
+
+   ```sql
+   INSERT INTO loki_app_logs (greptime_timestamp, line, structured_metadata, job, env, filename)
+   SELECT greptime_timestamp, line, structured_metadata, job, env, filename
+   FROM loki_app_logs_import
+   WHERE greptime_timestamp < '2026-12-15T08:00:00Z';
+   ```
+
+   新的 label 会在表的末尾增加一列，两张表的列顺序可能不同，因此这里按列名复制。如果暂存表中有 `loki_app_logs` 没有的 label 列，先为 `loki_app_logs` 增加该列：
+
+   ```sql no-run
+   ALTER TABLE loki_app_logs ADD COLUMN IF NOT EXISTS <label> STRING;
+   ```
+
+5. `INSERT` 成功后，清空暂存表：
+
+   ```sql
+   TRUNCATE TABLE loki_app_logs_import;
+   ```
+
+如果第 4 步的 `INSERT` 失败或连接中断，部分或全部数据可能已经写入 `loki_app_logs`。保留暂存表。连接中断后，原来的 `INSERT` 可能仍在服务端执行。两次复制同时进行会写入重复行，因此请先确认 [`SHOW PROCESSLIST`](/reference/sql/show.md#show-processlist) 不再列出它。
+
+然后执行下面的语句，它只复制缺少的行。上一次执行结束后，可以重复执行。列与第 4 步相同：
+
+```sql
+INSERT INTO loki_app_logs (greptime_timestamp, line, structured_metadata, job, env, filename)
+SELECT greptime_timestamp, line, structured_metadata, job, env, filename
+FROM (
+  SELECT greptime_timestamp, line, structured_metadata, job, env, filename,
+    row_number() OVER (
+      PARTITION BY greptime_timestamp, line, structured_metadata, job, env, filename
+      ORDER BY greptime_timestamp
+    ) AS copy_number
+  FROM loki_app_logs_import
+  WHERE greptime_timestamp < '2026-12-15T08:00:00Z'
+  EXCEPT
+  SELECT greptime_timestamp, line, structured_metadata, job, env, filename,
+    row_number() OVER (
+      PARTITION BY greptime_timestamp, line, structured_metadata, job, env, filename
+      ORDER BY greptime_timestamp
+    ) AS copy_number
+  FROM loki_app_logs
+  WHERE greptime_timestamp < '2026-12-15T08:00:00Z'
+) AS missing_rows;
+```
+
+`copy_number` 为内容完全相同的日志编号，因此每一条都会保留。表较大时，在两个 `WHERE` 子句中都加上本次导入范围的开始时间。
+
+对每个时间范围重复第 2 到第 5 步，全部完成后删除暂存表。
 
 ### 切换读写流量
 
 在停止写入 Loki 之前，请验证：
 
 * 每个重要 service、namespace 和 environment 的最新日志都已写入 GreptimeDB。
-* 同一时间窗口内的行数或抽样记录与 Loki 匹配。
+* 同一时间窗口内的行数或抽样记录与 Loki 匹配。对于 label、时间戳和内容都相同的日志，Loki 只保留一条；如果采集器重试过请求，请按去重后的条数比较。
 * GreptimeDB 保留策略满足日志保留要求。
 * 仪表盘和告警已从 LogQL 改写为 SQL 或 GreptimeDB 日志查询。
 * 常用检索列已经具备全文索引或跳数索引。

@@ -1,25 +1,57 @@
 ---
-keywords: [ANSI SQL, SQL compatibility, SQL extensions, table creation, data insertion]
-description: Describes how GreptimeDB implements ANSI SQL and extends it for time-series data, covering table creation, inserts, updates, queries, and deletions.
+keywords: [SQL compatibility, ANSI SQL, MySQL, PostgreSQL, joins, CTE, window functions, upsert, migration]
+description: Lists the SQL that GreptimeDB supports, how each client protocol handles identifiers, and what to use in place of UPDATE, transactions, and other OLTP statements.
 ---
 
-# ANSI Compatibility
+# SQL Compatibility
 
-GreptimeDB implements the ANSI SQL statements used to define, write, and query tables, and extends them for time-series and observability data. The following list describes the extensions and the points where the behavior differs from ANSI SQL:
+GreptimeDB runs standard SQL queries over the [MySQL](/user-guide/protocols/mysql.md) and [PostgreSQL](/user-guide/protocols/postgresql.md) protocols and the [HTTP API](/user-guide/protocols/http.md), and extends SQL for time-series data. Existing MySQL and PostgreSQL clients, drivers, and BI tools connect to it directly.
 
-1. Create a table:
-   * Supports the unique `TIME INDEX` constraint. Please refer to the [Data Model](/user-guide/concepts/data-model.md) and the [CREATE](./create.md) table creation syntax for details.
-   * `PRIMARY KEY` and `TIME INDEX` are the table constraints. A primary key identifies a time series, so rows with the same key and different timestamps are separate rows.
-   * GreptimeDB is a native distributed database, so the table creation syntax for distributed tables supports partitioning rules. Please also refer to the [CREATE](./create.md).
-2. Insert data: Consistent with ANSI SQL syntax, but requires the `TIME INDEX` column value (or default value) to be provided.
-3. Update data: Use `INSERT` instead of `UPDATE`. A row with the same primary key and `TIME INDEX` values as an existing row overwrites that row.
-   * Since 0.8, GreptimeDB supports [append mode](/reference/sql/create.md#create-an-append-only-table) that creates an append-only table with `append_mode='true'` option which keeps duplicate rows.
-   * GreptimeDB supports [merge mode](/reference/sql/create.md#create-a-table-with-merge-mode) that creates a table with `merge_mode='last_non_null'` option which allow updating a field partially.
-4. Query data: Query syntax follows ANSI SQL, including joins, subqueries, CTEs, and window functions.
-   * Since v0.9.0, begins to support [VIEW](/user-guide/query-data/view.md).
-   * TQL syntax extension: Supports executing PromQL in SQL via TQL subcommands. Please refer to the [TQL](./tql.md) section for details.
-   * [Range Query](/reference/sql/range.md) to query and aggregate data within a range of time.
-5. Delete data: Deletion syntax is basically consistent with ANSI SQL.
-6. Others:
-   * Identifiers such as table names and column names have constraints similar to ANSI SQL, are case sensitive, and require double quotes when encountering special characters or uppercase letters.
-   * GreptimeDB has optimized identifier rules for different dialects. For example, when you connect with a MySQL or PostgreSQL client, you can use identifier rules specific to that SQL dialect, such as using backticks `` ` `` for MySQL and standard double quotes `"` for PostgreSQL.
+## Supported SQL
+
+| Area | Supported |
+| --- | --- |
+| [Joins](./join.md) | `INNER`, `LEFT`, `RIGHT`, `FULL`, `CROSS`, `LEFT SEMI`, and `LEFT ANTI`; `LATERAL` with `INNER` and `LEFT` |
+| Subqueries | `IN`, `EXISTS`, scalar, and correlated subqueries |
+| [CTEs](./with.md) | `WITH` and `WITH RECURSIVE` |
+| [Window functions](./functions/df-functions.md#window-functions) | Ranking, offset, and aggregate functions with `OVER`, window frames, and `QUALIFY` |
+| Aggregation | `GROUP BY`, `HAVING`, `DISTINCT`, and [aggregate functions](./functions/df-functions.md#aggregate-functions). `FILTER (WHERE ...)` is available over PostgreSQL and HTTP; `ROLLUP` and `GROUPING SETS` over PostgreSQL |
+| Set operations | `UNION`, `INTERSECT`, and `EXCEPT` |
+| [Views](/user-guide/query-data/view.md) | `CREATE VIEW` and `DROP VIEW` |
+| Writes | `INSERT`, `INSERT ... SELECT`, [`REPLACE`](./replace.md), [`DELETE`](./delete.md), and [`TRUNCATE`](./truncate.md) |
+| Table definition | `PRIMARY KEY`, `NOT NULL`, `DEFAULT`, [column indexes](/user-guide/manage-data/data-index.md), and [`ALTER TABLE`](./alter.md) |
+
+GreptimeDB adds the following to SQL:
+
+- [`TIME INDEX`](./create.md#create-table) marks the timestamp column of a table.
+- [`RANGE ... ALIGN`](./range.md) aggregates over time windows.
+- [`TQL`](./tql.md) runs PromQL in SQL, including inside a CTE that you can join with other tables.
+- [`PARTITION ON COLUMNS`](/user-guide/deployments-administration/manage-data/table-sharding.md) distributes a table across a cluster.
+- [`CREATE FLOW`](/user-guide/flow-computation/overview.md) maintains continuous aggregations.
+
+## Identifiers
+
+Unquoted identifiers are converted to lowercase. Quote names that contain uppercase letters or special characters, or that are reserved words:
+
+| Connection | Quote identifiers with |
+| --- | --- |
+| MySQL protocol | Backticks: `` `userName` `` |
+| PostgreSQL protocol | Double quotes: `"userName"` |
+| HTTP API | Backticks or double quotes |
+
+Write string values in single quotes on every connection.
+
+## Migrate statements from MySQL or PostgreSQL
+
+| Instead of | Use |
+| --- | --- |
+| `CREATE TABLE` without a time column | Add a timestamp column with `TIME INDEX`. Every `INSERT` supplies its value unless the column has a default. |
+| `CREATE TABLE ... AS SELECT` | [`CREATE TABLE`](./create.md) with a `TIME INDEX`, then `INSERT ... SELECT`. |
+| `UPDATE`, `MERGE`, or `INSERT ... ON CONFLICT DO UPDATE` | `INSERT` with the same primary key and timestamp. The new row replaces the old one, or updates only its non-null fields with [`merge_mode='last_non_null'`](./create.md#create-a-table-with-merge-mode). |
+| `INSERT ... ON CONFLICT DO NOTHING` or `INSERT IGNORE` | `INSERT ... SELECT` from a staging table with `WHERE NOT EXISTS`, to copy only the rows that the target table does not have. Run one such statement at a time. |
+| `UNIQUE` | `PRIMARY KEY` plus `TIME INDEX`, which together identify a row. Set [`append_mode='true'`](./create.md#create-an-append-only-table) to keep every row. |
+| `CREATE INDEX` | [Index options](/user-guide/manage-data/data-index.md) in `CREATE TABLE`, or `ALTER TABLE ... MODIFY COLUMN ... SET ... INDEX`. |
+| `CREATE MATERIALIZED VIEW` | [`CREATE FLOW`](/user-guide/flow-computation/overview.md), which keeps the result up to date as data arrives. |
+| `FOREIGN KEY` and `CHECK` | Validate in the application, and join on shared columns at query time. |
+| Multi-statement transactions | Keep rows that must commit together in your OLTP database. Each statement takes effect when it runs. `BEGIN` and `COMMIT` are accepted so that MySQL and PostgreSQL drivers work, and `ROLLBACK` leaves completed writes in place. |
+| `LIMIT`, `OFFSET`, or `HAVING` in a correlated `LATERAL` subquery | `row_number()` to select the top rows of each group, and a filter on the join instead of `HAVING`: in the `ON` condition for `LEFT JOIN`, or in `WHERE` for `INNER JOIN`. |

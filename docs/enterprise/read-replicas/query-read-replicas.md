@@ -8,7 +8,7 @@ description: Overview, key concepts, and step-by-step instructions for managing 
 GreptimeDB allows you to read from **Region Replicas (follower regions)** to reduce load on Write Replicas (Leader regions) and improve query scalability. You can control the read preference through both **SQL** and **HTTP** protocols.
 
 :::warning Warning
-Read Replicas (Follower Regions) require [object storage](/user-guide/deployments-administration/configuration.md#storage-options) (e.g., AWS S3).
+Read Replicas (Follower Regions) require [object storage](/user-guide/deployments-administration/configuration/storage.md) (e.g., AWS S3).
 Because Follower Regions may be scheduled onto different Datanodes, they must share access to Region data through object storage. Clusters using only local storage are not supported.
 
 Before allowing queries to read from Follower Regions, ensure that [GC](/user-guide/deployments-administration/manage-data/gc.md) is enabled on Metasrv and all Datanodes. Reading from Follower Regions is only supported when GC is enabled.
@@ -101,10 +101,3 @@ EXPLAIN ANALYZE SELECT * FROM foo ORDER BY ts;
 ```
 
 * A **non-zero `other_ranges`** value indicates read replicas were involved.
-* With the `VERBOSE` option, you can see details like this:
-
-```plaintext
-extension_ranges: [LeaderMemtableRange{leader: Peer { id: 1, addr: "192.168.50.189:14101" }, num_rows: 2, time_range: (1::Millisecond, 2::Millisecond) ...
-```
-
-If the query runs only on leaders, this `extension_ranges` section will not appear.

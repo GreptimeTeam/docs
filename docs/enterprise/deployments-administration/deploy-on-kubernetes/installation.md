@@ -99,8 +99,28 @@ In the above configuration:
 - `registry`, `repository`, and `tag` under `image` are used to specify the GreptimeDB Enterprise Edition image
 - Therefore, `customImageRegistry.secretName` and `image.pullSecrets` must match to ensure correct authentication when pulling the image
 
-Please contact Greptime staff to obtain the specific values for the above configuration items.
-When Greptime staff first deliver the GreptimeDB Enterprise Edition to you, they will inform you of the image registry address, username, and password via email or other means. Please keep this information safe and do not share it with external parties!
+Contact Greptime for the values of these options. Greptime sends the registry address, username, and password when it delivers GreptimeDB Enterprise. Keep the credentials confidential.
+
+### Configure the license
+
+Greptime provides a license file and its configuration when it delivers GreptimeDB Enterprise. Store the license in a Secret:
+
+```bash
+kubectl create namespace greptimedb
+kubectl -n greptimedb create secret generic greptimedb-license \
+  --from-file=current=./license.txt
+```
+
+Then merge the license configuration from Greptime into `greptimedb-cluster-values.yaml`. Contact Greptime about the license before you change the deployment.
+
+#### Renew the license
+
+Contact Greptime before the license expires, then update the Secret with the new file:
+
+```bash
+kubectl -n greptimedb create secret generic greptimedb-license \
+  --from-file=current=./license.txt --dry-run=client -o yaml | kubectl apply -f -
+```
 
 ### Configuration Management
 
@@ -125,6 +145,7 @@ image:
   tag: <tag>
   pullSecrets:
     - greptimedb-custom-image-pull-secret
+
 
 additionalLabels: {}
 

@@ -9,7 +9,7 @@ description: Details the Metasrv Admin API for status inspection, cluster contro
 Send `/admin` requests to the Metasrv HTTP listener (`http.addr`, default `127.0.0.1:4000`), not the gRPC listener (default port `3002`).
 :::
 
-The Admin API exposes Metasrv status, cluster controls, and metadata recovery operations. Restrict network access to the HTTP listener. By default, `/admin/*` allows anonymous access. If Metasrv has a [`user_provider`](/user-guide/deployments-administration/configuration.md#metasrv-only-configuration), all admin requests, including `GET /admin/health`, require authentication and admin permission. The static and watched-file providers allow users with default, `rw`, or `wo` permissions and deny `ro`. Use [HTTP TLS](/user-guide/deployments-administration/configuration.md#http-tls) to protect credentials.
+The Admin API exposes Metasrv status, cluster controls, and metadata recovery operations. Restrict network access to the HTTP listener. By default, `/admin/*` allows anonymous access. If Metasrv has a [`user_provider`](/user-guide/deployments-administration/configuration/metasrv.md), all admin requests, including `GET /admin/health`, require authentication and admin permission. The static and watched-file providers allow users with default, `rw`, or `wo` permissions and deny `ro`. Use [HTTP TLS](/user-guide/deployments-administration/configuration/protocols.md#http-tls) to protect credentials.
 This page covers the following APIs:
 
 - /health

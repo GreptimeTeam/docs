@@ -9,16 +9,34 @@ This document provides a guide on how to use GreptimeDB's query language for eff
 
 GreptimeDB allows for flexible querying of data using SQL statements. This section introduces specific search functions and query statements designed to enhance your log querying capabilities.
 
+The examples query the `logs` table in the [sample data](/getting-started/sample-data.md). Load the data and connect to the `sample` database to run them.
+
 ## Pattern Matching Using the `matches_term` Function
 
 In SQL statements, you can use the `matches_term` function to perform script-aware term/phrase matching, which is especially useful for log analysis. The `matches_term` function supports pattern matching on `String` type columns. You can also use the `@@` operator as a shorthand for `matches_term`. Here's an example of how it can be used:
 
 ```sql
 -- Using matches_term function
-SELECT * FROM logs WHERE matches_term(message, 'error') OR matches_term(message, 'fail');
+SELECT ts, service, message FROM logs
+WHERE matches_term(message, 'error')
+ORDER BY ts LIMIT 3;
 
 -- Using @@ operator (shorthand for matches_term)
-SELECT * FROM logs WHERE message @@ 'error' OR message @@ 'fail';
+SELECT ts, service, message FROM logs
+WHERE message @@ 'error'
+ORDER BY ts LIMIT 3;
+```
+
+Both queries return the same rows:
+
+```text varies
++-------------------------+-----------+--------------------------------------------+
+| ts                      | service   | message                                    |
++-------------------------+-----------+--------------------------------------------+
+| 2026-12-01 00:05:56.722 | inventory | connection error: connection reset by peer |
+| 2026-12-01 00:10:34.242 | inventory | connection error: connection reset by peer |
+| 2026-12-01 00:10:54.802 | inventory | connection error: connection reset by peer |
++-------------------------+-----------+--------------------------------------------+
 ```
 
 The `matches_term` function finds an exact character sequence and applies boundary rules based on the characters in the search term:
@@ -56,15 +74,15 @@ Examples of matches and non-matches:
 File paths and commands:
 ```sql
 -- Find specific command with path
-SELECT * FROM logs WHERE matches_term(message, '/start');
+SELECT * FROM logs WHERE matches_term(message, '/checkout') LIMIT 5;
 ```
 
-Examples of matches and non-matches for '/start':
-- ✅ "GET /app/start" - matches because "/start" is a complete term
-- ✅ "Command: /start-process" - matches because "/start" is bounded by hyphen
-- ✅ "Command: /start" - matches because "/start" is at the end of the message
-- ❌ "start" - no match because it's missing the leading slash
-- ❌ "start/stop" - no match because "/start" is not a complete term
+Examples of matches and non-matches for '/checkout':
+- ✅ "GET /app/checkout" - matches because "/checkout" is a complete term
+- ✅ "Command: /checkout-retry" - matches because "/checkout" is bounded by hyphen
+- ✅ "Command: /checkout" - matches because "/checkout" is at the end of the message
+- ❌ "checkout" - no match because it's missing the leading slash
+- ❌ "checkout/cart" - no match because "/checkout" is not a complete term
 
 ### Han Term Matching
 
@@ -73,6 +91,8 @@ Terms containing Han characters use contiguous substring matching and do not req
 ```sql
 SELECT * FROM logs WHERE matches_term(message, '手机');
 ```
+
+The sample data has no Chinese text, so this query returns no rows on it.
 
 Examples of matches and non-matches:
 - ✅ "登录手机号18888888888的动态key" - matches because it contains the exact substring "手机"
@@ -89,6 +109,8 @@ SELECT * FROM logs WHERE matches_term(message, 'critical') OR matches_term(messa
 -- Using @@ operator
 SELECT * FROM logs WHERE message @@ 'critical' OR message @@ 'error';
 ```
+
+On the sample data, each query returns 353 rows.
 
 This query will find logs containing either "critical" or "error" as complete words. Each term is matched independently, and the results include logs that match either condition.
 
@@ -111,6 +133,8 @@ SELECT * FROM logs WHERE matches_term(message, 'error') AND NOT matches_term(mes
 SELECT * FROM logs WHERE message @@ 'error' AND NOT message @@ 'critical';
 ```
 
+On the sample data, each query returns 346 rows.
+
 This query will find logs containing the word "error" but not containing the word "critical". This is particularly useful for filtering out certain types of errors or focusing on specific error categories.
 
 Examples of matches and non-matches:
@@ -130,6 +154,8 @@ SELECT * FROM logs WHERE matches_term(message, 'critical') AND matches_term(mess
 SELECT * FROM logs WHERE message @@ 'critical' AND message @@ 'error';
 ```
 
+On the sample data, each query returns 7 rows.
+
 This query will find logs containing both "critical" and "error" as complete words. Both conditions must be satisfied for a log to be included in the results.
 
 Examples of matches and non-matches:
@@ -143,19 +169,19 @@ The `matches_term` function can also match exact phrases, including those with s
 
 ```sql
 -- Using matches_term function
-SELECT * FROM logs WHERE matches_term(message, 'system failure');
+SELECT * FROM logs WHERE matches_term(message, 'provider timeout');
 
 -- Using @@ operator
-SELECT * FROM logs WHERE message @@ 'system failure';
+SELECT * FROM logs WHERE message @@ 'provider timeout';
 ```
 
-This query will find logs containing the exact phrase "system failure" with proper boundaries. The entire phrase must match exactly, including the space between words.
+This query will find logs containing the exact phrase "provider timeout" with proper boundaries. The entire phrase must match exactly, including the space between words.
 
 Examples of matches and non-matches:
-- ✅ "Alert: system failure detected" - matches because the phrase is properly bounded
-- ✅ "system failure!" - matches because the phrase is properly bounded
-- ❌ "system-failure" - no match because the words are separated by a hyphen instead of a space
-- ❌ "system failure2023" - no match because the phrase is followed by numbers
+- ✅ "Alert: provider timeout detected" - matches because the phrase is properly bounded
+- ✅ "provider timeout!" - matches because the phrase is properly bounded
+- ❌ "provider-timeout" - no match because the words are separated by a hyphen instead of a space
+- ❌ "provider timeout2023" - no match because the phrase is followed by numbers
 
 ### Case-Insensitive Matching
 

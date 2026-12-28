@@ -30,7 +30,7 @@ description: 介绍 GreptimeDB 中的 WAL（预写日志），包括本地 WAL �
 
 - **高 RTO**: 由于 WAL 与 Datanode 紧密耦合，[恢复时间目标](https://en.wikipedia.org/wiki/Disaster_recovery#Recovery_Time_Objective) (RTO) 相对较高。在 Datanode 重启后，必须重放 WAL 以恢复最新数据，在此期间节点保持不可用。
 
-- **单点访问限制**: 本地 WAL 与 Datanode 进程紧密耦合，仅支持单个消费者访问，限制了区域热备份和 [Region Migration](/user-guide/deployments-administration/manage-data/region-migration.md) 等功能的实现。
+- **单点访问限制**：只有写入本地 WAL 的 Datanode 能够读取它。源 Datanode 正常运行时可以执行 [Region Migration](/user-guide/deployments-administration/manage-data/region-migration.md)，Region 会在切换前 flush。Datanode 故障后，其他 Datanode 无法回放它尚未 flush 的写入，如需在 [Region Failover](/user-guide/deployments-administration/manage-data/region-failover.md) 时不丢数据，请使用 Remote WAL。
 
 ## Remote WAL
 

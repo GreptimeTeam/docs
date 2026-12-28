@@ -21,12 +21,14 @@ To perform a backup:
 
 If the cluster uses the object store WAL, read [Restore a metadata snapshot](/enterprise/deployments-administration/object-store-wal.md#restore-a-metadata-snapshot) first. Regions can fail to open and unflushed writes can be lost.
 
-To restore from a backup:
+Follow [Recover a Cluster from a Metadata Snapshot](/user-guide/deployments-administration/manage-metadata/restore-cluster-from-metadata.md). It contains the commands, verification, and rollback for each step. The order is:
 
-1. Use the CLI tool to restore the metadata, follows the import metadata steps in [Backup and Restore](/user-guide/deployments-administration/disaster-recovery/back-up-&-restore-meta-data.md) guide.
-2. Restart the GreptimeDB cluster to apply the restored metadata. If tables may have been dropped after the backup, start Metasrv first and enable [Recovery Mode](/user-guide/deployments-administration/maintenance/recovery-mode.md) before you start the Datanodes. Otherwise, a Datanode can fail to start with an [`Empty region directory` error](/user-guide/deployments-administration/maintenance/table-reconciliation.md#empty-region-directory-error).
-3. Follow [Determine whether to set the next table ID](/user-guide/deployments-administration/maintenance/sequence-management.md#determine-whether-to-set-the-next-table-id) and make sure the next table ID is greater than every table ID the original cluster assigned. Do not create tables or resume writes before this step is complete.
-4. Call the [Table Reconciliation](/user-guide/deployments-administration/maintenance/table-reconciliation.md) function to repair the table metadata inconsistency. If you enabled Recovery Mode in step 2, keep it enabled until this step is complete. [Setting the next table ID](/user-guide/deployments-administration/maintenance/sequence-management.md#set-next-table-id) ends with disabling Recovery Mode and resuming the Procedure Manager. Reconciliation needs the Procedure Manager, so start it only after the resume request succeeds on the leader Metasrv, but [disable Recovery Mode](/user-guide/deployments-administration/maintenance/recovery-mode.md#disable-recovery-mode) only after the tables are reconciled.
+1. Stop writes and DDL, and determine the [next table ID](/user-guide/deployments-administration/maintenance/sequence-management.md) of the original cluster.
+2. Stop all components.
+3. [Restore the snapshot](/user-guide/deployments-administration/disaster-recovery/back-up-&-restore-meta-data.md#import-operations) into a new, empty metadata store.
+4. Start only Metasrv on the new store. Turn on maintenance mode and recovery mode, pause the Procedure Manager, and set the next table ID.
+5. Start Datanode and Frontend, resume the Procedure Manager, and [reconcile the table metadata](/user-guide/deployments-administration/maintenance/table-reconciliation.md).
+6. Verify the tables, and then turn off recovery mode and maintenance mode.
 
 ## Migrate
 
@@ -36,10 +38,10 @@ If the cluster uses the object store WAL, read [Restore a metadata snapshot](/en
 
 Migrate metadata from one metadata storage to another.
 
-1. [Pause metadata changes](/user-guide/deployments-administration/maintenance/prevent-metadata-changes.md) and wait for running procedures to finish. To check them, run the `INFORMATION_SCHEMA.PROCEDURE_INFO` query in [Set next table ID](/user-guide/deployments-administration/maintenance/sequence-management.md#set-next-table-id).
-2. Backup the metadata from the source storage.
-3. Restore the metadata to the target storage.
-4. Point Metasrv at the target storage. Change `backend` and `store_addrs` in the [Metasrv configuration](/user-guide/deployments-administration/manage-metadata/configuration.md), or `meta.backendStorage` in the [Helm chart values](/user-guide/deployments-administration/deploy-on-kubernetes/common-helm-chart-configurations.md#configuring-metasrv-backend-storage). `meta.backendStorage` accepts only one backend, so remove the previous entry, such as `meta.backendStorage.etcd`.
-5. Restart the whole GreptimeDB cluster(all components) to apply the restored metadata.
-6. Resume metadata changes.
+1. [Pause the Procedure Manager](/user-guide/deployments-administration/maintenance/prevent-metadata-changes.md) and wait for running procedures to finish, so that the snapshot contains all metadata changes. To check them, run the `INFORMATION_SCHEMA.PROCEDURE_INFO` query in [Set next table ID](/user-guide/deployments-administration/maintenance/sequence-management.md#set-next-table-id).
+2. Back up the metadata from the source storage.
+3. Stop all components of the cluster.
+4. Restore the metadata to the target storage, which must be empty.
+5. Point Metasrv to the target storage: change `backend` and `store_addrs` in the [Metasrv configuration](/user-guide/deployments-administration/manage-metadata/configuration.md), or `meta.backendStorage` in the [Helm chart values](/user-guide/deployments-administration/deploy-on-kubernetes/common-helm-chart-configurations.md#configuring-metasrv-backend-storage). `meta.backendStorage` accepts only one backend, so remove the previous entry. Then start all components.
+6. Check that the Procedure Manager is running, and resume it if it is paused.
 

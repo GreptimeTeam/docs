@@ -36,4 +36,4 @@ endpoint = "http://127.0.0.1:9000"
 region = "us-east-1"
 ```
 
-RustFS 使用 path-style 请求。GreptimeDB 对自定义 endpoint 默认就使用 path-style，因此无需设置 `enable_virtual_host_style`。其他 S3 配置项请参考[存储选项](/user-guide/deployments-administration/configuration.md#存储选项)。
+RustFS 使用 path-style 请求。GreptimeDB 对自定义 endpoint 默认就使用 path-style，因此无需设置 `enable_virtual_host_style`。其他 S3 配置项请参考[存储选项](/user-guide/deployments-administration/configuration/storage.md)。
