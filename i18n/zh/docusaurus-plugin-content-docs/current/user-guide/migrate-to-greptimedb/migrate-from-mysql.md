@@ -90,7 +90,14 @@ mysqldump -h127.0.0.1 -P3306 -umysql_user -p --compact -cnt --skip-extended-inse
 替换 `-h`、`-P` 和 `-u` 参数为 MySQL 服务的正确值。`--databases` 参数用于指定要导出的数据库。输出将写入
 `/path/to/output.sql` 文件。
 
-`--skip-tz-utc` 让 `TIMESTAMP` 和 `DATETIME` 都按 MySQL 服务器的时区导出，`--where` 条件也使用同一时区。
+`mysqldump` 按存储的内容导出 `DATETIME`，不带时区。请根据应用保存 `DATETIME` 时使用的时区选择参数：
+
+- **MySQL 服务器的时区，或没有 `DATETIME` 列**：保留 `--skip-tz-utc`，`TIMESTAMP` 按服务器的时区导出。导入命令中的 `time_zone` 设为同一时区，示例中为 `+08:00`。
+- **UTC**：去掉 `--skip-tz-utc`，让 `TIMESTAMP` 也按 UTC 导出，并将 `time_zone` 设为 `+00:00`。
+
+如果某个 `DATETIME` 列使用其他时区，请在导出前将其转换为以上两种之一。
+
+`--where` 中针对 `TIMESTAMP` 列的条件使用导出时的时区。
 
 如需导入中转库，导出时每次只导一个数据库，去掉 `--databases`，并在导入命令中加上 `-D <中转库>`。使用 `--databases` 时，文件中的 `USE` 语句会切换到原数据库。
 
@@ -120,7 +127,7 @@ mysql -h127.0.0.1 -P4002 -ugreptime_user -p --init-command="SET time_zone='+08:0
 替换 `-h`、`-P` 和 `-u` 参数为你的 GreptimeDB 服务的值。`source` 命令用于执行 `/path/to/output.sql` 文件中的 SQL
 命令。若需要进行 debug，添加 `-vvv` 以查看详细的执行结果。
 
-`time_zone` 设为 MySQL 服务器的时区，示例中为 `+08:00`。双写时，时间戳精度要与 MySQL 列一致，这样同一行数据在两次写入中的时间戳才相同。未指定精度的 `DATETIME` 和 `TIMESTAMP` 列只保存到秒。
+`time_zone` 设为导出时选定的时区。双写时，时间戳精度要与 MySQL 列一致，这样同一行数据在两次写入中的时间戳才相同。未指定精度的 `DATETIME` 和 `TIMESTAMP` 列只保存到秒。
 
 数据迁移步骤如下图所示：
 

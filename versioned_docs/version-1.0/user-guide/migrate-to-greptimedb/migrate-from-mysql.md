@@ -128,7 +128,12 @@ Replace the `-h`, `-P` and `-u` flags with the appropriate values for your Grept
 used to execute the SQL commands in the `/path/to/output.sql` file. Add `-vvv` to see the detailed execution results for
 debugging purpose.
 
-`--skip-tz-utc` in the export command writes `TIMESTAMP` and `DATETIME` values in the time zone of the MySQL server. Set `time_zone` in the import command to the same time zone, `+08:00` in this example.
+`mysqldump` exports `DATETIME` values as they are stored, without a time zone. Choose the options by the time zone in which the application stores them:
+
+- **In the time zone of the MySQL server, or no `DATETIME` columns**: keep `--skip-tz-utc`, which exports `TIMESTAMP` values in the time zone of the server. Set `time_zone` in the import command to the same time zone, `+08:00` in this example.
+- **In UTC**: remove `--skip-tz-utc`, so that `TIMESTAMP` values are exported in UTC as well, and set `time_zone` to `+00:00`.
+
+If a `DATETIME` column uses another time zone, convert its values to one of these before the export.
 
 To summarize, data migration steps can be illustrate as follows:
 

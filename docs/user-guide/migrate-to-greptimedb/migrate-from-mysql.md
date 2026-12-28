@@ -108,7 +108,14 @@ mysqldump -h127.0.0.1 -P3306 -umysql_user -p --compact -cnt --skip-extended-inse
 Replace the `-h`, `-P` and `-u` flags with the appropriate values for your MySQL server. The `--databases` flag is used
 to specify the databases to be exported. The output will be written to the `/path/to/output.sql` file.
 
-`--skip-tz-utc` exports `TIMESTAMP` and `DATETIME` values in the time zone of the MySQL server. `--where` conditions use the same time zone.
+`mysqldump` exports `DATETIME` values as they are stored, without a time zone. Choose the options by the time zone in which the application stores them:
+
+- **In the time zone of the MySQL server, or no `DATETIME` columns**: keep `--skip-tz-utc`, which exports `TIMESTAMP` values in the time zone of the server. Set `time_zone` in the import command to the same time zone, `+08:00` in this example.
+- **In UTC**: remove `--skip-tz-utc`, so that `TIMESTAMP` values are exported in UTC as well, and set `time_zone` to `+00:00`.
+
+If a `DATETIME` column uses another time zone, convert its values to one of these before the export.
+
+`--where` conditions on `TIMESTAMP` columns use the time zone of the export.
 
 To import into a staging database, export one database at a time without `--databases`, and add `-D <staging_database>` to the import command. With `--databases`, the file contains `USE` statements that select the original database.
 
@@ -140,7 +147,7 @@ Replace the `-h`, `-P` and `-u` flags with the appropriate values for your Grept
 used to execute the SQL commands in the `/path/to/output.sql` file. Add `-vvv` to see the detailed execution results for
 debugging purpose.
 
-Set `time_zone` to the time zone of the MySQL server, `+08:00` in this example. During dual write, send timestamps with the precision of the MySQL column, so that both copies of a row have the same timestamp. A `DATETIME` or `TIMESTAMP` column without a precision stores whole seconds.
+Set `time_zone` to the time zone that you chose for the export. During dual write, send timestamps with the precision of the MySQL column, so that both copies of a row have the same timestamp. A `DATETIME` or `TIMESTAMP` column without a precision stores whole seconds.
 
 The following diagram shows the migration steps:
 

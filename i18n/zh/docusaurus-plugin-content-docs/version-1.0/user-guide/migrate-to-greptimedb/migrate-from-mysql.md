@@ -111,7 +111,12 @@ mysql -h127.0.0.1 -P4002 -ugreptime_user -p --init-command="SET time_zone='+08:0
 替换 `-h`、`-P` 和 `-u` 参数为你的 GreptimeDB 服务的值。`source` 命令用于执行 `/path/to/output.sql` 文件中的 SQL
 命令。若需要进行 debug，添加 `-vvv` 以查看详细的执行结果。
 
-导出命令中的 `--skip-tz-utc` 让 `TIMESTAMP` 和 `DATETIME` 都按 MySQL 服务器的时区导出。导入时，将 `time_zone` 设为同一时区，示例中为 `+08:00`。
+`mysqldump` 按存储的内容导出 `DATETIME`，不带时区。请根据应用保存 `DATETIME` 时使用的时区选择参数：
+
+- **MySQL 服务器的时区，或没有 `DATETIME` 列**：保留 `--skip-tz-utc`，`TIMESTAMP` 按服务器的时区导出。导入命令中的 `time_zone` 设为同一时区，示例中为 `+08:00`。
+- **UTC**：去掉 `--skip-tz-utc`，让 `TIMESTAMP` 也按 UTC 导出，并将 `time_zone` 设为 `+00:00`。
+
+如果某个 `DATETIME` 列使用其他时区，请在导出前将其转换为以上两种之一。
 
 总结一下，数据迁移步骤如下图所示：
 
