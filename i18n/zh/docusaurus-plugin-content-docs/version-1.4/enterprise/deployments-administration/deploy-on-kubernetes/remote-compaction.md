@@ -19,7 +19,7 @@ enable = true
 
 ## 安装 Compactor
 
-在 `workers.yaml` 中配置 Compactor 镜像，并使用与 Datanode 相同的对象存储 endpoint、bucket（或 container）和根路径。以下示例挂载[配置许可证](./installation.md#配置许可证)时创建的 Secret `greptimedb-license`。该 Secret 必须位于 Compactor 所在的命名空间；如果许可证的键名不是 `current`，请修改 `key`。
+在 `workers.yaml` 中配置 Compactor 镜像，并使用与 Datanode 相同的对象存储 endpoint、bucket（或 container）和根路径。以下示例挂载[企业版 Dashboard 配置示例](./installation.md#部署-enterprise-dashboard)中引用的许可证 Secret `greptimedb-license`。请使用 Compactor 所在命名空间中的 Secret 名称，并将 `<license-key>` 替换为其中保存许可证的键名。
 
 ```yaml
 compactor:
@@ -29,7 +29,7 @@ compactor:
       secret:
         secretName: greptimedb-license
         items:
-          - key: current
+          - key: <license-key>
             path: current
   volumeMounts:
     - name: license

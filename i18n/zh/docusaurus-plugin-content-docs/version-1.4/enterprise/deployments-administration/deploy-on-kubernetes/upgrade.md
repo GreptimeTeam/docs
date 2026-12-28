@@ -11,7 +11,7 @@ Metasrv 和 Frontend 都有至少两个副本时，集群在滚动升级期间�
 
 ## 准备工作
 
-1. 向 Greptime 获取目标版本的镜像 tag，并确认[许可证](./installation.md#配置许可证)适用于该版本。版本高于许可证允许的范围时，Metasrv 在启动时退出。
+1. 向 Greptime 获取目标版本的镜像 tag，并确认[许可证](./installation.md#配置许可证)适用于该版本。
 2. 阅读当前版本之后、直到目标版本为止的各企业版[发布说明](/enterprise/release-notes/release-26_05.md)。
 3. 保存当前配置和各节点版本，验证和回滚时需要用到：
 
@@ -26,7 +26,7 @@ Metasrv 和 Frontend 都有至少两个副本时，集群在滚动升级期间�
    ```
 
 4. 备份[元数据](/user-guide/deployments-administration/disaster-recovery/back-up-&-restore-meta-data.md)和[数据](/enterprise/deployments-administration/backup.md)。
-5. 用备份恢复出一个测试集群，在测试集群上演练升级。如果许可证限定了 Kubernetes 集群、命名空间或 Helm release，需要为测试集群单独申请许可证。
+5. 用备份恢复出一个测试集群，在测试集群上演练升级。测试集群的许可证请联系 Greptime 获取。
 
 ## 使用 GreptimeDB Operator 升级集群
 
@@ -80,15 +80,8 @@ helm upgrade greptimedb-enterprise-dashboard \
 ## 验证升级结果
 
 1. 再次执行 `cluster_info` 查询，确认所有节点都是目标版本。
-2. 检查 Metasrv 日志中是否有许可证错误：
-
-   ```bash
-   kubectl -n greptimedb logs -l app.greptime.io/component=greptimedb-meta \
-     --all-containers --tail=-1 | grep -i license
-   ```
-
-3. 按照[验证升级结果](/user-guide/deployments-administration/upgrade-procedure.md#验证升级结果)检查 Region Leader、查询和写入。
-4. 登录企业版 Dashboard，确认集群状态和监控数据正常显示。
+2. 按照[验证升级结果](/user-guide/deployments-administration/upgrade-procedure.md#验证升级结果)检查 Region Leader、查询和写入。
+3. 登录企业版 Dashboard，确认集群状态和监控数据正常显示。
 
 ## 回滚
 

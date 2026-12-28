@@ -11,7 +11,7 @@ With at least two replicas of Metasrv and Frontend, the cluster continues to ser
 
 ## Before you begin
 
-1. Get the image tag of the target version from Greptime, and confirm that your [license](./installation.md#configure-the-license) covers that version. Metasrv exits at startup if the version is later than the license allows.
+1. Get the image tag of the target version from Greptime, and confirm that your [license](./installation.md#configure-the-license) covers that version.
 2. Read the [release notes](/enterprise/release-notes/release-26_05.md) of every Enterprise version after your current version, up to and including the target version.
 3. Save the current values and node versions. You need them for verification and rollback:
 
@@ -26,7 +26,7 @@ With at least two replicas of Metasrv and Frontend, the cluster continues to ser
    ```
 
 4. Back up the [metadata](/user-guide/deployments-administration/disaster-recovery/back-up-&-restore-meta-data.md) and the [data](/enterprise/deployments-administration/backup.md).
-5. Rehearse the upgrade on a test cluster that is restored from the backup. If your license is issued for a specific Kubernetes cluster, namespace, or Helm release, request a separate license for the test cluster.
+5. Rehearse the upgrade on a test cluster that is restored from the backup. Contact Greptime for a license for the test cluster.
 
 ## Upgrade a cluster with GreptimeDB Operator
 
@@ -80,15 +80,8 @@ The chart does not create a persistent volume. Define the managed instances in `
 ## Verify the upgrade
 
 1. Run the `cluster_info` query again, and check that every node reports the target version.
-2. Search the Metasrv log for license errors:
-
-   ```bash
-   kubectl -n greptimedb logs -l app.greptime.io/component=greptimedb-meta \
-     --all-containers --tail=-1 | grep -i license
-   ```
-
-3. Check the Region leaders, queries, and writes as described in [Verify the upgrade](/user-guide/deployments-administration/upgrade-procedure.md#verify-the-upgrade).
-4. Log in to the Enterprise Dashboard, and check that the cluster status and monitoring data are displayed.
+2. Check the Region leaders, queries, and writes as described in [Verify the upgrade](/user-guide/deployments-administration/upgrade-procedure.md#verify-the-upgrade).
+3. Log in to the Enterprise Dashboard, and check that the cluster status and monitoring data are displayed.
 
 ## Roll back
 

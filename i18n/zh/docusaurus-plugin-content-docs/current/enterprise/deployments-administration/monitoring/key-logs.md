@@ -14,9 +14,9 @@ GreptimeDB 在运行过程中，会将一些关键的操作以及预期外的错
 
 ## License 过期
 
-请监控企业版许可证的到期日志。
-许可证到期后，Metasrv 每分钟输出一条如下警告日志，直到宽限期结束。
-宽限期结束后 Metasrv 退出，请在此之前[更新许可证](/enterprise/deployments-administration/deploy-on-kubernetes/installation.md#更新许可证)：
+对于 GreptimeDB 的企业版，建议监控 license 的到期日志以确保不间断使用企业版功能。
+企业版的 license 过期时，metasrv 会打印如下 warning 日志，
+这时需要及时联系 Greptime 获取新的 license
 
 ```bash
 License is expired at xxx, please contact your GreptimeDB vendor to renew it

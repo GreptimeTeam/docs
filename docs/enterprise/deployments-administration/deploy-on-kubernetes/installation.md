@@ -103,59 +103,24 @@ Contact Greptime for the values of these options. Greptime sends the registry ad
 
 ### Configure the license
 
-Greptime provides the license as a text file. Metasrv reads it; Frontend, Datanode, and Flownode need no license configuration.
+Greptime provides a license file and its configuration when it delivers GreptimeDB Enterprise. Store the license in a Secret:
 
-1. Store the license in a Secret. The key must be `current`, which is the file name that the chart mounts by default:
+```bash
+kubectl create namespace greptimedb
+kubectl -n greptimedb create secret generic greptimedb-license \
+  --from-file=current=./license.txt
+```
 
-   ```bash
-   kubectl create namespace greptimedb
-   kubectl -n greptimedb create secret generic greptimedb-license \
-     --from-file=current=./license.txt
-   ```
-
-2. Reference the Secret in `greptimedb-cluster-values.yaml`, and pass the mounted file to Metasrv and to the standalone instance that stores monitoring data. The latter runs the same image as the cluster by default:
-
-   ```yaml
-   license:
-     enabled: true
-     existingSecretName: greptimedb-license
-
-   meta:
-     podTemplate:
-       main:
-         extraArgs:
-           - "--license-file=/greptime/license/current"
-
-   monitoring:
-     standalone:
-       base:
-         main:
-           extraArgs:
-             - "--license-file=/greptime/license/current"
-   ```
-
-   `license.enabled` mounts the Secret, and `--license-file` loads it. Set both. Mounting the license in the monitoring instance requires `greptimedb-cluster` chart 1.3.9 or later.
-
-Without `--license-file`, GreptimeDB Enterprise runs as a 15-day trial that starts at the first launch. When the trial ends, the process exits. To continue, configure the license and restart.
-
-A license can specify the latest version it covers, a CPU limit, and the Kubernetes cluster, namespace, and Helm release it is issued for. Confirm these terms with Greptime before you scale out, move the deployment, or upgrade.
+Then merge the license configuration from Greptime into `greptimedb-cluster-values.yaml`. Before you scale out, move the deployment, or upgrade, confirm with Greptime that the license covers the change.
 
 #### Renew the license
 
-Update the Secret with the new file:
+Contact Greptime before the license expires, then update the Secret with the new file:
 
 ```bash
 kubectl -n greptimedb create secret generic greptimedb-license \
   --from-file=current=./license.txt --dry-run=client -o yaml | kubectl apply -f -
 ```
-
-Metasrv reloads the license after Kubernetes updates the mounted file, without a restart. The Metasrv log contains `Reloaded license file` on success and `Failed to reload license` if the new file is rejected, in which case the previous license stays in effect. Restart the monitoring instance to load the new license:
-
-```bash
-kubectl -n greptimedb delete pod greptimedb-monitor-standalone-0
-```
-
-After the expiration date, Metasrv logs [a warning](/enterprise/deployments-administration/monitoring/key-logs.md#license-expiration-logs) every minute and continues to run during the grace period of the license. After the grace period, it exits. Renew the license before then.
 
 ### Configuration Management
 
@@ -181,10 +146,6 @@ image:
   pullSecrets:
     - greptimedb-custom-image-pull-secret
 
-# License Secret. Remove this section and the `extraArgs` below to run a trial.
-license:
-  enabled: true
-  existingSecretName: greptimedb-license
 
 additionalLabels: {}
 
@@ -236,8 +197,6 @@ meta:
       create: true
     
     main:
-      extraArgs:
-        - "--license-file=/greptime/license/current"
       # Meta resource configuration
       resources:
         requests:
@@ -357,8 +316,6 @@ monitoring:
       imagePullSecrets: 
         - name: "greptimedb-custom-image-pull-secret"
       main:
-        extraArgs:
-          - "--license-file=/greptime/license/current"
         # Self-monitoring resource configuration
         resources:
           requests:
