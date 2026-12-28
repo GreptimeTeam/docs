@@ -8,7 +8,7 @@ description: 介绍如何将 Elasticsearch 中的日志迁移到 GreptimeDB，�
 本文介绍如何将日志从 Elasticsearch 迁移到 GreptimeDB。
 GreptimeDB 支持 Elasticsearch 的 `_bulk` API，Filebeat、Logstash、Vector 等客户端改一下写入地址和索引名即可继续使用。查询由 Query DSL 改为 SQL。
 
-GreptimeDB 将日志压缩成列存格式，保存在对象存储中。以原始日志存放在块存储上的成本为基准，存储成本最高可降 50 倍：对象存储单价约为块存储的 1/5，日志压缩后约为原始大小的 1/10。详见[为什么选择 GreptimeDB](/user-guide/concepts/why-greptimedb.md)。
+GreptimeDB 将日志压缩成列存格式，保存在对象存储中。以原始日志存放在块存储上的成本为基准，存储成本最高可降 50 倍，详见[为什么选择 GreptimeDB](/user-guide/concepts/why-greptimedb.md)。
 
 | 在 Elasticsearch 中使用的功能 | 迁移后 | 需要的改动 |
 | --- | --- | --- |
