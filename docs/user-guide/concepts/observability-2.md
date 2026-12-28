@@ -11,7 +11,7 @@ GreptimeDB's [data model](./data-model.md) supports native metrics, logs, and tr
 
 ## The Limits of Three Pillars
 
-Metrics, logs, and traces are often kept in separate systems, which creates three problems:
+Metrics, logs, and traces were first built as separate systems because each answers a different question and has a different access pattern: numeric trends over time, text search, and the path of a single request. Keeping them separate creates three problems when an investigation needs all of them:
 
 1. **Separate context**: When signals are stored and queried in separate systems, correlating an alert with the relevant logs and traces takes extra work.
 2. **Questions fixed at collection time**: Pre-aggregated metrics answer known questions efficiently, but cannot recover dimensions that were not recorded.
@@ -137,6 +137,7 @@ The two paths can coexist: native signals for standard monitoring, and raw event
 
 ## Further Reading
 
+- [The history of the three pillars of observability](https://greptime.com/blogs/2026-08-11-observability-three-pillars-history) — Why the signals were stored separately, and the approaches to unifying them
 - [Observability 2.0 and the Database for It](https://greptime.com/blogs/2025-04-25-greptimedb-observability2-new-database) — An earlier description of the wide-event approach
 - [Unified Storage for Observability - GreptimeDB's Approach](https://greptime.com/blogs/2024-12-24-observability) — GreptimeDB's unified storage model
 - [Agent Observability: Can the Old Playbook Handle the New Game?](https://greptime.com/blogs/2025-12-11-agent-observability) — Context needed for AI application debugging
