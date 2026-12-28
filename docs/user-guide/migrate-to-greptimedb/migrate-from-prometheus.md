@@ -294,7 +294,8 @@ To move the rules:
 
 1. Create a database for the comparison, such as `vmalert_check`. Start vmalert with `-notifier.blackhole`, and set `db=vmalert_check` in `-remoteWrite.url`, so that its results do not mix with those sent by Prometheus.
 2. Compare the `ALERTS` series and the recorded metrics in the two databases. vmalert adds an `alertgroup` label with the name of the rule group.
-3. Remove the rules from Prometheus. Restart vmalert with the production database in `-remoteWrite.url`, and replace `-notifier.blackhole` with `-notifier.url=<alertmanager_url>`.
+3. Restart vmalert with the production database in `-remoteWrite.url`, and replace `-notifier.blackhole` with `-notifier.url=<alertmanager_url>`. Add `-disableAlertgroupLabel`, and set `-external.label` to the `external_labels` of Prometheus, so that Alertmanager recognizes the alerts of both as the same.
+4. Keep the rules in Prometheus until vmalert has run for longer than the longest `for` duration, and then remove them. A restarted vmalert starts the `for` duration again.
 
 Keep a rule in Prometheus if it uses `absent_over_time()` or `first_over_time()`. The [known differences](/user-guide/query-data/promql.md#known-differences-in-v130) list the expressions to check.
 

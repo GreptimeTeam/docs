@@ -294,7 +294,8 @@ curl -G "http://localhost:4000/v1/prometheus/api/v1/query" \
 
 1. 新建一个用于比对的数据库，例如 `vmalert_check`。以 `-notifier.blackhole` 启动 vmalert，并在 `-remoteWrite.url` 中设置 `db=vmalert_check`，避免它的结果与 Prometheus 发送的结果混在一起。
 2. 比对两个数据库中的 `ALERTS` 序列和记录规则生成的指标。vmalert 会加上 `alertgroup` 标签，值为规则组的名称。
-3. 从 Prometheus 中移除这些规则。重启 vmalert，将 `-remoteWrite.url` 改为正式数据库，并把 `-notifier.blackhole` 换成 `-notifier.url=<alertmanager_url>`。
+3. 重启 vmalert，将 `-remoteWrite.url` 改为正式数据库，并把 `-notifier.blackhole` 换成 `-notifier.url=<alertmanager_url>`。加上 `-disableAlertgroupLabel`，并把 `-external.label` 设为 Prometheus 的 `external_labels`，Alertmanager 才会把两者发出的告警视为同一条。
+4. vmalert 重启后会重新计算 `for` 时长。等 vmalert 运行时间超过规则中最长的 `for` 时长，再从 Prometheus 中移除这些规则。
 
 如果规则用到了 `absent_over_time()` 或 `first_over_time()`，把它留在 Prometheus 中执行。需要检查的表达式见[已知差异](/user-guide/query-data/promql.md#v130-已知差异)。
 
