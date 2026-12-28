@@ -58,7 +58,7 @@ Choose one of the following approaches when a resend must not leave extra rows:
   );
   ```
 
-- **Import in batches.** For a backfill, import each time range into an empty staging table, check the row count, and copy the rows with `INSERT INTO <table> SELECT * FROM <staging_table>`. If the import of a range fails, run `TRUNCATE TABLE` on the staging table and import the range again.
+- **Import in batches.** For a backfill, import each time range into an empty staging table, check the row count, and copy the rows with `INSERT INTO <table> SELECT * FROM <staging_table>`. If loading the staging table fails, run `TRUNCATE TABLE` on it and load the range again. If the final copy fails or its result is unknown, keep the staging table and copy only the missing rows, as shown in [Migrate from Loki](/user-guide/migrate-to-greptimedb/migrate-from-loki.md#migrate-historical-logs).
 
 ### Automatic retries
 
@@ -89,22 +89,26 @@ GreptimeDB responds after it appends the rows to the WAL and writes them to memo
 
 ## Partial failures
 
-GreptimeDB rejects a SQL statement or a Bulk batch as a whole when it contains a value of the wrong type. Requests that carry several tables, messages, or records behave as follows:
+An error response does not always mean that nothing was stored. GreptimeDB rejects invalid data that it finds before writing starts, but a request can also fail after some of its tables or batches are stored:
 
 | Write path | What is stored when part of the request is invalid | What to do |
 | --- | --- | --- |
-| SQL | The statement with the invalid row stores nothing. Earlier statements in the same request stay stored. | Fix the row and resend from the failed statement. |
+| SQL `INSERT ... VALUES` | The statement with the invalid row stores nothing. Earlier statements in the same request stay stored. | Fix the row and resend from the failed statement. |
+| SQL `INSERT ... SELECT` | Rows are written in batches. Batches written before the error stay stored. | For append-only tables, check which rows are stored and insert only the missing ones. For deduplicating tables, fix the query and run it again. |
 | gRPC Unary | The table with invalid data stores nothing. Other tables in the request can already be stored. | Send one table per request when writing to append-only tables. For deduplicating tables, fix the data and resend the request. |
-| gRPC Stream | Messages before the failed one stay stored. The failed message and those after it are not stored. | Resend from the failed message. |
+| gRPC Stream | Messages before the failed one stay stored. Messages after the failed one are not stored. If the failed message contains several tables, some of them can already be stored. | Send one table per message when writing to append-only tables, and resend from the failed message. |
+| gRPC Bulk | A batch with a value of the wrong type stores nothing. | Fix the data and resend the batch. |
 | Prometheus Remote Write | A request with a series that has no metric name stores nothing. If the table of one metric has an incompatible schema, GreptimeDB returns `400`, and samples of other metrics can be stored. | Fix the table schema. Prometheus does not resend a request that receives `400`. |
 | OTLP metrics | Valid data points are stored. The response is `200` with `partial_success.rejected_data_points`, or `400` if all points are rejected. | Alert on rejected data points in the collector or SDK. |
 | OTLP traces | Valid spans are stored. The response is `200` with `partial_success.rejected_spans`, or `400` if all spans are rejected. | Alert on rejected spans in the collector or SDK. |
-| InfluxDB line protocol | A request with a line that has no fields or a conflicting field type stores nothing. | Fix the line and resend the request. |
+| InfluxDB line protocol | A request with a line that has no fields stores nothing. If a field type conflicts with an existing table, that table stores nothing, and other tables in the request can already be stored. | Fix the line and resend the request. For append-only tables, resend only the tables that were not stored. |
 | Loki push | Valid entries are stored. Entries with an invalid timestamp are skipped. | Compare `affectedrows` with the number of entries sent. |
 | `/v1/ingest` with a pipeline | If a record fails in the pipeline, the request stores nothing. With `skip_error=true`, valid records are stored and failed records are skipped. | Fix the record and resend the request. With `skip_error=true`, compare `affectedrows` with the number of records sent. |
 | Elasticsearch `_bulk` | A request with invalid JSON, or with an action other than `create` or `index`, stores nothing. A document whose field type conflicts with the table is skipped. | Use a [pipeline](/user-guide/logs/use-custom-pipelines.md) that converts each field to a fixed type. A value that cannot be converted then rejects the request with an error. |
 
 In a [partitioned table](/user-guide/deployments-administration/manage-data/table-sharding.md), each Region commits its rows independently. If a write fails in one Region, resend the whole request; a deduplicating table keeps one copy of the rows that other Regions already stored.
+
+Before you resend data to an append-only table after an error, check which rows each table already contains. For a deduplicating table, resend the rows with the same primary key and timestamp.
 
 ## Timeouts
 
