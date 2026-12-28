@@ -7,7 +7,16 @@ description: 介绍 GreptimeDB 支持的 SQL 查询功能，包括基础查询�
 
 GreptimeDB 在查询数据时支持完整的 `SQL` 语法。
 
-在这篇文档中，我们将使用 `monitor` 表中的数据作为示例来演示如何查询数据。关于如何创建 `monitor` 表格并向其中插入数据，请参考[表管理](/user-guide/deployments-administration/manage-data/basic-table-operations.md#创建表)和[写入数据](/user-guide/ingest-data/for-iot/sql.md)。
+本文的示例使用[表管理](/user-guide/deployments-administration/manage-data/basic-table-operations.md#创建表)中的 `monitor` 表，表中有以下数据：
+
+```sql
+INSERT INTO monitor (host, ts, cpu, memory) VALUES
+    ('127.0.0.1', 1667446797450, 0.1, 0.4),
+    ('127.0.0.1', 1667446798450, 0.5, 0.2),
+    ('127.0.0.2', 1667446798450, 0.2, 0.3);
+```
+
+如果 `monitor` 中已有其他数据，请在新的数据库中建表。
 
 ## 基础查询
 
@@ -332,19 +341,16 @@ SELECT DISTINCT ON (host) * FROM monitor ORDER BY host, ts DESC;
 
 GreptimeDB 支持 [Range Query](/reference/sql/range.md) 来按时间窗口聚合数据。
 
-假设我们有以下数据在 [`monitor` 表](/user-guide/deployments-administration/manage-data/basic-table-operations.md#创建表) 中：
+向 `monitor` 表再插入几行数据：
 
-```text
-+-----------+---------------------+------+--------+
-| host      | ts                  | cpu  | memory |
-+-----------+---------------------+------+--------+
-| 127.0.0.1 | 2023-12-13 02:05:41 |  0.5 |    0.2 |
-| 127.0.0.1 | 2023-12-13 02:05:46 | NULL |   NULL |
-| 127.0.0.1 | 2023-12-13 02:05:51 |  0.4 |    0.3 |
-| 127.0.0.2 | 2023-12-13 02:05:41 |  0.3 |    0.1 |
-| 127.0.0.2 | 2023-12-13 02:05:46 | NULL |   NULL |
-| 127.0.0.2 | 2023-12-13 02:05:51 |  0.2 |    0.4 |
-+-----------+---------------------+------+--------+
+```sql
+INSERT INTO monitor (host, ts, cpu, memory) VALUES
+    ('127.0.0.1', '2023-12-13 02:05:41', 0.5, 0.2),
+    ('127.0.0.1', '2023-12-13 02:05:46', NULL, NULL),
+    ('127.0.0.1', '2023-12-13 02:05:51', 0.4, 0.3),
+    ('127.0.0.2', '2023-12-13 02:05:41', 0.3, 0.1),
+    ('127.0.0.2', '2023-12-13 02:05:46', NULL, NULL),
+    ('127.0.0.2', '2023-12-13 02:05:51', 0.2, 0.4);
 ```
 
 下面的查询返回 10 秒内的平均 CPU 使用率，并且每 5 秒计算一次：
@@ -355,6 +361,7 @@ SELECT
     host,
     avg(cpu) RANGE '10s' FILL LINEAR
 FROM monitor
+WHERE ts >= '2023-12-13 00:00:00'
 ALIGN '5s' TO '2023-12-01T00:00:00' BY (host) ORDER BY ts ASC;
 ```
 

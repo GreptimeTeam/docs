@@ -194,7 +194,7 @@ Set `append_mode` in one of the following ways:
 - When a protocol creates the table automatically, send the `x-greptime-hints: append_mode=true` HTTP header with the write request. See [Hints](/user-guide/protocols/http.md#hints).
 - Change an existing table with `ALTER TABLE <table> SET 'append_mode'='true'`. You cannot change the option back to `false`.
 
-Tables that GreptimeDB creates automatically for OpenTelemetry logs and traces are append-only by default.
+Tables that GreptimeDB creates automatically for logs and traces are append-only by default.
 
 After the option is set,
 all protocols [ingest data](/user-guide/ingest-data/overview.md) to the table will always insert new data.
@@ -331,6 +331,8 @@ You can set TTL policies at both the table level and the database level simultan
 If a table has its own TTL policy,
 it will take precedence over the database TTL policy.
 Otherwise, the database TTL policy will be applied to the table.
+
+For metrics stored with the [Metric Engine](/user-guide/ingest-data/for-observability/prometheus.md#improve-efficiency-by-using-metric-engine), set the TTL on the physical table, for example `ALTER TABLE greptime_physical_table SET 'ttl'='90d'`. It applies to all metrics in that physical table. To keep metrics for different periods, write them to different physical tables or databases.
 
 The value of `'ttl'` can be one of duration (like `1hour 12min 5s`), `instant` or `forever`. See details in [CREATE](/reference/sql/create.md#create-a-table-with-ttl) statement.
 

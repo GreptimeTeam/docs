@@ -76,7 +76,7 @@ GreptimeDB。如果需要完整迁移所有历史数据，请按照接下来的�
 ### 从 MySQL 导出数据
 
 下面的命令会把表中数据全部导出，其中也包含双写已经送到 GreptimeDB 的那部分。只有目标表能按主键和
-时间索引去重时，才可以直接照用。否则请先把 dump 导入中转表，只取早于 cutoff 的行；或者在导出时加上
+时间索引去重时，才可以直接照用。否则请先把 dump 导入中转库，只取早于 cutoff 的行；或者在导出时加上
 时间列的 `--where` 条件——注意 `--where` 会作用于 dump 中的每一张表，不含该列的表需要单独导出。
 
 [mysqldump](https://dev.mysql.com/doc/refman/8.4/en/mysqldump.html) 是一个常用的、从 MySQL 导出数据的工具。使用
@@ -84,11 +84,15 @@ mysqldump，我们可以从 MySQL 中导出后续可直接导入到 GreptimeDB �
 `db2`，我们可以使用以下命令：
 
 ```bash
-mysqldump -h127.0.0.1 -P3306 -umysql_user -p --compact -cnt --skip-extended-insert --databases db1 db2 > /path/to/output.sql
+mysqldump -h127.0.0.1 -P3306 -umysql_user -p --compact -cnt --skip-extended-insert --no-tablespaces --skip-tz-utc --databases db1 db2 > /path/to/output.sql
 ```
 
 替换 `-h`、`-P` 和 `-u` 参数为 MySQL 服务的正确值。`--databases` 参数用于指定要导出的数据库。输出将写入
 `/path/to/output.sql` 文件。
+
+`--skip-tz-utc` 让 `TIMESTAMP` 和 `DATETIME` 都按 MySQL 服务器的时区导出，`--where` 条件也使用同一时区。
+
+如需导入中转库，导出时每次只导一个数据库，去掉 `--databases`，并在导入命令中加上 `-D <中转库>`。使用 `--databases` 时，文件中的 `USE` 语句会切换到原数据库。
 
 `/path/to/output.sql` 文件应该具有如下内容：
 
@@ -110,16 +114,40 @@ INSERT INTO ...
 GreptimeDB。继续上面的示例，假设数据导出到文件 `/path/to/output.sql`，那么我们可以使用以下命令将数据导入 GreptimeDB：
 
 ```bash
-mysql -h127.0.0.1 -P4002 -ugreptime_user -p -e "source /path/to/output.sql"
+mysql -h127.0.0.1 -P4002 -ugreptime_user -p --init-command="SET time_zone='+08:00'" -e "source /path/to/output.sql"
 ```
 
 替换 `-h`、`-P` 和 `-u` 参数为你的 GreptimeDB 服务的值。`source` 命令用于执行 `/path/to/output.sql` 文件中的 SQL
 命令。若需要进行 debug，添加 `-vvv` 以查看详细的执行结果。
 
-总结一下，数据迁移步骤如下图所示：
+`time_zone` 设为 MySQL 服务器的时区，示例中为 `+08:00`。双写时，时间戳精度要与 MySQL 列一致，这样同一行数据在两次写入中的时间戳才相同。未指定精度的 `DATETIME` 和 `TIMESTAMP` 列只保存到秒。
+
+数据迁移步骤如下图所示：
 
 ![migrate mysql data steps](/migration-mysql.jpg)
 
-数据迁移完成后，你可以停止向 MySQL 写入数据，并继续使用 GreptimeDB！
+### 核对数据并切换
+
+停止写入 MySQL 之前，按小时对比两边的行数，以及各列的非空数量和取值范围。在 MySQL 中执行：
+
+```sql
+SELECT DATE_FORMAT(ts, '%Y-%m-%d %H:00:00') AS h, count(*), count(temperature), min(temperature), max(temperature)
+FROM device_readings
+GROUP BY h
+ORDER BY h;
+```
+
+在 GreptimeDB 中执行：
+
+```sql
+SELECT date_trunc('hour', ts) AS h, count(*), count(temperature), min(temperature), max(temperature)
+FROM device_readings
+GROUP BY h
+ORDER BY h;
+```
+
+两边的会话使用相同的 `time_zone`。
+
+切换读流量期间保持双写，这样随时可以切回 MySQL。读流量全部切换到 GreptimeDB 后，再停止写入 MySQL。
 
 如需更详细的迁移方案或示例脚本，请在 [GreptimeDB 官方社区](https://github.com/orgs/GreptimeTeam/discussions)提供表结构和数据量信息，也可以在 [Greptime Slack](https://greptime.cn/slack) 中交流。

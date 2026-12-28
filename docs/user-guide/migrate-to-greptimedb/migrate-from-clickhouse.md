@@ -39,7 +39,7 @@ See [Deduplication and append-only](/user-guide/deployments-administration/perfo
 ### Index Planning
 - Inverted Index: Build indexes for low-cardinality columns to improve filter efficiency.
 - Skipping Index:  Use as needed; Used when certain values are sparse or querying specific values that occur infrequently within large datasets.
-- Fulltext Index: Use as needed; Designed for text search operations on string columns; avoid building unnecessary indexes on high-cardinality or highly variable fields.
+- Fulltext Index: Use it for text that you search by keyword, such as log messages. For exact lookups on IDs, use a skipping index.
 - Read [Data Index](/user-guide/manage-data/data-index.md) for more info.
 
 ### Partitioning Table
@@ -203,23 +203,23 @@ Do not pick a cutoff later than the moment dual-write started: rows written in b
 2. **Data export from ClickHouse**
 Use ClickHouse’s native command to export data as CSV, TSV, Parquet, or other formats. For example:
 ```sh
-clickhouse client --query="SELECT * FROM example WHERE timestamp < '2024-04-26 00:00:00' INTO OUTFILE 'example.csv' FORMAT CSVWithNames"
+clickhouse client --date_time_output_format=iso --query="SELECT * FROM example WHERE timestamp < toDateTime('2024-04-26 00:00:00', 'UTC') INTO OUTFILE 'example.csv' FORMAT CSVWithNames"
 ```
-The exported CSV will look like:
+The ISO format writes the times in UTC, whatever time zone the ClickHouse column or server uses. The exported CSV will look like:
 ```csv
 "timestamp","host","app","metric","value"
-"2024-04-25 10:00:00","host01","nginx","cpu_usage",12.7
-"2024-04-25 10:00:00","host02","redis","cpu_usage",8.4
-"2024-04-25 10:00:00","host03","postgres","cpu_usage",15.3
-"2024-04-25 10:01:00","host01","nginx","cpu_usage",12.5
-"2024-04-25 10:01:00","host01","nginx","mem_usage",1034.5
-"2024-04-25 10:01:00","host02","redis","mem_usage",876.2
-"2024-04-25 10:01:00","host03","postgres","mem_usage",1145.2
-"2024-04-25 10:02:00","host01","nginx","disk_io",120.3
-"2024-04-25 10:02:00","host02","redis","disk_io",95.1
-"2024-04-25 10:02:00","host03","postgres","disk_io",134.7
-"2024-04-25 10:03:00","host02","redis","mem_usage",874
-"2024-04-25 10:04:00","host03","postgres","cpu_usage",15.1
+"2024-04-25T10:00:00Z","host01","nginx","cpu_usage",12.7
+"2024-04-25T10:00:00Z","host02","redis","cpu_usage",8.4
+"2024-04-25T10:00:00Z","host03","postgres","cpu_usage",15.3
+"2024-04-25T10:01:00Z","host01","nginx","cpu_usage",12.5
+"2024-04-25T10:01:00Z","host01","nginx","mem_usage",1034.5
+"2024-04-25T10:01:00Z","host02","redis","mem_usage",876.2
+"2024-04-25T10:01:00Z","host03","postgres","mem_usage",1145.2
+"2024-04-25T10:02:00Z","host01","nginx","disk_io",120.3
+"2024-04-25T10:02:00Z","host02","redis","disk_io",95.1
+"2024-04-25T10:02:00Z","host03","postgres","disk_io",134.7
+"2024-04-25T10:03:00Z","host02","redis","mem_usage",874
+"2024-04-25T10:04:00Z","host03","postgres","cpu_usage",15.1
 ```
 
 3. **Data import into GreptimeDB**
@@ -239,6 +239,16 @@ COPY example FROM 's3://<bucket>/example.csv' WITH (FORMAT = 'CSV')
 CONNECTION (REGION = '<region>', ACCESS_KEY_ID = '<access-key-id>', SECRET_ACCESS_KEY = '<secret-access-key>');
 ```
 
+For an append-only table, import into a staging table first, so that a failed import can be repeated:
+```sql no-run
+CREATE TABLE logs_import LIKE logs;
+COPY logs_import FROM 'logs.csv' WITH (FORMAT = 'CSV');
+SELECT count(*) FROM logs_import;
+INSERT INTO logs SELECT * FROM logs_import;
+```
+
+Compare the count with ClickHouse before the `INSERT`. If it differs, run `TRUNCATE TABLE logs_import` and import again.
+
 To read local files from another directory, see [Migrate local SQL file access](/user-guide/deployments-administration/migrate-local-sql-file-access.md).
 
 Alternatively, you can convert the CSV to standard INSERT statements for batch import.
@@ -247,8 +257,27 @@ Alternatively, you can convert the CSV to standard INSERT statements for batch i
 
 ## Validation and Cutover
 
-- Once the import is complete, use GreptimeDB’s query interface to compare data with ClickHouse for consistency.
-- After data verification and monitoring meet requirements, you can officially switch business writes to GreptimeDB and disable dual-write mode.
+Compare the row count per hour in both databases. In ClickHouse:
+
+```sql no-run
+SELECT toStartOfHour(timestamp, 'UTC') AS h, count(), uniqExact((timestamp, host, app, metric))
+FROM example
+GROUP BY h
+ORDER BY h;
+```
+
+In GreptimeDB:
+
+```sql no-run
+SELECT date_trunc('hour', `timestamp`) AS h, count(*)
+FROM example
+GROUP BY h
+ORDER BY h;
+```
+
+For an append-only table, compare `count(*)` with `count()`. For a table that deduplicates, compare it with `uniqExact` over the primary key and time index columns.
+
+Keep dual-write on while you switch reads to GreptimeDB. After all reads use GreptimeDB, stop writing to ClickHouse.
 
 ---
 

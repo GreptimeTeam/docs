@@ -113,8 +113,7 @@ CREATE TABLE logs (
 #### 配置选项
 
 JSON2 也支持为显式声明 `STRING` type hint 的子路径创建 `FULLTEXT INDEX`。
-两种后端及下列选项都适用于这些路径。`bloom` 用于加速 `matches_term` 和符合
-条件的 `LIKE` 查询，`tantivy` 用于加速 `matches()` 查询。详见
+两种后端及下列选项都适用于这些路径。详见
 [子路径全文索引](/user-guide/logs/json2.md#子路径全文索引)。
 
 在创建或修改全文索引时，您可以使用 `FULLTEXT INDEX WITH` 指定以下选项：
@@ -122,15 +121,15 @@ JSON2 也支持为显式声明 `STRING` type hint 的子路径创建 `FULLTEXT I
 - `analyzer`：设置全文索引的语言分析器
   - 支持的值：`English`、`Chinese`
   - 默认值：`English`
-  - `bloom` 后端的两种分析器使用相同的分词规则：词边界与 `matches_term` 一致，连续汉字按相邻的两个字切分（bigram）。处理中文不需要切换分析器。`tantivy` 后端按所选分析器分词。
+  - 两种分析器使用相同的分词规则：词边界与 `matches_term` 一致，连续汉字按相邻的两个字切分（bigram）。处理中文不需要切换分析器。
 
 - `case_sensitive`：决定全文索引是否区分大小写
   - 支持的值：`true`、`false`
   - 默认值：`false`
-  - 此设置不会改变 `matches_term` 或 `LIKE` 的匹配语义。`matches_term(lower(column), ...)` 和 `lower(column) LIKE ...` 仅在 `case_sensitive=false` 时可使用 Bloom 全文索引。
+  - 此设置不会改变 `matches_term` 或 `LIKE` 的匹配语义。`matches_term(lower(column), ...)` 和 `lower(column) LIKE ...` 仅在 `case_sensitive=false` 时可使用全文索引。
 
 - `backend`：设置全文索引的后端实现
-  - 支持的值：`bloom`、`tantivy`
+  - 支持的值：`bloom`、`inverted`。`tantivy` 是 `inverted` 的别名，`SHOW CREATE TABLE` 显示为 `tantivy`。
   - 默认值：`bloom`
 
 - `granularity`:（适用于 `bloom` 后端）每个 Bloom filter 覆盖的行数。粒度越小，在没有其他误判的情况下，稀疏词项的候选行通常越少，但索引越大，且误判导致行组被保留的可能性更高；粒度越大，索引越小，跳过不含该词项的行组也更可靠，而粒度增大到行组大小时，每个被保留的行组都要以整个行组作为候选行。参见[如何选择 granularity](#如何选择-granularity)。
@@ -190,30 +189,22 @@ GreptimeDB 提供两种全文索引后端用于高效日志搜索：
      - 原始数据：约 10GB
      - Bloom 索引：约 1GB
 
-2. **Tantivy 后端**
+2. **Inverted 后端**
    - 最适合：高选择性查询（如 TraceID 等唯一值）
    - 特点：
-     - 使用倒排索引实现快速精确匹配
-     - 对高选择性查询性能优异
+     - 记录每个词项所在的行，可以按行跳过数据
    - 限制：
-     - 存储开销较高（接近原始数据大小）
-     - 对低选择性查询性能较慢
-   - 存储成本示例：
-     - 原始数据：约 10GB
-     - Tantivy 索引：约 10GB
+     - 存储开销高于 Bloom 后端
 
-| 后端 | 使用索引的查询 |
-| --- | --- |
-| `bloom` | `matches_term` 及可提取索引词项的 `LIKE` 条件。索引跳过不可能匹配的数据块，剩余行仍按原始条件过滤。 |
-| `tantivy` | `matches()` 查询。`matches_term` 不使用 Tantivy 索引，仍可通过扫描执行。 |
+两种后端都可以加速 `matches_term`、`matches()`，以及能提取出索引词项的 `LIKE` 和正则条件。索引跳过不可能匹配的数据，剩余行仍按原始条件过滤。
 
 #### 性能对比
 
-索引效果取决于查询条件和词项在数据块中的分布。对于无法提取索引词项的条件，Bloom 全文索引不进行剪枝。使用 `EXPLAIN ANALYZE VERBOSE` 检查索引剪枝效果。`rg_fulltext_filtered` 和 `rows_fulltext_filtered` 分别表示全文索引跳过的行组数和行数。如果所有索引块中都有可能匹配的数据，即使使用了索引，也可能没有跳过任何行。
+索引效果取决于查询条件和词项在数据块中的分布。对于无法提取索引词项的条件，全文索引不进行剪枝。使用 `EXPLAIN ANALYZE VERBOSE` 检查索引剪枝效果。`rg_fulltext_filtered` 和 `rows_fulltext_filtered` 分别表示全文索引跳过的行组数和行数。如果所有索引块中都有可能匹配的数据，即使使用了索引，也可能没有跳过任何行。
 
 #### LIKE 查询
 
-Bloom 全文索引支持区分大小写的 `LIKE` 条件，要求使用默认反斜杠转义符（`\`）。匹配模式必须保证所有匹配结果都包含完整词项或相邻的两个汉字（bigram）。例如：
+全文索引支持区分大小写的 `LIKE` 条件，要求使用默认反斜杠转义符（`\`）。匹配模式必须保证所有匹配结果都包含完整词项或相邻的两个汉字（bigram）。例如：
 
 ```sql
 SELECT * FROM logs WHERE message LIKE '%disk quota exceeded%';
@@ -222,7 +213,7 @@ SELECT * FROM logs WHERE lower(message) LIKE '%disk quota exceeded%';
 ```
 
 第一个模式包含中间完整词项 `quota`；第二个包含汉字 bigram `手机`。第三种模式要求索引设置 `case_sensitive=false`。
-`LIKE '%error%'` 的两端没有词边界保证，因此不使用 Bloom 全文索引剪枝。`ILIKE` 和 `NOT LIKE` 也不使用该索引。
+`LIKE '%error%'` 的两端没有词边界保证，因此不使用全文索引剪枝。`ILIKE` 和 `NOT LIKE` 也不使用该索引。
 这些限制只影响索引使用，不改变查询结果。
 
 #### 升级后重建 Bloom 全文索引
@@ -250,11 +241,11 @@ CREATE TABLE logs (
     )
 );
 
--- 使用 Tantivy 后端，用于 matches() 查询
+-- 使用 Inverted 后端，用于高选择性查询
 CREATE TABLE logs (
     `timestamp` TIMESTAMP(9) TIME INDEX,
     `message` STRING FULLTEXT INDEX WITH (
-        backend = 'tantivy',
+        backend = 'inverted',
         analyzer = 'English',
         case_sensitive = 'false'
     )
@@ -279,7 +270,7 @@ MODIFY COLUMN message
 SET FULLTEXT INDEX WITH (
     analyzer = 'English',
     case_sensitive = 'false',
-    backend = 'tantivy'
+    backend = 'inverted'
 );
 ```
 

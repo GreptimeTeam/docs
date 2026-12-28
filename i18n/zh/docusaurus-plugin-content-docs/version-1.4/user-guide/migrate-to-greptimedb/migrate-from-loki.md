@@ -127,7 +127,7 @@ loki.write "greptimedb" {
 如果你的采集器已经配置了 Loki 输出，迁移初期请先保持 labels 和处理阶段不变。
 只修改 GreptimeDB sink 的 URL、数据库 Header、表名 Header 和认证配置。
 该示例遵循 [Grafana Alloy 指南](/user-guide/ingest-data/for-observability/alloy.md)中的 Loki 组件模式：`loki.source.file` 读取文件，`loki.process` 在 Loki pipeline 中保留 label 处理，`loki.write.endpoint` 则承载 GreptimeDB URL、自定义 Header 以及可选的 Basic 认证配置。
-由于该示例在 `__path__` 中使用了 glob 匹配模式，`file_match` 会启用 Alloy 内置的文件发现能力，将该模式展开为实际匹配的文件。如果你使用的是明确的文件路径，可以省略 `file_match`。
+由于该示例在 `__path__` 中使用了 glob 匹配模式，`file_match` 会启用 Alloy 内置的文件发现能力，将该模式展开为实际匹配的文件。如果你使用的是明确的文件路径，可以省略 `file_match`。`file_match` 需要 Alloy 1.12 或更高版本。
 
 ### 验证直接写入的数据模型
 

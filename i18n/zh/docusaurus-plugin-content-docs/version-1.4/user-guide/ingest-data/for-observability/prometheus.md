@@ -446,7 +446,7 @@ vmagent -remoteWrite.url=http://localhost:4000/v1/prometheus/write
 ## Metric 表的时间戳精度
 
 Metric 物理表的时间索引支持 `TIMESTAMP(0)`、`TIMESTAMP(3)`、`TIMESTAMP(6)` 和 `TIMESTAMP(9)`，分别表示秒、毫秒、微秒和纳秒。
-自动创建的物理表使用毫秒精度。需要其他精度时，在写入前创建物理表，并通过 `physical_table` 选择该表：
+自动创建的物理表默认使用毫秒精度。需要其他精度时，在写入前创建物理表，并通过 `physical_table` 选择该表：
 
 ```sql
 CREATE TABLE metrics_ns (

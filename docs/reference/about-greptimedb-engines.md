@@ -37,7 +37,7 @@ For a complete example of querying nested JSON fields, see [Query External Data]
 
 - **Mito Engine**: Use Mito for logs, traces, events, and most other tables. It is the default when `CREATE TABLE` omits the `ENGINE` clause.
 
-- **Metric Engine**: Use Metric for Prometheus-style metrics, where many tables have similar columns. Prometheus Remote Write uses it by default.
+- **Metric Engine**: Use Metric for Prometheus-style metrics, where many tables have similar columns. Prometheus Remote Write and OTLP metrics use it by default.
 
 - **File Engine**: Use File to explore or query supported external files without importing them into a regular table. It is suitable for one-time analysis and for files produced by existing data pipelines.
 

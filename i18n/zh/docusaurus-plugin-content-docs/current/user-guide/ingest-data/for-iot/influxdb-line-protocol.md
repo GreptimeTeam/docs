@@ -24,20 +24,20 @@ GreptimeDB 支持 HTTP InfluxDB Line 协议。
 curl -i -XPOST "http://localhost:4000/v1/influxdb/api/v2/write?bucket=public&precision=ms" \
  -H "authorization: token <greptime_user:greptimedb_password>" \
   --data-binary \
-  'monitor,host=127.0.0.1 cpu=0.1,memory=0.4 1667446797450
-  monitor,host=127.0.0.2 cpu=0.2,memory=0.3 1667446798450
-  monitor,host=127.0.0.1 cpu=0.5,memory=0.2 1667446798450'
+  'influx_monitor,host=127.0.0.1 cpu=0.1,memory=0.4 1667446797450
+  influx_monitor,host=127.0.0.2 cpu=0.2,memory=0.3 1667446798450
+  influx_monitor,host=127.0.0.1 cpu=0.5,memory=0.2 1667446798450'
 ```
 </TabItem>
 
 <TabItem value="InfluxDB line protocol V1" label="InfluxDB line protocol V1">
 
 ```shell
-curl -i -XPOST "http://localhost:4000/v1/influxdb/write?db=public&precision=ms&u=<greptime_user>&p=<greptimedb_password>" \
+curl -i -XPOST "http://localhost:4000/v1/influxdb/write?db=public&precision=ms" \
 --data-binary \
-'monitor,host=127.0.0.1 cpu=0.1,memory=0.4 1667446797450
- monitor,host=127.0.0.2 cpu=0.2,memory=0.3 1667446798450
- monitor,host=127.0.0.1 cpu=0.5,memory=0.2 1667446798450'
+'influx_monitor,host=127.0.0.1 cpu=0.1,memory=0.4 1667446797450
+ influx_monitor,host=127.0.0.2 cpu=0.2,memory=0.3 1667446798450
+ influx_monitor,host=127.0.0.1 cpu=0.5,memory=0.2 1667446798450'
 ```
 </TabItem>
 
@@ -53,10 +53,10 @@ curl -i -XPOST "http://localhost:4000/v1/influxdb/write?db=public&precision=ms&u
 例如，将 `append_mode` hint 设置为 `true` 以创建 append-only 表：
 
 ```shell
-curl -i -XPOST "http://localhost:4000/v1/influxdb/write?db=public&precision=ms&u=<greptime_user>&p=<greptimedb_password>" \
+curl -i -XPOST "http://localhost:4000/v1/influxdb/write?db=public&precision=ms" \
   -H 'x-greptime-hints: append_mode=true' \
   --data-binary \
-  'monitor,host=127.0.0.1 cpu=0.1,memory=0.4 1667446797450'
+  'influx_monitor_append,host=127.0.0.1 cpu=0.1,memory=0.4 1667446797450'
 ```
 
 当显式提供 `append_mode=true` 时，GreptimeDB 会使用 `append_mode = 'true'` 和 `merge_mode = 'last_row'` 创建表。
@@ -80,20 +80,20 @@ default_merge_mode = "last_row"
 curl -i -XPOST "http://localhost:4000/v1/influxdb/api/v2/write?bucket=public" \
   -H "authorization: token <greptime_user:greptimedb_password>" \
   --data-binary \
-  'monitor,host=127.0.0.1 cpu=0.1,memory=0.4
-  monitor,host=127.0.0.2 cpu=0.2,memory=0.3
-  monitor,host=127.0.0.1 cpu=0.5,memory=0.2'
+  'influx_monitor,host=127.0.0.1 cpu=0.1,memory=0.4
+  influx_monitor,host=127.0.0.2 cpu=0.2,memory=0.3
+  influx_monitor,host=127.0.0.1 cpu=0.5,memory=0.2'
 ```
 </TabItem>
 
 <TabItem value="InfluxDB line protocol V1" label="InfluxDB line protocol V1">
 
 ```shell
-curl -i -XPOST "http://localhost:4000/v1/influxdb/write?db=public&u=<greptime_user>&p=<greptimedb_password>" \
+curl -i -XPOST "http://localhost:4000/v1/influxdb/write?db=public" \
 --data-binary \
-'monitor,host=127.0.0.1 cpu=0.1,memory=0.4
- monitor,host=127.0.0.2 cpu=0.2,memory=0.3
- monitor,host=127.0.0.1 cpu=0.5,memory=0.2'
+'influx_monitor,host=127.0.0.1 cpu=0.1,memory=0.4
+ influx_monitor,host=127.0.0.2 cpu=0.2,memory=0.3
+ influx_monitor,host=127.0.0.1 cpu=0.5,memory=0.2'
 ```
 </TabItem>
 
@@ -113,7 +113,7 @@ GreptimeDB 与 InfluxDB 的行协议鉴权格式兼容，包括 V1 和 V2。
 ```shell
 curl 'http://localhost:4000/v1/influxdb/api/v2/write?bucket=public' \
     -H 'authorization: token <username:password>' \
-    -d 'monitor,host=127.0.0.1 cpu=0.1,memory=0.4'
+    -d 'influx_monitor,host=127.0.0.1 cpu=0.1,memory=0.4'
 ```
 
 </TabItem>
@@ -124,7 +124,7 @@ curl 'http://localhost:4000/v1/influxdb/api/v2/write?bucket=public' \
 
 ```shell
 curl 'http://localhost:4000/v1/influxdb/write?db=public&u=<username>&p=<password>' \
-    -d 'monitor,host=127.0.0.1 cpu=0.1,memory=0.4'
+    -d 'influx_monitor,host=127.0.0.1 cpu=0.1,memory=0.4'
 ```
 
 </TabItem>

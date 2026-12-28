@@ -462,7 +462,7 @@ ALTER TABLE monitor MODIFY COLUMN log_text SET FULLTEXT INDEX WITH (analyzer = '
 
 - `analyzer`：设置全文索引的分析器语言。支持的值为 `English` 和 `Chinese`。默认为 `English`。
 - `case_sensitive`：设置全文索引是否区分大小写。支持的值为 `true` 和 `false`。默认为 `false`。
-- `backend`：设置全文索引的后端实现。支持的值为 `bloom` 和 `tantivy`。默认为 `bloom`。
+- `backend`：设置全文索引的后端实现。支持的值为 `bloom` 和 `inverted`，`tantivy` 是 `inverted` 的别名。默认为 `bloom`。
 - `granularity`：（适用于 `bloom` 后端）每个过滤器覆盖的数据块大小。粒度越小，过滤效果越好，但索引大小会增加。默认为 `10240`。
 - `false_positive_rate`：（适用于 `bloom` 后端）错误识别块的概率。该值越低，准确性越高（过滤效果越好），但索引大小会增加。该值为介于 `0` 和 `1` 之间的浮点数。默认为 `0.01`。
 
@@ -508,7 +508,7 @@ ALTER TABLE monitor MODIFY COLUMN log_text UNSET FULLTEXT INDEX;
 
 修改列的全文索引选项时，列的数据类型必须是字符串类型。
 
-当列的全文索引未开启过时，可以启用全文索引，并设置 `analyzer` 和 `case_sensitive` 选项；当列的全文索引选项已经启用时，可以关闭全文索引，**但不能修改选项，跳数索引也是如此**。
+`analyzer` 和 `case_sensitive` 在列首次启用全文索引时确定，之后不能修改。如需修改全文索引的其他选项或跳数索引的选项，再次执行 `SET`；如需关闭索引，使用 `UNSET`。
 
 ### 重命名表
 

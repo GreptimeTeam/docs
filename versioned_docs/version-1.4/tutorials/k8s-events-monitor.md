@@ -47,7 +47,7 @@ Its `kubernetes_logs` source collects container logs only.
   See [Deploy GreptimeDB Cluster](/user-guide/deployments-administration/deploy-on-kubernetes/deploy-greptimedb-cluster.md).
 
 This guide assumes the GreptimeDB cluster is named `greptimedb` and runs in the `greptime-cluster` namespace,
-the same as in [Monitor Kubernetes Metrics with Prometheus and GreptimeDB](k8s-metrics-monitor.md).
+the same as in [Monitor Kubernetes Metrics with Prometheus and GreptimeDB](k8s-metrics-monitor.md#install-greptimedb), which has the installation command.
 The frontend service address inside the Kubernetes cluster is:
 
 ```text

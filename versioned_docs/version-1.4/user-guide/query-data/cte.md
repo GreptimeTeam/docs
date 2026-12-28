@@ -33,23 +33,23 @@ Next, we'll go through a complete example that demonstrates how to use CTEs, inc
 
 Let's assume we have the following two tables:
 
-- `grpc_latencies`: Contains gRPC request latency data.
-- `app_logs`: Contains application log information.
+- `cte_latencies`: Contains gRPC request latency data.
+- `cte_logs`: Contains application log information.
 
 ```sql only=http,mysql
-CREATE TABLE grpc_latencies (
+CREATE TABLE cte_latencies (
     ts TIMESTAMP TIME INDEX,
     host VARCHAR(255),
     latency FLOAT,
     PRIMARY KEY(host),
 );
 
-INSERT INTO grpc_latencies VALUES
+INSERT INTO cte_latencies VALUES
 ('2023-10-01 10:00:00', 'host1', 120),
 ('2023-10-01 10:00:00', 'host2', 150),
 ('2023-10-01 10:00:05', 'host1', 130);
 
-CREATE TABLE app_logs (
+CREATE TABLE cte_logs (
     ts TIMESTAMP TIME INDEX,
     host VARCHAR(255),
     `log` TEXT,
@@ -57,7 +57,7 @@ CREATE TABLE app_logs (
     PRIMARY KEY(host, log_level),
 );
 
-INSERT INTO app_logs VALUES
+INSERT INTO cte_logs VALUES
 ('2023-10-01 10:00:00', 'host1', 'Error on service', 'ERROR'),
 ('2023-10-01 10:00:00', 'host2', 'All services OK', 'INFO'),
 ('2023-10-01 10:00:05', 'host1', 'Error connecting to DB', 'ERROR');
@@ -75,7 +75,7 @@ metrics AS (
         host,
         approx_percentile_cont(0.95) WITHIN GROUP (ORDER BY latency) RANGE '5s' AS p95_latency
     FROM
-        grpc_latencies
+        cte_latencies
     ALIGN '5s' FILL PREV
 ),
 logs AS (
@@ -84,7 +84,7 @@ logs AS (
         host,
         COUNT(*) RANGE '5s' AS num_errors
     FROM
-        app_logs
+        cte_logs
     WHERE
         log_level = 'ERROR'
     ALIGN '5s' BY (host)
@@ -125,7 +125,7 @@ Output:
             host,
             approx_percentile_cont(0.95) WITHIN GROUP (ORDER BY latency) RANGE '5s' AS p95_latency
           FROM
-            grpc_latencies
+            cte_latencies
           ALIGN '5s' FILL PREV
       ),
       ```
@@ -139,7 +139,7 @@ Output:
           host,
           COUNT(*) RANGE '5s' AS num_errors
         FROM
-          app_logs
+          cte_logs
         WHERE
           log_level = 'ERROR'
         ALIGN '5s' BY (host)

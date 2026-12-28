@@ -110,7 +110,7 @@ otelcol.exporter.otlphttp "greptimedb_logs" {
       coalesce(sys.env("GREPTIME_PORT"), "4000") + "/v1/otlp/"
     headers = {
       "X-Greptime-DB-Name"          = coalesce(sys.env("GREPTIME_DB"), "public"),
-      "X-Greptime-Log-Table-Name"   = coalesce(sys.env("GREPTIME_LOG_TABLE_NAME"), "demo_logs"),
+      "X-Greptime-Log-Table-Name"   = coalesce(sys.env("GREPTIME_LOG_TABLE_NAME"), "otlp_demo_logs"),
       "X-Greptime-Log-Extract-Keys" = "filename,log.file.name,loki.attribute.labels",
     }
     auth = otelcol.auth.basic.credentials.handler
@@ -125,7 +125,7 @@ otelcol.exporter.otlphttp "greptimedb_logs" {
 
 - `GREPTIME_HOST`: GreptimeDB host address, such as `localhost`.
 - `GREPTIME_DB`: GreptimeDB database name, default is `public`.
-- `GREPTIME_LOG_TABLE_NAME`: Target log table name, default is `demo_logs`.
+- `GREPTIME_LOG_TABLE_NAME`: Target log table name, default is `otlp_demo_logs`.
 - `GREPTIME_USERNAME` and `GREPTIME_PASSWORD`: The [authentication credentials](/user-guide/deployments-administration/authentication/static.md) for GreptimeDB.
 - `X-Greptime-Log-Extract-Keys`: Keys extracted from OTLP log attributes. See the [OTLP/HTTP API documentation](/user-guide/ingest-data/for-observability/opentelemetry.md#otlphttp-api-1) for details.
 

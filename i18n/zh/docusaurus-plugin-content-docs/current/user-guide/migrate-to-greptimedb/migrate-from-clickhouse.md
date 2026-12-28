@@ -38,7 +38,7 @@ MergeTree 会保留写入的每一行，包括 `ORDER BY` 列取值相同的行�
 ### 索引规划
 - 倒排索引：为低基数列建立索引，提高筛选效率。
 - 跳数索引：按需使用，适用于稀疏值或大表中偶尔查询的特定值。
-- 全文索引：按需使用，适用于字符串字段的文本检索，避免在高基数或高变动字段上建立无用索引。
+- 全文索引：用于按关键词检索的文本，例如日志正文。按 ID 精确查找时使用跳数索引。
 - 更多信息详见[数据索引](/user-guide/manage-data/data-index.md)。
 
 ### 表分区
@@ -205,15 +205,15 @@ CREATE TABLE traces (
     
 
 ```sh
-clickhouse client --query="SELECT * FROM example WHERE timestamp < '2024-04-26 00:00:00' INTO OUTFILE 'example.csv' FORMAT CSVWithNames"
+clickhouse client --date_time_output_format=iso --query="SELECT * FROM example WHERE timestamp < toDateTime('2024-04-26 00:00:00', 'UTC') INTO OUTFILE 'example.csv' FORMAT CSVWithNames"
 ```
 
-导出的 CSV 内容类似：
+ISO 格式按 UTC 输出时间，不受 ClickHouse 列或服务器时区的影响。导出的 CSV 内容类似：
 
 ```csv
 "timestamp","host","app","metric","value"
-"2024-04-25 10:00:00","host01","nginx","cpu_usage",12.7
-"2024-04-25 10:00:00","host02","redis","cpu_usage",8.4
+"2024-04-25T10:00:00Z","host01","nginx","cpu_usage",12.7
+"2024-04-25T10:00:00Z","host02","redis","cpu_usage",8.4
 ...
 ```
 
@@ -236,6 +236,17 @@ COPY example FROM 's3://<bucket>/example.csv' WITH (FORMAT = 'CSV')
 CONNECTION (REGION = '<region>', ACCESS_KEY_ID = '<access-key-id>', SECRET_ACCESS_KEY = '<secret-access-key>');
 ```
 
+append-only 表先导入中转表，导入失败时可以重来：
+
+```sql no-run
+CREATE TABLE logs_import LIKE logs;
+COPY logs_import FROM 'logs.csv' WITH (FORMAT = 'CSV');
+SELECT count(*) FROM logs_import;
+INSERT INTO logs SELECT * FROM logs_import;
+```
+
+执行 `INSERT` 前，与 ClickHouse 的行数核对。如果不一致，执行 `TRUNCATE TABLE logs_import` 后重新导入。
+
 如需读取其他本地目录中的文件，参阅[迁移本地 SQL 文件访问](/user-guide/deployments-administration/migrate-local-sql-file-access.md)。
 
 或转换为标准 INSERT 语句分批导入。
@@ -244,8 +255,27 @@ CONNECTION (REGION = '<region>', ACCESS_KEY_ID = '<access-key-id>', SECRET_ACCES
 验证与流量切换
 -------
 
--   导入完成后，使用 GreptimeDB 查询接口与 ClickHouse 进行数据对比。
--   校验数据及监控无误后，可正式切换业务写入到 GreptimeDB，并关闭双写。
+按小时对比两边的行数。在 ClickHouse 中执行：
+
+```sql no-run
+SELECT toStartOfHour(timestamp, 'UTC') AS h, count(), uniqExact((timestamp, host, app, metric))
+FROM example
+GROUP BY h
+ORDER BY h;
+```
+
+在 GreptimeDB 中执行：
+
+```sql no-run
+SELECT date_trunc('hour', `timestamp`) AS h, count(*)
+FROM example
+GROUP BY h
+ORDER BY h;
+```
+
+对于 append-only 表，将 `count(*)` 与 `count()` 对比；对于去重表，将 `count(*)` 与主键加时间索引列的 `uniqExact` 结果对比。
+
+切换读流量期间保持双写。读流量全部切换到 GreptimeDB 后，再停止写入 ClickHouse。
 
 
 常见问题与优化建议

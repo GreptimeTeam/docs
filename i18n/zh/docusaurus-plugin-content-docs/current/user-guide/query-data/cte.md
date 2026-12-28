@@ -33,23 +33,23 @@ FROM cte_name;
 
 假设我们有以下两个表：
 
-- `grpc_latencies`：包含 gRPC 请求延迟数据。
-- `app_logs`：包含应用程序日志信息。
+- `cte_latencies`：包含 gRPC 请求延迟数据。
+- `cte_logs`：包含应用程序日志信息。
 
 ```sql only=http,mysql
-CREATE TABLE grpc_latencies (
+CREATE TABLE cte_latencies (
     ts TIMESTAMP TIME INDEX,
     host VARCHAR(255),
     latency FLOAT,
     PRIMARY KEY(host),
 );
 
-INSERT INTO grpc_latencies VALUES
+INSERT INTO cte_latencies VALUES
 ('2023-10-01 10:00:00', 'host1', 120),
 ('2023-10-01 10:00:00', 'host2', 150),
 ('2023-10-01 10:00:05', 'host1', 130);
 
-CREATE TABLE app_logs (
+CREATE TABLE cte_logs (
     ts TIMESTAMP TIME INDEX,
     host VARCHAR(255),
     `log` TEXT,
@@ -57,7 +57,7 @@ CREATE TABLE app_logs (
     PRIMARY KEY(host, log_level),
 );
 
-INSERT INTO app_logs VALUES
+INSERT INTO cte_logs VALUES
 ('2023-10-01 10:00:00', 'host1', 'Error on service', 'ERROR'),
 ('2023-10-01 10:00:00', 'host2', 'All services OK', 'INFO'),
 ('2023-10-01 10:00:05', 'host1', 'Error connecting to DB', 'ERROR');
@@ -75,7 +75,7 @@ metrics AS (
         host,
         approx_percentile_cont(0.95) WITHIN GROUP (ORDER BY latency) RANGE '5s' AS p95_latency
     FROM
-        grpc_latencies
+        cte_latencies
     ALIGN '5s' FILL PREV
 ),
 logs AS (
@@ -84,7 +84,7 @@ logs AS (
         host,
         COUNT(*) RANGE '5s' AS num_errors
     FROM
-        app_logs
+        cte_logs
     WHERE
         log_level = 'ERROR'
     ALIGN '5s' BY (host)
@@ -124,7 +124,7 @@ ORDER BY
             host,
             approx_percentile_cont(0.95) WITHIN GROUP (ORDER BY latency) RANGE '5s' AS p95_latency
         FROM
-            grpc_latencies
+            cte_latencies
         ALIGN '5s' FILL PREV
     ),
       ```
@@ -138,7 +138,7 @@ ORDER BY
           host,
           COUNT(*) RANGE '5s' AS num_errors
         FROM
-          app_logs
+          cte_logs
         WHERE
           log_level = 'ERROR'
         ALIGN '5s' BY (host)

@@ -54,6 +54,8 @@ Fill in the following URL in **Server address**:
 http://<host>:4000
 ```
 
+If Grafana runs in a container and GreptimeDB runs on the same machine, use `http://host.docker.internal:4000` with Docker Desktop. On Linux, start the Grafana container with `--network host` and use `http://localhost:4000`.
+
 If authentication is enabled in GreptimeDB, select **Basic authentication** in the **Authentication** section and fill in the username and password:
 - User: `<username>`
 - Password: `<password>`

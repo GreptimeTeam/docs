@@ -97,83 +97,57 @@ for a specific period to accumulate the required recent data. Subsequently, ceas
 exclusively with GreptimeDB. If a complete migration of all historical data is needed, please proceed with the following
 steps.
 
-### Export data from PostgreSQL
+<AnchorAlias id="export-data-from-postgresql" />
+<AnchorAlias id="import-data-into-greptimedb" />
 
-`pg_dump` takes a consistent snapshot, but that snapshot still contains the rows dual-write has already delivered to
-GreptimeDB. The command below exports them too. Use it as-is only when the destination table deduplicates on its primary
-key and time index. Otherwise export the historical window explicitly, for example with
-`COPY (SELECT ... WHERE ts < '<cutoff>') TO ...` per table.
+### Copy historical data
 
-[pg_dump](https://www.postgresql.org/docs/current/app-pgdump.html) is a commonly used tool to export data from
-PostgreSQL. Using it, we can export the data that can be later imported into GreptimeDB directly. For example, if we
-want to export schemas whose names start with `db` in the database `postgres` from PostgreSQL, we can use the following
-command:
+Set the cutoff to the time when dual write started, and copy the rows before it, one table at a time:
 
 ```bash
-pg_dump -h127.0.0.1 -p5432 -Upostgres -ax --column-inserts --no-comments -n 'db*' postgres | grep -v "^SE" > /path/to/output.sql
+set -o pipefail
+psql -h127.0.0.1 -p5432 -Upostgres -d postgres -v ON_ERROR_STOP=1 -c "COPY (
+  SELECT ts AT TIME ZONE 'UTC', device_id, reading_id, temperature
+  FROM device_readings
+  WHERE ts < '2026-12-01 10:00:00+08'
+) TO STDOUT WITH (FORMAT csv)" \
+| psql -h127.0.0.1 -p4003 -d public -v ON_ERROR_STOP=1 -c "COPY device_readings (ts, device_id, reading_id, temperature) FROM STDIN WITH (FORMAT csv)"
 ```
 
-Replace the `-h`, `-p` and `-U` flags with the appropriate values for your PostgreSQL server. The `-n` flag is used to
-specify the schemas to be exported. And the database `postgres` is at the end of the `pg_dump` command line. Note that we pipe the `pg_dump` output through a special
-`grep`, to remove some unnecessary `SET` or `SELECT` lines. The final output will be written to the
-`/path/to/output.sql` file.
+Replace the `-h`, `-p`, `-U`, and `-d` values with those of your PostgreSQL and GreptimeDB servers. The column list must follow the order of the `SELECT`.
 
-The content in the `/path/to/output.sql` file should be like this:
+GreptimeDB reads timestamps without an offset in the session time zone, which is UTC by default. `AT TIME ZONE 'UTC'` converts a `timestamptz` column to UTC.
 
-```plaintext
-~ ❯ cat /path/to/output.sql
+For a `timestamp` column, name the time zone of the stored values in both the `SELECT` list and the cutoff condition. PostgreSQL ignores the offset of a literal that it compares with a `timestamp` column:
 
---
--- PostgreSQL database dump
---
-
--- Dumped from database version 16.4 (Debian 16.4-1.pgdg120+1)
--- Dumped by pg_dump version 16.4
-
-
---
--- Data for Name: foo; Type: TABLE DATA; Schema: db1; Owner: postgres
---
-
-INSERT INTO db1.foo (ts, a) VALUES ('2024-10-31 00:00:00', 1);
-INSERT INTO db1.foo (ts, a) VALUES ('2024-10-31 00:00:01', 2);
-INSERT INTO db1.foo (ts, a) VALUES ('2024-10-31 00:00:01', 3);
-INSERT INTO ...
-
-
---
--- Data for Name: foo; Type: TABLE DATA; Schema: db2; Owner: postgres
---
-
-INSERT INTO db2.foo (ts, b) VALUES ('2024-10-31 00:00:00', '1');
-INSERT INTO db2.foo (ts, b) VALUES ('2024-10-31 00:00:01', '2');
-INSERT INTO db2.foo (ts, b) VALUES ('2024-10-31 00:00:01', '3');
-INSERT INTO ...
-
-
---
--- PostgreSQL database dump complete
---
+```sql
+SELECT ts AT TIME ZONE 'Asia/Shanghai' AT TIME ZONE 'UTC', device_id, reading_id, temperature
+FROM device_readings
+WHERE ts AT TIME ZONE 'Asia/Shanghai' < '2026-12-01 10:00:00+08'
 ```
 
-### Import data into GreptimeDB
+The command prints the number of rows written to GreptimeDB, and returns a non-zero exit code if either side fails. To get the expected number, run `SELECT count(*)` in PostgreSQL with the same `WHERE` condition.
 
-The [psql -- PostgreSQL interactive terminal](https://www.postgresql.org/docs/current/app-psql.html) can be used to
-import data into GreptimeDB. Continuing the above example, say the data is exported to file `/path/to/output.sql`, then
-we can use the following command to import the data into GreptimeDB:
+- **Deduplicating table**: if the copy fails, run the same command again.
+- **Append-only table**: copy into a staging table created with `CREATE TABLE events_import LIKE events`, compare its row count with PostgreSQL, and then run `INSERT INTO events SELECT * FROM events_import`. If the copy fails, run `TRUNCATE TABLE events_import` and start again.
 
-```bash
-psql -h127.0.0.1 -p4003 -d public -f /path/to/output.sql
-```
+For the options and limits of the CSV format, see [COPY FROM STDIN](/user-guide/protocols/postgresql-copy-in.md#csv).
 
-Replace the `-h` and `-p` flags with the appropriate values for your GreptimeDB server. The `-d` of the psql command is used to specify the database and cannot be omitted. The value `public` of `-d` is the default database used by GreptimeDB. You can also add `-a` to the end to see every
-executed line, or `-s` for entering the single-step mode.
-
-To summarize, data migration steps can be illustrate as follows:
+The following diagram shows the migration steps:
 
 ![migrate postgresql data steps](/migration-postgresql.jpg)
 
-After the data migration is completed, you can stop writing data to PostgreSQL and continue using GreptimeDB
-exclusively!
+### Validate the data and switch over
+
+Before you stop writing to PostgreSQL, compare the row count, the non-null count, and the value range of each column per hour in both databases. Run `SET TIMEZONE TO 'UTC'` in both sessions first, so that the hours match. For a `timestamp` column in PostgreSQL, replace `ts` with `ts AT TIME ZONE 'Asia/Shanghai'`:
+
+```sql
+SELECT date_trunc('hour', ts) AS h, count(*), count(temperature), min(temperature), max(temperature)
+FROM device_readings
+GROUP BY h
+ORDER BY h;
+```
+
+Keep dual write on while you switch reads to GreptimeDB, so that you can return to PostgreSQL at any time. After all reads use GreptimeDB, stop writing to PostgreSQL.
 
 If you need a more detailed migration plan or example scripts, please provide the specific table structure and data volume. The [GreptimeDB official community](https://github.com/orgs/GreptimeTeam/discussions) will offer further support. Welcome to join the [Greptime Slack](http://greptime.com/slack).

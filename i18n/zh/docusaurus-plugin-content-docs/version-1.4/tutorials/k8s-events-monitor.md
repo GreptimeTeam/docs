@@ -47,7 +47,7 @@ Vector 没有采集 Kubernetes 事件的 source，
   部署方法请参考[部署 GreptimeDB 集群](/user-guide/deployments-administration/deploy-on-kubernetes/deploy-greptimedb-cluster.md)。
 
 本指南假设 GreptimeDB 集群名为 `greptimedb`，部署在 `greptime-cluster` 命名空间，
-与[使用 Prometheus 和 GreptimeDB 监控 Kubernetes 指标](k8s-metrics-monitor.md)一致。
+与[使用 Prometheus 和 GreptimeDB 监控 Kubernetes 指标](k8s-metrics-monitor.md#安装-greptimedb)一致，安装命令见该文档。
 Kubernetes 集群内的 frontend 服务地址为：
 
 ```text

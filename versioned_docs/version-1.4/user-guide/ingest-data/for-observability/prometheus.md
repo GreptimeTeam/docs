@@ -452,7 +452,7 @@ vmagent -remoteWrite.url=http://localhost:4000/v1/prometheus/write
 ## Metric table timestamp precision
 
 Metric physical-table time indexes support `TIMESTAMP(0)`, `TIMESTAMP(3)`, `TIMESTAMP(6)`, and `TIMESTAMP(9)` for seconds, milliseconds, microseconds, and nanoseconds.
-Automatically created physical tables use millisecond precision. For another precision, create the physical table before ingestion and select it with `physical_table`:
+Automatically created physical tables use millisecond precision by default. For another precision, create the physical table before ingestion and select it with `physical_table`:
 
 ```sql
 CREATE TABLE metrics_ns (

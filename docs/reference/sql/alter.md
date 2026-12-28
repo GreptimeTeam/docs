@@ -459,7 +459,7 @@ You can specify the following options using `FULLTEXT INDEX WITH` when enabling 
 
 - `analyzer`: Sets the language analyzer for the full-text index. Supported values are `English` and `Chinese`. Default is `English`.
 - `case_sensitive`: Determines whether the full-text index is case-sensitive. Supported values are `true` and `false`. Default is `false`.
-- `backend`: Sets the backend for the full-text index. Supported values are `bloom` and `tantivy`. Default is `bloom`.
+- `backend`: Sets the backend for the full-text index. Supported values are `bloom` and `inverted`. `tantivy` is accepted as another name for `inverted`. Default is `bloom`.
 - `granularity`: (For `bloom` backend) The size of data chunks covered by each filter. A smaller granularity improves filtering but increases index size. Default is `10240`.
 - `false_positive_rate`: (For `bloom` backend) The probability of misidentifying a block. A lower rate improves accuracy (better filtering) but increases index size. Value is a float between `0` and `1`. Default is `0.01`.
 
@@ -507,7 +507,7 @@ ALTER TABLE monitor MODIFY COLUMN log_text UNSET FULLTEXT INDEX;
 
 The column must be a string type to alter the fulltext index.
 
-If the fulltext index has never been enabled, you can enable it and specify the `analyzer` and `case_sensitive` options. When the fulltext index is already enabled on a column, you can disable it but **cannot modify the options, and so does the skipping index**.
+Choose `analyzer` and `case_sensitive` when you first enable the full-text index on a column. They stay fixed for that column. To change the other full-text options or the skipping index options, run `SET` again. To disable either index, use `UNSET`.
 
 ### Rename table
 
