@@ -116,7 +116,7 @@ WAL 写入 Kafka，数据存入对象存储，因此节点及其本地磁盘损�
 
 ![Active-active failover](/active-active-failover.svg)
 
-该方案应对节点级或站点级故障，适合不使用 Remote WAL 和对象存储的边缘和中小型部署。
+该方案应对节点级或站点级故障，适合不使用 Remote WAL 和对象存储的中小规模或边缘端部署。
 
 两个 Standalone 节点都提供读写服务，并相互异步复制数据变更。对端或站点间网络故障时，健康节点继续服务，将待同步的数据变更保留在本地存储，并在对端恢复后继续发送。将两个节点部署在不同区域，可以实现区域级容灾。
 
@@ -126,7 +126,7 @@ RPO 是节点及其本地存储同时丢失时尚未复制到对端的数据变�
 **双活互备功能仅在 GreptimeDB 企业版中提供。**
 :::
 
-有关此解决方案的更多信息，请参阅[基于双活 - 备份的 DR 解决方案](/enterprise/deployments-administration/disaster-recovery/dr-solution-based-on-active-active-failover.md)。
+有关此解决方案的更多信息，请参阅[基于双活互备的 DR 解决方案](/enterprise/deployments-administration/disaster-recovery/dr-solution-based-on-active-active-failover.md)。
 
 ### 基于单集群跨区域部署的 DR 解决方案
 
@@ -165,7 +165,7 @@ RPO 为备份间隔。RTO 为恢复数据所需的时间，根据数据大小为
 | ------------- | ------------------------- | ----- | ----- | ----- | ---------------- | --------- | --------|
 |  独立模式的 DR 解决方案 | 单区域 | 备份间隔 | 分钟或小时级 | 低 | 单节点运行的小型部署 |  可选 | |
 |  基于单集群单区域部署的 DR 解决方案 | 单区域，节点与 AZ 级 | 0 | 秒级或分钟级 | 中 | 部署在单个区域内的集群，常见的生产基线 | 必需 | 需启用 Region Failover |
-|  基于双活互备的 DR 解决方案 | 跨区域 | 取决于待同步的数据变更和故障类型 | 取决于外部故障切换 | 低 | 中小型场景中对可用性和可靠性要求较高 |  可选 | 商业功能 |
+|  基于双活互备的 DR 解决方案 | 跨区域 | 取决于待同步的数据变更和故障类型 | 取决于外部故障切换 | 低 | 中小规模或边缘端部署，对可用性和可靠性要求较高 |  可选 | 商业功能 |
 |  基于单集群跨区域部署的 DR 解决方案 | 多区域 | 0 | 秒级或分钟级 | 高 | 中大型场景中对可用性和可靠性要求较高 |  必需 | |
 |  基于 BR 的 DR 解决方案 | 备份存放在另一区域时为跨区域 | 备份间隔 | 分钟或小时级 | 低 | 可以接受 RPO 为一个备份间隔的业务 | 可选 | |
 
@@ -174,6 +174,6 @@ RPO 为备份间隔。RTO 为恢复数据所需的时间，根据数据大小为
 
 * [使用 Export/Import V2 导出和导入数据](./export-import-v2.md)
 * [备份与恢复数据](./back-up-&-restore-data.md)
-* [基于双活 - 备份的 DR 解决方案](/enterprise/deployments-administration/disaster-recovery/dr-solution-based-on-active-active-failover.md)
+* [基于双活互备的 DR 解决方案](/enterprise/deployments-administration/disaster-recovery/dr-solution-based-on-active-active-failover.md)
 * [基于单集群跨区域部署的 DR 解决方案](./dr-solution-based-on-cross-region-deployment-in-single-cluster.md)
 * [S3 对象副本概述](https://docs.aws.amazon.com/AmazonS3/latest/userguide/replication.html)

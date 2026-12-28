@@ -7,7 +7,7 @@ description: Explains how to plan, deploy, and operate the active-active failove
 
 GreptimeDB Enterprise can deploy two standalone nodes as peers. Both nodes accept reads and writes, keep a complete copy of the data, and asynchronously replicate data changes to each other. Neither node is a permanently designated primary.
 
-This topology is intended for edge and small-to-medium deployments that need node-level or site-level disaster recovery without operating a distributed GreptimeDB cluster. A load balancer, client driver, or service-discovery system directs traffic to an available node.
+This topology is intended for small and medium-sized or edge deployments that need node-level or site-level disaster recovery without operating a distributed GreptimeDB cluster. A load balancer, client driver, or service-discovery system directs traffic to an available node.
 
 <AnchorAlias id="architecture-and-readwrite-paths" />
 <AnchorAlias id="write-path" />
