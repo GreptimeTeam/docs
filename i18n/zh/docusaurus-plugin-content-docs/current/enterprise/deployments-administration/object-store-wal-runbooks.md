@@ -170,7 +170,7 @@ Metasrv 成为 Leader 之后，只有在 Region 的 Leader 所在 Datanode 通�
 告警：`enqueued` 模式下的 `ObjectStoreWalStalled`、`ObjectStoreWalFailing`。
 
 - **含义**：`enqueued` 模式下，已确认的写入在上传之前保存在内存中。如果上传跟不上，积压会达到 `max_unpersisted_bytes` 或 `max_unpersisted_age`，需要该 WAL 的新写入要等待。如果 Datanode 同时失去了 Metasrv 的租约，这些写入会立即失败，暂缓写入的计数也不会增长。如果对象存储以拒绝访问、bucket 不存在等错误拒绝上传，`failing` 为 1，需要该 WAL 的新写入会失败，返回可重试的错误（HTTP 状态码 503）。积压中既没有到达对象存储、也没有 flush 到 SST 文件的写入，会在 Datanode 崩溃时丢失；其中某个 Region 的写入，也会在该 Region 被另一个 Datanode 接管时丢失。
-- **确认**：查看上传耗时，例如 `histogram_quantile(0.99, rate(greptime_logstore_object_store_wal_seal_to_durable_seconds_bucket[5m]))`。该直方图统计对象存储确认过的上传，`greptime_logstore_object_store_wal_created_objects_total` 则统计所有确认过的对象。在写入等待期间，比较同一个 Datanode 进程的该计数的相邻样本：如果没有增长，说明这两次采集之间没有上传得到确认。跨越重启时，数值不变并不能说明什么，因为该计数会重新开始。`greptime_logstore_object_store_wal_create_failures_total` 和日志可以说明上传是否在尝试并且失败。查看 `opendal_http_status_errors_total`，确认是否有错误。如果 `greptime_logstore_object_store_wal_io_permission_unavailable` 为 1，说明 Datanode 没有来自 Metasrv 的有效租约（例如还没有第一次获得租约），不再发起新的上传，已经在进行的上传可能会完成。请检查 Datanode 与 Metasrv 之间的连接。
+- **确认**：查看上传耗时，例如 `histogram_quantile(0.99, rate(greptime_logstore_object_store_wal_seal_to_durable_seconds_bucket[5m]))`。该直方图统计对象存储确认过的上传，`greptime_logstore_object_store_wal_created_objects_total` 则统计所有确认过的对象。在写入等待期间，比较同一个 Datanode 进程的该计数的相邻样本：如果没有增长，说明这两次采集之间没有上传得到确认。Datanode 重启后该计数会重新开始，因此只比较两次重启之间的样本。`greptime_logstore_object_store_wal_create_failures_total` 和日志可以说明上传是否在尝试并且失败。查看 `opendal_http_status_errors_total`，确认是否有错误。如果 `greptime_logstore_object_store_wal_io_permission_unavailable` 为 1，说明 Datanode 没有来自 Metasrv 的有效租约（例如还没有第一次获得租约），不再发起新的上传，已经在进行的上传可能会完成。请检查 Datanode 与 Metasrv 之间的连接。
 - **处理**：修复对象存储、凭证或与 Metasrv 的连接。写入无需重启就会恢复。请确认写入能够完成、`failing` 为 0，并且 `greptime_logstore_object_store_wal_created_objects_total` 重新开始增长。如果上传变慢但没有报错，请检查对象存储的延迟和请求限额。
 - **不要**：在无法上传时重启或停止 Datanode。停止时它会先尝试上传积压，上传失败时，其中既没有到达对象存储、也没有 flush 的写入会丢失。也不要为了消除写入等待而调大 `max_unpersisted_bytes` 或 `max_unpersisted_age`，这会让更多已确认的写入留在内存中，一旦崩溃就会丢失。
 
@@ -212,13 +212,13 @@ sum by (job, instance, stage) (rate(greptime_mito_write_stage_elapsed_sum{job="<
 
 ### 3. 检查上传是否跟得上
 
-`greptime_logstore_object_store_wal_seal_to_durable_seconds` 很高，或者 `greptime_logstore_object_store_wal_stalled_appends_total` 增长，说明上传跟不上。如果上传完全停止，这两个指标可能都没有变化。此时请检查是否有客户端的写入在等待，以及 `greptime_logstore_object_store_wal_created_objects_total` 是否不再增长，参见[告警规则](#告警规则)。
+`greptime_logstore_object_store_wal_seal_to_durable_seconds` 很高，或者 `greptime_logstore_object_store_wal_stalled_appends_total` 增长，说明上传速度低于写入速度。如果上传完全停止，这两个指标可能都没有变化。此时请检查是否有客户端的写入在等待，以及 `greptime_logstore_object_store_wal_created_objects_total` 是否不再增长，参见[告警规则](#告警规则)。
 
 然后查明原因：
 
 - **对象存储或网络较慢。** `greptime_logstore_object_store_wal_create_seconds` 很高。检查对象存储的延迟、Datanode 与对象存储之间的网络，以及第 4 步所述的 `Retry after` 警告和报错。较大的对象上传也更慢，对象大小见 `greptime_logstore_object_store_wal_object_bytes`，它与 `max_batch_bytes` 有关。
 - **没有有效租约。** `greptime_logstore_object_store_wal_io_permission_unavailable` 为 1。检查 Datanode 与 Metasrv 之间的连接。
-- **积压增长。** `greptime_logstore_object_store_wal_sealed_batches` 持续升高，而 `create_seconds` 正常，也没有失败，可能是该 Datanode 接收写入的速度超过了存储的速度。请降低该 Datanode 的写入负载，例如把 Region 迁移到其他 Datanode，或联系 Greptime 支持团队。如果 `sealed_batches` 持续下降，说明积压正在消化。
+- **积压增长。** `greptime_logstore_object_store_wal_sealed_batches` 持续升高，而 `create_seconds` 正常，也没有失败，可能是该 Datanode 接收写入的速度超过了存储的速度。请降低该 Datanode 的写入负载，例如把 Region 迁移到其他 Datanode，或联系 Greptime 支持团队。如果 `sealed_batches` 持续下降，说明积压正在减少。
 
 `enqueued` 模式下，`greptime_logstore_object_store_wal_unpersisted_bytes` 显示积压大小。参见 [`enqueued` 模式的写入等待或失败](#enqueued-模式的写入等待或失败)。
 

@@ -138,7 +138,7 @@ These options belong to `[enterprise_standalone.metadata_store.election]`:
 
 ## Follower Reads and Freshness
 
-Follower reads are disabled by default. With `enable_follower_read = false`, a follower takes part in election and can be promoted, but does not serve up-to-date queries.
+Follower reads are disabled by default. With `enable_follower_read = false`, a follower takes part in election and can be promoted, but its data is not refreshed for queries.
 
 With `enable_follower_read = true`, applications can send queries to the follower's SQL or HTTP endpoint. Writes and schema changes must still go to the leader.
 

@@ -87,7 +87,7 @@ The chart does not create a persistent volume. Define the managed instances in `
 
 Before you start an earlier version on the same data, confirm with Greptime that the version pair supports a downgrade. Otherwise, restore the backup taken before the upgrade.
 
-Frontends and Flownodes must return to the earlier version before Datanodes, because a newer Frontend can send requests that an earlier Datanode does not support. The Operator always updates Datanodes first, so roll back in two steps. Take the earlier images from `values-before-upgrade.yaml`.
+Return Frontends and Flownodes to the earlier version before Datanodes. In the opposite order, requests can fail until the rollback is complete. The Operator always updates Datanodes first, so roll back in two steps. Take the earlier images from `values-before-upgrade.yaml`.
 
 1. Keep all other components at the new version, set the earlier image for Frontend and Flownode, and apply the values:
 

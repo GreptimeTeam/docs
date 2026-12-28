@@ -138,7 +138,7 @@ greptime-ee standalone start -c standalone.toml
 
 ## Follower 读取与数据新鲜度
 
-Follower 读取默认关闭。当 `enable_follower_read = false` 时，Follower 参与选举并可升为 Leader，但不提供最新数据的查询。
+Follower 读取默认关闭。当 `enable_follower_read = false` 时，Follower 参与选举并可升为 Leader，但不会为查询刷新数据。
 
 当 `enable_follower_read = true` 时，应用可以向 Follower 的 SQL 或 HTTP 端点发送查询。写入和 Schema 变更仍必须发送到 Leader。
 

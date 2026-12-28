@@ -15,7 +15,7 @@ description: GreptimeDB 企业版读副本功能概述。
 在允许查询从 Follower Region 读取之前，请确保在 Metasrv 和所有 Datanode 上启用 [GC](/user-guide/deployments-administration/manage-data/gc.md)。只有在启用 GC 时，才支持从 Follower Region 读取。
 :::
 
-在读副本机制中，客户端将数据写入写副本 (Leader Region)，随后由 Leader Region 将数据同步到 Follower Region。Follower Region 作为 Leader Region 的只读副本。通过[配置 Datanode 组](/enterprise/deployments-administration/deploy-on-kubernetes/configure-datanode-groups.md)，可以将 Leader Region 与 Follower Region 分别部署在不同的 Datanode 节点上，读写请求能够有效隔离，避免资源争用，从而获得更平滑的读写体验：
+客户端将数据写入 **Leader Region（写副本）**，**Follower Region（读副本）** 为同一份数据提供只读查询。通过[配置 Datanode 组](/enterprise/deployments-administration/deploy-on-kubernetes/configure-datanode-groups.md)，可以将两者部署在不同的 Datanode 上，避免重查询与写入争用资源：
 
 <p align="center">
     <img src="/read-replica-overview.png" alt="read-replica-overview" width="600"/>

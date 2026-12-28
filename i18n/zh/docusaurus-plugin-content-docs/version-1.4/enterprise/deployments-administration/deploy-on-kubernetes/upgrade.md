@@ -87,7 +87,7 @@ helm upgrade greptimedb-enterprise-dashboard \
 
 在同一份数据上启动旧版本之前，请与 Greptime 确认这两个版本之间支持降级；不支持时，恢复升级前的备份。
 
-新版本的 Frontend 可能发送旧版本 Datanode 不支持的请求，因此 Frontend 和 Flownode 必须先于 Datanode 回到旧版本。而 Operator 总是先更新 Datanode，因此回滚分两步进行。旧版本镜像以 `values-before-upgrade.yaml` 中的设置为准。
+先将 Frontend 和 Flownode 回滚到旧版本，再回滚 Datanode。顺序相反时，回滚完成之前请求可能失败。Operator 总是先更新 Datanode，因此回滚分两步进行。旧版本镜像以 `values-before-upgrade.yaml` 中的设置为准。
 
 1. 其他组件保持新版本，为 Frontend 和 Flownode 指定旧版本镜像，并应用配置：
 

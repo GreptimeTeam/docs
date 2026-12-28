@@ -15,7 +15,7 @@ Because Follower Regions may be scheduled onto different Datanodes, they must sh
 Before allowing queries to read from Follower Regions, ensure that [GC](/user-guide/deployments-administration/manage-data/gc.md) is enabled on Metasrv and all Datanodes. Reading from Follower Regions is only supported when GC is enabled.
 :::
 
-In the Read Replica mechanism, clients write data to the **Leader Region (write replica)**, which then synchronizes the data to **Follower Regions (read replicas)**. Follower Regions serve as read-only replicas of the Leader Region. By [configuring Datanode groups](/enterprise/deployments-administration/deploy-on-kubernetes/configure-datanode-groups.md), Leader Regions and Follower Regions can be deployed on different Datanode nodes, read and write requests are effectively isolated, preventing resource contention and delivering a smoother experience:
+Clients write data to the **Leader Region (write replica)**. **Follower Regions (read replicas)** serve read-only queries on the same data. To keep heavy queries from competing with writes for resources, [configure Datanode groups](/enterprise/deployments-administration/deploy-on-kubernetes/configure-datanode-groups.md) and place Leader Regions and Follower Regions on different Datanodes:
 
 <p align="center">
     <img src="/read-replica-overview.png" alt="read-replica-overview" width="600"/>
