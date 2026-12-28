@@ -152,9 +152,10 @@ kubectl -n greptimedb get pods --watch
 
 ### 单机版
 
-1. 停止实例。
-2. 将数据目录的副本或磁盘卷快照恢复到新的目录或磁盘卷。如果数据文件在对象存储中，同时恢复备份的 bucket 前缀。升级之后写入的数据不在副本中，如需保留，先使用 [Export/Import V2](/user-guide/deployments-administration/disaster-recovery/export-import-v2.md) 导出。
-3. 使用旧版本启动恢复后的数据。
+1. 停止向实例写入数据的应用和采集端。升级之后写入的数据不在备份中，如需保留，在实例仍在运行时使用 [Export/Import V2](/user-guide/deployments-administration/disaster-recovery/export-import-v2.md) 导出。
+2. 停止实例。
+3. 将数据目录的副本或磁盘卷快照恢复到新的目录或磁盘卷。如果数据文件在对象存储中，同时恢复备份的 bucket 前缀。
+4. 使用旧版本启动恢复后的数据，再导入之前导出的数据。
 
 ### 集群
 

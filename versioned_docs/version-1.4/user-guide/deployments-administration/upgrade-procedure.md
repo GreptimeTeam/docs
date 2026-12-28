@@ -152,9 +152,10 @@ The new version can write metadata and data files that an earlier version cannot
 
 ### Standalone
 
-1. Stop the instance.
-2. Restore the copied data home, or the volume snapshot, to a new directory or volume. If data files are in object storage, restore the copied bucket prefix as well. Data written after the upgrade is not in the copy. Export it first with [Export/Import V2](/user-guide/deployments-administration/disaster-recovery/export-import-v2.md) if you need it.
-3. Start the earlier version on the restored data.
+1. Stop the applications and collectors that write to the instance. Data written after the upgrade is not in the backup. If you need it, export it with [Export/Import V2](/user-guide/deployments-administration/disaster-recovery/export-import-v2.md) while the instance is still running.
+2. Stop the instance.
+3. Restore the copied data home, or the volume snapshot, to a new directory or volume. If data files are in object storage, restore the copied bucket prefix as well.
+4. Start the earlier version on the restored data, and import the exported data.
 
 ### Cluster
 

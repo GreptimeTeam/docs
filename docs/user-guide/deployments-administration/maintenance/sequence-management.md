@@ -12,7 +12,7 @@ This page describes one step of the recovery. For the complete procedure, see [R
 
 In GreptimeDB:
 - **Table ID**: Each table has a unique numeric identifier used internally by the database to identify and manage tables
-- **Next Table ID**: The system-reserved next available table ID value. When creating a new table, the system automatically assigns this ID to the new table and then increments the `next table ID`
+- **Next Table ID**: The system-reserved next available table ID value. When creating a new table, the system automatically assigns this ID to the new table and then increments the `next table ID`. Metasrv reserves IDs in ranges of 10, so the value returned by the API can be up to 10 greater than the next ID to be assigned
 
 **Example:**
 - Suppose the current cluster has tables with IDs 1001, 1002, and 1003
@@ -23,13 +23,23 @@ In GreptimeDB:
 
 Under normal circumstances, resource IDs are automatically maintained by the database and require no manual intervention. However, in certain special scenarios (such as restoring a cluster from metadata backup where new tables were created after the backup), the `next table ID` in the backup may lag behind the actual cluster state, requiring manual adjustment.
 
-**How to determine if you need to set the `next table ID`:**
+### Determine whether to set the next table ID
 
-Compare the `next table ID` of the restored cluster with the IDs that the original cluster had allocated. The restored cluster lists only the tables in the snapshot, so a query on the restored cluster does not show the IDs of tables created later.
+Compare the `next table ID` of the restored cluster with the value that the original cluster had reached. `INFORMATION_SCHEMA.TABLES` on the restored cluster lists only the tables in the snapshot, so get the original value as described in step 2.
 
-1. If the original Metasrv still responds, read its `next table ID` through the API described below.
-2. Otherwise, list the table directories in the object storage. The directory name is the table ID. Add a margin to the largest ID: a logical table of the Metric Engine uses an ID but has no directory, and neither does a table that has been dropped and cleaned up.
-3. Get the `next table ID` of the restored cluster. If it is lower than the value from step 1 or 2, set it to that value.
+1. Get the `next table ID` of the restored cluster via API (see [Get next table ID](#get-next-table-id)).
+2. Find the value that the original cluster had reached:
+   - If the original Metasrv is still available, pause its Procedure Manager and wait for in-flight procedures to finish, as in steps 1 and 2 of [Set next table ID](#set-next-table-id). Then get its `next table ID` via the same API.
+   - If the original cluster is not available, calculate a value above every ID it can have assigned:
+     1. Take the larger of the value from step 1 and the largest table ID in the shared storage plus one. Each table with its own data files has a directory named after its table ID, in the form `data/<catalog>/<schema>/<table_id>/` under the storage root. Logical tables of the Metric Engine have no directory, so the directories alone do not show the largest ID in use.
+     2. Add a margin for the IDs assigned after the backup. The margin must exceed the number of tables created since then, including logical tables and failed attempts, plus 10 for each Metasrv restart or leader change. Prometheus Remote Write and OTLP metrics create one logical table per metric name.
+
+     Table IDs are 32-bit integers and do not need to be contiguous, so use a generous margin. For example, if the larger value is 1034 and fewer than 10,000 tables were created since the backup, set the `next table ID` to 101034. If you cannot estimate the number of tables, keep DDL and writes paused until you can establish it from ingestion or Metasrv logs.
+3. If the value from step 2 is greater than the value from step 1, follow [Set next table ID](#set-next-table-id) to set the `next table ID` to the value from step 2. Otherwise, no change is needed.
+
+`set-next-id` accepts only a value greater than the current `next table ID` of the restored cluster.
+
+
 
 You can get or set the `next table ID` using Metasrv's HTTP interface at the following endpoints: `http://{METASRV}:{HTTP_PORT}/admin/sequence/table/next-id` (to get) and `http://{METASRV}:{HTTP_PORT}/admin/sequence/table/set-next-id` (to set). This interface listens on Metasrv's `HTTP_PORT`, which defaults to `4000`.
 
