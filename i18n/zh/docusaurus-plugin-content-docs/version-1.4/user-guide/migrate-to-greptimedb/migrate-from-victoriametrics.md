@@ -58,7 +58,7 @@ vmagent \
 
 - **鉴权：** `-remoteWrite.basicAuth.username` 和 `-remoteWrite.basicAuth.password` 按位置与 `-remoteWrite.url` 对应。如果只有 GreptimeDB 开启了鉴权，先传一个空值：`-remoteWrite.basicAuth.username='' -remoteWrite.basicAuth.username='<username>'`。
 - **分片：** 启用 `-remoteWrite.shardByURL` 后，`vmagent` 会把序列分散到各个地址。这种情况下，另外运行一个只写入 GreptimeDB 的 `vmagent`。
-- **直接写入 VictoriaMetrics 的客户端：** 改为写入 `vmagent`。它默认监听 `8429` 端口，支持同样的写入协议。
+- **直接写入 VictoriaMetrics 的客户端：** 改为写入 `vmagent`。它支持同样的写入协议。InfluxDB 行协议等基于 HTTP 的协议默认使用 `8429` 端口；Graphite 和 OpenTSDB 需要设置 `-graphiteListenAddr` 或 `-opentsdbListenAddr`，客户端写入对应的地址。
 
 ### 替换不支持的字符
 
@@ -83,6 +83,38 @@ vmagent \
 ```
 
 例如，`node.load{host.name="a"}` 会存为 `node_load{host_name="a"}`。导入历史数据的程序使用同样的替换规则。
+
+替换后不能出现重名。例如，`node.load` 和 `node_load` 会写入同一张表，标签和时间戳都相同的样本会互相覆盖。以下命令列出替换后重复的名称，`START` 设为需要保留的最早时间：
+
+```bash
+START=2026-12-01T00:00:00Z
+
+# Metric names
+curl -s "http://localhost:8428/api/v1/label/__name__/values?start=$START" |
+  jq -r '.data[]' | sed 's/[^a-zA-Z0-9_:]/_/g' | sort | uniq -d
+
+# Label names
+curl -s "http://localhost:8428/api/v1/labels?start=$START" |
+  jq -r '.data[]' | sed 's/[^a-zA-Z0-9_]/_/g' | sort | uniq -d
+```
+
+如果有输出，为其中一个原始名称指定新的名称。例如，在 `greptimedb-relabel.yml` 的其他规则之前加入：
+
+```yaml
+- action: replace
+  source_labels: [__name__]
+  regex: 'node\.load'
+  target_label: __name__
+  replacement: node_load_legacy
+```
+
+[导入历史数据](#导入-greptimedb)时使用同样的名称：
+
+```bash
+gunzip -c vm-2026-12-01.jsonl.gz |
+  sed 's/"__name__":"node\.load"/"__name__":"node_load_legacy"/' |
+  ./vm2greptime -url 'http://localhost:4000/v1/prometheus/write?db=public'
+```
 
 ### Prometheus
 
@@ -342,7 +374,6 @@ GreptimeDB 执行 PromQL。查询中只有 MetricsQL 支持的部分需要改写
 | `http_requests_total{instance="a" or instance="b"}` | `http_requests_total{instance=~"a\|b"}` |
 | `sum(errors_total) default 0` | `sum(errors_total) or vector(0)` |
 | `median(node_load1)` | `quantile(0.5, node_load1)` |
-| `rollup_rate(http_requests_total[5m])` | `rate(http_requests_total[5m])` |
 | `node_memory_bytes > 1Gi` | `node_memory_bytes > 1073741824` |
 | `rate(http_requests_total[5m]) keep_metric_names` | `rate(http_requests_total[5m])` |
 | `WITH` 模板 | 在查询中展开模板 |
@@ -351,7 +382,7 @@ GreptimeDB 执行 PromQL。查询中只有 MetricsQL 支持的部分需要改写
 
 使用 VictoriaMetrics 客户端库的应用，暴露的直方图可能采用 `vmrange` 桶；PromQL 的 `histogram_quantile()` 读取的是 `le` 桶。
 
-对于新数据，修改应用，改为暴露使用 `le` 桶的 Prometheus 直方图。
+对于新数据，修改应用，改为暴露使用 `le` 桶的 Prometheus 直方图，并换用新的名称，例如 `request_duration_seconds_le`，让新数据和转换后的历史数据属于同一个指标。
 对于历史数据，用 `vmalert` 在 VictoriaMetrics 中转换，并把结果写入 GreptimeDB。创建 `buckets.yml`，每个直方图对应一条规则：
 
 ```yaml
@@ -394,8 +425,9 @@ vmalert -rule=buckets.yml \
 
 1. 新建一个用于比对的数据库，例如 `vmalert_check`。另外启动一个从 GreptimeDB 读取数据的 `vmalert`，加上 `-notifier.blackhole`，并在 `-remoteWrite.url` 中设置 `db=vmalert_check`。
 2. 将其中的 `ALERTS` 序列和记录规则生成的指标与 VictoriaMetrics 中的结果比对。
-3. 停止原来的 `vmalert`，并记下时间。重启新的 `vmalert`，将 `-remoteWrite.url` 改为正式数据库，并把 `-notifier.blackhole` 换成 `-notifier.url=<alertmanager_url>`。
-4. 如果原来的 `vmalert` 只把结果写入 VictoriaMetrics，将记录规则生成的指标[导出并导入](#迁移历史数据)，截止到刚才记下的时间。
+3. 重启新的 `vmalert`，将 `-remoteWrite.url` 改为正式数据库，并把 `-notifier.blackhole` 换成 `-notifier.url=<alertmanager_url>`，然后记下时间。`-external.label` 的值与原来的 `vmalert` 保持一致，Alertmanager 才会把两个实例发出的告警视为同一条。
+4. `vmalert` 重启后会重新计算 `for` 时长。等新的 `vmalert` 运行时间超过规则中最长的 `for` 时长，再停止原来的 `vmalert`。
+5. 如果原来的 `vmalert` 只把结果写入 VictoriaMetrics，将记录规则生成的指标[导出并导入](#迁移历史数据)，截止到刚才记下的时间。
 
 ## 完成切换
 

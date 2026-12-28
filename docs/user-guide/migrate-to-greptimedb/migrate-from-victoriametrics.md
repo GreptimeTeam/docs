@@ -58,7 +58,7 @@ vmagent \
 
 - **Authentication:** `-remoteWrite.basicAuth.username` and `-remoteWrite.basicAuth.password` apply to the URL in the same position. If only GreptimeDB requires authentication, pass an empty value first: `-remoteWrite.basicAuth.username='' -remoteWrite.basicAuth.username='<username>'`.
 - **Sharding:** With `-remoteWrite.shardByURL`, `vmagent` splits the series between the URLs. In this case, run a separate `vmagent` that writes only to GreptimeDB.
-- **Clients that write to VictoriaMetrics directly:** Point them to `vmagent`, which listens on port `8429` by default and accepts the same ingestion protocols.
+- **Clients that write to VictoriaMetrics directly:** Point them to `vmagent`, which accepts the same ingestion protocols. HTTP protocols, including InfluxDB line protocol, use port `8429` by default. For Graphite and OpenTSDB, set `-graphiteListenAddr` or `-opentsdbListenAddr`, and point the clients to that address.
 
 ### Rename unsupported names
 
@@ -83,6 +83,38 @@ Then add the file for the second URL, with an empty value for the first one:
 ```
 
 For example, `node.load{host.name="a"}` is stored as `node_load{host_name="a"}`. The import program applies the same rule to the history.
+
+Two names must not become the same after the replacement. For example, `node.load` and `node_load` would be written to one table, and samples with the same labels and timestamp would overwrite each other. The following commands print the names that occur more than once after the replacement. Set `START` to the oldest sample to keep:
+
+```bash
+START=2026-12-01T00:00:00Z
+
+# Metric names
+curl -s "http://localhost:8428/api/v1/label/__name__/values?start=$START" |
+  jq -r '.data[]' | sed 's/[^a-zA-Z0-9_:]/_/g' | sort | uniq -d
+
+# Label names
+curl -s "http://localhost:8428/api/v1/labels?start=$START" |
+  jq -r '.data[]' | sed 's/[^a-zA-Z0-9_]/_/g' | sort | uniq -d
+```
+
+If a name is printed, give one of the originals a different name. For example, add this rule before the other rules in `greptimedb-relabel.yml`:
+
+```yaml
+- action: replace
+  source_labels: [__name__]
+  regex: 'node\.load'
+  target_label: __name__
+  replacement: node_load_legacy
+```
+
+Use the same name when you [import the history](#import-into-greptimedb):
+
+```bash
+gunzip -c vm-2026-12-01.jsonl.gz |
+  sed 's/"__name__":"node\.load"/"__name__":"node_load_legacy"/' |
+  ./vm2greptime -url 'http://localhost:4000/v1/prometheus/write?db=public'
+```
 
 ### Prometheus
 
@@ -342,7 +374,6 @@ GreptimeDB evaluates PromQL. Rewrite the parts of a query that exist only in Met
 | `http_requests_total{instance="a" or instance="b"}` | `http_requests_total{instance=~"a\|b"}` |
 | `sum(errors_total) default 0` | `sum(errors_total) or vector(0)` |
 | `median(node_load1)` | `quantile(0.5, node_load1)` |
-| `rollup_rate(http_requests_total[5m])` | `rate(http_requests_total[5m])` |
 | `node_memory_bytes > 1Gi` | `node_memory_bytes > 1073741824` |
 | `rate(http_requests_total[5m]) keep_metric_names` | `rate(http_requests_total[5m])` |
 | `WITH` templates | Write the template out in the query |
@@ -351,7 +382,7 @@ GreptimeDB evaluates PromQL. Rewrite the parts of a query that exist only in Met
 
 Applications that use the VictoriaMetrics client libraries can expose histograms with `vmrange` buckets. `histogram_quantile()` in PromQL reads `le` buckets.
 
-For new data, change the application to expose Prometheus histograms with `le` buckets.
+For new data, change the application to expose a Prometheus histogram with `le` buckets. Use a new name, such as `request_duration_seconds_le`, so that the new data and the converted history are in the same metric.
 For the history, let `vmalert` convert the buckets in VictoriaMetrics and write the result to GreptimeDB. Create `buckets.yml` with one rule for each histogram:
 
 ```yaml
@@ -394,8 +425,9 @@ See [Prometheus HTTP API](/user-guide/query-data/promql.md#prometheus-http-api) 
 
 1. Create a database for the comparison, such as `vmalert_check`. Start a second `vmalert` that reads from GreptimeDB, with `-notifier.blackhole` and `db=vmalert_check` in `-remoteWrite.url`.
 2. Compare the `ALERTS` series and the recorded metrics with those in VictoriaMetrics.
-3. Stop the original `vmalert` and record the time. Restart the second one with the production database in `-remoteWrite.url`, and replace `-notifier.blackhole` with `-notifier.url=<alertmanager_url>`.
-4. If the original `vmalert` wrote its results only to VictoriaMetrics, [export and import](#migrate-historical-data) the recorded metrics up to the time that you recorded.
+3. Restart the second `vmalert` with the production database in `-remoteWrite.url`, and replace `-notifier.blackhole` with `-notifier.url=<alertmanager_url>`. Record the time. Use the same `-external.label` values as the original, so that Alertmanager recognizes the alerts of both instances as the same.
+4. Keep the original `vmalert` running until the second one has run for longer than the longest `for` duration, and then stop the original. A restarted `vmalert` starts the `for` duration again.
+5. If the original `vmalert` wrote its results only to VictoriaMetrics, [export and import](#migrate-historical-data) the recorded metrics up to the time that you recorded.
 
 ## Cut over
 
