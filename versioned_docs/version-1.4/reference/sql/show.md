@@ -207,6 +207,29 @@ ENGINE=mito
 When a table has no explicit `ttl` or `compaction.*` settings, `SHOW CREATE TABLE` displays the database-level settings in the `WITH(...)` clause. This reflects the actual effective settings for the table, as these options are dynamically resolved at runtime with the following priority: table-level > database-level > defaults.
 :::
 
+Add `FOR POSTGRES_FOREIGN_TABLE` to generate the statement that creates the corresponding foreign table in PostgreSQL. See [Foreign Data Wrapper](/user-guide/protocols/postgresql.md#foreign-data-wrapper).
+
+```sql
+SHOW CREATE TABLE system_metrics FOR POSTGRES_FOREIGN_TABLE;
+```
+
+```text
++----------------+--------------------------------------------------+
+| Table          | Create Table                                     |
++----------------+--------------------------------------------------+
+| system_metrics | CREATE FOREIGN TABLE ft_system_metrics (
+  "host" VARCHAR,
+  "idc" VARCHAR,
+  "cpu_util" FLOAT8,
+  "memory_util" FLOAT8,
+  "disk_util" FLOAT8,
+  "ts" TIMESTAMP
+)
+SERVER greptimedb
+OPTIONS (table_name 'system_metrics') |
++----------------+--------------------------------------------------+
+```
+
 ## SHOW CREATE FLOW
 
 Shows the `CREATE FLOW` statement that creates the flow task.
@@ -390,6 +413,24 @@ Other supported query options take `true` or `false`:
 - `query.experimental_enable_factorized_join_agg`
 - `query.experimental_native_promql`
 - `query.experimental_slice_agg_cache`
+
+For other session variables, see [Session Statements](./session.md#set).
+
+## SHOW SEARCH_PATH
+
+Shows the current database of the session:
+
+```sql
+SHOW SEARCH_PATH;
+```
+
+```text
++-------------+
+| search_path |
++-------------+
+| public      |
++-------------+
+```
 
 ## SHOW TRIGGERS
 

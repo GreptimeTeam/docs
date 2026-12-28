@@ -120,6 +120,8 @@ We currently provide the following built-in Processors:
 - <AnchorAlias id="csv" />[`csv`](/reference/pipeline/processors.md#csv): parses CSV data fields in logs.
 - <AnchorAlias id="logfmt" />[`logfmt`](/reference/pipeline/processors.md#logfmt) parses space-separated key-value pairs into an object.
 - <AnchorAlias id="json_parse" /><AnchorAlias id="json_parse-example" />[`json_parse`](/reference/pipeline/processors.md#json_parse): parse a field into JSON object.
+- [`json_path`](/reference/pipeline/processors.md#json_path): extracts values from a JSON field with a JSONPath expression.
+- [`cmcd`](/reference/pipeline/processors.md#cmcd): parses a CMCD (Common Media Client Data) string into fields.
 - <AnchorAlias id="simple_extract" /><AnchorAlias id="simple_extract-example" />[`simple_extract`](/reference/pipeline/processors.md#simple_extract): extracts fields from JSON data using simple key.
 - <AnchorAlias id="digest" /><AnchorAlias id="digest-example" />[`digest`](/reference/pipeline/processors.md#digest): extracts the template from a log message by removing variable content.
 - <AnchorAlias id="select" />[`select`](/reference/pipeline/processors.md#select): retain(include) or exclude fields from the pipeline context.
@@ -218,19 +220,16 @@ mysql> desc auto_trans;
 | Column        | Type                | Key  | Null | Default | Semantic Type |
 +---------------+---------------------+------+------+---------+---------------+
 | timestamp     | TimestampNanosecond | PRI  | NO   |         | TIMESTAMP     |
-| host          | String              |      | YES  |         | FIELD         |
 | http_method   | String              |      | YES  |         | FIELD         |
 | ip_address    | String              |      | YES  |         | FIELD         |
 | message       | String              |      | YES  |         | FIELD         |
 | protocol      | String              |      | YES  |         | FIELD         |
 | request_line  | String              |      | YES  |         | FIELD         |
 | response_size | String              |      | YES  |         | FIELD         |
-| service       | String              |      | YES  |         | FIELD         |
-| source_type   | String              |      | YES  |         | FIELD         |
 | status_code   | String              |      | YES  |         | FIELD         |
 | username      | String              |      | YES  |         | FIELD         |
 +---------------+---------------------+------+------+---------+---------------+
-12 rows in set (0.03 sec)
+9 rows in set (0.03 sec)
 ```
 
 We can see that all fields are preserved, including the original `message` field.
@@ -251,7 +250,7 @@ GreptimeDB currently provides the following built-in transformation types:
 - `float32`, `float64`: Floating-point types.
 - `boolean`: Boolean type.
 - `string`: String type.
-- `time`: Time type, which will be converted to GreptimeDB `timestamp(9)` type.
+- `time`: Time type, which will be converted to GreptimeDB `timestamp(9)` type. To use another precision, append it, for example, `time, ms` for `timestamp(3)`. `timestamp` is an alias of `time`.
 - `epoch`: Timestamp type, which will be converted to GreptimeDB `timestamp(n)` type. The value of `n` depends on the precision of the epoch. When the precision is `s`, `n` is 0; when the precision is `ms`, `n` is 3; when the precision is `us`, `n` is 6; when the precision is `ns`, `n` is 9.
 - `json`: JSON type. The field value must be a JSON object or array, such as one produced by the [`json_parse`](/reference/pipeline/processors.md#json_parse) processor, and it is stored as a JSON column in the table. Scalar values (for example, strings, numbers) cannot be converted to the `json` type.
 - `json2`: [JSON2](/user-guide/logs/json2.md) type. The field may be missing or `null`. A non-null value must be a JSON object, including an empty object, such as one produced by the [`json_parse`](/reference/pipeline/processors.md#json_parse) processor. Root arrays and scalar values cannot be converted to `json2`.

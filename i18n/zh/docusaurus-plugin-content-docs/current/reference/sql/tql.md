@@ -183,3 +183,9 @@ TQL ANALYZE (0, 10, '5s') test;
 ```
 TQL ANALYZE VERBOSE (0, 10, '5s') test;
 ```
+
+`FORMAT` 支持 `TEXT`（默认）和 `JSON`。以下语句以 JSON 格式返回执行计划及其指标：
+
+```
+TQL ANALYZE FORMAT JSON (0, 10, '5s') test;
+```

@@ -84,7 +84,7 @@ SELECT ipv6_to_cidr('fe80::1', 10::UINT8);
 
 **Description:**
 
-Converts a UInt32 number to an IPv4 address string in the standard A.B.C.D format. The number is interpreted as an IPv4 address in big-endian byte order.
+Converts a UInt32 number to an IPv4 address string in the standard A.B.C.D format. The number is interpreted as an IPv4 address in big-endian byte order. `inet_ntoa` is an alias.
 
 **Arguments:**
 

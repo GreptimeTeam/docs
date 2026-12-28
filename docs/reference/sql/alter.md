@@ -40,6 +40,7 @@ Currently following options are supported:
 - `compaction.twcs.active_window.l1_merge_trigger`: the number of L1 files in the active time window to trigger a compaction of those L1 files. The value must be at least 2. Changes to this option will immediately affect all tables that don't have their own explicit compaction settings.
 - `compaction.twcs.inactive_window.trigger_file_num`: the number of files in an inactive time window to trigger a compaction. Changes to this option will immediately affect all tables that don't have their own explicit compaction settings.
 - `compaction.twcs.inactive_window.l1_merge_trigger`: the number of L1 files in an inactive time window to trigger a compaction. The value must be at least 2. Changes to this option will immediately affect all tables that don't have their own explicit compaction settings.
+- `compaction.twcs.experimental_max_groups_per_window`: experimental. The maximum number of independent file groups compacted from one time window in a compaction round. Changes to this option will immediately affect all tables that don't have their own explicit compaction settings.
 
 ### Examples
 
@@ -91,7 +92,7 @@ ALTER DATABASE db UNSET 'compaction.twcs.time_window';
 
 ```sql no-run
 ALTER TABLE [db.]table
-   [ADD COLUMN name1 type1 [options], ADD COLUMN name2 type2 [options], ...
+   [ADD COLUMN [IF NOT EXISTS] name1 type1 [options], ADD COLUMN [IF NOT EXISTS] name2 type2 [options], ...
     | DROP COLUMN name
     | MODIFY COLUMN name type
     | MODIFY COLUMN name SET DEFAULT value
@@ -121,6 +122,12 @@ Also, we can add multiple columns to the table at the same time:
 
 ```sql
 ALTER TABLE monitor ADD COLUMN disk_usage double, ADD COLUMN disk_free double;
+```
+
+Use `IF NOT EXISTS` to skip a column that already exists instead of returning an error:
+
+```sql
+ALTER TABLE monitor ADD COLUMN IF NOT EXISTS load_15 double;
 ```
 
 We can set the new column's location. In first position for example:

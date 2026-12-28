@@ -203,3 +203,18 @@ ALIGN '5s' BY (host) FILL PREV;
 ```
 
 请参考 [RANGE QUERY](range.md) 获取更多信息。
+
+## 集合运算（UNION、INTERSECT 和 EXCEPT）
+
+集合运算用于合并多个查询的结果，这些查询返回的列数必须相同，且对应列的类型兼容：
+
+- `UNION` 返回两个查询去重后的所有行，`UNION ALL` 保留重复行。
+- `INTERSECT` 返回同时出现在两个查询中的行，并去重。
+- `EXCEPT` 返回只出现在第一个查询中的行，并去重。
+
+```sql
+SELECT idc FROM system_metrics
+UNION
+SELECT idc_id FROM idc_info
+ORDER BY idc;
+```

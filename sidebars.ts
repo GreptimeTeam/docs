@@ -555,6 +555,7 @@ const sidebars: SidebarsConfig = {
               label: 'Inspection and Administration',
               items: [
                 'reference/sql/show',
+                'reference/sql/session',
                 'reference/sql/describe_table',
                 'reference/sql/admin',
               ],

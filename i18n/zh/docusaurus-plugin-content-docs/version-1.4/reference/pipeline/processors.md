@@ -102,6 +102,7 @@ processors:
 如上所示，`decolorize` Processor 的配置包含以下字段：
 
 - `fields`: 需要移除颜色代码的字段名列表。
+- `ignore_missing`: 忽略字段不存在的情况。默认为 `false`。如果字段不存在，并且此配置为 `false`，则会抛出异常。
 
 ## `dissect`
 
@@ -411,6 +412,64 @@ transform:
 ```
 
 随后 `transform` 部分将该解析后的对象映射为 `json` 类型，因此它会被存储为表中名为 `product_object` 的 JSON 列。
+
+## `json_path`
+
+`json_path` Processor 使用 [JSONPath](https://www.rfc-editor.org/rfc/rfc9535) 表达式从 JSON 字段中提取值。输入必须是 JSON 对象或数组；如果字段是字符串，请先使用 [`json_parse`](#json_parse) 解析。示例配置如下：
+
+```yaml
+processors:
+  - json_path:
+      fields:
+        - payload, item_id
+      json_path: "$.items[*].id"
+      result_index: 0
+      ignore_missing: true
+```
+
+如上所示，`json_path` Processor 的配置包含以下字段：
+
+- `fields`: 字段名列表。使用 `输入字段, 输出字段` 可将结果写入另一个字段；不指定输出字段时，结果会替换输入字段的值。
+- `json_path`: JSONPath 表达式，必填。
+- `result_index`: 返回第几个匹配值，从 0 开始。不设置时，以数组形式返回所有匹配值。
+- `ignore_missing`: 忽略字段不存在的情况。默认为 `false`。如果字段不存在，并且此配置为 `false`，则会抛出异常。
+
+对于输入 `{"payload": {"items": [{"id": 1}, {"id": 2}]}}`，`item_id` 的值为 `1`；如果不设置 `result_index`，则为 `[1, 2]`。
+
+## `cmcd`
+
+`cmcd` Processor 解析 [CMCD](https://cta-wave.github.io/Resources/common-media-client-data--cta-5004.html)（Common Media Client Data，CTA-5004）字符串，并将每个 key 写入单独的字段。示例配置如下：
+
+```yaml
+processors:
+  - cmcd:
+      fields:
+        - cmcd_raw, cmcd
+      ignore_missing: true
+```
+
+如上所示，`cmcd` Processor 的配置包含以下字段：
+
+- `fields`: 包含 CMCD 字符串的字段名列表。使用 `输入字段, 前缀` 可设置输出字段的前缀；不指定时使用输入字段名。输出字段的名称为 `<前缀>_<key>`。
+- `ignore_missing`: 忽略字段不存在的情况。默认为 `false`。如果字段不存在，并且此配置为 `false`，则会抛出异常。
+
+例如，输入数据如下：
+
+```json
+{
+  "cmcd_raw": "bl=213200,br=1200,bs,ot=v,pr=1.08"
+}
+```
+
+该 Processor 会添加以下字段：
+
+| 字段 | 类型 | 值 |
+| --- | --- | --- |
+| `cmcd_bl` | `INT64` | `213200` |
+| `cmcd_br` | `INT64` | `1200` |
+| `cmcd_bs` | `BOOLEAN` | `true` |
+| `cmcd_ot` | `STRING` | `v` |
+| `cmcd_pr` | `FLOAT64` | `1.08` |
 
 ## `simple_extract`
 

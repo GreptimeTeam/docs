@@ -22,7 +22,7 @@ GreptimeDB provides some administration functions to manage the database and dat
 * `flush_region(region_id)` to flush a region's memtables into SST file by region id. Find the region id through [PARTITIONS](./information-schema/partitions.md) table.
 * `discard_unflushed(table_name_or_region_id)` to permanently discard unflushed data from every physical region of a table or from one region.
 * `compact_table(table_name, [type], [options])` to schedule a compaction task for a table by table name, read [compaction](/user-guide/deployments-administration/manage-data/compaction.md#strict-window-compaction-strategy-swcs-and-manual-compaction) for more details.
-* `compact_region(region_id)` to schedule a compaction task for a region by region id.
+* `compact_region(region_id, [type], [options])` to schedule a compaction task for a region by region id. `type` and `options` are the same as in `compact_table`. Starting with v1.3.3, `compact_region` accepts `type` and `options`.
 * `build_index(table_name)` to build missing physical indexes for a table's existing SST files after adding or changing index definitions.
 * `migrate_region(region_id, from_peer, to_peer, [timeout])` to migrate regions between datanodes, please read the [Region Migration](/user-guide/deployments-administration/manage-data/region-migration.md).
 * `procedure_state(procedure_id)` to query a procedure state by its id.
@@ -62,6 +62,9 @@ admin compact_table('test', 'regular', 'start_time=2026-01-01T00:00:00Z,end_time
 
 -- Schedule an SWCS compaction for a time range --
 admin compact_table('test', 'strict_window', 'window=3600,start_time=2026-01-01T00:00:00Z,end_time=2026-02-01T00:00:00Z');
+
+-- Schedule an SWCS compaction for one region --
+admin compact_region(4398046511104, 'swcs', 'window=3600,parallelism=2');
 
 -- Build missing indexes for existing SST files after adding or changing indexes --
 admin build_index('test');

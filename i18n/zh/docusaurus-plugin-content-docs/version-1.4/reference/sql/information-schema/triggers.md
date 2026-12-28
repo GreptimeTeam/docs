@@ -17,7 +17,7 @@ description: 提供 Trigger 的元数据信息，包括名称、ID、SQL 定义�
 DESC TABLE INFORMATION_SCHEMA.TRIGGERS;
 ```
 
-```sql
+```text
 +-----------------+--------+------+------+---------+---------------+
 | Column          | Type   | Key  | Null | Default | Semantic Type |
 +-----------------+--------+------+------+---------+---------------+

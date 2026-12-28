@@ -31,6 +31,7 @@ The output is as follows:
 | referenced_table_schema       | String |      | YES  |         | FIELD         |
 | referenced_table_name         | String |      | YES  |         | FIELD         |
 | referenced_column_name        | String |      | YES  |         | FIELD         |
+| greptime_index_type           | String |      | YES  |         | FIELD         |
 +-------------------------------+--------+------+------+---------+---------------+
 ```
 
@@ -53,6 +54,7 @@ position_in_unique_constraint: NULL
       referenced_table_schema: NULL
         referenced_table_name: NULL
        referenced_column_name: NULL
+          greptime_index_type:
 *************************** 2. row ***************************
            constraint_catalog: def
             constraint_schema: public
@@ -67,6 +69,7 @@ position_in_unique_constraint: NULL
       referenced_table_schema: NULL
         referenced_table_name: NULL
        referenced_column_name: NULL
+          greptime_index_type: dense
 2 rows in set (0.02 sec)
 ```
 
@@ -85,3 +88,4 @@ The description of columns in the `KEY_COLUMN_USAGE` table is as follows:
 - `referenced_table_schema`: Reserved for the referenced schema of a foreign key. The value is always `NULL`.
 - `referenced_table_name`: Reserved for the referenced table of a foreign key. The value is always `NULL`.
 - `referenced_column_name`: Reserved for the referenced column of a foreign key. The value is always `NULL`.
+- `greptime_index_type`: The primary key encoding, such as `dense`. Empty for the time index.

@@ -21,7 +21,7 @@ description: INFORMATION_SCHEMA 提供对系统元数据的访问，例如数据
 | [`COLLATION_CHARACTER_SET_APPLICABILITY`](./collation-character-set-applicability.md) | 解释了哪些排序规则适用于哪些字符集。 |
 | [`COLUMNS`](./columns.md) | 提供了所有表的列列表。 |
 | `COLUMN_PRIVILEGES` | 未实现。返回零行。 |
-| `COLUMN_STATISTICS` | 不支持。 |
+| `COLUMN_STATISTICS` | 未实现。返回零行。 |
 | [`ENGINES`](./engines.md) | 提供了支持的存储引擎列表。 |
 | `EVENTS` | 未实现。返回零行。 |
 | `FILES` | 未实现。返回零行。 |
@@ -65,10 +65,10 @@ description: INFORMATION_SCHEMA 提供对系统元数据的访问，例如数据
 | [`FLOW_STATISTICS`](./flow-statistics.md) | 提供 Flow 的运行统计信息。|
 | [`PROCEDURE_INFO`](./procedure-info.md) | 提供 Procedure 相关信息。|
 | [`PROCESS_LIST`](./process-list.md) | 提供集群内正在执行的查询信息。 |
-| [`RECYCLE_BIN`](./recycle-bin.md) | 提供仍可恢复的 soft-dropped table。 |
+| [`RECYCLE_BIN`](./recycle-bin.md) | GreptimeDB 企业版提供。列出仍可恢复的 soft-dropped table。 |
 | [`TABLE_SEMANTICS`](./table-semantics.md) | 提供表语义层元数据的实验性视图。 |
 | [`SSTS_INDEX_META`](./ssts-index-meta.md) | 提供 SST 索引元数据，包括倒排索引、全文索引和布隆过滤器。|
 | [`SSTS_MANIFEST`](./ssts-manifest.md) | 提供从 manifest 获取的 SST 文件信息，包括文件路径、大小、时间范围、行数和编码后的主键范围。|
 | [`SSTS_STORAGE`](./ssts-storage.md) | 提供从存储层获取的 SST 文件信息，用于验证和调试。|
-| [`TRIGGERS`](./triggers.md) | 提供 Trigger 的相关信息。 |
-| [`ALERTS`](./alerts.md) | 提供告警的相关信息。 |
+| [`TRIGGERS`](./triggers.md) | GreptimeDB 企业版提供。包含 Trigger 的相关信息。 |
+| [`ALERTS`](./alerts.md) | GreptimeDB 企业版提供。包含告警的相关信息。 |

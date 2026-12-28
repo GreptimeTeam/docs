@@ -31,6 +31,7 @@ CREATE DATABASE [IF NOT EXISTS] db_name [WITH <options>]
 - `merge_mode` - 合并重复行的策略（`last_row`、`last_non_null`）
 - `skip_wal` - 是否为数据库中的表禁用预写日志（`'true'`/`'false'`）
 - `sst_format` - 数据库中表的 SST（Sorted String Table）文件格式（`flat`、`primary_key`）
+- `storage` - 数据库中表使用的存储引擎提供商名称，参见[存储引擎提供商](/user-guide/deployments-administration/configuration/storage.md#存储引擎提供商)
 - `compaction.*` - 压缩相关设置（如 `compaction.type`、`compaction.twcs.time_window`）
 
 阅读更多关于[表选项](#表选项)的信息。
@@ -40,7 +41,7 @@ CREATE DATABASE [IF NOT EXISTS] db_name [WITH <options>]
 
 - **TTL 和 Compaction 选项**（`ttl`、`compaction.*`）：这些选项具有**持续影响**。没有指定这些值的表会持续继承数据库级别的值。更改数据库 TTL 或 compaction 选项会立即影响所有没有明确自行设置这些选项的表。
 
-- **其他选项**（`memtable.type`、`append_mode`、`merge_mode`、`skip_wal`、`sst_format`）：这些选项充当**模板变量**，仅在创建新表时应用。更改这些数据库级别的选项不会影响已存在的表——它们仅作为新创建表的默认值。
+- **其他选项**（`memtable.type`、`append_mode`、`merge_mode`、`skip_wal`、`sst_format`、`storage`）：这些选项充当**模板变量**，仅在创建新表时应用。更改这些数据库级别的选项不会影响已存在的表——它们仅作为新创建表的默认值。
 :::
 
 创建表时，如果未指定对应的表选项，则会继承数据库中支持表级配置的选项。
@@ -156,6 +157,8 @@ ENGINE = engine WITH([TTL | storage | ...] = expr, ...)
 
 如果表已经存在且创建表时指定了 `IF NOT EXISTS`，`CREATE` 语句不会返回错误；否则返回错误。
 
+使用 SQL 关键字作为列名时，需要加双引号，例如 `"id"`、`"name"` 或 `"region"`。使用 MySQL 协议时加反引号。
+
 #### 索引
 
 
@@ -188,6 +191,10 @@ GreptimeDB 提供了丰富的索引实现来加速查询，请在[索引](/user-
 | `experimental_sst_float_field_encoding` | 实验性浮点字段 SST 编码 | 字符串值，支持 `default` 和 `byte_stream_split`，默认值为 `default`。`byte_stream_split` 对表中所有 `FLOAT` 和 `DOUBLE` 字段列应用 Parquet 的 byte-stream-split 编码，并关闭这些列的字典编码；标签列、时间索引列以及其他类型的列不受影响。 |
 | `comment`                                   | 表级注释                                 | 字符串值。                                                                                                                                                               |
 | `index.type`                                | Index 类型                               | **仅用于 metric engine**  字符串值，支持 `inverted`、`skipping`。未设置时不创建索引。                                                                                    |
+| `index.granularity` | 跳数索引中每个索引块覆盖的行数 | **仅用于 metric engine** 字符串值，如 `'1024'`，默认为 `'102400'`。只在 `index.type` 为 `skipping` 时可用。 |
+| `index.false_positive_rate` | 跳数索引的误判率 | **仅用于 metric engine** 字符串值，如 `'0.05'`，默认为 `'0.01'`。只在 `index.type` 为 `skipping` 时可用。 |
+| `physical_metric_table` | 创建 Metric Engine 的物理表 | **仅用于 metric engine** 字符串值。设置该选项即表示创建物理表，值可以为空。参见[创建 metric engine 的物理表](#创建-metric-engine-的物理表)。 |
+| `on_physical_table` | 创建 Metric Engine 的逻辑表 | **仅用于 metric engine** 存储数据的物理表名称。参见[表引擎](/reference/about-greptimedb-engines.md)。 |
 | `skip_wal`                                | 是否关闭表的预写日志                               | 字符串类型。当设置为 `'true'` 时表的写入数据将不会持久化到预写日志，可以避免存储磨损同时提升写入吞吐。但是当进程重启时，尚未 flush 的数据会丢失。请仅在数据源本身可以确保可靠性的情况下使用此功能。 |
 | `write_buffer_size`                       | 该表的单 region 写缓冲区阻塞阈值                   | 字符串类型，例如 `'512MB'` 或 `'1GB'`。设置为正值后，mutable memtable 内存用量达到该值的一半时，GreptimeDB 会调度 flush；达到该值时会阻塞写入，达到该值的 2 倍时会拒绝写入。该表选项会覆盖 `region_engine.mito.default_region_write_buffer_size`。即使引擎默认值非零，显式设置为 `'0'` 也会禁用单 region 限制。取消设置会移除表级覆盖，并回退到引擎默认值。 |
 | `auto_flush_interval`                     | 该表的 region 最长多久没有 flush 就触发一次 flush | 字符串类型，是一个时间范围字符串，例如 `'5m'` 或 `'1h'`，必须大于 0。该表选项会覆盖引擎级的 `region_engine.mito.auto_flush_interval`。用 `ALTER TABLE` 将其设为 `NULL` 可以移除表级覆盖、回退到引擎级配置。 |
@@ -515,6 +522,20 @@ SHOW CREATE TABLE spans;
 ### Region 分区规则
 
 请参考 [分区](/user-guide/deployments-administration/manage-data/table-sharding.md#分区) 章节。
+
+### CREATE TABLE LIKE
+
+`CREATE TABLE ... LIKE` 创建一张空表，其列、主键、时间索引、分区规则和表选项都与已有的表相同：
+
+```sql no-run
+CREATE TABLE [IF NOT EXISTS] [db.]table_name LIKE [db.]source_table
+```
+
+例如：
+
+```sql
+CREATE TABLE temperatures_copy LIKE temperatures;
+```
 
 ## CREATE EXTERNAL TABLE
 

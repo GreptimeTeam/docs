@@ -64,7 +64,7 @@ COPY tbl TO 'tbl.csv.gz' WITH (
 
 | 选项  | 描述  | 是否必需 |
 |---|---|---|
-| `FORMAT` | 目标文件格式，例如 JSON, CSV, Parquet  | **是** |
+| `FORMAT` | 目标文件格式：`parquet`（默认）、`csv` 或 `json` | 可选 |
 | `START_TIME`/`END_TIME`| 需要导出数据的时间范围，时间范围为左闭右开 | 可选 |
 | `COMPRESSION_TYPE` | 导出文件的压缩算法。支持的值：`gzip`、`zstd`、`bzip2`、`xz`。仅支持 CSV 和 JSON 格式。 | 可选 |
 | `TIMESTAMP_FORMAT` | 导出 CSV 格式时自定义时间戳列的格式。使用 [strftime](https://docs.rs/chrono/latest/chrono/format/strftime/index.html) 格式说明符（例如 `'%Y-%m-%d %H:%M:%S'`）。导出 JSON 时如需设置，请使用[导出查询结果](#copy-查询结果)。 | 可选 |
@@ -73,7 +73,7 @@ COPY tbl TO 'tbl.csv.gz' WITH (
 
 #### `CONNECTION` 选项
 
-`COPY TO` 支持导出数据到云存储上。详情请参考 [连接 S3](#连接-s3)、[连接 GCS](#连接-gcs) 或 [连接 Azure Blob Storage](#连接-azure-blob-storage)。
+`COPY TO` 支持导出数据到云存储上。详情请参考 [连接 S3](#连接-s3)、[连接 GCS](#连接-gcs)、[连接 Azure Blob Storage](#连接-azure-blob-storage) 或[连接阿里云 OSS](#连接阿里云-oss)。
 
 
 ### COPY FROM
@@ -134,9 +134,11 @@ COPY tbl FROM 'tbl.csv' WITH (
 
 | 选项  | 描述  | 是否必需 |
 |---|---|---|
-| `FORMAT` | 目标文件格式，例如 JSON, CSV, Parquet, ORC  | **是** |
+| `FORMAT` | 源文件格式：`parquet`（默认）、`csv`、`json` 或 `orc` | 可选 |
 | `PATTERN` | 按文件名筛选文件的正则表达式，例如 `.*_today\.parquet` | 可选 |
 | `COMPRESSION_TYPE` | 导入文件的压缩算法。支持的值：`gzip`、`zstd`、`bzip2`、`xz`。仅支持 CSV 和 JSON 格式。 | 可选 |
+| `DELIMITER` | CSV 文件的字段分隔符，取值为该字符的十进制 ASCII 码，例如 `;` 为 `'59'`，制表符为 `'9'`。默认值为 `'44'`（`,`）。仅支持 CSV 格式。 | 可选 |
+| `SCHEMA_INFER_MAX_RECORD` | 推断文件 schema 时最多读取的记录数，默认值为 `1000`。仅支持 CSV 和 JSON 格式。 | 可选 |
 | `HEADERS` | CSV 文件是否包含表头。支持的值：`true`、`false`。默认值为 `true`。 | 可选 |
 | `SKIP_BAD_RECORDS` | 导入 CSV 时是否跳过解析或类型转换错误的行。支持的值：`true`、`false`。默认值为 `false`。仅支持 CSV 格式。 | 可选 |
 | `STRICT_HEADERS` | 导入前是否根据表结构校验 CSV 表头。支持的值：`true`、`false`。默认值为 `false`。仅支持 CSV 格式，且要求 `HEADERS = 'true'`。 | 可选 |
@@ -175,11 +177,15 @@ ERROR:  CSV header mismatch in path: monitor.csv, unknown columns: ["extra"], mi
 
 #### Connection 选项
 
-`COPY FROM` 同样支持从云存储上导入数据。详情请参考 [连接 S3](#连接-s3)、[连接 GCS](#连接-gcs) 或 [连接 Azure Blob Storage](#连接-azure-blob-storage)。
+`COPY FROM` 同样支持从云存储上导入数据。详情请参考 [连接 S3](#连接-s3)、[连接 GCS](#连接-gcs)、[连接 Azure Blob Storage](#连接-azure-blob-storage) 或[连接阿里云 OSS](#连接阿里云-oss)。
 
 #### LIMIT 选项
 
-可以通过 `LIMIT` 手动限制一次插入的最大行数。
+`LIMIT` 用于限制导入的最大行数。以下语句最多导入 1000 行：
+
+```sql
+COPY tbl FROM 'tbl.csv' WITH (FORMAT = 'csv') LIMIT 1000;
+```
 
 ### 连接 S3
 
@@ -282,19 +288,48 @@ azblob://my-container/data.parquet
 | `ENDPOINT` | Azure Blob Storage 服务的 Endpoint | 可选 |
 | `SAS_TOKEN` | Azure Blob Storage 的共享访问签名（SAS）令牌 | 可选 |
 
+### 连接阿里云 OSS
+
+你可以从阿里云对象存储 OSS 导入/导出数据：
+
+```sql
+-- COPY FROM
+COPY tbl FROM 'oss://<bucket>/<path>' WITH (FORMAT = 'parquet') CONNECTION(ENDPOINT = 'https://oss-cn-hangzhou.aliyuncs.com', ACCESS_KEY_ID = 'my-key-id', ACCESS_KEY_SECRET = 'my-key-secret');
+
+-- COPY TO
+COPY tbl TO 'oss://<bucket>/<path>' WITH (FORMAT = 'parquet') CONNECTION(ENDPOINT = 'https://oss-cn-hangzhou.aliyuncs.com', ACCESS_KEY_ID = 'my-key-id', ACCESS_KEY_SECRET = 'my-key-secret');
+```
+
+#### URL
+
+使用 `oss://bucket/path` 指定文件或目录，例如：
+
+```
+oss://my-bucket/data.parquet
+```
+
+#### 选项
+
+| 选项  | 描述  | 是否必需 |
+|---|---|---|
+| `ENDPOINT` | OSS 地域对应的 Endpoint，例如 `https://oss-cn-hangzhou.aliyuncs.com` | **是** |
+| `ACCESS_KEY_ID` | AccessKey ID，须与 `ACCESS_KEY_SECRET` 同时设置 | 可选 |
+| `ACCESS_KEY_SECRET` | AccessKey Secret | 可选 |
+| `SKIP_SIGNATURE` | 设为 `'true'` 时不使用凭据访问公共读写的 bucket，别名为 `ALLOW_ANONYMOUS` | 可选 |
+
 ## COPY 查询结果
 
 你可以使用 `COPY` 语句将查询结果导出到文件中。语法如下：
 
 ```sql no-run
-COPY (<QUERY>) TO '<PATH>' WITH (FORMAT = { 'CSV' | 'JSON' | 'PARQUET' });
+COPY (<QUERY>) TO '<PATH>' [ WITH (FORMAT = { 'CSV' | 'JSON' | 'PARQUET' }) ];
 ```
 
 | 选项  | 描述  | 是否必需 |
 |---|---|---|
 | `QUERY` | 要执行的 SQL SELECT 语句 | **是** |
 | `PATH` | 输出文件的路径 | **是** |
-| `FORMAT` | 输出文件格式：'CSV'、'JSON' 或 'PARQUET' | **是** |
+| `FORMAT` | 输出文件格式：`parquet`（默认）、`csv` 或 `json` | 可选 |
 | `COMPRESSION_TYPE` | 导出文件的压缩算法。支持的值：`gzip`、`zstd`、`bzip2`、`xz`。仅支持 CSV 和 JSON 格式。 | 可选 |
 | `TIMESTAMP_FORMAT` | 导出 CSV 或 JSON 格式时自定义时间戳列的格式。使用 [strftime](https://docs.rs/chrono/latest/chrono/format/strftime/index.html) 格式说明符。支持 CSV 和 JSON 格式。 | 可选 |
 | `DATE_FORMAT` | 导出 CSV 或 JSON 格式时自定义日期列的格式。使用 [strftime](https://docs.rs/chrono/latest/chrono/format/strftime/index.html) 格式说明符。支持 CSV 和 JSON 格式。 | 可选 |
@@ -364,6 +399,7 @@ COPY DATABASE <db_name>
     START_TIME = '<START TIMESTAMP>',
     END_TIME = '<END TIMESTAMP>',
     PARALLELISM = <number>
+    [, CONTINUE_ON_ERROR = 'true' ]
     [, EXPERIMENTAL_METRIC_EXPORT = 'true' ]
   )
   [CONNECTION(
@@ -377,12 +413,13 @@ COPY DATABASE <db_name>
 
 | 选项  | 描述  | 是否必需 |
 |---|---|---|
-| `FORMAT` | 目标文件格式，例如 JSON, CSV, Parquet  | **是** |
+| `FORMAT` | 文件格式：`parquet`（默认）、`csv` 或 `json` | 可选 |
 | `START_TIME`/`END_TIME`| 需要导出数据的时间范围，时间范围为左闭右开 | 可选 |
 | `PARALLELISM` | 并行处理的表数量。例如，数据库包含 30 个表且 `PARALLELISM` 设置为 8 时，将同时处理 8 个表。默认值为 CPU 核心总数，最小值为 1。 | 可选 |
+| `CONTINUE_ON_ERROR` | 用于 `COPY DATABASE ... FROM`。设为 `'true'` 时跳过导入失败的文件，继续导入其余文件，失败信息记录在服务端日志中。默认值为 `'false'`。 | 可选 |
 | `EXPERIMENTAL_METRIC_EXPORT` | 在本次 `COPY DATABASE ... TO` 中设为 `'true'`，即可对 Metric Engine 表启用实验性导出。默认值为 `'false'`。 | 可选 |
 
-> - 当导入/导出表时，`<PATH>` 参数必须以 `/` 结尾；
+> - 导入/导出数据库时，`<PATH>` 参数必须以 `/` 结尾；
 > - COPY DATABASE 同样可以通过 `CONNECTION` 参数将数据导入/导出的路径指向 S3、GCS、Azure Blob Storage 等对象存储
 
 

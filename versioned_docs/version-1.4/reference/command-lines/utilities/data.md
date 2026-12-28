@@ -7,6 +7,8 @@ description: Introduction to GreptimeDB's data export and import tools for backi
 
 The Export and Import tools provide functionality for backing up and restoring GreptimeDB databases. These tools can handle both schema and data, allowing for complete or selective backup and restoration operations.
 
+For new backups, use [Export/Import V2](/user-guide/deployments-administration/disaster-recovery/export-import-v2.md) (`greptime cli data export-v2` and `greptime cli data import-v2`). This page covers `greptime cli data export` and `greptime cli data import`.
+
 ## Export Tool
 
 ### Command Syntax
@@ -77,6 +79,9 @@ greptime cli data import [OPTIONS]
 | `--db-parallelism`, `-j` | No       | 1             | Number of databases to import in parallel. For example, if there are 20 databases and `db-parallelism` is set to 4, then 4 databases will be imported concurrently. (alias: `--import-jobs`) |
 | `--target`, `-t`         | No       | all           | Import target (schema/data/all)                                                                                                                                                              |
 | `--auth-basic`           | No       | -             | Use the `<username>:<password>` format                                                                                                                                                       |
+| `--timeout` | No | 0 | The timeout for a single call to the DB, default is 0 which means never timeout (e.g., `30s`, `10min 20s`) |
+| `--proxy <PROXY>` | No | - | The proxy server address to connect, if set, will override the system proxy. The default behavior will use the system proxy if neither `proxy` nor `no_proxy` is set. |
+| `--no-proxy` | No | - | Disable proxy server, if set, will not use any proxy |
 
 ### Import Targets
 - `schema`: Imports table schemas only

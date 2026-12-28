@@ -37,16 +37,16 @@ api_server_addr = "0.0.0.0:4006"
 未版本化的端点（不在 `/v1` 下）。用于健康检查、状态、指标等管理用途。
 
 :::note
-管理 API 端点**仅**在主 HTTP Server（默认端口 `4000`）上可用。即使启用了 `http.enable_api_server`，专用公共 API Server 也不会暴露这些端点。本节中的 [`/v1/auth/config`](#认证配置) 和 [`/dashboard`](#仪表盘) 例外，两个 Server 都提供。
+管理 API 端点**仅**在主 HTTP Server（默认端口 `4000`）上可用。即使启用了 `http.enable_api_server`，专用公共 API Server 也不会暴露这些端点。本节中的 [`/v1/health`](#健康检查)、[`/v1/auth/config`](#认证配置) 和 [`/dashboard`](#仪表盘) 例外，两个 Server 都提供。
 :::
 
 访问配置了 `user_provider` 的 Frontend 或 Standalone 时，请为 `/debug/*` 请求提供凭据。例如，在下文的性能分析和跟踪命令中添加 `--user USERNAME`。
 
 ### 健康检查
 
-- **路径**: `/health`
+- **路径**: `/health`、`/ready`、`/v1/health`
 - **方法**: `GET`, `POST`
-- **描述**: 提供一个健康检查端点以验证服务器是否正在运行。
+- **描述**: 验证服务器是否正在运行。三个路径都返回状态码 `200` 和 `{}`。公共 API Server 也提供 `/v1/health`。
 - **用法**: 访问此端点以检查服务器的健康状态。
 
 请参考[检查 GreptimeDB 健康状态文档](/user-guide/deployments-administration/monitoring/check-db-status.md#check-if-greptimedb-is-running-normally)获取示例。
@@ -175,6 +175,24 @@ curl --data "false" http://127.0.0.1:4000/debug/enable_trace
 ```
 
 有关链路追踪配置的更多信息，请参阅[链路追踪文档](/user-guide/deployments-administration/monitoring/tracing.md)。
+
+### 工作负载调度
+
+- **路径**: `/debug/workload_scheduler`、`/debug/workload_scheduler/enabled`、`/debug/workload_scheduler/weights`
+- **方法**: 查询状态使用 `GET`，`/enabled` 和 `/weights` 使用 `POST`
+- **描述**: 在 Datanode 和 Standalone 上，运行时查看或调整[实验性的查询和写入调度](/user-guide/deployments-administration/configuration.md#实验性查询与写入调度)。
+- **用法**: 向 `/enabled` 发送 `true` 或 `false`，或向 `/weights` 发送两个权重。修改在进程重启后失效。
+
+```bash
+curl http://127.0.0.1:4000/debug/workload_scheduler
+# 输出：{"enabled":false,"query":{"weight":2},"write":{"weight":8}}
+
+curl --data '{"query":1,"write":4}' http://127.0.0.1:4000/debug/workload_scheduler/weights
+# 输出：Workload scheduler weights query=1, write=4
+
+curl --data 'true' http://127.0.0.1:4000/debug/workload_scheduler/enabled
+# 输出：Workload scheduler enabled=true
+```
 
 ### 性能分析工具
 
@@ -310,7 +328,7 @@ curl -N -X POST 'http://127.0.0.1:4000/v1/sql/analyze/stream' \
 
 ## 协议端点
 
-这些端点实现 InfluxDB、Prometheus、OpenTelemetry、Loki、Splunk HEC 和 OpenTSDB 的部分 API。
+这些端点实现 InfluxDB、Prometheus、OpenTelemetry、Loki、Elasticsearch、Splunk HEC、OpenTSDB 和 Jaeger 的部分 API。
 
 ### InfluxDB 兼容性
 
@@ -354,7 +372,7 @@ curl -N -X POST 'http://127.0.0.1:4000/v1/sql/analyze/stream' \
   - `/series`
   - `/parse_query`
   - `/label/{label_name}/values`
-- **方法**: `GET`, `POST`
+- **方法**: `GET`, `POST`。`/status/buildinfo`、`/metadata` 和 `/label/{label_name}/values` 只接受 `GET`。
 - **描述**: 提供 Prometheus HTTP API 端点以查询和检索指标数据。
 - **用法**: 使用这些端点以标准 Prometheus HTTP API 进行指标交互。
 
@@ -377,6 +395,13 @@ curl -N -X POST 'http://127.0.0.1:4000/v1/sql/analyze/stream' \
 - **描述**: 以兼容 Loki 的 API 写入日志。
 - **用法**: 将日志数据以 Loki 的格式发送到此端点。
 
+### Elasticsearch 兼容性
+
+- **路径**: `/v1/elasticsearch/_bulk`、`/v1/elasticsearch/{index}/_bulk`
+- **方法**: `POST`
+- **描述**: 以兼容 Elasticsearch `_bulk` API 的方式写入日志。
+- **用法**: 通过 Logstash、Filebeat 或其他 Elasticsearch 客户端发送 bulk 请求。参见 [Elasticsearch](/user-guide/protocols/elasticsearch.md)。
+
 ### Splunk HEC 兼容性
 
 - **路径**: `/v1/splunk/services/collector/event`、`/v1/splunk/services/collector/raw`、`/v1/splunk/services/collector/health`
@@ -391,6 +416,24 @@ curl -N -X POST 'http://127.0.0.1:4000/v1/sql/analyze/stream' \
 - **描述**: 支持使用 OpenTSDB 协议写入数据。
 - **用法**: 使用 OpenTSDB 的 JSON 格式写入时间序列数据。
 
+### Jaeger 查询 API
+
+- **基础路径**: `/v1/jaeger`
+- **端点**:
+  - `/api/services`
+  - `/api/services/{service_name}/operations`
+  - `/api/operations`
+  - `/api/traces`
+  - `/api/traces/{trace_id}`
+  - `/api/v3/services`
+  - `/api/v3/operations`
+  - `/api/v3/traces`
+  - `/api/v3/trace-summaries`
+  - `/api/v3/traces/{trace_id}`
+- **方法**: `GET`
+- **描述**: 兼容 Jaeger 查询 API，用于读取 Trace。
+- **用法**: 在 Grafana 或 Jaeger UI 中将此路径设为数据源地址。参见 [Jaeger](/user-guide/query-data/jaeger.md)。
+
 ## 日志与 Pipeline 端点
 
 | 路径 | 方法 | 描述 |
@@ -404,3 +447,21 @@ curl -N -X POST 'http://127.0.0.1:4000/v1/sql/analyze/stream' \
 | `/v1/pipelines/_dryrun` | `POST` | 使用样例输入运行 Pipeline，但不写入结果。 |
 
 参见[日志概述](/user-guide/logs/overview.md)、[日志查询](/user-guide/query-data/log-query.md)和 [Pipeline 配置](/reference/pipeline/pipeline-config.md)。
+
+## 仪表盘定义端点
+
+这些端点将仪表盘定义以文本形式保存在 `greptime_private.dashboard` 表中。
+
+| 路径 | 方法 | 描述 |
+| --- | --- | --- |
+| `/v1/dashboards` | `GET` | 列出已保存的仪表盘。 |
+| `/v1/dashboards/{name}` | `POST` | 创建或替换仪表盘，请求体即仪表盘定义。 |
+| `/v1/dashboards/{name}` | `DELETE` | 删除仪表盘。 |
+
+```bash
+curl -X POST --data '{"kind":"Dashboard"}' http://127.0.0.1:4000/v1/dashboards/d1
+# 输出：{"dashboards":[{"name":"d1"}],"execution_time_ms":6}
+
+curl http://127.0.0.1:4000/v1/dashboards
+# 输出：{"dashboards":[{"name":"d1","definition":"{\"kind\":\"Dashboard\"}"}],"execution_time_ms":1}
+```

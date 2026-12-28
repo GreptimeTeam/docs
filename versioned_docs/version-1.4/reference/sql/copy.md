@@ -68,7 +68,7 @@ When using compression, ensure the file extension matches the compression type: 
 
 | Option  | Description  | Required |
 |---|---|---|
-| `FORMAT` | Target file(s) format, e.g., JSON, CSV, Parquet  | **Required** |
+| `FORMAT` | Target file(s) format: `parquet` (default), `csv`, or `json` | Optional |
 | `START_TIME`/`END_TIME`| The time range within which data should be exported. `START_TIME` is inclusive and `END_TIME` is exclusive. | Optional |
 | `COMPRESSION_TYPE` | Compression algorithm for the exported file. Supported values: `gzip`, `zstd`, `bzip2`, `xz`. Only supported for CSV and JSON formats. | Optional |
 | `TIMESTAMP_FORMAT` | Custom format for timestamp columns when exporting to CSV format. Uses [strftime](https://docs.rs/chrono/latest/chrono/format/strftime/index.html) format specifiers (e.g., `'%Y-%m-%d %H:%M:%S'`). To set it for JSON output, [export query results](#copy-query-results). | Optional |
@@ -77,7 +77,7 @@ When using compression, ensure the file extension matches the compression type: 
 
 #### `CONNECTION` Option
 
-`COPY TO` supports exporting data to cloud storage services. See [connect-to-s3](#connect-to-s3), [connect-to-gcs](#connect-to-gcs), or [connect-to-azure-blob-storage](#connect-to-azure-blob-storage) for more details.
+`COPY TO` supports exporting data to cloud storage services. See [connect-to-s3](#connect-to-s3), [connect-to-gcs](#connect-to-gcs), [connect-to-azure-blob-storage](#connect-to-azure-blob-storage), or [connect-to-alibaba-cloud-oss](#connect-to-alibaba-cloud-oss) for more details.
 
 ### COPY FROM
 
@@ -139,9 +139,11 @@ COPY tbl FROM 'tbl.csv' WITH (
 
 | Option  | Description  | Required |
 |---|---|---|
-| `FORMAT` | Target file(s) format, e.g., JSON, CSV, Parquet, ORC  | **Required** |
+| `FORMAT` | Source file(s) format: `parquet` (default), `csv`, `json`, or `orc` | Optional |
 | `PATTERN` | Regular expression that selects files by name, e.g., `.*_today\.parquet` | Optional |
 | `COMPRESSION_TYPE` | Compression algorithm for the imported file. Supported values: `gzip`, `zstd`, `bzip2`, `xz`. Only supported for CSV and JSON formats. | Optional |
+| `DELIMITER` | Field delimiter of the CSV file, as the decimal ASCII code of the character. For example, `'59'` for `;` and `'9'` for a tab. Default is `'44'` (`,`). Only supported for CSV format. | Optional |
+| `SCHEMA_INFER_MAX_RECORD` | Maximum number of records read to infer the file schema. Default is `1000`. Only supported for CSV and JSON formats. | Optional |
 | `HEADERS` | Whether the CSV file has a header row. Supported values: `true`, `false`. Default is `true`. | Optional |
 | `SKIP_BAD_RECORDS` | Whether to skip rows with parsing or casting errors during CSV import. Supported values: `true`, `false`. Default is `false`. Only supported for CSV format. | Optional |
 | `STRICT_HEADERS` | Whether to validate CSV headers against the table schema before importing. Supported values: `true`, `false`. Default is `false`. Only supported for CSV format, and requires `HEADERS = 'true'`. | Optional |
@@ -180,7 +182,15 @@ The missing-column check covers **every** column in the table, including nullabl
 
 #### `CONNECTION` Option
 
-`COPY FROM` also supports importing data from cloud storage services. See [connect-to-s3](#connect-to-s3), [connect-to-gcs](#connect-to-gcs), or [connect-to-azure-blob-storage](#connect-to-azure-blob-storage) for more details.
+`COPY FROM` also supports importing data from cloud storage services. See [connect-to-s3](#connect-to-s3), [connect-to-gcs](#connect-to-gcs), [connect-to-azure-blob-storage](#connect-to-azure-blob-storage), or [connect-to-alibaba-cloud-oss](#connect-to-alibaba-cloud-oss) for more details.
+
+#### LIMIT
+
+`LIMIT` sets the maximum number of rows to import. The following statement imports at most 1,000 rows:
+
+```sql
+COPY tbl FROM 'tbl.csv' WITH (FORMAT = 'csv') LIMIT 1000;
+```
 
 ### Connect to S3
 
@@ -225,10 +235,6 @@ You can set the following **CONNECTION** options:
 | `SECRET_ACCESS_KEY` | Your secret access key for connecting the AWS S3 compatible object storage.  | Optional |
 | `ENABLE_VIRTUAL_HOST_STYLE` | If you use virtual hosting to address the bucket, set it to "true".| Optional |
 | `SESSION_TOKEN` | Your temporary credential for connecting the AWS S3 service. | Optional |
-
-#### LIMIT
-
-You can use `LIMIT` to restrict maximum number of rows inserted at once.
 
 ### Connect to GCS
 
@@ -287,19 +293,48 @@ azblob://my-container/data.parquet
 | `ENDPOINT` | The endpoint of the Azure Blob Storage service. | Optional |
 | `SAS_TOKEN` | Shared access signature (SAS) token for Azure Blob Storage. | Optional |
 
+### Connect to Alibaba Cloud OSS
+
+You can copy data from/to Alibaba Cloud Object Storage Service (OSS).
+
+```sql
+-- COPY FROM
+COPY tbl FROM 'oss://<bucket>/<path>' WITH (FORMAT = 'parquet') CONNECTION(ENDPOINT = 'https://oss-cn-hangzhou.aliyuncs.com', ACCESS_KEY_ID = 'my-key-id', ACCESS_KEY_SECRET = 'my-key-secret');
+
+-- COPY TO
+COPY tbl TO 'oss://<bucket>/<path>' WITH (FORMAT = 'parquet') CONNECTION(ENDPOINT = 'https://oss-cn-hangzhou.aliyuncs.com', ACCESS_KEY_ID = 'my-key-id', ACCESS_KEY_SECRET = 'my-key-secret');
+```
+
+#### URL
+
+Specify the file or directory using `oss://bucket/path`. For example:
+
+```
+oss://my-bucket/data.parquet
+```
+
+#### Options
+
+| Option  | Description  | Required |
+|---|---|---|
+| `ENDPOINT` | The endpoint of the OSS region, e.g., `https://oss-cn-hangzhou.aliyuncs.com` | **Required** |
+| `ACCESS_KEY_ID` | Your AccessKey ID. Set it together with `ACCESS_KEY_SECRET`. | Optional |
+| `ACCESS_KEY_SECRET` | Your AccessKey secret. | Optional |
+| `SKIP_SIGNATURE` | Set it to `'true'` to access a public bucket without credentials. `ALLOW_ANONYMOUS` is an alias. | Optional |
+
 ## COPY Query Results
 
 You can use the `COPY` statement to export the results of a query to a file. The syntax is as follows:
 
 ```sql no-run
-COPY (<QUERY>) TO '<PATH>' WITH (FORMAT = { 'CSV' | 'JSON' | 'PARQUET' });
+COPY (<QUERY>) TO '<PATH>' [ WITH (FORMAT = { 'CSV' | 'JSON' | 'PARQUET' }) ];
 ```
 
 | Option  | Description  | Required |
 |---|---|---|
 | `QUERY` | The SQL SELECT statement to execute | **Required** |
 | `PATH` | The file path where the output will be written | **Required** |
-| `FORMAT` | The output file format: 'CSV', 'JSON', or 'PARQUET' | **Required** |
+| `FORMAT` | The output file format: `parquet` (default), `csv`, or `json` | Optional |
 | `COMPRESSION_TYPE` | Compression algorithm for the exported file. Supported values: `gzip`, `zstd`, `bzip2`, `xz`. Only supported for CSV and JSON formats. | Optional |
 | `TIMESTAMP_FORMAT` | Custom format for timestamp columns when exporting to CSV or JSON format. Uses [strftime](https://docs.rs/chrono/latest/chrono/format/strftime/index.html) format specifiers. Supported for CSV and JSON formats. | Optional |
 | `DATE_FORMAT` | Custom format for date columns when exporting to CSV or JSON format. Uses [strftime](https://docs.rs/chrono/latest/chrono/format/strftime/index.html) format specifiers. Supported for CSV and JSON formats. | Optional |
@@ -369,6 +404,7 @@ COPY DATABASE <db_name>
     START_TIME = '<START TIMESTAMP>',
     END_TIME = '<END TIMESTAMP>',
     PARALLELISM = <number>
+    [, CONTINUE_ON_ERROR = 'true' ]
     [, EXPERIMENTAL_METRIC_EXPORT = 'true' ]
   )
   [CONNECTION(
@@ -382,9 +418,10 @@ COPY DATABASE <db_name>
 
 | Option  | Description  | Required |
 |---|---|---|
-| `FORMAT` | Export file format, available options: JSON, CSV, Parquet  | **Required** |
+| `FORMAT` | File format: `parquet` (default), `csv`, or `json` | Optional |
 | `START_TIME`/`END_TIME`| The time range within which data should be exported. `START_TIME` is inclusive and `END_TIME` is exclusive. | Optional |
 | `PARALLELISM` | Number of tables to process in parallel. For example, if a database contains 30 tables and `PARALLELISM` is set to 8, then 8 tables will be processed concurrently. Defaults to the total number of CPU cores, with a minimum value of 1. | Optional |
+| `CONTINUE_ON_ERROR` | For `COPY DATABASE ... FROM`. Set to `'true'` to skip files that fail to import and continue with the rest. The server log records each failure. Defaults to `'false'`. | Optional |
 | `EXPERIMENTAL_METRIC_EXPORT` | Set to `'true'` to use the experimental export path for Metric Engine tables in this `COPY DATABASE ... TO` statement. Defaults to `'false'`. | Optional |
 
 > - When copying databases, `<PATH>` must end with `/`.

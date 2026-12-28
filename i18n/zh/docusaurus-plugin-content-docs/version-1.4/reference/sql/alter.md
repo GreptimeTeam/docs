@@ -39,6 +39,7 @@ ALTER DATABASE db
 - `compaction.twcs.active_window.l1_merge_trigger`: 活跃时间窗口中触发 L1 文件合并的 L1 文件数，取值不能小于 2。对此选项的修改会立即影响所有没有明确设置压缩选项的表。
 - `compaction.twcs.inactive_window.trigger_file_num`: 非活跃时间窗口中触发压缩的文件数。对此选项的修改会立即影响所有没有明确设置压缩选项的表。
 - `compaction.twcs.inactive_window.l1_merge_trigger`: 非活跃时间窗口中触发压缩的 L1 文件数，取值不能小于 2。对此选项的修改会立即影响所有没有明确设置压缩选项的表。
+- `compaction.twcs.experimental_max_groups_per_window`: 实验性选项。一轮压缩中，单个时间窗口最多合并的独立文件组数。对此选项的修改会立即影响所有没有明确设置压缩选项的表。
 
 ### 示例
 
@@ -90,7 +91,7 @@ ALTER DATABASE db UNSET 'compaction.twcs.time_window';
 
 ```sql no-run
 ALTER TABLE [db.]table
-   [ADD COLUMN name1 type1 [options], ADD COLUMN name2 type2 [options], ...
+   [ADD COLUMN [IF NOT EXISTS] name1 type1 [options], ADD COLUMN [IF NOT EXISTS] name2 type2 [options], ...
     | DROP COLUMN name
     | MODIFY COLUMN name type
     | MODIFY COLUMN name SET DEFAULT value
@@ -121,6 +122,12 @@ ALTER TABLE monitor ADD COLUMN load_15 double;
 
 ```sql
 ALTER TABLE monitor ADD COLUMN disk_usage double, ADD COLUMN disk_free double;
+```
+
+使用 `IF NOT EXISTS` 时，如果列已存在则跳过，不返回错误：
+
+```sql
+ALTER TABLE monitor ADD COLUMN IF NOT EXISTS load_15 double;
 ```
 
 我们可以设置新列的位置。比如放在第一位：

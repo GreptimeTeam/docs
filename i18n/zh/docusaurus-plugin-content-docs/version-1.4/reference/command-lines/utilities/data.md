@@ -7,6 +7,8 @@ description: 介绍 GreptimeDB 的数据导出和导入工具，用于数据库�
 
 数据导出和导入工具提供了备份和恢复 GreptimeDB 数据库的功能。这些工具可以处理表结构和数据，允许进行完整的备份或选择性的备份和恢复操作。
 
+新建备份请使用 [Export/Import V2](/user-guide/deployments-administration/disaster-recovery/export-import-v2.md)（`greptime cli data export-v2` 和 `greptime cli data import-v2`）。本页介绍 `greptime cli data export` 和 `greptime cli data import`。
+
 ## 导出工具
 
 ### 命令语法
@@ -77,6 +79,9 @@ greptime cli data import [OPTIONS]
 | `--db-parallelism`, `-j` | 否       | 1          | 并行导入的数据库数量。例如，有 20 个数据库且 `db-parallelism` 设置为 4 时，将同时导入 4 个数据库。（别名：`--import-jobs`）             |
 | `--target`, `-t`         | 否       | all        | 导入目标（schema/data/all）                                                                                                             |
 | `--auth-basic`           | 否       | -          | 使用 `<username>:<password>` 格式                                                                                                       |
+| `--timeout` | 否 | 0 | 对 DB 进行一次调用的超时时间，默认为 0 代表永不超时（例如 `30s`, `10min 20s`） |
+| `--proxy <PROXY>` | 否 | - | 代理服务器地址，如设置该参数，将覆盖系统代理。如果未设置 `--proxy` 和 `--no-proxy`，则默认使用系统代理 |
+| `--no-proxy` | 否 | - | 禁用代理服务器，如设置该参数，将完全不使用代理 |
 
 ### 导入目标
 - `schema`: 仅导入表结构
