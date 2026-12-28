@@ -74,7 +74,7 @@ Data files can be stored on local disk or in object storage such as Amazon S3, G
 
 Data files (SSTs) use the columnar Parquet format by default.
 
-**Narthex** (experimental) is a storage format for metrics that organizes data by time series. It works with the native PromQL engine. To try it, see [Write to Narthex](/user-guide/ingest-data/for-observability/prometheus.md#write-to-narthex).
+**Narthex** (experimental) is an engine for storing and computing time series, used for metrics. To try it, see [Write to Narthex](/user-guide/ingest-data/for-observability/prometheus.md#write-to-narthex).
 
 ### Compaction
 

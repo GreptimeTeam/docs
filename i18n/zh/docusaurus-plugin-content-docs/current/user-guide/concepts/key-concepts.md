@@ -78,7 +78,7 @@ Region 是表的物理分区，也是存储、调度和迁移的基本单位。�
 
 数据文件（SST）默认使用列式存储格式 Parquet。
 
-**Narthex**（实验性）是面向指标的存储格式，按时间序列组织数据，与原生 PromQL 引擎配合使用。试用方法见[写入 Narthex](/user-guide/ingest-data/for-observability/prometheus.md#写入-narthex)。
+**Narthex**（实验性）是面向时间序列存储和计算的引擎，用于指标数据。试用方法见[写入 Narthex](/user-guide/ingest-data/for-observability/prometheus.md#写入-narthex)。
 
 ### Compaction
 
