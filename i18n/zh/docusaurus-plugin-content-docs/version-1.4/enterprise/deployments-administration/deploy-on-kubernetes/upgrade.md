@@ -12,7 +12,7 @@ Metasrv 和 Frontend 都有至少两个副本时，集群在滚动升级期间�
 ## 准备工作
 
 1. 联系 Greptime 获取目标版本的镜像 tag，并确认是否需要更新[许可证](./installation.md#配置许可证)。
-2. 阅读当前版本之后、直到目标版本为止的各企业版[发布说明](/enterprise/release-notes/release-26_05.md)。
+2. 阅读当前版本之后、直到目标版本为止的各企业版发布说明。侧边栏的**发布说明**列出了所有版本，可以从[最新版本](/enterprise/release-notes/release-26_05.md)开始。
 3. 保存当前配置和各节点版本，验证和回滚时需要用到：
 
    ```bash
@@ -87,7 +87,7 @@ helm upgrade greptimedb-enterprise-dashboard \
 
 在同一份数据上启动旧版本之前，请与 Greptime 确认这两个版本之间支持降级；不支持时，恢复升级前的备份。
 
-Frontend 和 Flownode 必须先于 Datanode 回到旧版本，而 Operator 总是先更新 Datanode，因此回滚分两步进行。旧版本镜像以 `values-before-upgrade.yaml` 中的设置为准。
+新版本的 Frontend 可能发送旧版本 Datanode 不支持的请求，因此 Frontend 和 Flownode 必须先于 Datanode 回到旧版本。而 Operator 总是先更新 Datanode，因此回滚分两步进行。旧版本镜像以 `values-before-upgrade.yaml` 中的设置为准。
 
 1. 其他组件保持新版本，为 Frontend 和 Flownode 指定旧版本镜像，并应用配置：
 

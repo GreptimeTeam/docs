@@ -12,7 +12,7 @@ With at least two replicas of Metasrv and Frontend, the cluster continues to ser
 ## Before you begin
 
 1. Contact Greptime for the image tag of the target version and for any [license](./installation.md#configure-the-license) update.
-2. Read the [release notes](/enterprise/release-notes/release-26_05.md) of every Enterprise version after your current version, up to and including the target version.
+2. Read the release notes of every Enterprise version after your current version, up to and including the target version. They are listed under **Releases** in the Enterprise section of the sidebar, starting with [the latest](/enterprise/release-notes/release-26_05.md).
 3. Save the current values and node versions. You need them for verification and rollback:
 
    ```bash
@@ -87,7 +87,7 @@ The chart does not create a persistent volume. Define the managed instances in `
 
 Before you start an earlier version on the same data, confirm with Greptime that the version pair supports a downgrade. Otherwise, restore the backup taken before the upgrade.
 
-Frontends and Flownodes must return to the earlier version before Datanodes. The Operator always updates Datanodes first, so roll back in two steps. Take the earlier images from `values-before-upgrade.yaml`.
+Frontends and Flownodes must return to the earlier version before Datanodes, because a newer Frontend can send requests that an earlier Datanode does not support. The Operator always updates Datanodes first, so roll back in two steps. Take the earlier images from `values-before-upgrade.yaml`.
 
 1. Keep all other components at the new version, set the earlier image for Frontend and Flownode, and apply the values:
 

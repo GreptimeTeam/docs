@@ -9,7 +9,7 @@ This example adds Compactors to an [Enterprise cluster](./installation.md) with 
 
 ## Enable Remote Scheduling
 
-Append the following configuration to both `meta.configData` and `datanode.configData` in the cluster Helm values, then upgrade the cluster. The Metasrv leader hosts the Scheduler on port `10099` by default. Datanodes discover it through their existing Meta client and submit jobs. If you use [Datanode groups](./configure-datanode-groups.md), apply the configuration to each group that submits remote compaction jobs.
+Append the following configuration to both `meta.configData` and `datanode.configData` in the cluster Helm values, then upgrade the cluster. The Metasrv leader hosts the Scheduler on port `10099` by default. If you use [Datanode groups](./configure-datanode-groups.md), apply the configuration to each group that submits remote compaction jobs.
 
 ```toml
 [[plugins]]
@@ -63,6 +63,6 @@ CREATE TABLE remote_compaction_probe (
 );
 ```
 
-Insert several batches of data, running `ADMIN FLUSH_TABLE('remote_compaction_probe')` after each batch to create SSTs. Then run `ADMIN COMPACT_TABLE('remote_compaction_probe')`. Find `Dispatched remote job <job-id> to <compactor>` in the Metasrv logs. Look for the same job ID in the Compactor log entry `Execute the compaction job '<job-id>' for region '<region-id>' successfully`.
+Insert several batches of data, running `ADMIN FLUSH_TABLE('remote_compaction_probe')` after each batch to create SSTs. Then run `ADMIN COMPACT_TABLE('remote_compaction_probe')`. To confirm that a Compactor ran the job, contact Greptime support.
 
 **Optional monitoring.** With cluster self-monitoring enabled, set `compactor.monitoring.enabled` to `true` and `compactor.monitoring.existingVectorConfigMap` to the name of the ConfigMap mounted by the Datanodes’ Vector sidecars.

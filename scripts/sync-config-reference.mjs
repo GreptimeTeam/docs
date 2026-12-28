@@ -46,11 +46,11 @@ description: GreptimeDB 单机版、Frontend、Metasrv、Datanode 和 Flownode �
   },
 };
 
-// Escapes MDX syntax outside code spans. Upstream uses <br/> for line breaks.
+// Escapes MDX syntax outside code spans and normalizes line breaks to <br/>.
 function escapeMdx(line) {
   return line
     .split(/(`[^`]*`)/)
-    .map((part, i) => (i % 2 ? part : part.replace(/<(?!br\/>)|[{}]/g, '\\$&')))
+    .map((part, i) => (i % 2 ? part : part.replace(/<br\s*\/?>/gi, '<br/>').replace(/<(?!br\/>)|[{}]/g, '\\$&')))
     .join('');
 }
 
@@ -74,7 +74,9 @@ function parseComponents(source) {
   }
   const found = [...components.keys()];
   if (found.join() !== SECTIONS.join()) {
-    throw new Error(`Unexpected sections in config.md: ${found.join(', ')}`);
+    throw new Error(
+      `config.md has sections ${found.join(', ')}; expected ${SECTIONS.join(', ')}. Update SECTIONS in scripts/sync-config-reference.mjs.`,
+    );
   }
   return components;
 }
@@ -128,7 +130,7 @@ function treesOf(version) {
 
 function defaultVersions() {
   const versioned = readdirSync('versioned_docs')
-    .filter((dir) => existsSync(`versioned_docs/${dir}/${PAGE}`))
+    .filter((dir) => dir.startsWith('version-') && existsSync(`versioned_docs/${dir}/${PAGE}`))
     .map((dir) => dir.replace('version-', ''));
   return ['nightly', ...versioned];
 }
