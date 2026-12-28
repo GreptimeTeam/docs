@@ -184,8 +184,14 @@ if curl "${curl_args[@]}" "$endpoint" --output "$tmp_output"; then
   echo "headers_path=${headers}"
   echo "format=${format}"
   exit 0
+else
+  status=$?
 fi
 
-status=$?
+echo "HTTP SQL query failed" >&2
+if [[ -s "$tmp_output" ]]; then
+  cat -- "$tmp_output" >&2
+  echo >&2
+fi
 rm -f -- "$tmp_output" "$tmp_headers"
 exit "$status"

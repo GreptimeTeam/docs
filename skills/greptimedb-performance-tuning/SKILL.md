@@ -6,7 +6,7 @@ description: Guide for tuning GreptimeDB server config and table options for bet
 # GreptimeDB Performance Tuning
 
 Apply **server config and table-option** changes to improve GreptimeDB performance. This
-skill covers the live-tunable / deployment-level knobs. Schema-level decisions (primary key,
+skill covers the live-tunable / deployment-level knobs of v1.3 and later. Schema-level decisions (primary key,
 indexes, append-only, partitioning) live in `greptimedb-table-design`. If you don't yet know
 *what* to tune, run `greptimedb-performance-diagnosis` first to find the bottleneck.
 
@@ -35,6 +35,11 @@ Use `greptime_mito_cache_bytes{type="..."}` as the primary signal: if a cache si
 configured capacity, grow it; if it stays far below, shrink it and give the resource to a
 cache under pressure. Use hit/miss/eviction as supporting signals.
 
+The values below show the option names and units. Set only the caches you are changing:
+unset `page_cache_size` and `sst_meta_cache_size` scale with system memory, so a small fixed
+value can shrink them on a large node. Read the effective values with
+`curl http://<host>:4000/config` first.
+
 ```toml
 [[region_engine]]
 [region_engine.mito]
@@ -52,6 +57,8 @@ page_cache_size = "512MB"
 selector_result_cache_size = "512MB"
 # Flat range scan results; `type` label `range_result`.
 range_result_cache_size = "512MB"
+# Prefilter results; `type` label `prefilter_result`.
+prefilter_result_cache_size = "128MB"
 # Manifest files; `type` label `manifest`.
 manifest_cache_size = "256MB"
 ```
@@ -96,7 +103,12 @@ global_write_buffer_reject_size = "3GB"
 ```
 
 If flush is slow or one region/datanode takes most writes, repartition instead â€” see
-`greptimedb-table-design`.
+`greptimedb-table-design`. To keep one hot region from using the whole buffer, set a
+per-table limit. Writes to a region stall at this size and are rejected at twice this size:
+
+```sql
+ALTER TABLE my_table SET 'write_buffer_size' = '1GB';
+```
 
 ### Phase 4. WAL and table options
 
@@ -105,7 +117,7 @@ If flush is slow or one region/datanode takes most writes, repartition instead â
 
   ```sql
   CREATE TABLE logs (
-    message STRING,
+    log_text STRING,
     ts TIMESTAMP TIME INDEX
   ) WITH (skip_wal = 'true');
   ```
@@ -123,10 +135,10 @@ and a scan that exceeds it fails immediately:
 ```toml
 [[region_engine]]
 [region_engine.mito]
-# Default 25% of cgroup memory (host memory without a cgroup limit). "0" or
-# "unlimited" disables the limit and restores the file-count check
-# (`max_concurrent_scan_files`).
-scan_memory_limit = "25%"
+# Default 30% of cgroup memory since v1.4 (25% in v1.3), or of host memory without a
+# cgroup limit. "0" or "unlimited" disables the limit and restores the file-count
+# check (`max_concurrent_scan_files`).
+scan_memory_limit = "30%"
 # "basic" (default) counts projected Parquet row-group decoding; "extended" also
 # counts streamed batches until the scan ends, so the same limit rejects more scans.
 scan_memory_mode = "basic"

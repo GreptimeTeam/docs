@@ -9,7 +9,7 @@ Before exporting metric tables:
 3. use the same time window as logs unless a wider window is justified
 4. ask confirmation for large ranges
 
-Example SQL COPY:
+Example SQL COPY. The path is relative to the copy root; see the path rule in [`export-copy.md`](export-copy.md).
 
 ```sql
 COPY (
@@ -18,7 +18,7 @@ COPY (
   WHERE greptime_timestamp >= '<export_start_utc>'
     AND greptime_timestamp < '<export_end_utc>'
   ORDER BY greptime_timestamp
-) TO '/tmp/greptime_datanode_region_request_fail_count.parquet'
+) TO 'greptimedb-incident-export/<incident-id>/greptime_datanode_region_request_fail_count.parquet'
 WITH (FORMAT = 'parquet');
 ```
 

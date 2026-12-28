@@ -53,12 +53,15 @@ Example:
 CREATE TRIGGER cpu_monitor
 ON (
     TQL EVAL (now(), now(), '1m')
-    avg_over_time(cpu_usage_total[1m])
+    avg_over_time(cpu_usage_percent[1m]) > 80
 ) EVERY '1 minute'::INTERVAL
 NOTIFY (
     WEBHOOK alert_manager URL 'http://127.0.0.1:9093' WITH (timeout='1m')
 );
 ```
+
+Every returned row creates an alert instance, so keep the comparison (`> 80`)
+in the expression. Without it, every series fires on each evaluation.
 
 When the user starts from a PromQL alert rule, **keep it as TQL EVAL** —
 do not rewrite it to SQL aggregation just to fit the trigger. For cases
@@ -70,7 +73,7 @@ Skeleton:
 
 ```sql
 CREATE TRIGGER [IF NOT EXISTS] <trigger_name>
-  ON (<SELECT ...>) EVERY <interval>
+  ON (<SELECT ...> | <TQL EVAL ...>) EVERY <interval>
   [LABELS (<k>=<v>, ...)]
   [ANNOTATIONS (<k>=<v>, ...)]
   [FOR <interval>]
@@ -82,7 +85,7 @@ CREATE TRIGGER [IF NOT EXISTS] <trigger_name>
 
 Key clauses:
 
-- **`ON (<SELECT>) EVERY <interval>`** — the query runs on the given
+- **`ON (<query>) EVERY <interval>`** — the query runs on the given
   cadence. Each returned row produces one alert instance, keyed by its
   label set. Columns whose name or alias starts with `label_` are extracted
   as **dynamic labels** (the `label_` prefix is stripped); all other
@@ -131,7 +134,8 @@ CREATE TRIGGER IF NOT EXISTS `load1_monitor`
 ```
 
 Lifecycle: `SHOW TRIGGERS [LIKE ... | WHERE ...]`, `SHOW CREATE TRIGGER <name>`,
-`DROP TRIGGER [IF EXISTS] <name>`.
+`DROP TRIGGER [IF EXISTS] <name>`. To check alert states, query
+`information_schema.alerts`; see the overview page for the state transitions.
 
 ### Phase 3. Configure webhook for trigger
 

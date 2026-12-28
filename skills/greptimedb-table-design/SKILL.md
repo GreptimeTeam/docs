@@ -86,15 +86,21 @@ automatically.
 
 **Partitioning** — only when one node can no longer serve the table (disk, CPU, memory, or
 ingestion limits). Choose partition columns that are evenly distributed, stable, and appear in
-common query filters. For non-append-only tables, **partition columns must be a subset of the
-primary key** (dedup happens within a partition).
+common query filters. For non-append-only tables, partition only by **primary key columns, the
+`TIME INDEX`, or both**: dedup happens within a partition, so rows with the same key and
+timestamp must reach the same partition. Since v1.4, GreptimeDB rejects other partition columns
+on these tables; earlier versions accept them and leave duplicates.
+
+**Column names.** `CREATE TABLE` rejects unquoted SQL keywords as column names, such as
+`message`, `level`, `line`, `value`, `usage`, `target`, `version`, and `application`. Rename the column or quote
+it: backticks over MySQL and MCP, double quotes over PostgreSQL, either over HTTP.
 
 Example append-only logs table:
 
 ```sql
 CREATE TABLE http_logs (
   access_time  TIMESTAMP TIME INDEX,
-  application  STRING,
+  app_name     STRING,
   remote_addr  STRING,
   http_status  STRING,
   http_method  STRING INVERTED INDEX,
@@ -102,7 +108,7 @@ CREATE TABLE http_logs (
   user_agent   STRING,
   request_id   STRING SKIPPING INDEX,
   request      STRING,
-  PRIMARY KEY (application)
+  PRIMARY KEY (app_name)
 ) WITH ('append_mode' = 'true');
 ```
 
@@ -126,9 +132,14 @@ Be explicit about the constraints. The highest-impact choices are fixed at `CREA
   ALTER TABLE my_table ADD COLUMN app STRING DEFAULT 'shop' PRIMARY KEY;
   ```
 
-- Add/drop **indexes** via `ALTER TABLE`. Explain that this only affects newly flushed data:
-  the index is built for SST files produced by subsequent flushes and is not added to existing
-  SST files (see the data-index guide).
+- Add/drop **indexes** via `ALTER TABLE`. A new index applies to SST files produced by later
+  flushes. To build it for existing SST files, run `ADMIN build_index`:
+
+  ```sql
+  ALTER TABLE my_table MODIFY COLUMN request_id SET SKIPPING INDEX;
+  ADMIN build_index('my_table');
+  ```
+
 - `append_mode` can change from `false` to `true`, but not from `true` back to `false`:
 
   ```sql
@@ -138,7 +149,8 @@ Be explicit about the constraints. The highest-impact choices are fixed at `CREA
 - Existing unpartitioned tables can be repartitioned with
   `ALTER TABLE ... PARTITION ON COLUMNS`, and partitioned tables can be adjusted with
   `SPLIT PARTITION` / `MERGE PARTITION`. Repartitioning requires a distributed cluster,
-  shared object storage, and GC enabled.
+  shared object storage, and GC enabled. The partition column rule for deduplicating tables
+  applies here too.
 - `sst_format` → `flat` (only needed when upgrading from an old `primary_key`-format version):
 
   ```sql

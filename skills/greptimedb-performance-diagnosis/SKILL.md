@@ -101,7 +101,8 @@ First check whether the write buffer is under pressure:
 Stalls mean GreptimeDB is applying backpressure (global write buffer near
 `global_write_buffer_size`, or a region temporarily not writable). A client error like
 `Engine write buffer is full, rejecting write requests` means the reject threshold
-(`global_write_buffer_reject_size`) was reached.
+(`global_write_buffer_reject_size`) or a per-region limit (`write_buffer_size` table option or
+`default_region_write_buffer_size`) was reached.
 
 **Don't jump to raising the write buffer.** First find out *why* the buffer fills:
 
@@ -137,17 +138,20 @@ affected node (replace `127.0.0.1:4000`).
 CPU flamegraph (collect while CPU is high):
 
 ```bash
-curl -X POST -s 'http://127.0.0.1:4000/debug/prof/cpu?seconds=10&output=flamegraph' > greptime-cpu.svg
+curl --fail --silent --show-error -X POST \
+  'http://127.0.0.1:4000/debug/prof/cpu?seconds=10&output=flamegraph' --output greptime-cpu.svg
 ```
 
 Memory flamegraph (collect while memory is high or growing):
 
 ```bash
-curl -X POST -s 'http://127.0.0.1:4000/debug/prof/mem?output=flamegraph' > greptime-mem.svg
+curl --fail --silent --show-error -X POST \
+  'http://127.0.0.1:4000/debug/prof/mem?output=flamegraph' --output greptime-mem.svg
 ```
 
 Notes:
 
+- If the frontend or standalone uses `user_provider`, add `--user USERNAME` to these commands.
 - Memory profiling is Linux-only (not macOS/Windows) and requires heap profiling enabled.
   Official Docker images enable it by default; for self-built deployments start with
   `MALLOC_CONF=prof:true ./greptime ...`.
@@ -172,8 +176,8 @@ resize that specific cache.
 
 ### Phase 7. Diagnose memory-limit query failures
 
-v1.3 enables a scan-memory limit by default (`region_engine.mito.scan_memory_limit = "25%"`),
-and a scan that exceeds it fails immediately. Queries that succeeded before the upgrade can
+v1.3 enables a scan-memory limit by default (`region_engine.mito.scan_memory_limit`: `25%` in
+v1.3, `30%` since v1.4), and a scan that exceeds it fails immediately. Queries that succeeded before the upgrade can
 fail with:
 
 - `Exceeded memory limit: ... requested, ... used globally (...%), ... used by this stream, hard limit: ...`
