@@ -11,7 +11,9 @@ description: 说明团队为什么评估 GreptimeDB、GreptimeDB 如何处理 me
 
 GreptimeDB 是开源的可观测性数据库。它用同一个引擎存储和查询指标、日志、链路追踪，并提供统一的 SQL 查询层。GreptimeDB 既可以使用本地存储以单机模式运行，也可以组成以对象存储为持久化存储的分布式集群。
 
-GreptimeDB 的存储、索引、留存和查询路径为持续追加的时间索引数据设计，例如可观测数据和 IoT 数据。需要多行 ACID 事务的业务数据可以继续放在 OLTP 数据库中，与 GreptimeDB 并用；应用通过 MySQL 或 PostgreSQL 协议访问 GreptimeDB。
+GreptimeDB 的存储、索引、留存和查询路径为持续追加的时间索引数据设计，例如可观测数据和 IoT 数据。需要多行 ACID 事务的业务数据可以继续放在 OLTP 数据库中，与 GreptimeDB 并用。
+
+![采集端通过现有协议把指标、日志和链路追踪写入 GreptimeDB。SQL、PromQL 和 Jaeger API 在同一个引擎中查询这些数据，数据文件保存在对象存储。](/greptimedb-overview.zh.svg)
 
 ## 什么是可观测性数据库
 
@@ -58,7 +60,7 @@ GreptimeDB 用同一个引擎处理三类信号，并采用共同的 [Tag、Time
 
 在使用对象存储的分布式部署中，GreptimeDB 用同一个引擎、同一套存储与查询基础处理这两类负载。近期数据可以通过内存和本地缓存加速，持久化数据则保存在对象存储中，供更长时间范围的查询使用。长期分析不需要另建分析数据库和数据复制链路。
 
-![在使用对象存储的分布式部署中，实时监控与历史分析的负载特征不同，但共用 GreptimeDB 的引擎、存储系统和查询层。](/shared-system-realtime-historical.zh.svg)
+![实时监控与历史分析使用同一个 GreptimeDB 引擎和同一份数据。内存和本地缓存加速近期数据，对象存储保存数据文件。](/shared-system-realtime-historical.zh.svg)
 
 <AnchorAlias id="对象存储成本低一个数量级" />
 <AnchorAlias id="基于-kubernetes-的弹性扩展" />
@@ -68,6 +70,8 @@ GreptimeDB 用同一个引擎处理三类信号，并采用共同的 [Tag、Time
 持久化文件绑定在计算节点上时，增加容量往往伴随数据迁移、本地磁盘再均衡，或者存储与计算一起扩容。留存数据越多，集群调整越重。
 
 分布式 GreptimeDB 使用共享对象存储时，持久化数据文件可以放在 Amazon S3、Google Cloud Storage、Azure Blob Storage 等服务中。Datanode 负责写入、compaction 和查询，本地磁盘可以缓存远端数据。计算容量与对象存储容量可以分别调整，不必在 Datanode 之间复制全部持久化文件。具体参见[架构](./architecture.md)和[存储位置](./storage-location.md)。
+
+![增加 Datanode 后，一个 Region 移到新节点，数据文件留在共享的对象存储中。](/cluster-scaling.zh.svg)
 
 ### 存储成本如何计算
 
@@ -104,7 +108,7 @@ GreptimeDB 将数据按列压缩后保存在对象存储中。与把原始数据
 
 开源版包括单机和集群部署、对象存储、SQL、PromQL、Flow、索引、Region Failover、备份恢复，以及上面列出的写入接口。
 
-GreptimeDB 企业版增加读副本、通过 Datanode group 隔离负载、自动 Region 均衡与重分区、RBAC、LDAP 和 SSO、审计日志，以及双活互备。两个版本的逐项对比见[企业版概述](/enterprise/overview.md#开源版与企业版对比)。
+GreptimeDB 企业版增加读副本、通过 Datanode group 隔离负载、自动 Region 均衡与重分区、RBAC、LDAP 和 SSO、审计日志、双活互备（适合中小规模或边缘端），以及提供智能运维和根因分析的智能体 [Greptime Onset](/enterprise/overview.md#开源版与企业版对比)（预览）。两个版本的逐项对比见[企业版概述](/enterprise/overview.md#开源版与企业版对比)。
 
 ## 可以按需调整的配置
 
@@ -119,6 +123,7 @@ GreptimeDB 企业版增加读副本、通过 Datanode group 隔离负载、自�
 
 ## 生产用户公开的数据
 
+- [OpenAI](https://greptime.cn/blogs/2026-11-04-openai-spark-observability) 的工程师在两场公开演讲中介绍，他们用 GreptimeDB 存储 Apache Spark 的指标、事件和日志。每个 Spark task 都记录指标，每天新增数百万到数千万条时间序列，一年达到数十亿条。GreptimeDB 能承载这样的基数，把三种信号放在同一个系统里，数据以 Parquet 格式保存在 S3 上，还可以用 Spark 和 Trino 分析。
 - [OceanBase Cloud](https://greptime.cn/blogs/2025-07-22-user-case-obcloud-log-storage-greptimedb) 运行着 80+ 套 GreptimeDB 企业版集群，最大的单集群保存 50 TB 数据。这些集群共保存 300 TB 日志与 SQL 审计数据，留存周期为 7 天，持续写入吞吐约 1 GB/s。从 Loki 迁移后，整体日志存储成本下降 60%+。
 - [得物](https://greptime.cn/blogs/2025-05-06-poizon-greptimedb-observability)使用 Flow 从明细事件持续维护 10 秒、1 分钟和 10 分钟粒度的聚合结果。预聚合将 P99 查询延迟从秒级降到毫秒级。
 

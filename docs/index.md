@@ -42,6 +42,8 @@ Installation, ingestion, queries, configuration — answered from this documenta
 
 **Replace three systems with one.** Metrics, logs, and traces go into one engine with native OpenTelemetry support, instead of a separate store, query language, and operational overhead for each signal.
 
+[OpenAI](/user-guide/concepts/why-greptimedb.md#what-production-users-report) stores the metrics, events, and logs of Apache Spark in GreptimeDB. Metrics recorded for every Spark task add millions to tens of millions of time series a day.
+
 **Pay object-storage prices.** S3, Azure Blob, and GCS are the primary store, and compute scales independently of them. Compared with raw data on block storage such as EBS, storage cost drops by up to 50x. See [how the storage cost adds up](/user-guide/concepts/why-greptimedb.md#how-the-storage-cost-adds-up).
 
 [OceanBase Cloud](/user-guide/concepts/why-greptimedb.md#what-production-users-report) keeps 300 TB of logs and audit data on GreptimeDB and cut log storage cost by 60%+ after moving from Loki.
@@ -66,7 +68,7 @@ The quickstart guide is hosted as a fetchable Markdown file. A coding agent read
 ## Keep exploring
 
 - [Tutorials](/tutorials/k8s-metrics-monitor.md): end-to-end walkthroughs, such as monitoring a Kubernetes cluster.
-- [GreptimeDB Enterprise](/enterprise/overview.md): read replicas, workload isolation, RBAC, audit logging, and active-active failover.
+- [GreptimeDB Enterprise](/enterprise/overview.md): read replicas, workload isolation, RBAC, audit logging, and active-active failover for small and medium-sized or edge deployments.
 - [Contributor Guide](/contributor-guide/overview.md): internals, for anyone working on GreptimeDB itself.
 - [Roadmap](https://greptime.com/blogs/2026-02-11-greptimedb-roadmap-2026): the project's direction and planned work.
 - [Release Notes](/release-notes): every released version.

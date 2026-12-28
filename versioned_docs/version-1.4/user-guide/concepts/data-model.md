@@ -9,7 +9,7 @@ description: Describes GreptimeDB's unified observability data model, including 
 
 GreptimeDB uses a unified observability data model based on relational tables with a time index and `Tag`, `Timestamp`, and `Field` column semantics. Metrics, logs, traces, and events share this model while remaining in separate tables with workload-specific schemas.
 
-![Metrics, logs, and traces remain in separate tables while sharing schema concepts, storage, and query layers.](/unified-observability-model.svg)
+![Metric, log, and trace tables are separate. Each is made of Tag, Timestamp, and Field columns, and all of them share one query engine.](/unified-observability-model.svg)
 
 Every GreptimeDB table has a name and exactly one time index. Columns have the following roles:
 
