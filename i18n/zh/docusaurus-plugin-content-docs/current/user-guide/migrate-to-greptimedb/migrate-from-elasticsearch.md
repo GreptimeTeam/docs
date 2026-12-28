@@ -318,11 +318,11 @@ FROM (
       ORDER BY ts
     ) AS copy_number
   FROM app_logs
-  WHERE ts >= '2026-12-15 00:00:00' AND ts < '2026-12-16 00:00:00'
+  WHERE ts >= '2026-12-15T00:00:00Z' AND ts < '2026-12-16T00:00:00Z'
 ) AS missing_rows;
 ```
 
-`copy_number` 为内容完全相同的日志编号，因此每一条都会保留。如果第 5 步的 `INSERT` 中断，也使用这条语句，并将 `WHERE` 中的时间改为该次导入的范围。
+`copy_number` 为内容完全相同的日志编号，因此每一条都会保留。如果第 5 步的 `INSERT` 中断，保留暂存表，使用这条语句，并将 `WHERE` 中的时间改为该次导入的范围。
 
 全部导入后，删除暂存表：
 
@@ -408,7 +408,7 @@ curl "http://elasticsearch:9200/app-logs/_search" \
 ```sql
 SELECT date_bin('1 hour'::INTERVAL, ts) AS time_window, count(*) AS total
 FROM app_logs
-WHERE ts >= '2026-12-01 00:00:00' AND ts < '2026-12-02 00:00:00'
+WHERE ts >= '2026-12-01T00:00:00Z' AND ts < '2026-12-02T00:00:00Z'
 GROUP BY time_window
 ORDER BY time_window;
 ```
