@@ -5,29 +5,23 @@ description: Learn about different types of indexes in GreptimeDB, including inv
 
 # Data Index
 
-GreptimeDB provides various indexing mechanisms to accelerate query performance. Indexes are essential database structures that help optimize data retrieval operations by creating efficient lookup paths to specific data.
+An index lets a query skip data that cannot match its filter. This page describes the index types in GreptimeDB, the queries each one serves, and how to add them to a table.
 
 ## Overview
 
-Indexes in GreptimeDB are specified during table creation and are designed to improve query performance for different types of data and query patterns. The database currently supports these types of indexes:
+| Index | Suits | Conditions |
+| --- | --- | --- |
+| [Inverted index](#inverted-index) | Columns with low cardinality | `=`, `IN`, ranges, regular expressions |
+| [Skipping index](#skipping-index) | Columns with high cardinality, such as `trace_id` | `=`, `IN` |
+| [Full-text index](#full-text-index) | Text columns, such as log messages | Term and phrase search |
 
-- Inverted Index
-- Skipping Index
-- Fulltext Index
-
-Notice that in this chapter we are narrowing the word "index" to those related to data value indexing. PRIMARY KEY and TIME INDEX can also be treated as index in some scenarios, but they are not covered here.
+Indexes are optional. You can define them when you create a table or [add them later](#modify-indexes), on both Tag and Field columns. The primary key and the time index already set the order of the data; see [How GreptimeDB stores and reads data](/user-guide/deployments-administration/performance-tuning/design-table.md#how-greptimedb-stores-and-reads-data).
 
 ## Index Types
 
 ### Inverted Index
 
-An inverted index is particularly useful for tag columns. It creates a mapping between unique tag values and their corresponding rows, enabling fast lookups for specific tag values.
-
-The inverted index is not automatically applied to tag columns.
-You need to manually create an inverted index by considering the following typical use cases:
-- Querying data by tag values
-- Filtering operations on string columns
-- Point queries on tag columns
+An inverted index maps each distinct value of a column to the rows that contain it. It suits columns with low cardinality that queries often filter on, such as a region, a status code, or a log level. Tag columns do not get an inverted index automatically; add one when queries filter on a Tag that is not at the front of the primary key.
 
 Example:
 ```sql only=http,mysql
@@ -39,7 +33,7 @@ CREATE TABLE monitoring_data (
 );
 ```
 
-However, when a column has very high cardinality, the inverted index may not be the best choice due to the overhead of maintaining the index. It may bring high memory consumption and large index size. In this case, you may consider using the skipping index.
+For a column with high cardinality, use a [skipping index](#skipping-index), which takes less memory and storage.
 
 JSON2 also supports inverted indexes on subpaths with explicit type hints.
 Add `INVERTED INDEX` after the path's type:
@@ -88,7 +82,7 @@ CREATE TABLE sensor_data (
 );
 ```
 
-Skipping index can't handle complex filter conditions, and usually has a lower filtering performance compared to inverted index or full-text index.
+A skipping index serves `=`, `IN`, and equality conditions joined by `OR`.
 
 JSON2 supports Bloom filter skipping indexes on subpaths with explicit type
 hints. Add `SKIPPING INDEX` after the path's type, optionally followed by
@@ -99,7 +93,7 @@ for examples.
 
 ### Full-Text Index
 
-Full-text index is designed for text search operations on string columns. It enables efficient searching of text content using word-based matching and text search capabilities. You can query text data with flexible keywords, phrases, or pattern matching queries.
+A full-text index splits the text of a string column into terms, so that keyword, phrase, and pattern searches read only the data that can match.
 
 **Use Cases:**
 - Text search operations
@@ -336,21 +330,14 @@ Fulltext index usually comes with following drawbacks:
 
 ## Modify indexes
 
-You can always change the index type of columns by the `ALTER TABLE` statement, read the [reference](/reference/sql/alter.md#alter-table) for more info.
+Add, change, or remove the index of a column with `ALTER TABLE`; see the [reference](/reference/sql/alter.md#create-an-index-for-a-column). To build a new index for data that is already stored, run `ADMIN build_index('<table_name>')`.
 
 ## Best Practices
 
-1. Choose the appropriate index type based on your data type and query patterns
-2. Index only the columns that are frequently used in WHERE clauses
-3. Consider the trade-off between query performance, ingest performance and resource consumption
-4. Monitor index usage and performance to optimize your indexing strategy continuously
+1. Start without extra indexes, and add one when a common filter is not fast enough.
+2. Index columns that often appear in `WHERE` and are not at the front of the primary key.
+3. Run the query with `EXPLAIN ANALYZE VERBOSE` to check how much data the index skips.
 
 ## Performance Considerations
 
-While indexes can significantly improve query performance, they come with some overhead:
-
-- Additional storage space required for index structures
-- Impact on flush and compaction performance due to index maintenance
-- Memory usage for index caching
-
-Choose indexes carefully based on your specific use case and performance requirements.
+Indexes take additional storage, add work to flush and compaction, and use memory for the index cache. Remove an index that your queries do not use.

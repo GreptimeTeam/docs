@@ -5,22 +5,18 @@ description: 介绍 Trace 数据如何存入 GreptimeDB.
 
 # Trace 数据模型
 
-在本节，我们主要描述 Trace 数据如何转换成 GreptimeDB 的表结构。
-
-我们复用了 Pipeline 的概念来标记数据模型的版本，因此注意在 Trace 数据中暂时只能
-使用内置的 Pipeline。
+GreptimeDB 把 OpenTelemetry Trace 存储在普通的表中，每个 Span 一行。内置的 Pipeline 定义 Span 字段与列的对应关系，首次写入时自动建表。
 
 ## 数据模型版本机制
 
-GreptimeDB 本身的数据类型和相关功能在持续演化。为了实现向后兼容，我们使用
-Pipeline 的名称来作为数据模型的版本。目前可用的内置 Pipeline 为：
+Pipeline 的名称标识数据模型的版本。Trace 支持两种内置 Pipeline：
 
 - `greptime_trace_v2`：将属性存储在三个固定的 `JSON2` 列中。
 - `greptime_trace_v1`：将属性打平为独立的表列。
 
-在使用 OTLP/HTTP 协议写入数据时，需要通过 `x-greptime-pipeline-name` HTTP 头指定数据模型。希望使用 JSON2 存储属性、避免每个属性键都新增表列时选择 `greptime_trace_v2`；需要打平属性列时选择 `greptime_trace_v1`。
+在使用 OTLP/HTTP 协议写入数据时，需要通过 `x-greptime-pipeline-name` HTTP 头指定数据模型。选择 `greptime_trace_v2` 时，属性存储在 JSON2 列中，新增属性键不会增加表列；选择 `greptime_trace_v1` 时，每个属性对应一列。
 
-在未来我们可能引入新的 Pipeline 名称，即数据模型版本。新的 Pipeline 可能与老版本不兼容，因此建议创建新的数据表来使用。
+每张表使用一种数据模型。更换 Pipeline 时，请写入新表。
 
 ## greptime_trace_v2
 
@@ -59,7 +55,7 @@ v2 也支持[语义图](/user-guide/semantic-layer/semantic-graph.md)，包括�
 
 ## greptime_trace_v1
 
-`greptime_trace_v1` 数据模型是非常直观的。默认情况下，Trace 数据存储在名为 `opentelemetry_traces` 的表中。你可以通过在 OTLP/HTTP 请求中指定 `x-greptime-trace-table-name` 请求头来自定义表名。
+默认情况下，Trace 数据存储在名为 `opentelemetry_traces` 的表中。你可以通过在 OTLP/HTTP 请求中指定 `x-greptime-trace-table-name` 请求头来自定义表名。
 
 - 每一行代表一个 Span。
 - 所有常见的 [OpenTelemetry
