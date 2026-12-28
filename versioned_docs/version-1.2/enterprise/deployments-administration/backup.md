@@ -19,8 +19,10 @@ Object storage typically maintains multiple replicas,
 so GreptimeDB data stored on object storage is protected against disk and node failures.
 To also recover from accidental drops, deletes, or incorrect writes, back up the database regularly.
 
-Use GreptimeDB's `COPY DATABASE` functionality to create backups.
-For more information, refer to the [Data Export & Import documentation](/user-guide/deployments-administration/disaster-recovery/back-up-&-restore-data.md).
+Use one of the following methods to create backups:
+
+- [Export/Import V2](/user-guide/deployments-administration/disaster-recovery/export-import-v2.md): creates snapshots that can be verified, and resumes interrupted exports and imports.
+- [Data Export & Import](/user-guide/deployments-administration/disaster-recovery/back-up-&-restore-data.md): exports data with `COPY DATABASE`.
 
 You can also enable versioning on the object storage bucket to recover objects that were deleted or overwritten by mistake.
 
