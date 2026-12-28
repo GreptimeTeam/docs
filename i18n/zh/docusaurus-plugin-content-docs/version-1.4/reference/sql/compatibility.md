@@ -54,4 +54,4 @@ GreptimeDB 对 SQL 的扩展：
 | `CREATE MATERIALIZED VIEW` | [`CREATE FLOW`](/user-guide/flow-computation/overview.md)，新数据写入时持续更新结果。 |
 | `FOREIGN KEY` 和 `CHECK` | 在应用中校验，查询时通过公共列 JOIN。 |
 | 多语句事务 | 需要原子提交的多行数据保留在 OLTP 数据库中。每条语句执行后立即生效。`BEGIN` 和 `COMMIT` 可以执行，用于兼容 MySQL 和 PostgreSQL 驱动；`ROLLBACK` 不会撤销已完成的写入。 |
-| 关联 `LATERAL` 子查询中的 `LIMIT`、`OFFSET` 或 `HAVING` | 用 `row_number()` 取每组的前几行；用 JOIN 结果上的 `WHERE` 条件代替 `HAVING`。 |
+| 关联 `LATERAL` 子查询中的 `LIMIT`、`OFFSET` 或 `HAVING` | 用 `row_number()` 取每组的前几行；用 JOIN 的过滤条件代替 `HAVING`：`LEFT JOIN` 写在 `ON` 中，`INNER JOIN` 写在 `WHERE` 中。 |
