@@ -87,7 +87,7 @@ The chart does not create a persistent volume. Define the managed instances in `
 
 Before you start an earlier version on the same data, confirm with Greptime that the version pair supports a downgrade. Otherwise, restore the backup taken before the upgrade.
 
-Return Frontends and Flownodes to the earlier version before Datanodes. In the opposite order, requests can fail until the rollback is complete. The Operator always updates Datanodes first, so roll back in two steps. Take the earlier images from `values-before-upgrade.yaml`.
+Return the components to the earlier version in the reverse order of the upgrade: Flownode and Frontend, Datanode, and then Metasrv. In another order, requests can fail until the rollback is complete. The Operator always updates the components in the upgrade order, so roll back in three steps. Take the earlier images from `values-before-upgrade.yaml`.
 
 1. Keep all other components at the new version, set the earlier image for Frontend and Flownode, and apply the values:
 
@@ -104,7 +104,9 @@ Return Frontends and Flownodes to the earlier version before Datanodes. In the o
          image: <registry>/<repository>:<previous-tag>
    ```
 
-2. When the Frontends and Flownodes are ready, restore the earlier `image.tag` and every component and Datanode group `image` that you changed for the upgrade. Remove the Frontend and Flownode overrides if you added them only for the rollback, and apply the values again.
+2. When the Frontends and Flownodes are ready, set the earlier image for `datanode.podTemplate.main.image` and for every Datanode group that has its own `image`, and apply the values.
+
+3. When the Datanodes are ready, restore the earlier `image.tag` and every component `image` recorded in `values-before-upgrade.yaml`. Remove the overrides if you added them only for the rollback, and apply the values again. The Operator then changes Metasrv.
 
 Run the `cluster_info` query, and check that every node reports the earlier version.
 

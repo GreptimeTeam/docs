@@ -87,7 +87,7 @@ helm upgrade greptimedb-enterprise-dashboard \
 
 在同一份数据上启动旧版本之前，请与 Greptime 确认这两个版本之间支持降级；不支持时，恢复升级前的备份。
 
-先将 Frontend 和 Flownode 回滚到旧版本，再回滚 Datanode。顺序相反时，回滚完成之前请求可能失败。Operator 总是先更新 Datanode，因此回滚分两步进行。旧版本镜像以 `values-before-upgrade.yaml` 中的设置为准。
+按与升级相反的顺序回滚：先 Flownode 和 Frontend，再 Datanode，最后 Metasrv。不按这个顺序时，回滚完成之前请求可能失败。Operator 总是按升级顺序更新组件，因此回滚分三步进行。旧版本镜像以 `values-before-upgrade.yaml` 中的设置为准。
 
 1. 其他组件保持新版本，为 Frontend 和 Flownode 指定旧版本镜像，并应用配置：
 
@@ -104,7 +104,9 @@ helm upgrade greptimedb-enterprise-dashboard \
          image: <registry>/<repository>:<previous-tag>
    ```
 
-2. Frontend 和 Flownode 就绪后，将 `image.tag` 以及升级时改过的各组件和 Datanode 组的 `image` 恢复为旧版本。如果 Frontend 和 Flownode 的镜像设置只是为回滚添加的，将其删除，然后再次应用配置。
+2. Frontend 和 Flownode 就绪后，将 `datanode.podTemplate.main.image` 以及单独设置了 `image` 的各个 Datanode 组改为旧版本镜像，并应用配置。
+
+3. Datanode 就绪后，将 `image.tag` 和各组件的 `image` 恢复为 `values-before-upgrade.yaml` 中的值。如果某些镜像设置只是为回滚添加的，将其删除，然后再次应用配置。Operator 随后更新 Metasrv。
 
 执行 `cluster_info` 查询，确认所有节点都已回到旧版本。
 
