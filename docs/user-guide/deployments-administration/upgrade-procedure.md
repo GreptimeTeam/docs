@@ -161,7 +161,7 @@ The new version can write metadata and data files that an earlier version cannot
 
 Roll back in the reverse order: Flownodes, Frontends, Datanodes, and then Metasrv. A new Frontend on an old Datanode can send requests that the Datanode does not support.
 
-The Operator always updates Datanodes before Frontends. Roll back in two steps so that Frontends change first:
+The Operator always updates the components in the upgrade order. Roll back in three steps to reverse it:
 
 1. Keep `image.tag` at the new version, set the earlier image for Frontend and Flownode, and apply the values:
 
@@ -178,7 +178,9 @@ The Operator always updates Datanodes before Frontends. Roll back in two steps s
          image: docker.io/greptime/greptimedb:<previous-version>
    ```
 
-2. When the Frontends and Flownodes are ready, restore the earlier `image.tag` and every component `image` recorded in `values-before-upgrade.yaml`. Remove the two overrides if you added them only for the rollback, and apply the values again. The Operator then changes Metasrv and Datanode.
+2. When the Frontends and Flownodes are ready, set the earlier image for `datanode.podTemplate.main.image` in the same way, and apply the values.
+
+3. When the Datanodes are ready, restore the earlier `image.tag` and every component `image` recorded in `values-before-upgrade.yaml`. Remove the overrides if you added them only for the rollback, and apply the values again. The Operator then changes Metasrv.
 
 Without the Operator, enable maintenance mode, replace the nodes in the reverse order, and then disable maintenance mode.
 
