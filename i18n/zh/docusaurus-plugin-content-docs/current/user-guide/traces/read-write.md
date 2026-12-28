@@ -127,8 +127,24 @@ go install github.com/open-telemetry/opentelemetry-collector-contrib/cmd/telemet
 telemetrygen traces --otlp-insecure --traces 3
 ```
 
-上面这条命令将生成 3 条 traces 数据，并通过 gRPC 协议写入到 OpenTelemetry Collector 中。
+上面这条命令通过 gRPC 向 OpenTelemetry Collector 发送 3 条 trace，每条包含 2 个 span。检查数据是否写入：
 
+```sql
+SELECT service_name, span_name, count(*) AS spans
+FROM opentelemetry_traces
+WHERE service_name = 'telemetrygen'
+GROUP BY service_name, span_name
+ORDER BY span_name;
+```
+
+```text varies
++--------------+--------------+-------+
+| service_name | span_name    | spans |
++--------------+--------------+-------+
+| telemetrygen | lets-go      |     3 |
+| telemetrygen | okey-dokey-0 |     3 |
++--------------+--------------+-------+
+```
 
 ### 认证
 
@@ -169,26 +185,34 @@ Trace 数据可以通过 SQL 查询。默认情况下，Trace 数据写入 `open
 
 #### greptime_trace_v2
 
-OpenTelemetry 属性键通常包含点号。请用双引号包住完整的键名，将其作为字面键读取，
-而不是嵌套路径：
+OpenTelemetry 属性键通常包含点号。用引号包住完整的键名，将其作为字面键读取，而不是嵌套路径。下面的查询在[样例数据](/getting-started/sample-data.md)中查找失败的请求：
 
-```sql
-SELECT * FROM public.opentelemetry_traces LIMIT 10;
-
+```sql only=http,mysql
 SELECT
     timestamp,
-    trace_id,
     service_name,
-    span_attributes."http.request.method"::STRING AS method,
-    span_attributes."http.response.status_code"::BIGINT AS status,
-    resource_attributes."service.name"::STRING AS resource_service
-FROM public.opentelemetry_traces
-WHERE span_attributes."http.response.status_code"::BIGINT >= 500
+    span_name,
+    span_attributes.`http.request.method`::STRING AS method,
+    span_attributes.`http.response.status_code`::BIGINT AS status,
+    duration_nano / 1000000 AS duration_ms
+FROM opentelemetry_traces
+WHERE span_attributes.`http.response.status_code`::BIGINT >= 500
 ORDER BY timestamp DESC
-LIMIT 20;
+LIMIT 4;
 ```
 
-以上写法适用于 HTTP API 和 PostgreSQL。使用 MySQL 客户端时改用反引号：``span_attributes.`http.request.method` ``。
+```text
++-------------------------+--------------+---------------+--------+--------+-------------+
+| timestamp               | service_name | span_name     | method | status | duration_ms |
++-------------------------+--------------+---------------+--------+--------+-------------+
+| 2026-12-01 00:59:52.402 | inventory    | ListItems     | GET    |    500 |          44 |
+| 2026-12-01 00:59:52.400 | frontend     | GET /products | GET    |    500 |          57 |
+| 2026-12-01 00:51:45.442 | inventory    | ListItems     | GET    |    500 |          33 |
+| 2026-12-01 00:51:45.440 | frontend     | GET /products | GET    |    500 |          45 |
++-------------------------+--------------+---------------+--------+--------+-------------+
+```
+
+以上写法适用于 MySQL 客户端和 HTTP API。使用 PostgreSQL 客户端时改用双引号：`span_attributes."http.request.method"`。
 
 例如，`span_attributes."http.request.method"` 读取键 `http.request.method`，而
 `span_attributes.http.request.method` 读取嵌套对象。v1 中的

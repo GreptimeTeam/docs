@@ -11,12 +11,16 @@
 //   run     every example must succeed
 //   parse   reference pages whose examples use tables that the page does not create;
 //           errors about missing or existing objects are accepted, all other errors fail
+//   sample  pages from the two lists above that use the sample data in static/sample-data.
+//           The data is loaded into the page's database first, and a ```text block that
+//           directly follows an example must match the result that the mysql client prints
 //
 // Fence options, written after the language, change how a block is run:
 //
 //   ```sql no-run          syntax templates and examples that need an external system
 //   ```sql expect-error    statements that the page documents as rejected
 //   ```sql only=mysql      http, mysql, or postgres; comma-separated for several
+//   ```text varies         output that differs between runs and is not compared
 //
 // Connection settings: GREPTIMEDB_HOST, GREPTIMEDB_HTTP_PORT, GREPTIMEDB_MYSQL_PORT,
 // GREPTIMEDB_POSTGRES_PORT. The mysql and psql clients must be on PATH.
@@ -78,9 +82,29 @@ function extractBlocks(markdown) {
       };
     }
   });
-  return blocks
-    .filter(block => block.language === 'sql')
-    .map(({ line, options, lines }) => ({ line, options, sql: lines.join('\n').trim() }));
+  const text = markdown.split('\n');
+  return blocks.flatMap(({ language, line, options, lines }, index) => {
+    if (language !== 'sql') return [];
+    const next = blocks[index + 1];
+    const follows = next?.language === 'text' && !next.options.includes('varies')
+      && text.slice(line + lines.length + 1, next.line - 1).every(between => !between.trim());
+    return [{ line, options, sql: lines.join('\n').trim(), output: follows ? next.lines.join('\n') : null }];
+  });
+}
+
+function tableRows(output, ordered) {
+  const rows = output.split('\n').filter(line => line.trim().startsWith('|'))
+    .map(line => line.trim().split('|').map(cell => cell.trim()).join('|'));
+  return ordered ? rows : [rows[0], ...rows.slice(1).sort()];
+}
+
+function compareOutput(database, sql, expected) {
+  const result = spawnSync('mysql', ['-h', host, '-P', mysqlPort, '-t', '--skip-comments', database], { input: sql, encoding: 'utf8', timeout: 60_000 });
+  if (result.error) throw result.error;
+  if (result.status !== 0) return result.stderr.trim();
+  const ordered = /order\s+by|^\s*tql/i.test(sql);
+  const [want, got] = [expected, result.stdout].map(output => tableRows(output, ordered).join('\n'));
+  return want === got ? null : `the output differs from the page:\n${result.stdout}`;
 }
 
 function client(command, argv, input) {
@@ -107,6 +131,30 @@ const run = {
   postgres: (database, sql) =>
     client('psql', ['-h', host, '-p', postgresPort, '-d', database, '-X', '-q', '-v', 'ON_ERROR_STOP=1'], sql),
 };
+
+const sampleDir = path.join(path.dirname(listFile), '../static/sample-data');
+const SAMPLE_FILES = [
+  ['logs.ndjson.gz', '/v1/ingest?table=logs&pipeline_name=greptime_identity&custom_time_index=ts;epoch;ms', 'application/x-ndjson'],
+  ['metrics.pb.gz', '/v1/otlp/v1/metrics', 'application/x-protobuf'],
+  ['traces.pb.gz', '/v1/otlp/v1/traces', 'application/x-protobuf'],
+];
+
+async function loadSampleData(database) {
+  for (const [file, url, contentType] of SAMPLE_FILES) {
+    const response = await fetch(`http://${host}:${httpPort}${url}`, {
+      method: 'POST',
+      headers: {
+        'Content-Type': contentType,
+        'Content-Encoding': 'gzip',
+        'X-Greptime-DB-Name': database,
+        ...(file.startsWith('traces') && { 'X-Greptime-Pipeline-Name': 'greptime_trace_v2' }),
+      },
+      body: readFileSync(path.join(sampleDir, file)),
+      signal: AbortSignal.timeout(60_000),
+    });
+    if (!response.ok) throw new Error(`cannot load ${file}: HTTP ${response.status}: ${await response.text()}`);
+  }
+}
 
 // Databases and flows are visible to every page, so each run removes the ones it created.
 async function listGlobals() {
@@ -147,13 +195,17 @@ for (const page of pages) {
     const before = await listGlobals();
     const setup = await run.http('public', `CREATE DATABASE ${database}`);
     if (setup) throw new Error(`cannot create ${database}: ${setup}`);
-    for (const { line, options, sql } of blocks) {
+    const usesSample = config.sample.includes(page);
+    if (usesSample) await loadSampleData(database);
+    for (const { line, options, sql, output } of blocks) {
       if (options.includes('no-run') || !sql) continue;
       const only = options.find(option => option.startsWith('only='))?.slice(5).split(',');
       if (only && !only.includes(protocol)) continue;
-      let error = await run[protocol](database, sql);
+      const compare = usesSample && protocol === 'mysql' && output;
+      let error = compare ? compareOutput(database, sql, output) : await run[protocol](database, sql);
       executed += 1;
-      if (error && config.parse.includes(page) && EXPECTED_WHEN_PARSING.test(error)) error = null;
+      const mustRun = usesSample && output;
+      if (error && !mustRun && config.parse.includes(page) && EXPECTED_WHEN_PARSING.test(error)) error = null;
       const expected = options.includes('expect-error');
       if (Boolean(error) !== expected) {
         failed += 1;

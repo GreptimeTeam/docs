@@ -19,33 +19,45 @@ Every GreptimeDB table has a name and exactly one time index. Columns have the f
 
 Rows are stored in the order of primary key and timestamp. When two rows have the same primary key and timestamp, a table keeps the latest one by default; [append-only tables](/reference/sql/create.md#create-an-append-only-table) keep every row. For the file layout, see [Storage Engine](/contributor-guide/datanode/storage-engine.md#data-layout-in-sst-files).
 
-Most ingestion protocols [create tables automatically](/user-guide/ingest-data/overview.md#automatic-schema-generation) with this model. The `CREATE TABLE` statements on this page show how columns map to it. To choose primary-key columns and indexes yourself, see the [Schema Design Guide](/user-guide/deployments-administration/performance-tuning/design-table.md).
+Most ingestion protocols [create tables automatically](/user-guide/ingest-data/overview.md#automatic-schema-generation) with this model. To choose primary-key columns and indexes yourself, see the [Schema Design Guide](/user-guide/deployments-administration/performance-tuning/design-table.md).
 
 ### Metrics
 
-The following table stores host resource metrics:
+Prometheus Remote Write creates one table for each metric. For example, Prometheus scrapes these samples:
 
-```sql
-CREATE TABLE IF NOT EXISTS system_metrics (
-    host STRING,
-    idc STRING,
-    cpu_util DOUBLE,
-    memory_util DOUBLE,
-    disk_util DOUBLE,
-    ts TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
-    PRIMARY KEY(host, idc),
-    TIME INDEX(ts)
-);
+```text
+http_requests_total{job="payment", instance="10.244.1.14:8080", namespace="shop", pod="payment-6c8d9f7b54-2vnfx", method="POST", code="200"} 2331
+http_requests_total{job="payment", instance="10.244.1.14:8080", namespace="shop", pod="payment-6c8d9f7b54-2vnfx", method="POST", code="504"} 169
 ```
 
-![The system_metrics table maps host and idc to Tag columns, ts to the Timestamp column and time index, and the remaining measurements to Field columns.](/time-series-data-model.svg)
+GreptimeDB creates the `http_requests_total` table when the samples arrive:
 
-- `host` and `idc` are Tag columns declared by `PRIMARY KEY`.
-- `ts` is the Timestamp column declared by `TIME INDEX`.
-- `cpu_util`, `memory_util`, and `disk_util` are Field columns.
-- With the default [`last_row` merge mode](/reference/sql/create.md#create-a-table-with-merge-mode), queries keep the latest row for each `host`, `idc`, and `ts` combination.
+```sql
+DESC TABLE http_requests_total;
+```
 
-See [Prometheus Data Model](/user-guide/ingest-data/for-observability/prometheus.md#data-model) for the mapping between Prometheus metrics and GreptimeDB tables.
+```text
++--------------------+----------------------+------+------+---------+---------------+
+| Column             | Type                 | Key  | Null | Default | Semantic Type |
++--------------------+----------------------+------+------+---------+---------------+
+| code               | String               | PRI  | YES  |         | TAG           |
+| greptime_timestamp | TimestampMillisecond | PRI  | NO   |         | TIMESTAMP     |
+| greptime_value     | Float64              |      | YES  |         | FIELD         |
+| instance           | String               | PRI  | YES  |         | TAG           |
+| job                | String               | PRI  | YES  |         | TAG           |
+| method             | String               | PRI  | YES  |         | TAG           |
+| namespace          | String               | PRI  | YES  |         | TAG           |
+| pod                | String               | PRI  | YES  |         | TAG           |
++--------------------+----------------------+------+------+---------+---------------+
+```
+
+- Each label is a Tag column. The combination of label values identifies a time series.
+- `greptime_timestamp` is the Timestamp column and the time index.
+- `greptime_value` is the Field column that holds the sample value.
+
+Each sample is one row. The table is in the [sample data](/getting-started/sample-data.md), and you can query it with PromQL or SQL. See [Prometheus Data Model](/user-guide/ingest-data/for-observability/prometheus.md#data-model) for the mapping.
+
+Other protocols, such as [InfluxDB Line Protocol](/user-guide/protocols/influxdb-line-protocol.md), can write several measurements in one row. Each measurement is then a separate Field column.
 
 ### Logs
 
