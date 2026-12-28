@@ -37,7 +37,7 @@ description: 分步指南，指导如何从 ClickHouse 迁移到 GreptimeDB，�
 ClickHouse 通过 `PARTITION BY` 语法支持分区，GreptimeDB 提供类似能力，语法不同，请参阅[表分片](/user-guide/deployments-administration/manage-data/table-sharding.md)文档。
 
 ### TTL
-GreptimeDB 支持通过表选项 `ttl` 设置生命周期，详见[使用 TTL 策略管理数据存储](/user-guide/manage-data/overview.md#使用-ttl-策略保留数据)。
+GreptimeDB 支持通过表选项 `ttl` 设置生命周期，详见[使用 TTL 策略管理数据存储](/user-guide/manage-data/overview.md#使用-ttl-策略保留数据)。TTL 要覆盖需要导入的历史数据，过期的数据会被删除。
 
 ### 表结构举例
 
@@ -50,7 +50,6 @@ CREATE TABLE example (
  metric String,
  value Float64
 ) ENGINE = MergeTree()
-TTL timestamp + INTERVAL 30 DAY
 ORDER BY (timestamp, host, app, metric);
 ````
 
@@ -65,7 +64,7 @@ CREATE TABLE example (
  `value` DOUBLE,
  PRIMARY KEY (host, app, metric),
  TIME INDEX (`timestamp`)
-) with(ttl='30d');
+);
 ```
 
 > 主键及时间索引的选型应结合业务数据量及查询场景慎重设计。如果 host 基数很大（如百万级监控主机），可不做主键，改为跳数索引。

@@ -5,7 +5,7 @@ description: Security overview for GreptimeDB deployments, covering authenticati
 
 # Security
 
-This page lists the controls that protect a GreptimeDB deployment: authentication, TLS, network access to each port, and tenant isolation. A fresh installation accepts connections without authentication, and the default listen addresses are on `127.0.0.1`. Docker deployments and Helm charts listen on all interfaces, so configure the controls on this page before you expose a port.
+This page lists the controls that protect a GreptimeDB deployment: authentication, TLS, network access to each port, browser access, the user that runs the process, and tenant isolation. A fresh installation accepts connections without authentication, and the default listen addresses are on `127.0.0.1`. Docker deployments and Helm charts listen on all interfaces, so configure the controls on this page before you expose a port.
 
 ## Checklist
 
@@ -14,6 +14,8 @@ This page lists the controls that protect a GreptimeDB deployment: authenticatio
 3. Use TLS for all traffic that leaves the private network.
 4. Restrict the internal ports with a firewall or a NetworkPolicy.
 5. Store passwords, certificates, and object storage credentials in Secrets, or use workload identity for object storage.
+6. Limit [browser access](#browser-access) to the origins that need it, and [run as a non-root user](#run-as-a-non-root-user).
+7. Set [`http.body_limit` and `max_in_flight_write_bytes`](/user-guide/deployments-administration/configuration.md) for your workload, and review the rules for [SQL access to local files](/user-guide/deployments-administration/migrate-local-sql-file-access.md).
 
 ## Authentication
 
@@ -108,7 +110,46 @@ The TLS mode decides whether plaintext connections are accepted on the MySQL and
 
 `frontend.tls.secretName` in the `greptimedb-cluster` Helm chart sets the mode to `prefer`. In this mode, gRPC and HTTP remain plaintext. To require TLS, mount the certificate and set `mode = "require"` for each protocol in `frontend.configData`, and leave `frontend.tls` unset, because it overrides the mode in `configData`.
 
+The TLS settings of the HTTP and gRPC servers encrypt traffic and do not verify client certificates. If clients must authenticate with a certificate, verify it at a reverse proxy or an Ingress.
+
 Do not set `http.tls` through `configData` when the Pods are managed by the Operator. The health probes use plain HTTP and would fail.
+
+## Browser access
+
+By default, the HTTP server answers cross-origin requests from any origin. Enable authentication first, so that these requests need credentials. Then set `http.enable_cors` and `http.cors_allowed_origins` for the HTTP ports that browsers can reach:
+
+- If no web page on another origin calls the HTTP API, turn CORS off:
+
+  ```toml
+  [http]
+  enable_cors = false
+  ```
+
+- If your web application calls the HTTP API directly, list its origins:
+
+  ```toml
+  [http]
+  enable_cors = true
+  cors_allowed_origins = ["https://app.example.com"]
+  ```
+
+The dashboard at `/dashboard` uses the same origin as the API and works with CORS turned off. gRPC-Web has its own [`grpc.enable_cors`](/user-guide/deployments-administration/configuration.md#protocol-options) option, which is off by default.
+
+## Run as a non-root user
+
+The container image runs as root by default. To use another user, set the user ID together with a data directory that this user can write to. The following values apply to all components of the `greptimedb-cluster` Helm chart. `fsGroup` gives the user access to the mounted volumes:
+
+```yaml
+base:
+  podTemplate:
+    securityContext:
+      runAsNonRoot: true
+      runAsUser: 1000
+      runAsGroup: 1000
+      fsGroup: 1000
+```
+
+In the `greptimedb-standalone` chart, set the same fields under `podSecurityContext`. In Docker, pass `--user` and mount a data directory that the user owns. Test the change on a copy of the data before you apply it to a deployment that has run as root, because its existing files belong to root.
 
 ## Tenant isolation
 

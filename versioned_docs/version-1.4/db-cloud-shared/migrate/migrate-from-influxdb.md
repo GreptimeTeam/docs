@@ -110,8 +110,9 @@ In Flux, the query might look something like this:
 ```flux [Flux]
 from(bucket: "public")
   |> range(start: -24h)
-  |> filter(fn: (r) => r._measurement == "monitor")
-  |> aggregateWindow(every: 1h, fn: max)
+  |> filter(fn: (r) => r._measurement == "monitor" and r._field == "cpu")
+  |> group(columns: ["host"])
+  |> aggregateWindow(every: 1h, fn: max, timeSrc: "_start")
 ```
 
 A similar query in GreptimeDB SQL is:
@@ -125,13 +126,13 @@ FROM
     monitor
 WHERE
     greptime_timestamp > NOW() - '24 hours'::INTERVAL
-ALIGN '1h' TO NOW BY (host)
+ALIGN '1h' BY (host)
 ORDER BY greptime_timestamp DESC;
 ```
 
 In this SQL query,
 the `RANGE` clause determines the time window for the `MAX(cpu)` aggregation function,
-while the `ALIGN` clause sets the alignment time for the time series data.
+while the `ALIGN` clause sets the step and aligns the windows to whole hours, as `GROUP BY time(1h)` does.
 For more information on time window grouping, please refer to the [Aggregate data by time window](/user-guide/query-data/sql.md#aggregate-data-by-time-window) document.
 
 A similar query in PromQL is:
