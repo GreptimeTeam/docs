@@ -269,7 +269,7 @@ FROM information_schema.cluster_info;
 
 ## 回滚
 
-- **第 6 步之前**：只有新的元数据存储发生了变化。停止 Metasrv，将 `meta.backendStorage` 指回旧存储；或者换一个空的后端，从第 3 步重新执行。
+- **第 6 步之前**：只有新的元数据存储发生了变化。停止 Metasrv，将 `meta.backendStorage` 指回旧存储；或者换一个空的后端，从第 3 步重新执行。如果第 1 步暂停过 Procedure Manager，暂停状态保存在旧存储中。集群重新使用旧存储运行后，向 Metasrv leader 发送 `POST /admin/procedure-manager/resume`，恢复 DDL。
 - **第 6 步及之后**：Datanode 已使用恢复后的元数据打开 Region，第 8 步新建的表也占用了新的表 ID。如果某一步失败：
   1. 按第 1 步的方法暂停 Procedure Manager，并读取这次恢复的集群的待分配表 ID。如果无法读取，重新列出表目录并计算。
   2. 停止所有组件，再创建一个空的后端。

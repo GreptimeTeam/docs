@@ -161,7 +161,7 @@ kubectl -n greptimedb get pods --watch
 
 按与升级相反的顺序回滚：Flownode、Frontend、Datanode，最后是 Metasrv。新版本 Frontend 可能向旧版本 Datanode 发送后者不支持的请求。
 
-Operator 总是先更新 Datanode，再更新 Frontend。因此分两步回滚，让 Frontend 先完成变更：
+Operator 总是按升级顺序更新各组件。分三步回滚，使顺序与升级相反：
 
 1. 保持 `image.tag` 为新版本，单独为 Frontend 和 Flownode 指定旧版本镜像，然后应用配置：
 
@@ -178,7 +178,9 @@ Operator 总是先更新 Datanode，再更新 Frontend。因此分两步回滚�
          image: docker.io/greptime/greptimedb:<previous-version>
    ```
 
-2. Frontend 和 Flownode 就绪后，按 `values-before-upgrade.yaml` 恢复 `image.tag` 和各组件的 `image`。如果上面两处镜像设置只是为回滚添加的，将其删除，然后再次应用配置。Operator 随后更新 Metasrv 和 Datanode。
+2. Frontend 和 Flownode 就绪后，用同样的方式将 `datanode.podTemplate.main.image` 设为旧版本镜像，然后应用配置。
+
+3. Datanode 就绪后，按 `values-before-upgrade.yaml` 恢复 `image.tag` 和各组件的 `image`。如果上面的镜像设置只是为回滚添加的，将其删除，然后再次应用配置。Operator 随后更新 Metasrv。
 
 不使用 Operator 时，先开启维护模式，按相反顺序替换各节点，再关闭维护模式。
 

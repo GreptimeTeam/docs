@@ -269,7 +269,7 @@ For what reconciliation repairs, see [Table Reconciliation](/user-guide/deployme
 
 ## Roll back
 
-- **Before step 6**: Only the new metadata storage was changed. Stop Metasrv and point `meta.backendStorage` at the old storage, or repeat the procedure from step 3 with another empty backend.
+- **Before step 6**: Only the new metadata storage was changed. Stop Metasrv and point `meta.backendStorage` at the old storage, or repeat the procedure from step 3 with another empty backend. If you paused the Procedure Manager in step 1, the pause is stored in the old storage. After the cluster runs on it again, send `POST /admin/procedure-manager/resume` to the Metasrv leader, so that DDL statements work.
 - **From step 6 on**: Datanodes have opened the Regions with the recovered metadata, and tables created in step 8 use new table IDs. If a step fails:
   1. Pause the Procedure Manager and read the next table ID of this recovered cluster as in step 1. If you cannot read it, list the table directories and calculate the value again.
   2. Stop all components and create another empty backend.
