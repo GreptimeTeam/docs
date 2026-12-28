@@ -10,7 +10,7 @@ description: GreptimeDB 部署的安全概览，包括鉴权、TLS、各端口�
 ## 检查清单
 
 1. 在 Frontend 或单机版上启用鉴权。
-2. 只对外开放以下端口：MySQL `4002`、PostgreSQL `4003`、gRPC `4001` 和公共 HTTP API Server `4006`。
+2. 只对外开放以下端口：MySQL `4002`、PostgreSQL `4003`、gRPC `4001` 和公共 HTTP API Server `4006`。使用 `greptimedb-cluster` Helm Chart 时，Service 通过 `4000` 端口提供该服务。
 3. 离开内网的流量全部使用 TLS。
 4. 使用防火墙或 NetworkPolicy 限制内部端口的访问来源。
 5. 将密码、证书和对象存储凭证存放在 Secret 中，访问对象存储时也可以使用工作负载身份（workload identity）。
