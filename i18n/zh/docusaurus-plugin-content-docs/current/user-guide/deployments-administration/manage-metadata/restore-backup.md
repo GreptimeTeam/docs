@@ -21,14 +21,14 @@ GreptimeDB 通过其 CLI 工具提供元数据备份和恢复功能。该功能�
 
 如果集群使用对象存储 WAL，请先阅读[恢复元数据快照](/enterprise/deployments-administration/object-store-wal.md#恢复元数据快照)。Region 可能无法打开，尚未 flush 的写入可能丢失。
 
-以下步骤说明操作顺序。包含命令、验证和回滚的完整流程参见[从元数据快照恢复集群](/user-guide/deployments-administration/manage-metadata/restore-cluster-from-metadata.md)。
+按照[从元数据快照恢复集群](/user-guide/deployments-administration/manage-metadata/restore-cluster-from-metadata.md)操作，其中包含每一步的命令、验证方法和回滚方式。操作顺序如下：
 
-从备份恢复的步骤：
-
-1. 使用 CLI 工具恢复元数据，按照[备份和恢复](/user-guide/deployments-administration/disaster-recovery/back-up-&-restore-meta-data.md)指南中的导入元数据步骤操作
-2. 重启 GreptimeDB 集群以应用恢复的元数据
-3. 将[待分配表 ID](/user-guide/deployments-administration/maintenance/sequence-management.md) 设置为原集群的待分配表 ID
-4. 调用[表元数据修复](/user-guide/deployments-administration/maintenance/table-reconciliation.md)函数，修复表元数据不一致问题
+1. 停止写入和 DDL，确定原集群的[待分配表 ID](/user-guide/deployments-administration/maintenance/sequence-management.md)。
+2. 停止所有组件。
+3. 将[快照恢复](/user-guide/deployments-administration/disaster-recovery/back-up-&-restore-meta-data.md#导入操作)到一个全新的、空的元数据存储。
+4. 只启动 Metasrv，使用新的存储。开启维护模式和恢复模式，暂停 Procedure Manager，并设置待分配表 ID。
+5. 启动 Datanode 和 Frontend，恢复 Procedure Manager，再[修复表元数据](/user-guide/deployments-administration/maintenance/table-reconciliation.md)。
+6. 验证各表，然后关闭恢复模式和维护模式。
 
 ## 迁移
 
@@ -38,6 +38,9 @@ GreptimeDB 通过其 CLI 工具提供元数据备份和恢复功能。该功能�
 
 将元数据从一个存储后端迁移到另一个存储后端的步骤：
 
-1. 从源存储备份元数据
-2. 将元数据恢复到目标存储
-3. 重启整个 GreptimeDB 集群（所有组件）以应用恢复的元数据
+1. [暂停 Procedure Manager](/user-guide/deployments-administration/maintenance/prevent-metadata-changes.md)，等待执行中的 procedure 结束，使快照包含所有元数据变更。
+2. 从源存储备份元数据。
+3. 停止集群的所有组件。
+4. 将元数据恢复到目标存储，目标存储必须为空。
+5. 将 Metasrv 指向目标存储，并启动所有组件。
+6. 检查 Procedure Manager 的状态，如果仍为暂停，将其恢复。

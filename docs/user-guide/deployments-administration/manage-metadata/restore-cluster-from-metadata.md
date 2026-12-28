@@ -18,10 +18,10 @@ The snapshot contains the state at the time it was taken. DDL statements that ra
 | Rows written to existing tables | Kept, including unflushed rows that are replayed from Kafka |
 | Columns added | Restored by table reconciliation, including their data |
 | Table renamed | The table has its old name. Rename it again |
-| Table dropped | The table is listed again, and queries on it fail. Drop it again |
+| Table dropped | The table is listed again. Drop it again |
 | Table created | The table is not in the recovered cluster. Create it again and load the data from a [data backup](/user-guide/deployments-administration/disaster-recovery/export-import-v2.md) |
 
-Take a snapshot after each batch of DDL changes to keep this list short.
+Take a snapshot after each batch of DDL changes, including repartitioning, to keep this list short.
 
 ## Before you begin
 
@@ -243,8 +243,16 @@ For what reconciliation repairs, see [Table Reconciliation](/user-guide/deployme
    ```
 
 2. Query the latest rows of the important tables and compare the row counts of a known time range with your records.
-3. Drop the tables that the original cluster had already dropped. Queries on them return a `RegionId ... not found` error.
-4. Rename and create the tables that changed after the snapshot, and load the data of the created tables from a data backup.
+3. Drop the tables that the original cluster had already dropped.
+4. Rename and create the tables that changed after the snapshot. To load a single table from an Export/Import V2 backup, create it with the statement in `schema/ddl/<database>.sql`, and import its files. Run the statement for each chunk directory under `data/<database>/`:
+
+   ```sql
+   COPY <table> FROM 's3://<backup-bucket>/<backup-path>/data/<database>/<chunk>/<table>.parquet'
+   WITH (FORMAT = 'parquet')
+   CONNECTION (REGION = '<region>', ACCESS_KEY_ID = '<key>', SECRET_ACCESS_KEY = '<secret>');
+   ```
+
+   `import-v2` imports whole databases. Use `COPY` here, so that append-only tables that already have their data do not get duplicate rows.
 
 ## Step 9: Resume the service
 

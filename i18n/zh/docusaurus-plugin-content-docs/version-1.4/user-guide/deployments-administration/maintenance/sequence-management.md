@@ -25,10 +25,12 @@ description: 介绍如何维护和更新 GreptimeDB 集群中的资源标识（I
 通常情况下，资源标识（ID）由数据库自动维护，无需人工干预。但在某些特殊场景下（如从元数据备份恢复集群，且备份后集群又创建了新表），备份中的`待分配表 ID`可能已经落后于实际集群状态，此时需要手动调整。
 
 **如何判断是否需要手动设置`待分配表 ID`：**
-1. 查询当前集群中所有表的 ID：`SELECT TABLE_ID FROM INFORMATION_SCHEMA.TABLES ORDER BY TABLE_ID DESC LIMIT 1;`
-2. 通过 API 获取当前的`待分配表 ID`（见下方接口说明）
-3. 如果现有表 ID 的最大值大于等于当前的`待分配表 ID`，则需要手动设置`待分配表 ID`为一个更大的值。通常为现有表 ID 的最大值加 1。
 
+比较恢复后集群的`待分配表 ID`与原集群已经分配过的 ID。恢复后的集群只列出快照中的表，在其中查询看不到快照之后新建的表所用的 ID。
+
+1. 如果原 Metasrv 仍能响应，通过下文的接口读取它的`待分配表 ID`。
+2. 否则，列出对象存储中的表目录，目录名就是表 ID。在最大的 ID 上加一个余量：Metric Engine 的逻辑表占用 ID 但没有目录，已删除并清理完毕的表也没有目录。
+3. 获取恢复后集群的`待分配表 ID`。如果小于第 1 步或第 2 步得到的值，将其设置为该值。
 
 你可以通过 Metasrv 的 HTTP 接口获取或设置`待分配的表 ID`：`http://{METASRV}:{HTTP_PORT}/admin/sequence/table/next-id`（获取）和 `http://{METASRV}:{HTTP_PORT}/admin/sequence/table/set-next-id`（设置）。请注意，此接口监听 Metasrv 的 `HTTP_PORT`，默认为 `4000`。
 
@@ -49,7 +51,7 @@ description: 介绍如何维护和更新 GreptimeDB 集群中的资源标识（I
 3. **启用集群恢复模式** - 设置`待分配的表 ID`只允许在恢复模式下进行。详情请参阅[集群恢复模式](/user-guide/deployments-administration/maintenance/recovery-mode.md)。
 4. **设置待分配的表 ID** - 通过 HTTP 接口设置`待分配的表 ID`。
 5. **重启 metasrv 节点** - 这确保新的`待分配的表 ID`被正确设置。重启后先确认恢复模式与 Procedure Manager 的暂停状态均未改变，再验证新的`待分配的表 ID`。
-6. **禁用集群恢复模式** - 随后恢复 Procedure Manager，集群回归正常运行。
+6. **禁用集群恢复模式** - 随后恢复 Procedure Manager，集群回归正常运行。如果正在从元数据快照恢复集群，跳过这一步：保持恢复模式开启、Procedure Manager 暂停，继续[启动 Datanode 和 Frontend](/user-guide/deployments-administration/manage-metadata/restore-cluster-from-metadata.md#第-6-步启动-datanode-和-frontend)。
 
 :::warning
 恢复模式本身并不阻止 DDL，它只是 `set-next-id` 接口的前置条件，同时放宽 Datanode 的启动检查。真正阻止新元数据变更的是暂停 Procedure Manager。

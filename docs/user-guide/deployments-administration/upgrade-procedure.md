@@ -52,10 +52,11 @@ A standalone instance is unavailable while it restarts.
 
 ### Helm
 
-Take a snapshot of the volume, set `image.tag` in `standalone-values.yaml` to the target version, and apply it:
+Take a snapshot of the volume, set `image.tag` in `standalone-values.yaml` to the target version, and apply it. `<chart-version>` is the installed chart version, which `helm list` shows. Without `--version`, Helm also upgrades the chart to the latest release:
 
 ```bash
 helm upgrade greptimedb greptime/greptimedb-standalone \
+  --version <chart-version> \
   --namespace greptimedb --values standalone-values.yaml
 kubectl -n greptimedb get pods --watch
 ```
@@ -64,11 +65,12 @@ kubectl -n greptimedb get pods --watch
 
 1. Upgrade [GreptimeDB Operator](/user-guide/deployments-administration/deploy-on-kubernetes/greptimedb-operator-management.md) first, if the new cluster chart requires it.
 2. Set `image.tag` in `values.yaml` to the target version. If you set an `image` for a single component, update it as well. Remove configuration options that the target version no longer supports.
-3. Compare the rendered resource with the running one:
+3. Compare the rendered resource with the running one. Use the installed chart version from `helm list` as `<chart-version>`, unless you also want to upgrade the chart. Without `--version`, Helm uses the latest release:
 
    ```bash
    helm repo update
    helm template mycluster greptime/greptimedb-cluster \
+     --version <chart-version> \
      --namespace greptimedb --values values.yaml \
      | kubectl diff -f -
    ```
@@ -77,6 +79,7 @@ kubectl -n greptimedb get pods --watch
 
    ```bash
    helm upgrade mycluster greptime/greptimedb-cluster \
+     --version <chart-version> \
      --namespace greptimedb --values values.yaml
    ```
 
@@ -150,7 +153,7 @@ The new version can write metadata and data files that an earlier version cannot
 ### Standalone
 
 1. Stop the instance.
-2. Restore the copied data home, or the volume snapshot, to a new directory or volume. Data written after the upgrade is not in the copy. Export it first with [Export/Import V2](/user-guide/deployments-administration/disaster-recovery/export-import-v2.md) if you need it.
+2. Restore the copied data home, or the volume snapshot, to a new directory or volume. If data files are in object storage, restore the copied bucket prefix as well. Data written after the upgrade is not in the copy. Export it first with [Export/Import V2](/user-guide/deployments-administration/disaster-recovery/export-import-v2.md) if you need it.
 3. Start the earlier version on the restored data.
 
 ### Cluster

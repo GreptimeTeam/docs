@@ -297,6 +297,20 @@ spec:
 
 另外两个组件分别使用 `mycluster-frontend` 和 `mycluster-meta`。
 
+## 扩缩容
+
+修改 `values.yaml` 中的 `replicas`，并使用相同的 `helm upgrade` 命令应用。Frontend 无状态，可以随时扩容或缩容。
+
+**增加 Datanode。** Metasrv 为新表分配 Region 时会用到新的 Datanode，已有的 Region 仍留在原来的节点。如需让已有的表使用新节点，将 [Region 迁移](/user-guide/deployments-administration/manage-data/region-migration.md)过去。如果表的 Region 数量少于 Datanode 数量，先[拆分分区](/user-guide/deployments-administration/manage-data/repartition.md)。
+
+**减少 Datanode。** Kubernetes 先移除编号最大的 Pod，Pod 名称中的编号就是 Datanode ID，例如 `mycluster-datanode-3` 对应 Datanode `3`。
+
+1. [排空](/user-guide/deployments-administration/maintenance/drain-datanode.md)编号最大的 Datanode，并确认其上没有 leader Region。
+2. 将 `datanode.replicas` 减一，然后应用配置。
+3. 需要移除多个 Datanode 时，逐个重复以上步骤。
+
+排空后的 Datanode 保持不可调度状态，移除后再加回来也不会改变。重新加入后，需要[恢复调度](/user-guide/deployments-administration/maintenance/drain-datanode.md#恢复调度)。
+
 ## 选择 WAL 的持久性
 
 | WAL | 故障后保留的数据 | 条件和配置 |

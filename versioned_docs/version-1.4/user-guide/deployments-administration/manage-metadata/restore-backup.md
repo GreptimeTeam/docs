@@ -21,14 +21,14 @@ To perform a backup:
 
 If the cluster uses the object store WAL, read [Restore a metadata snapshot](/enterprise/deployments-administration/object-store-wal.md#restore-a-metadata-snapshot) first. Regions can fail to open and unflushed writes can be lost.
 
-The following steps give the order of the operations. For the complete procedure with commands, verification, and rollback, see [Recover a Cluster from a Metadata Snapshot](/user-guide/deployments-administration/manage-metadata/restore-cluster-from-metadata.md).
+Follow [Recover a Cluster from a Metadata Snapshot](/user-guide/deployments-administration/manage-metadata/restore-cluster-from-metadata.md). It contains the commands, verification, and rollback for each step. The order is:
 
-To restore from a backup:
-
-1. Use the CLI tool to restore the metadata, follows the import metadata steps in [Backup and Restore](/user-guide/deployments-administration/disaster-recovery/back-up-&-restore-meta-data.md) guide.
-2. Restart the GreptimeDB cluster to apply the restored metadata.
-3. Set the [Next Table ID](/user-guide/deployments-administration/maintenance/sequence-management.md) to the original cluster's next table ID.
-4. Call the [Table Reconciliation](/user-guide/deployments-administration/maintenance/table-reconciliation.md) function to repair the table metadata inconsistency.
+1. Stop writes and DDL, and determine the [next table ID](/user-guide/deployments-administration/maintenance/sequence-management.md) of the original cluster.
+2. Stop all components.
+3. [Restore the snapshot](/user-guide/deployments-administration/disaster-recovery/back-up-&-restore-meta-data.md#import-operations) into a new, empty metadata store.
+4. Start only Metasrv on the new store. Turn on maintenance mode and recovery mode, pause the Procedure Manager, and set the next table ID.
+5. Start Datanode and Frontend, resume the Procedure Manager, and [reconcile the table metadata](/user-guide/deployments-administration/maintenance/table-reconciliation.md).
+6. Verify the tables, and then turn off recovery mode and maintenance mode.
 
 ## Migrate
 
@@ -38,7 +38,10 @@ If the cluster uses the object store WAL, read [Restore a metadata snapshot](/en
 
 Migrate metadata from one metadata storage to another.
 
-1. Backup the metadata from the source storage.
-2. Restore the metadata to the target storage.
-3. Restart the whole GreptimeDB cluster(all components) to apply the restored metadata.
+1. [Pause the Procedure Manager](/user-guide/deployments-administration/maintenance/prevent-metadata-changes.md) and wait for running procedures to finish, so that the snapshot contains all metadata changes.
+2. Back up the metadata from the source storage.
+3. Stop all components of the cluster.
+4. Restore the metadata to the target storage, which must be empty.
+5. Point Metasrv to the target storage and start all components.
+6. Check that the Procedure Manager is running, and resume it if it is paused.
 

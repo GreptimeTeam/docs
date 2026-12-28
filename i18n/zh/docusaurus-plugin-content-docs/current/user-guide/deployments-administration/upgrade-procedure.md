@@ -52,10 +52,11 @@ description: 升级开源版 GreptimeDB 单机版和集群的操作步骤，包�
 
 ### Helm
 
-为磁盘卷创建快照，将 `standalone-values.yaml` 中的 `image.tag` 改为目标版本，然后应用：
+为磁盘卷创建快照，将 `standalone-values.yaml` 中的 `image.tag` 改为目标版本，然后应用。`<chart-version>` 为已安装的 Chart 版本，可通过 `helm list` 查看。不指定 `--version` 时，Helm 会同时将 Chart 升级到最新版本：
 
 ```bash
 helm upgrade greptimedb greptime/greptimedb-standalone \
+  --version <chart-version> \
   --namespace greptimedb --values standalone-values.yaml
 kubectl -n greptimedb get pods --watch
 ```
@@ -64,11 +65,12 @@ kubectl -n greptimedb get pods --watch
 
 1. 如果新的集群 Chart 要求更高版本的 Operator，先升级 [GreptimeDB Operator](/user-guide/deployments-administration/deploy-on-kubernetes/greptimedb-operator-management.md)。
 2. 将 `values.yaml` 中的 `image.tag` 改为目标版本。如果为某个组件单独设置了 `image`，也要一并修改。同时删除目标版本不再支持的配置项。
-3. 比较渲染结果与正在运行的资源：
+3. 比较渲染结果与正在运行的资源。除非需要同时升级 Chart，否则 `<chart-version>` 使用 `helm list` 显示的已安装版本。不指定 `--version` 时，Helm 使用最新版本：
 
    ```bash
    helm repo update
    helm template mycluster greptime/greptimedb-cluster \
+     --version <chart-version> \
      --namespace greptimedb --values values.yaml \
      | kubectl diff -f -
    ```
@@ -77,6 +79,7 @@ kubectl -n greptimedb get pods --watch
 
    ```bash
    helm upgrade mycluster greptime/greptimedb-cluster \
+     --version <chart-version> \
      --namespace greptimedb --values values.yaml
    ```
 
@@ -150,7 +153,7 @@ kubectl -n greptimedb get pods --watch
 ### 单机版
 
 1. 停止实例。
-2. 将数据目录的副本或磁盘卷快照恢复到新的目录或磁盘卷。升级之后写入的数据不在副本中，如需保留，先使用 [Export/Import V2](/user-guide/deployments-administration/disaster-recovery/export-import-v2.md) 导出。
+2. 将数据目录的副本或磁盘卷快照恢复到新的目录或磁盘卷。如果数据文件在对象存储中，同时恢复备份的 bucket 前缀。升级之后写入的数据不在副本中，如需保留，先使用 [Export/Import V2](/user-guide/deployments-administration/disaster-recovery/export-import-v2.md) 导出。
 3. 使用旧版本启动恢复后的数据。
 
 ### 集群
