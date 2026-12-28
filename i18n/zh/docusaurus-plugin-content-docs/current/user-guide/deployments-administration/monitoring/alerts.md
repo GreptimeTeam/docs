@@ -224,8 +224,8 @@ spec:
 | --- | --- | --- | --- |
 | `GreptimeDBInstanceDown` | 采集失败持续 2 分钟 | 进程已停止，或 HTTP 端口无法访问 | Pod 状态和事件、退出前的最后几行日志、节点状态 |
 | `GreptimeDBInstanceRestarting` | 15 分钟内重启超过 2 次 | 进程启动后反复退出 | 退出原因（`OOMKilled`、探针失败、启动错误），[启动错误](/user-guide/deployments-administration/troubleshooting.md#datanode-无法启动) |
-| `GreptimeDBMetasrvNoHeartbeats` | 2 分钟内没有处理任何心跳 | 没有 Metasrv 担任 leader，Region 租约到期后读写会停止 | Metasrv 日志中的选举错误、[元数据存储](/user-guide/deployments-administration/troubleshooting.md#元数据存储无法访问) |
-| `GreptimeDBDatanodeHeartbeatLost` | Datanode 在 2 分钟内没有发送心跳 | Datanode 无法连接 Metasrv leader，其上的 Region 停止接受请求；启用 Region failover 时会迁移到其他 Datanode | Metasrv 状态、Datanode 到 Metasrv `3002` 端口的网络 |
+| `GreptimeDBMetasrvNoHeartbeats` | 3 分钟内没有处理任何心跳 | 没有 Metasrv 担任 leader，Region 租约到期后读写会停止 | Metasrv 日志中的选举错误、[元数据存储](/user-guide/deployments-administration/troubleshooting.md#元数据存储无法访问) |
+| `GreptimeDBDatanodeHeartbeatLost` | Datanode 在 3 分钟内没有发送心跳 | Datanode 无法连接 Metasrv leader，其上的 Region 停止接受请求；启用 Region failover 时会迁移到其他 Datanode | Metasrv 状态、Datanode 到 Metasrv `3002` 端口的网络 |
 | `GreptimeDBRegionOpenFailed` | 10 分钟内出现失败 | Datanode 无法打开 Region | Datanode 错误日志、对象存储和 Kafka 状态、[Region 错误](/user-guide/deployments-administration/troubleshooting.md#region-错误) |
 
 ## 写入链路
@@ -237,7 +237,7 @@ spec:
 | `GreptimeDBFlushFailed` | 10 分钟内出现失败 | memtable 无法写入存储，数据仍保留在 WAL 和内存中 | Datanode 日志中的存储错误、bucket 权限、磁盘剩余空间 |
 | `GreptimeDBCompactionFailed` | 1 小时内出现失败 | 小文件不断累积，查询需要读取更多文件 | Datanode 错误日志、磁盘剩余空间、内存 |
 | `GreptimeDBPendingRowsDropped` | 5 分钟内有行被丢弃 | 批量 flush 失败后，Prometheus Remote Write 的数据被丢弃。适用于启用了[服务端写入批量处理](/user-guide/deployments-administration/performance-tuning/write-batching.md)的部署 | Frontend 错误日志、Datanode 可用性 |
-| `GreptimeDBIngestionStopped` | 10 分钟没有写入，而一小时前有写入 | 客户端停止写入，或无法连接 GreptimeDB | 采集端或客户端日志、负载均衡器、鉴权失败 |
+| `GreptimeDBIngestionStopped` | 15 分钟没有写入，而一小时前有写入 | 客户端停止写入，或无法连接 GreptimeDB | 采集端或客户端日志、负载均衡器、鉴权失败 |
 
 ## 请求
 

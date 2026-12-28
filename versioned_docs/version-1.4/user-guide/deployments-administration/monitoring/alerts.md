@@ -224,8 +224,8 @@ You can also set `prometheusRule.enabled` and `prometheusRule.rules` in the valu
 | --- | --- | --- | --- |
 | `GreptimeDBInstanceDown` | Scrape fails for 2 minutes | The process is down or its HTTP port is unreachable | Pod status and events, the last log lines before the exit, node status |
 | `GreptimeDBInstanceRestarting` | More than 2 restarts in 15 minutes | The process exits repeatedly after it starts | Exit reason (`OOMKilled`, probe failure, startup error), [startup errors](/user-guide/deployments-administration/troubleshooting.md#datanode-does-not-start) |
-| `GreptimeDBMetasrvNoHeartbeats` | No heartbeat processed for 2 minutes | No Metasrv acts as the leader. Reads and writes stop when the Region leases expire | Metasrv logs for election errors, [metadata storage](/user-guide/deployments-administration/troubleshooting.md#metadata-storage-is-unreachable) |
-| `GreptimeDBDatanodeHeartbeatLost` | A Datanode sends no heartbeat for 2 minutes | The Datanode cannot reach the Metasrv leader. Its Regions stop accepting requests, or move to other Datanodes when Region failover is enabled | Metasrv status, network between the Datanode and Metasrv port `3002` |
+| `GreptimeDBMetasrvNoHeartbeats` | No heartbeat processed for 3 minutes | No Metasrv acts as the leader. Reads and writes stop when the Region leases expire | Metasrv logs for election errors, [metadata storage](/user-guide/deployments-administration/troubleshooting.md#metadata-storage-is-unreachable) |
+| `GreptimeDBDatanodeHeartbeatLost` | A Datanode sends no heartbeat for 3 minutes | The Datanode cannot reach the Metasrv leader. Its Regions stop accepting requests, or move to other Datanodes when Region failover is enabled | Metasrv status, network between the Datanode and Metasrv port `3002` |
 | `GreptimeDBRegionOpenFailed` | Any failure in 10 minutes | A Datanode cannot open a Region | Datanode error logs, object storage and Kafka status, [Region errors](/user-guide/deployments-administration/troubleshooting.md#region-errors) |
 
 ## Write path
@@ -237,7 +237,7 @@ You can also set `prometheusRule.enabled` and `prometheusRule.rules` in the valu
 | `GreptimeDBFlushFailed` | Any failure in 10 minutes | Memtables cannot be written to storage. The data remains in the WAL and in memory | Datanode error logs for the storage error, bucket permissions, free disk space |
 | `GreptimeDBCompactionFailed` | Any failure in 1 hour | Small files accumulate, and queries read more files | Datanode error logs, free disk space, memory |
 | `GreptimeDBPendingRowsDropped` | Any row in 5 minutes | Prometheus Remote Write rows were dropped after a failed batch flush. Applies when [write batching](/user-guide/deployments-administration/performance-tuning/write-batching.md) is enabled | Frontend error logs, Datanode availability |
-| `GreptimeDBIngestionStopped` | No rows for 10 minutes, with rows one hour before | Clients stopped writing or cannot reach GreptimeDB | Collector or client logs, load balancer, authentication failures |
+| `GreptimeDBIngestionStopped` | No rows for 15 minutes, with rows one hour before | Clients stopped writing or cannot reach GreptimeDB | Collector or client logs, load balancer, authentication failures |
 
 ## Requests
 

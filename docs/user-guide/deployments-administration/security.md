@@ -10,7 +10,7 @@ This page lists the controls that protect a GreptimeDB deployment: authenticatio
 ## Checklist
 
 1. Enable authentication on Frontend or Standalone.
-2. Expose only the public ports: MySQL `4002`, PostgreSQL `4003`, gRPC `4001`, and the public HTTP API server `4006`.
+2. Expose only the public ports: MySQL `4002`, PostgreSQL `4003`, gRPC `4001`, and the public HTTP API server `4006`. With the `greptimedb-cluster` Helm chart, the Service exposes this server on port `4000`.
 3. Use TLS for all traffic that leaves the private network.
 4. Restrict the internal ports with a firewall or a NetworkPolicy.
 5. Store passwords, certificates, and object storage credentials in Secrets, or use workload identity for object storage.
