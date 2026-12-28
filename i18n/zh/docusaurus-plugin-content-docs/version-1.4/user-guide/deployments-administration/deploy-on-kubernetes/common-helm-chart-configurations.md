@@ -678,7 +678,7 @@ meta:
   configData: |
     [wal]
     provider = "kafka"
-    replication_factor = 1
+    replication_factor = 3
     auto_prune_interval = "30m"
 datanode:
   configData: |

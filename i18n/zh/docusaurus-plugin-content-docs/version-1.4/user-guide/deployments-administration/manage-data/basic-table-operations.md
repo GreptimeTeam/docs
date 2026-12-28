@@ -288,7 +288,7 @@ ALTER TABLE monitor DROP COLUMN label;
 Query OK, 0 rows affected (0.03 sec)
 ```
 
-`ALTER TABLE` 语句还支持添加、删除、重命名列以及修改列的数据类型等更改。有关更多信息，请参阅[ALTER 参考指南](/reference/sql/alter.md)。
+`ALTER TABLE` 语句还支持添加和删除列、修改列的数据类型，以及重命名表。详见 [ALTER 参考](/reference/sql/alter.md)。
 
 ## 删除表
 

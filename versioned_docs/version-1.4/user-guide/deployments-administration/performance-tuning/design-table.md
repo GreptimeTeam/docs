@@ -421,7 +421,7 @@ We recommend placing metrics collected simultaneously into a single table to imp
 ### Prometheus metrics and the metric engine
 
 For Prometheus-style metrics, GreptimeDB relies on the [Metric Engine](/contributor-guide/datanode/metric-engine.md).
-If you ingest data through the Prometheus remote write API, GreptimeDB routes it to the metric engine automatically: tables are created for you and no configuration is needed.
+If you ingest data through Prometheus Remote Write or as OTLP metrics, GreptimeDB routes it to the metric engine automatically: tables are created for you and no configuration is needed.
 
 Under the hood, the metric engine handles Prometheus's single-value model efficiently by storing many small metric tables on a shared physical wide table.
 Each metric stays its own logical table, while the shared storage improves read/write throughput and compression.
