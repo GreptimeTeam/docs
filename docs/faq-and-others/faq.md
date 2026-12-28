@@ -31,11 +31,13 @@ Two operations work differently from an OLTP database:
 - Updates are writes: insert a row with the same primary key and timestamp. See [Update Data](/user-guide/manage-data/overview.md#update-data).
 - Data expires through [TTL](/user-guide/manage-data/overview.md#manage-data-retention-with-ttl-policies). `DELETE` handles occasional corrections.
 
-Keep business records that need multi-row transactions in your OLTP database, and query GreptimeDB from the same application over the MySQL or PostgreSQL protocol.
+Keep business records that need multi-row transactions in your OLTP database, and use GreptimeDB alongside it.
 
 ### Where can I find ready-to-run demos?
 
-The [demo-scene](https://github.com/GreptimeTeam/demo-scene) repository has end-to-end examples for metrics, logs, IoT, and other use cases that run locally with Docker Compose.
+To try GreptimeDB in the browser, open the [live demo](https://live.greptime.cloud/). It receives metrics, logs, and traces continuously, and you can query them from the built-in dashboard without installation or sign-up.
+
+To run a demo locally, use the [demo-scene](https://github.com/GreptimeTeam/demo-scene) repository. It has end-to-end examples for metrics, logs, IoT, and other use cases that run with Docker Compose.
 
 ### How is GreptimeDB's performance compared to other solutions?
 
@@ -43,11 +45,20 @@ In production, [OceanBase Cloud](https://greptime.com/blogs/2025-07-22-user-case
 
 In published benchmarks, GreptimeDB writes 2.2 times as fast as [TimescaleDB](https://greptime.com/blogs/2025-12-09-greptimedb-vs-timescaledb-benchmark) and uses 1.1 GB of storage against 20 GB. It stores 83 GB of raw logs in 3.03 GB, against 6.59 GB in [Loki](https://greptime.com/blogs/2025-08-07-beyond-loki-greptimedb-log-scenario-performance-report). Results against InfluxDB, Mimir, ClickHouse, Elasticsearch, and SQLite are in [Common Questions](/user-guide/concepts/features-that-you-concern.md#how-is-greptimedbs-performance-compared-to-other-solutions).
 
-For architecture and feature comparisons, see [Compare GreptimeDB](https://greptime.com/compare/).
+<AnchorAlias id="whats-the-difference-between-greptimedb-and-influxdb" />
 
-### What's the difference between GreptimeDB and InfluxDB?
+### How does GreptimeDB compare with other products?
 
-GreptimeDB stores metrics, logs, and traces in one engine and queries them with SQL and PromQL. Its distributed cluster is open source, with compute separated from object storage. It accepts InfluxDB Line Protocol, so existing Telegraf agents and clients can write to it. See [GreptimeDB vs InfluxDB](https://greptime.com/compare/influxdb) and [Migrate from InfluxDB](/user-guide/migrate-to-greptimedb/migrate-from-influxdb.md).
+GreptimeDB stores metrics, logs, and traces in one engine, queries them with SQL and PromQL, and separates compute from object storage. Its distributed cluster is open source.
+
+The comparison pages cover architecture, features, and migration for the system you run today:
+
+- Metrics: [Prometheus](https://greptime.com/compare/prometheus), [VictoriaMetrics](https://greptime.com/compare/victoria-stack), [InfluxDB](https://greptime.com/compare/influxdb)
+- Logs: [Loki](https://greptime.com/compare/loki), [Elasticsearch](https://greptime.com/compare/elasticsearch)
+- Traces: [Grafana Tempo](https://greptime.com/compare/grafana-tempo)
+- Analytical databases: [ClickHouse](https://greptime.com/compare/clickhouse)
+
+For other products, see [all comparisons](https://greptime.com/compare/). To switch from one of them, see [How can I migrate from other databases?](#how-can-i-migrate-from-other-databases)
 
 ## Data Model & Schema
 
@@ -156,11 +167,12 @@ See the [Ingestion Protocol Benchmark](https://greptime.com/blogs/2026-03-24-ing
 
 ### How do I connect Grafana to GreptimeDB?
 
-Use one of three data sources:
+Choose a data source by what you want to view. You can add several to the same Grafana:
 
-- [GreptimeDB plugin](/user-guide/integrations/grafana.md#greptimedb-data-source-plugin): SQL and PromQL.
-- [Prometheus data source](/user-guide/integrations/grafana.md#prometheus-data-source): existing PromQL dashboards.
-- [MySQL data source](/user-guide/integrations/grafana.md#mysql-data-source): SQL, with the data source built into Grafana.
+- [GreptimeDB plugin](/user-guide/integrations/grafana.md#greptimedb-data-source-plugin): metrics, logs, and traces with SQL.
+- [Prometheus data source](/user-guide/integrations/grafana.md#prometheus-data-source): metrics with PromQL, including existing dashboards.
+- [Jaeger data source](/user-guide/query-data/jaeger.md#configure-the-grafana-jaeger-plugin): trace search and the trace view.
+- [MySQL data source](/user-guide/integrations/grafana.md#mysql-data-source): SQL with a data source that is built into Grafana.
 
 ### How can I migrate from other databases?
 
@@ -174,7 +186,7 @@ Prometheus queries keep working as PromQL. Rewrite LogQL and Elasticsearch Query
 
 ### What are GreptimeDB's scalability characteristics?
 
-A cluster scales out by adding Datanodes. Each table is split into Regions, and the Regions are distributed across Datanodes.
+A cluster scales out by adding Datanodes. Each table is split into Regions, and the Regions are distributed across Datanodes. [Object Storage and Independent Scaling](/user-guide/concepts/why-greptimedb.md#object-storage-and-independent-scaling) has a diagram.
 
 - **Partitioning**: define ranges or [hash partitions](/user-guide/deployments-administration/manage-data/table-sharding.md#hash-partitioning) (v1.4 and later) with the `PARTITION` clause, and change the rules later with [Repartition](/user-guide/deployments-administration/manage-data/repartition.md). Within a Region, data is organized by time.
 - **Rebalancing**: move Regions between Datanodes with [Region Migration](/user-guide/deployments-administration/manage-data/region-migration.md). Enterprise clusters can balance and split Regions [automatically](/enterprise/autopilot/overview.md).
@@ -270,7 +282,7 @@ Control access in one of three ways:
 
 ### What disaster recovery options are available?
 
-GreptimeDB supports standalone recovery with Remote WAL and object storage, Region Failover in a cluster, a single cluster that spans regions, and backup and restore. GreptimeDB Enterprise adds active-active failover. Compare their RPO and RTO in the [Disaster Recovery Overview](/user-guide/deployments-administration/disaster-recovery/overview.md).
+GreptimeDB supports standalone recovery with Remote WAL and object storage, Region Failover in a cluster, a single cluster that spans regions, and backup and restore. GreptimeDB Enterprise adds active-active failover: two nodes back each other up, for small and medium-sized or edge deployments that don't need a distributed cluster. Compare their RPO and RTO in the [Disaster Recovery Overview](/user-guide/deployments-administration/disaster-recovery/overview.md).
 
 Region Failover is off by default; see [Region Failover](/user-guide/deployments-administration/manage-data/region-failover.md) to enable it.
 
@@ -329,7 +341,7 @@ Each component exposes Prometheus-compatible metrics and a health check endpoint
 
 The open-source edition is a complete distributed database with all ingestion protocols, SQL and PromQL, Flow, object storage, and Region Failover. For security, it provides username and password authentication, read and write permissions per user, and TLS.
 
-GreptimeDB Enterprise adds RBAC with database- and table-level ACLs, LDAP and SSO, audit logging, read replicas, automatic Region balancing and splitting, active-active failover, and a management console. See [Compare Open Source and Enterprise](/enterprise/overview.md#compare-open-source-and-enterprise).
+GreptimeDB Enterprise adds RBAC with database- and table-level ACLs, LDAP and SSO, audit logging, read replicas, automatic Region balancing and splitting, active-active failover for small and medium-sized or edge deployments, and a management console with Greptime Onset (preview), an agent for operations and root cause analysis. See [Compare Open Source and Enterprise](/enterprise/overview.md#compare-open-source-and-enterprise).
 
 ### Does the GreptimeDB Dashboard have authentication?
 

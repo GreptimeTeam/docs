@@ -318,11 +318,11 @@ FROM (
       ORDER BY ts
     ) AS copy_number
   FROM app_logs
-  WHERE ts >= '2026-12-15 00:00:00' AND ts < '2026-12-16 00:00:00'
+  WHERE ts >= '2026-12-15T00:00:00Z' AND ts < '2026-12-16T00:00:00Z'
 ) AS missing_rows;
 ```
 
-`copy_number` numbers log records with identical content, so every record is kept. Also use this statement if an `INSERT` in step 5 was interrupted, with the time range of that import in the `WHERE` clause.
+`copy_number` numbers log records with identical content, so every record is kept. If an `INSERT` in step 5 was interrupted, keep the staging table and use this statement, with the time range of that import in the `WHERE` clause.
 
 Drop the staging table after the last range:
 
@@ -408,7 +408,7 @@ curl "http://elasticsearch:9200/app-logs/_search" \
 ```sql
 SELECT date_bin('1 hour'::INTERVAL, ts) AS time_window, count(*) AS total
 FROM app_logs
-WHERE ts >= '2026-12-01 00:00:00' AND ts < '2026-12-02 00:00:00'
+WHERE ts >= '2026-12-01T00:00:00Z' AND ts < '2026-12-02T00:00:00Z'
 GROUP BY time_window
 ORDER BY time_window;
 ```

@@ -58,7 +58,7 @@ Append-only 表不做去重，扫描时没有合并开销，时间戳相同的�
   );
   ```
 
-- **分批导入。** 回填历史数据时，先把每个时间范围导入空的暂存表，核对行数后用 `INSERT INTO <table> SELECT * FROM <staging_table>` 复制到目标表。如果某个范围导入失败，对暂存表执行 `TRUNCATE TABLE`，再重新导入。
+- **分批导入。** 回填历史数据时，先把每个时间范围导入空的暂存表，核对行数后用 `INSERT INTO <table> SELECT * FROM <staging_table>` 复制到目标表。如果写入暂存表失败，对它执行 `TRUNCATE TABLE`，再重新导入这个范围。如果最后的复制失败或结果未知，保留暂存表，只复制缺少的行，写法见[从 Loki 迁移](/user-guide/migrate-to-greptimedb/migrate-from-loki.md#迁移历史日志)。
 
 ### 自动重试
 
@@ -89,22 +89,26 @@ GreptimeDB 将数据追加到 WAL 并写入内存后返回响应。GreptimeDB �
 
 ## 部分失败
 
-如果 SQL 语句或 Bulk 批次中有类型错误的值，GreptimeDB 会拒绝整条语句或整个批次。包含多张表、多条消息或多条记录的请求，处理方式如下：
+返回错误不一定表示没有写入任何数据。写入开始前发现的无效数据会被拒绝，但请求也可能在部分表或批次写入之后失败：
 
 | 写入方式 | 部分数据无效时，哪些数据会存储 | 处理方法 |
 | --- | --- | --- |
-| SQL | 包含无效行的语句不写入任何数据。同一请求中，在它之前的语句已经生效。 | 修正数据，从失败的语句开始重发。 |
+| SQL `INSERT ... VALUES` | 包含无效行的语句不写入任何数据。同一请求中，在它之前的语句已经生效。 | 修正数据，从失败的语句开始重发。 |
+| SQL `INSERT ... SELECT` | 数据分批写入，出错之前的批次已经写入。 | 写入 append-only 表时，先确认已有哪些行，只写入缺少的行。写入去重表时，修正查询后重新执行。 |
 | gRPC Unary | 包含无效数据的表不写入，请求中的其他表可能已经写入。 | 写入 append-only 表时，每个请求只包含一张表。写入去重表时，修正数据后重发请求。 |
-| gRPC Stream | 失败消息之前的消息已经写入，失败的消息及其后的消息不写入。 | 从失败的消息开始重发。 |
+| gRPC Stream | 失败消息之前的消息已经写入，其后的消息不写入。如果失败的消息包含多张表，其中一部分表可能已经写入。 | 写入 append-only 表时，每条消息只包含一张表，并从失败的消息开始重发。 |
+| gRPC Bulk | 包含类型错误的值时，整个批次不写入。 | 修正数据后重发该批次。 |
 | Prometheus Remote Write | 如果有序列缺少指标名，整个请求不写入。如果某个指标的表结构不兼容，GreptimeDB 返回 `400`，其他指标的样本可能已经写入。 | 修正表结构。Prometheus 不会重发返回 `400` 的请求。 |
 | OTLP 指标 | 有效的数据点会写入，返回 `200` 和 `partial_success.rejected_data_points`；如果所有数据点都被拒绝，返回 `400`。 | 在 Collector 或 SDK 中对被拒绝的数据点设置告警。 |
 | OTLP 链路追踪 | 有效的 span 会写入，返回 `200` 和 `partial_success.rejected_spans`；如果所有 span 都被拒绝，返回 `400`。 | 在 Collector 或 SDK 中对被拒绝的 span 设置告警。 |
-| InfluxDB 行协议 | 如果有数据行缺少字段或字段类型冲突，整个请求不写入。 | 修正数据行后重发请求。 |
+| InfluxDB 行协议 | 如果有数据行缺少字段，整个请求不写入。如果字段类型与已有的表冲突，这张表不写入，请求中的其他表可能已经写入。 | 修正数据行后重发请求。写入 append-only 表时，只重发没有写入的表。 |
 | Loki push | 有效的日志会写入，时间戳无效的日志会跳过。 | 比较 `affectedrows` 与发送的日志条数。 |
 | 使用 Pipeline 的 `/v1/ingest` | 如果有记录在 Pipeline 中处理失败，整个请求不写入。设置 `skip_error=true` 时，有效记录会写入，失败的记录会跳过。 | 修正记录后重发请求。设置 `skip_error=true` 时，比较 `affectedrows` 与发送的记录数。 |
 | Elasticsearch `_bulk` | 如果请求包含无效的 JSON，或者包含 `create` 和 `index` 以外的操作，整个请求不写入。字段类型与表冲突的文档会跳过。 | 使用 [Pipeline](/user-guide/logs/use-custom-pipelines.md) 把每个字段转换成固定类型。这样，无法转换的值会使请求返回错误。 |
 
 在[分区表](/user-guide/deployments-administration/manage-data/table-sharding.md)中，各个 Region 独立提交数据。如果某个 Region 写入失败，重发整个请求即可；其他 Region 已经写入的行，在去重表中只保留一份。
+
+写入 append-only 表出错后，重发之前先确认每张表已有哪些行。写入去重表时，用相同的主键和时间戳重发即可。
 
 ## 超时
 

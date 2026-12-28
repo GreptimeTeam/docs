@@ -312,25 +312,29 @@ Stream selector 和行过滤表达式对应 `WHERE` 子句中的条件：
 | --- | --- |
 | `sum by (level) (count_over_time({app="api"}[1h]))` | `` SELECT `level`, count(*) AS total FROM loki_app_logs WHERE app = 'api' AND greptime_timestamp > now() - '1 hour'::INTERVAL GROUP BY `level` `` |
 | `topk(3, sum by (path) (count_over_time({app="api"} \| json [1h])))` | `SELECT json_get_string(parse_json(line), 'path') AS path, count(*) AS total FROM loki_app_logs WHERE app = 'api' AND greptime_timestamp > now() - '1 hour'::INTERVAL GROUP BY path ORDER BY total DESC LIMIT 3` |
-| `quantile_over_time(0.95, {app="api"} \| json \| unwrap duration_ms [1h])` | `SELECT approx_percentile_cont(json_get_float(parse_json(line), 'duration_ms'), 0.95) AS p95 FROM loki_app_logs WHERE app = 'api' AND greptime_timestamp > now() - '1 hour'::INTERVAL` |
+| `quantile_over_time(0.95, {app="api"} \| json \| unwrap duration_ms [1h]) by (level)` | `` SELECT `level`, approx_percentile_cont(json_get_float(parse_json(line), 'duration_ms'), 0.95) AS p95 FROM loki_app_logs WHERE app = 'api' AND greptime_timestamp > now() - '1 hour'::INTERVAL GROUP BY `level` `` |
 | `sum(count_over_time({app="api", level="error"}[1h])) / sum(count_over_time({app="api"}[1h]))` | `` SELECT count(CASE WHEN `level` = 'error' THEN 1 END)::DOUBLE / count(*) AS error_ratio FROM loki_app_logs WHERE app = 'api' AND greptime_timestamp > now() - '1 hour'::INTERVAL `` |
 
 按时间展示的查询，例如 `sum by (level) (rate({app="api"} |= "timeout" [5m]))`，用 `date_bin` 分组：
 
+按时间查看变化的查询，例如步长为一分钟的 `sum by (level) (rate({app="api"} |= "timeout" [5m]))`，使用[范围查询](/reference/sql/range.md)。`RANGE` 对应 LogQL 的窗口，`ALIGN` 对应步长：
+
 ```sql
 SELECT
-  date_bin('5 minutes'::INTERVAL, greptime_timestamp) AS time_window,
+  greptime_timestamp,
   `level`,
-  count(*) / 300.0 AS logs_per_second
+  count(*) RANGE '5m' / 300.0 AS logs_per_second
 FROM loki_app_logs
 WHERE app = 'api'
   AND line LIKE '%timeout%'
   AND greptime_timestamp > now() - '1 hour'::INTERVAL
-GROUP BY time_window, `level`
-ORDER BY time_window, `level`;
+ALIGN '1m' BY (`level`)
+ORDER BY greptime_timestamp, `level`;
 ```
 
-`date_bin` 以窗口的起始时间标记每个窗口，LogQL 使用结束时间。对比两边的图表时，将其中一边平移一个窗口长度。
+范围查询用窗口的开始时间标记结果，LogQL 使用结束时间。对比两张图时，把其中一个结果平移一个窗口长度。
+
+如果每行数据只统计到一个窗口，改用 `date_bin('5 minutes'::INTERVAL, greptime_timestamp)` 分组。
 
 要加快对 `line` 的搜索，为它添加全文索引：
 
@@ -413,16 +417,47 @@ SET FULLTEXT INDEX WITH (analyzer = 'English', case_sensitive = 'false', backend
 
 3. 与源数据核对行数。如果不一致，执行 `TRUNCATE TABLE loki_app_logs_import`，然后重新重放这个范围。
 
-4. 复制双写开始之前的数据，并清空暂存表。将时间替换为实际的双写开始时间（UTC）：
+4. 复制双写开始之前的数据。将时间替换为实际的双写开始时间（UTC），并保留 `Z` 后缀，避免受会话时区影响：
 
    ```sql
    INSERT INTO loki_app_logs
    SELECT * FROM loki_app_logs_import
-   WHERE greptime_timestamp < '2026-12-15 08:00:00';
+   WHERE greptime_timestamp < '2026-12-15T08:00:00Z';
+   ```
+
+5. `INSERT` 成功后，清空暂存表：
+
+   ```sql
    TRUNCATE TABLE loki_app_logs_import;
    ```
 
-对每个时间范围重复第 2 到第 4 步，全部完成后删除暂存表。
+如果第 4 步的 `INSERT` 失败或连接中断，部分或全部数据可能已经写入 `loki_app_logs`。保留暂存表，执行下面的语句。它只复制缺少的行，可以重复执行。语句中要列出表的所有列：
+
+```sql
+INSERT INTO loki_app_logs (greptime_timestamp, line, structured_metadata, app, `level`)
+SELECT greptime_timestamp, line, structured_metadata, app, `level`
+FROM (
+  SELECT greptime_timestamp, line, structured_metadata, app, `level`,
+    row_number() OVER (
+      PARTITION BY greptime_timestamp, line, structured_metadata, app, `level`
+      ORDER BY greptime_timestamp
+    ) AS copy_number
+  FROM loki_app_logs_import
+  WHERE greptime_timestamp < '2026-12-15T08:00:00Z'
+  EXCEPT
+  SELECT greptime_timestamp, line, structured_metadata, app, `level`,
+    row_number() OVER (
+      PARTITION BY greptime_timestamp, line, structured_metadata, app, `level`
+      ORDER BY greptime_timestamp
+    ) AS copy_number
+  FROM loki_app_logs
+  WHERE greptime_timestamp < '2026-12-15T08:00:00Z'
+) AS missing_rows;
+```
+
+`copy_number` 为内容完全相同的日志编号，因此每一条都会保留。表较大时，在两个 `WHERE` 子句中都加上本次导入范围的开始时间。
+
+对每个时间范围重复第 2 到第 5 步，全部完成后删除暂存表。
 
 ### 切换读写流量
 
