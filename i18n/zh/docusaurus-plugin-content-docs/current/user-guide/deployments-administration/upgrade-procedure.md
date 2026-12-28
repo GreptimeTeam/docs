@@ -126,7 +126,7 @@ kubectl -n greptimedb get pods --watch
    ORDER BY peer_type, peer_addr;
    ```
 
-   该表会保留最近 24 小时内停止的节点，因此升级中被替换的 Pod 仍会以旧版本出现，只需检查正在运行的节点。在 Kubernetes 上，可以用 `peer_hostname` 对照当前的 Pod，或者直接列出 Pod 的镜像：
+   停止的 Frontend 和 Flownode 最多在表中保留 24 小时，因此升级中被替换的 Pod 可能仍以旧版本出现，只需检查正在运行的节点。在 Kubernetes 上，可以用 `peer_hostname` 对照当前的 Pod，或者直接列出 Pod 的镜像：
 
    ```bash
    kubectl -n greptimedb get pods \
