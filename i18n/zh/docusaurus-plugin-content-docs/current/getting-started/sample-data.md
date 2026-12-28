@@ -5,7 +5,7 @@ description: 将一小时的样例日志、指标和链路追踪数据写入 Gre
 
 # 样例数据
 
-样例数据是一个小型网上商店一小时内的日志、指标和链路追踪数据，商店运行在 Kubernetes 的 `shop` 命名空间中。UTC 时间 2026 年 12 月 1 日 00:20 到 00:30，支付渠道超时，部分订单支付失败。其他指南中的示例也使用这份数据。
+样例数据是一个小型网上商店一小时内的日志、指标和链路追踪数据，商店运行在 Kubernetes 的 `shop` 命名空间中。UTC 时间 2026 年 12 月 1 日 00:20 到 00:30，部分用户提交订单失败。本页通过这三种数据查找原因。其他指南中的示例也使用这份数据。
 
 | 表 | 内容 |
 | --- | --- |
@@ -88,7 +88,31 @@ TQL EVAL ('2026-12-01 00:10:00Z', '2026-12-01 00:40:00Z', '10m')
 
 `increase` 会[外推](https://prometheus.io/docs/prometheus/latest/querying/functions/#increase)到窗口边界，因此结果接近实际的失败请求数 333，但不完全相等。
 
-再检查 `payment` 的 Pod。CPU 用量在故障前后没有变化，也没有重启，可以排除资源问题：
+再用失败率衡量影响范围。每个支付请求对应一行日志，统计这十分钟内各个 Pod 的日志：
+
+```sql
+SELECT
+  pod,
+  count(*) AS requests,
+  count(CASE WHEN status = 504 THEN 1 END) AS failed,
+  round(100.0 * count(CASE WHEN status = 504 THEN 1 END) / count(*), 1) AS failed_percent
+FROM logs
+WHERE service = 'payment'
+  AND ts >= '2026-12-01T00:20:00Z' AND ts < '2026-12-01T00:30:00Z'
+GROUP BY pod
+ORDER BY pod;
+```
+
+```text
++--------------------------+----------+--------+----------------+
+| pod                      | requests | failed | failed_percent |
++--------------------------+----------+--------+----------------+
+| payment-6c8d9f7b54-2vnfx |      834 |    169 |           20.3 |
+| payment-6c8d9f7b54-mz6pd |      833 |    164 |           19.7 |
++--------------------------+----------+--------+----------------+
+```
+
+约五分之一的支付请求失败，两个 Pod 的失败率接近，问题可能出在它们共同的依赖上。接着检查 Pod 本身。CPU 用量在故障前和故障期间相同：
 
 ```sql
 TQL EVAL ('2026-12-01 00:15:00Z', '2026-12-01 00:25:00Z', '10m')
@@ -105,6 +129,8 @@ TQL EVAL ('2026-12-01 00:15:00Z', '2026-12-01 00:25:00Z', '10m')
 |             26 | payment-6c8d9f7b54-mz6pd | 2026-12-01 00:25:00 |
 +----------------+--------------------------+---------------------+
 ```
+
+两个 Pod 在这一小时内都没有重启：
 
 ```sql
 SELECT pod, max(greptime_value) AS restarts
@@ -167,6 +193,52 @@ ORDER BY t.timestamp;
 ```
 
 这次请求共 3,158 毫秒，其中 3,091 毫秒在等待支付渠道。
+
+## 用一条 SQL 汇总多种信号
+
+指标和日志保存在同一个数据库中，可以用一条 SQL 放在一起查看。下面的查询用 PromQL 从指标中计算 `payment` 的请求数、失败率和 P99 延迟，再用 SQL 加上错误日志数。每一行统计 `window_end` 之前的五分钟：
+
+```sql
+WITH requests AS (
+  TQL EVAL ('2026-12-01 00:15:00Z', '2026-12-01 00:35:00Z', '5m')
+    round(sum(increase(http_requests_total{job="payment"}[5m]))) AS requests
+),
+failures AS (
+  TQL EVAL ('2026-12-01 00:15:00Z', '2026-12-01 00:35:00Z', '5m')
+    round(100 * sum(rate(http_requests_total{job="payment", code="504"}[5m]))
+      / sum(rate(http_requests_total{job="payment"}[5m])), 0.1) AS failed_percent
+),
+latency AS (
+  TQL EVAL ('2026-12-01 00:15:00Z', '2026-12-01 00:35:00Z', '5m')
+    round(histogram_quantile(0.99, sum by (le) (rate(http_request_duration_seconds_bucket{job="payment"}[5m]))), 0.01) AS p99_seconds
+),
+errors AS (
+  SELECT date_bin('5 minutes'::INTERVAL, ts) + '5 minutes'::INTERVAL AS window_end, count(*) AS error_logs
+  FROM logs
+  WHERE service = 'payment' AND level = 'ERROR'
+  GROUP BY window_end
+)
+SELECT r.greptime_timestamp AS window_end, r.requests, f.failed_percent, l.p99_seconds, coalesce(e.error_logs, 0) AS error_logs
+FROM requests r
+JOIN failures f ON r.greptime_timestamp = f.greptime_timestamp
+JOIN latency l ON r.greptime_timestamp = l.greptime_timestamp
+LEFT JOIN errors e ON r.greptime_timestamp = e.window_end
+ORDER BY window_end;
+```
+
+```text
++---------------------+----------+----------------+-------------+------------+
+| window_end          | requests | failed_percent | p99_seconds | error_logs |
++---------------------+----------+----------------+-------------+------------+
+| 2026-12-01 00:15:00 |      834 |              0 |        0.25 |          0 |
+| 2026-12-01 00:20:00 |      833 |              0 |        0.25 |          0 |
+| 2026-12-01 00:25:00 |      833 |           19.1 |        4.87 |        164 |
+| 2026-12-01 00:30:00 |      834 |           20.7 |        4.88 |        169 |
+| 2026-12-01 00:35:00 |      833 |              0 |        0.25 |          0 |
++---------------------+----------+----------------+-------------+------------+
+```
+
+失败率、延迟和错误日志在相同的两个窗口内上升，请求数没有变化。语法见[在 CTE 中使用 TQL](/user-guide/query-data/cte.md#在-cte-中使用-tql)。
 
 ## 删除数据
 

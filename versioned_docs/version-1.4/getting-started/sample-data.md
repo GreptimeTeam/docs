@@ -5,7 +5,7 @@ description: Load one hour of sample logs, metrics, and traces into GreptimeDB a
 
 # Sample Data
 
-The sample data contains one hour of logs, metrics, and traces from a small online shop that runs in the `shop` namespace of a Kubernetes cluster. From 00:20 to 00:30 UTC on December 1, 2026, the payment provider times out and some checkouts fail. Examples in other guides use the same data.
+The sample data contains one hour of logs, metrics, and traces from a small online shop that runs in the `shop` namespace of a Kubernetes cluster. From 00:20 to 00:30 UTC on December 1, 2026, some checkouts fail. This page uses the three signals to find out why. Examples in other guides use the same data.
 
 | Table | Content |
 | --- | --- |
@@ -88,7 +88,31 @@ TQL EVAL ('2026-12-01 00:10:00Z', '2026-12-01 00:40:00Z', '10m')
 
 `increase` [extrapolates](https://prometheus.io/docs/prometheus/latest/querying/functions/#increase) to the edges of the window, so the value is close to the number of failed requests, 333, but not equal to it.
 
-Next, check the `payment` pods. CPU usage is the same before and during the failures, and no pod restarted, so the pods are not the cause:
+The failure rate shows how many customers are affected. Each payment request is one log line, so count the lines of each pod during these ten minutes:
+
+```sql
+SELECT
+  pod,
+  count(*) AS requests,
+  count(CASE WHEN status = 504 THEN 1 END) AS failed,
+  round(100.0 * count(CASE WHEN status = 504 THEN 1 END) / count(*), 1) AS failed_percent
+FROM logs
+WHERE service = 'payment'
+  AND ts >= '2026-12-01T00:20:00Z' AND ts < '2026-12-01T00:30:00Z'
+GROUP BY pod
+ORDER BY pod;
+```
+
+```text
++--------------------------+----------+--------+----------------+
+| pod                      | requests | failed | failed_percent |
++--------------------------+----------+--------+----------------+
+| payment-6c8d9f7b54-2vnfx |      834 |    169 |           20.3 |
+| payment-6c8d9f7b54-mz6pd |      833 |    164 |           19.7 |
++--------------------------+----------+--------+----------------+
+```
+
+About one in five payments fails, at a similar rate on both pods, which suggests a dependency that they share. Next, check the pods themselves. CPU usage is the same before and during the failures:
 
 ```sql
 TQL EVAL ('2026-12-01 00:15:00Z', '2026-12-01 00:25:00Z', '10m')
@@ -105,6 +129,8 @@ TQL EVAL ('2026-12-01 00:15:00Z', '2026-12-01 00:25:00Z', '10m')
 |             26 | payment-6c8d9f7b54-mz6pd | 2026-12-01 00:25:00 |
 +----------------+--------------------------+---------------------+
 ```
+
+Neither pod restarted during the hour:
 
 ```sql
 SELECT pod, max(greptime_value) AS restarts
@@ -167,6 +193,52 @@ ORDER BY t.timestamp;
 ```
 
 The checkout spent 3,091 of its 3,158 milliseconds waiting for the payment provider.
+
+## Combine the signals in one query
+
+The metrics and logs are in the same database, so one SQL statement can put them side by side. Here PromQL calculates the request count, failure rate, and P99 latency of `payment` from metrics, and SQL adds the number of error logs. Each row covers the five minutes before `window_end`:
+
+```sql
+WITH requests AS (
+  TQL EVAL ('2026-12-01 00:15:00Z', '2026-12-01 00:35:00Z', '5m')
+    round(sum(increase(http_requests_total{job="payment"}[5m]))) AS requests
+),
+failures AS (
+  TQL EVAL ('2026-12-01 00:15:00Z', '2026-12-01 00:35:00Z', '5m')
+    round(100 * sum(rate(http_requests_total{job="payment", code="504"}[5m]))
+      / sum(rate(http_requests_total{job="payment"}[5m])), 0.1) AS failed_percent
+),
+latency AS (
+  TQL EVAL ('2026-12-01 00:15:00Z', '2026-12-01 00:35:00Z', '5m')
+    round(histogram_quantile(0.99, sum by (le) (rate(http_request_duration_seconds_bucket{job="payment"}[5m]))), 0.01) AS p99_seconds
+),
+errors AS (
+  SELECT date_bin('5 minutes'::INTERVAL, ts) + '5 minutes'::INTERVAL AS window_end, count(*) AS error_logs
+  FROM logs
+  WHERE service = 'payment' AND level = 'ERROR'
+  GROUP BY window_end
+)
+SELECT r.greptime_timestamp AS window_end, r.requests, f.failed_percent, l.p99_seconds, coalesce(e.error_logs, 0) AS error_logs
+FROM requests r
+JOIN failures f ON r.greptime_timestamp = f.greptime_timestamp
+JOIN latency l ON r.greptime_timestamp = l.greptime_timestamp
+LEFT JOIN errors e ON r.greptime_timestamp = e.window_end
+ORDER BY window_end;
+```
+
+```text
++---------------------+----------+----------------+-------------+------------+
+| window_end          | requests | failed_percent | p99_seconds | error_logs |
++---------------------+----------+----------------+-------------+------------+
+| 2026-12-01 00:15:00 |      834 |              0 |        0.25 |          0 |
+| 2026-12-01 00:20:00 |      833 |              0 |        0.25 |          0 |
+| 2026-12-01 00:25:00 |      833 |           19.1 |        4.87 |        164 |
+| 2026-12-01 00:30:00 |      834 |           20.7 |        4.88 |        169 |
+| 2026-12-01 00:35:00 |      833 |              0 |        0.25 |          0 |
++---------------------+----------+----------------+-------------+------------+
+```
+
+The failure rate, the latency, and the error logs rise in the same two windows, while the number of requests stays the same. For the syntax, see [TQL in CTEs](/user-guide/query-data/cte.md#using-tql-in-ctes).
 
 ## Remove the data
 
