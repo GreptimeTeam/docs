@@ -1,6 +1,6 @@
 ---
 keywords: [SQL data types, SQL column types, SQL syntax, SQL examples, SQL type compatibility, JSON2]
-description: Provides an overview of SQL data types supported by GreptimeDB, including string, binary, numeric, decimal, date and time, interval, JSON, JSON2, and boolean types, with examples and compatibility with MySQL and PostgreSQL.
+description: Provides an overview of SQL data types supported by GreptimeDB, including string, binary, numeric, decimal, date and time, interval, JSON, JSON2, boolean, and vector types, with examples and compatibility with MySQL and PostgreSQL.
 ---
 
 # Data Types
@@ -328,6 +328,35 @@ CREATE TABLE bools(
 ```sql
 INSERT INTO bools(b, ts) VALUES (TRUE, '2024-01-01 00:00:00'), (FALSE, '2024-01-01 00:00:01');
 ```
+
+## Vector Type
+
+`VECTOR(<dim>)` stores a fixed-length array of `Float32` values. `<dim>` is the number of elements. It must be a positive integer and cannot be changed after the column is created.
+
+```sql
+CREATE TABLE vecs (
+  ts TIMESTAMP TIME INDEX,
+  vec_col VECTOR(3)
+);
+```
+
+Write a vector as a string in square brackets. GreptimeDB converts the string to the column type. You can also convert it explicitly with `parse_vec`:
+
+```sql
+INSERT INTO vecs (ts, vec_col) VALUES
+('2024-11-18 00:00:01', '[1.0, 2.0, 3.0]');
+
+INSERT INTO vecs (ts, vec_col) VALUES
+('2024-11-18 00:00:02', parse_vec('[4.0, 5.0, 6.0]'));
+```
+
+Use `vec_to_string` to display a vector:
+
+```sql
+SELECT ts, vec_to_string(vec_col) FROM vecs;
+```
+
+For arithmetic, aggregation, and distance functions, see [Vector Functions](/reference/sql/functions/vector.md).
 
 ## Data types compatible with MySQL and PostgreSQL
 

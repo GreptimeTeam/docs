@@ -20,6 +20,13 @@ A cluster separates compute from storage. Data files are in object storage, unfl
 
 ## Deploy standalone
 
+Add the GreptimeDB Helm repository. If you added it before, update it so that the chart versions on this page are available:
+
+```bash
+helm repo add greptime https://greptimeteam.github.io/helm-charts/
+helm repo update
+```
+
 Create the user file and store it in a Secret. The [file format](/user-guide/deployments-administration/authentication/static.md#standalone-mode) is one `user:permission=password` per line.
 
 ```bash
@@ -79,6 +86,7 @@ The following example is a highly available cluster for one region with three zo
 ### Prepare the dependencies
 
 - **Kubernetes** with [GreptimeDB Operator](/user-guide/deployments-administration/deploy-on-kubernetes/greptimedb-operator-management.md) installed.
+- **Prometheus Operator**, if you keep `prometheusMonitor.enabled: true` in the example. GreptimeDB Operator creates `PodMonitor` resources for it. Without the `PodMonitor` CRD, the cluster stays in the `Error` phase and no Pod is created. Set the value to `false` if you collect metrics in another way.
 - **Object storage** in the same region as the cluster. Enable versioning or an equivalent protection on the bucket, because GreptimeDB cannot rebuild data files that are deleted from the bucket.
 - **Kafka** with at least three brokers, spread over three zones. See the [permissions and topic settings](/user-guide/deployments-administration/wal/remote-wal/configuration.md#topic-setup-and-kafka-permissions).
 - **MySQL or PostgreSQL** with multi-zone failover and automated backups for metadata. For how the backends compare, see [Metadata Storage](/user-guide/deployments-administration/manage-metadata/overview.md).
@@ -248,6 +256,8 @@ For object storage from other vendors, Kafka SASL and TLS, and PostgreSQL or etc
 
 ### Install the cluster
 
+Add or update the Helm repository as shown in [Deploy standalone](#deploy-standalone).
+
 Check the rendered resource, and then install the chart. This example uses chart version `1.3.11`.
 
 ```bash
@@ -308,6 +318,8 @@ The example enables authentication and serves TLS to MySQL and PostgreSQL client
 
 This table describes the cluster from the example. Configure clients to retry with backoff, because requests that reach a failed component return errors until traffic moves to another replica.
 
+In a test of this topology on a three-zone Kubernetes cluster with GreptimeDB v1.3.3 and small tables, stopping one zone interrupted writes for 16 to 37 seconds, depending on the partition. All acknowledged writes were readable after the failover. Failover takes longer when more WAL data has to be replayed.
+
 | Failure | What keeps working and what is kept | What to provide |
 | --- | --- | --- |
 | Frontend process or Pod | Other Frontends serve requests. A Frontend holds no data | At least two replicas behind a Service or load balancer |
@@ -315,7 +327,7 @@ This table describes the cluster from the example. Configure clients to retry wi
 | Metasrv leader | Reads and writes continue while a standby becomes the leader | At least two replicas, three for upgrades and zone failures |
 | Node | Same as the failure of the Pods on it. A Datanode's local cache is filled again from object storage | Anti-affinity by host, spare capacity on other nodes |
 | Zone | The other zones serve all Regions after failover | Kafka, metadata storage, and object storage that remain available with one zone down, and enough Datanodes in the other zones |
-| All Metasrv, or the metadata storage | Data files and the WAL are unaffected. Reads and writes continue until the Region lease expires, 10 seconds by default, and then return errors until the service is back. DDL statements fail | Multi-zone metadata database, and an alert on Metasrv heartbeats |
+| All Metasrv, or the metadata storage | Data files and the WAL are unaffected. Reads and writes continue for at least the Region lease, 10 seconds by default, and then return errors until the service is back. DDL statements fail | Multi-zone metadata database, and an alert on Metasrv heartbeats |
 | Metadata lost | Data files and the WAL are kept. The cluster is rebuilt from a metadata snapshot | Scheduled [metadata backups](/user-guide/deployments-administration/manage-metadata/restore-backup.md), and the [cluster recovery procedure](/user-guide/deployments-administration/manage-metadata/restore-cluster-from-metadata.md) |
 | Object storage unavailable | Writes are acknowledged from the WAL and memtables, and queries on cached or unflushed data continue. Queries that read other files fail. Flush runs again when the storage is back. When the write buffer is full, writes stall and are then rejected | An alert on object storage errors and flush failures |
 | Object storage data deleted | Unflushed writes remain in Kafka. Deleted data files must be restored from a backup | Bucket versioning, and [data backups](/user-guide/deployments-administration/disaster-recovery/export-import-v2.md) in another location |
