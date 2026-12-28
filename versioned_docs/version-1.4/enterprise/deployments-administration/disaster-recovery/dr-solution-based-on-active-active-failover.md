@@ -19,10 +19,9 @@ This topology is intended for small and medium-sized or edge deployments that ne
 
 The two nodes operate independently:
 
-- A write is committed on the receiving node and then replicated to the peer. The client does not wait for the peer to acknowledge the write.
+- Writes reach the peer asynchronously. The client does not wait for the peer.
 - A query runs on the node that receives it. GreptimeDB does not merge query results from both nodes.
-- Continuous network connectivity between the nodes is not required. When a peer or the network is unavailable, pending changes are retained on the source node's local storage and sent after connectivity is restored. Size this storage for the longest expected outage.
-- Replicated changes are not sent back to their source, preventing circular replication.
+- Continuous network connectivity between the nodes is not required. When a peer or the network is unavailable, each node keeps serving, and the nodes catch up after connectivity is restored. Reserve local storage on each node for the changes made during the longest expected outage.
 
 Replication is asynchronous, so writes complete without a round trip to the peer. For read-after-write consistency, send related reads to the node that accepted the write, or wait for replication to catch up before switching nodes.
 
