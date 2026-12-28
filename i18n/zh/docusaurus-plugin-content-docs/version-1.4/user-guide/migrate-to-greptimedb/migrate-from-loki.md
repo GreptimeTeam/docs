@@ -315,8 +315,6 @@ Stream selector 和行过滤表达式对应 `WHERE` 子句中的条件：
 | `quantile_over_time(0.95, {app="api"} \| json \| unwrap duration_ms [1h]) by (level)` | `` SELECT `level`, approx_percentile_cont(json_get_float(parse_json(line), 'duration_ms'), 0.95) AS p95 FROM loki_app_logs WHERE app = 'api' AND greptime_timestamp > now() - '1 hour'::INTERVAL GROUP BY `level` `` |
 | `sum(count_over_time({app="api", level="error"}[1h])) / sum(count_over_time({app="api"}[1h]))` | `` SELECT count(CASE WHEN `level` = 'error' THEN 1 END)::DOUBLE / count(*) AS error_ratio FROM loki_app_logs WHERE app = 'api' AND greptime_timestamp > now() - '1 hour'::INTERVAL `` |
 
-按时间展示的查询，例如 `sum by (level) (rate({app="api"} |= "timeout" [5m]))`，用 `date_bin` 分组：
-
 按时间查看变化的查询，例如步长为一分钟的 `sum by (level) (rate({app="api"} |= "timeout" [5m]))`，使用[范围查询](/reference/sql/range.md)。`RANGE` 对应 LogQL 的窗口，`ALIGN` 对应步长：
 
 ```sql
