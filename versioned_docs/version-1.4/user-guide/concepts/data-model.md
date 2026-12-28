@@ -17,9 +17,9 @@ Every GreptimeDB table has a name and exactly one time index. Columns have the f
 - The `Timestamp` column is declared as the table's time index. It records event or sample time, helps GreptimeDB organize data by time, and enables efficient time-range queries.
 - `Field` columns store measurements, log content, trace attributes, or other values. They can use numeric, string, JSON, timestamp, and other supported data types.
 
-For tables with primary-key columns, persisted rows are ordered by `(primary key, timestamp)`. Tables can merge rows with the same primary key and timestamp according to their [merge mode](/reference/sql/create.md#create-a-table-with-merge-mode). Append-only tables disable deduplication and, when they have no primary key, order persisted rows by timestamp. GreptimeDB stores table data in immutable Parquet SST files; see [Data Layout in SST Files](/contributor-guide/datanode/storage-engine.md#data-layout-in-sst-files) for details.
+Rows are stored in the order of primary key and timestamp. When two rows have the same primary key and timestamp, a table keeps the latest one by default; [append-only tables](/reference/sql/create.md#create-an-append-only-table) keep every row. For the file layout, see [Storage Engine](/contributor-guide/datanode/storage-engine.md#data-layout-in-sst-files).
 
-Schema design affects write amplification, compression, index size, and query pruning. See the [Schema Design Guide](/user-guide/deployments-administration/performance-tuning/design-table.md) before choosing primary-key columns and indexes.
+Most ingestion protocols [create tables automatically](/user-guide/ingest-data/overview.md#automatic-schema-generation) with this model. The `CREATE TABLE` statements on this page show how columns map to it. To choose primary-key columns and indexes yourself, see the [Schema Design Guide](/user-guide/deployments-administration/performance-tuning/design-table.md).
 
 ### Metrics
 
@@ -90,4 +90,4 @@ The table model provides several practical properties:
 
 GreptimeDB manages table schemas with SQL. See [Table Management](/user-guide/deployments-administration/manage-data/basic-table-operations.md) and [Automatic Schema Generation](/user-guide/ingest-data/overview.md#automatic-schema-generation).
 
-Tables can also carry an optional [table semantic layer](./semantic-layer.md) describing signal identity and ingestion metadata for machine consumers. Read [Observability 2.0 and wide events](./observability-2.md) for one optional way to retain more context in this model.
+Tables can also carry an optional [table semantic layer](./semantic-layer.md) that describes signal identity and ingestion metadata to agents and other tools. Read [Observability 2.0 and wide events](./observability-2.md) for one optional way to retain more context in this model.

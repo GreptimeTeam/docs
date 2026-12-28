@@ -61,7 +61,7 @@ flowchart LR
 | Column（列） | Field（字段） |
 | 时间索引列 | 一个 `timestamp` 字段 |
 
-来自 `ALTER TABLE`（新增 / 重命名 / 删除列）的 schema 变更会反映到 Iceberg schema 中，无需重启。
+来自 `ALTER TABLE`（新增 / 删除列）的 schema 变更会反映到 Iceberg schema 中，无需重启。
 
 ### 类型映射
 

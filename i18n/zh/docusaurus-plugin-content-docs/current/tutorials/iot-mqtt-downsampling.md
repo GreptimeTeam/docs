@@ -26,7 +26,7 @@ flowchart LR
 
 ## 前提条件
 
-- 一个新的 GreptimeDB 实例，数据目录为空，以[单机模式](/getting-started/installation/greptimedb-standalone.md)运行，使用默认端口。本教程会修改和删除 `public` 数据库中的表
+- 一个新的 GreptimeDB 实例，数据目录为空，以[单机模式](/getting-started/installation/greptimedb-standalone.md)运行，使用默认端口。本教程会修改和删除 `public` 数据库中的表。如果本机已在运行 GreptimeDB，先停止它，再从另一个目录启动新实例，使用独立的 `greptimedb_data`
 - 从 [EMQX 6.3.4 发布页](https://github.com/emqx/emqx/releases/tag/6.3.4)下载对应平台的 EMQX 安装包。
   单节点即包含 GreptimeDB 数据集成，启动时不需要 license key。
   生产使用条款请参考 [EMQX 许可证](https://github.com/emqx/emqx/blob/6.3.4/LICENSE)。
@@ -390,7 +390,7 @@ Flow 计算了一小时前的窗口。脚本发送了 10 条消息，`readings` 
 
 ## 创建 Grafana 面板
 
-添加 GreptimeDB 数据源，服务器地址为 `http://localhost:4000`，数据库为 `public`。
+添加 GreptimeDB 数据源，服务器地址为 `http://localhost:4000`，数据库为 `public`。如果 Grafana 运行在容器中，服务器地址参见 [Connection 配置](/user-guide/integrations/grafana.md#connection-配置)。
 对于以下每个面板，打开 **Explore** 并选择 **GreptimeDB** 数据源，
 将 **Editor Type** 设为 **SQL Editor**，选择 **Query Type**，粘贴查询后点击 **Run Query**。
 点击 **Add** 可以将结果添加到仪表盘。

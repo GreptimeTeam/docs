@@ -7,7 +7,7 @@ description: Defines GreptimeDB databases, tables, time indexes, primary keys, t
 
 ## Database
 
-A database is a namespace for tables and other objects. It groups data for management and access, but is not by itself a complete tenant-isolation boundary.
+A database is a namespace for tables and other objects. It groups data for management and access.
 
 ## Time-Series Table
 
@@ -19,7 +19,7 @@ Tables can be created with SQL or automatically from supported ingestion protoco
 
 Every GreptimeDB table has exactly one time index. It records sample or event time and lets the storage engine organize and prune data by time.
 
-Primary-key columns use Tag semantics and identify a series or record group. In tables that use deduplication, the primary key and time index identify rows that are merged according to the table's [`merge_mode`](/reference/sql/create.md#create-a-table-with-merge-mode). This is not a general relational uniqueness constraint: append-only tables can omit the primary key, and append-only mode keeps repeated keys and timestamps as separate rows.
+Primary-key columns use Tag semantics. They identify a time series or a group of records, and set the sort order of the data. In a deduplicating table, writing a row with the same primary key and time index as an existing row updates that row according to the table's [`merge_mode`](/reference/sql/create.md#create-a-table-with-merge-mode). An append-only table keeps every row, and its primary key is optional.
 
 ## Table Engine
 

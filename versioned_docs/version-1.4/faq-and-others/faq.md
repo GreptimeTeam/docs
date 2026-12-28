@@ -53,27 +53,27 @@ GreptimeDB stores metrics, logs, and traces in one engine and queries them with 
 
 ### What's the difference between Tag and Field columns?
 
-- **Tag** columns identify a time series. They form the `PRIMARY KEY` and set the sort order of the data, so filters on leading primary key columns read less data.
+- **Tag** columns identify a time series, or group related records such as the logs of one service. They form the `PRIMARY KEY` and set the sort order of the data, so filters on leading primary key columns read less data.
 - **Field** columns hold the measured values or attributes.
 
 In a `system_metrics` table, `host` and `idc` are Tags, `cpu_util` and `memory_util` are Fields, and `ts` is the time index that every table has. You can add an [index](/user-guide/manage-data/data-index.md) to both kinds of columns. See [Data Model](/user-guide/concepts/data-model.md) and the [Schema Design Guide](/user-guide/deployments-administration/performance-tuning/design-table.md).
 
 ### Does GreptimeDB support schemaless data ingestion?
 
-Yes. With gRPC, InfluxDB Line Protocol, OpenTSDB, Prometheus Remote Write, OpenTelemetry, Loki, and the Elasticsearch Bulk API, GreptimeDB creates tables and columns on first write. See [Automatic Schema Generation](/user-guide/ingest-data/overview.md#automatic-schema-generation).
+Yes. With gRPC Unary and Stream writes, InfluxDB Line Protocol, OpenTSDB, Prometheus Remote Write, OpenTelemetry, Loki, Splunk HEC, and the Elasticsearch Bulk API, GreptimeDB creates tables and columns on first write. gRPC Bulk writes need an existing table. See [Automatic Schema Generation](/user-guide/ingest-data/overview.md#automatic-schema-generation).
 
 ### How do I set default table options (TTL, append mode, etc.) for auto-created tables?
 
 Set them at one of three levels:
 
 - **Per request**: send the `x-greptime-hints` header, for example `x-greptime-hints: ttl=7d, append_mode=true`. The options apply when the write creates the table. See [HTTP Hints](/user-guide/protocols/http.md#hints).
-- **Per database**: tables created in the database inherit its options.
+- **Per database**: tables in the database use its `ttl` and `compaction.*` settings unless they have their own.
 
   ```sql
-  CREATE DATABASE my_db WITH (ttl = '7d', append_mode = 'true');
+  CREATE DATABASE my_db WITH (ttl = '7d');
   ```
 
-  Changes to the database's `ttl` and `compaction.*` also apply to existing tables that have no setting of their own. See [CREATE DATABASE](/reference/sql/create.md#create-database).
+  Changes to these settings also apply to existing tables. See [CREATE DATABASE](/reference/sql/create.md#create-database).
 - **Per table**: change `ttl`, `append_mode`, `compaction.*`, or `sst_format` later.
 
   ```sql
@@ -84,7 +84,7 @@ Set `merge_mode` when the table is created; it cannot be changed later. A table 
 
 ### How do I customize the default column names for InfluxDB / Prometheus protocols?
 
-When writing via certain protocols, GreptimeDB generates default column names with a `greptime_` prefix. The timestamp column is named `greptime_timestamp` for all schemaless protocols. The value column `greptime_value` is used by single-value protocols such as Prometheus Remote Write and OpenTelemetry Metrics, where each time series carries only one numeric value. Multi-field protocols like InfluxDB Line Protocol use the field names from the input data directly — only the timestamp column gets the default prefix.
+When writing via certain protocols, GreptimeDB generates default column names with a `greptime_` prefix. The timestamp column is named `greptime_timestamp`, except for OpenTelemetry logs and traces, which use `timestamp`, and gRPC writes, which use the name set by the client. The value column `greptime_value` is used by single-value protocols such as Prometheus Remote Write and OpenTelemetry Metrics, where each time series carries only one numeric value. Multi-field protocols like InfluxDB Line Protocol use the field names from the input data directly — only the timestamp column gets the default prefix.
 
 To change the prefix, set the `default_column_prefix` option in your `standalone.toml` or `frontend.toml`:
 
@@ -264,7 +264,7 @@ Give each tenant its own [database](/reference/sql/create.md#create-database). E
 
 Control access in one of three ways:
 
-- **Application layer**: route each tenant's requests to its database in your service. Open-source [user permissions](/user-guide/deployments-administration/authentication/static.md#permission-modes) are read-only, write-only, or read-write across all databases, so do not hand database credentials to tenants.
+- **Application layer**: route each tenant's requests to its database in your service. Open-source [user permissions](/user-guide/deployments-administration/authentication/static.md#permission-modes) are read-only, write-only, or read-write across all databases, so keep the database credentials in your service.
 - **Separate deployments**: run one GreptimeDB instance per tenant.
 - **GreptimeDB Enterprise**: grant each user access to specific databases and tables with [RBAC and ACLs](/enterprise/user.md).
 

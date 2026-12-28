@@ -15,7 +15,7 @@ Storage location is separate from table engine selection. [Mito Engine and Metri
 
 With local storage, persistent data files are placed under the configured `data_home`. This is simple for standalone deployments, but the files are tied to that host and must be included in its backup and recovery plan.
 
-With object storage, persistent data files are placed in a configured bucket or container. Datanodes can use local disks as cache while object storage remains the shared persistent location. Object storage makes it possible to scale compute separately from storage, but query latency and cost still depend on cache behavior, network performance, request volume, and provider pricing.
+With object storage, persistent data files are placed in a configured bucket or container. Datanodes can use local disks as cache while object storage remains the shared persistent location. Compute and storage then scale separately, and a local cache keeps queries on frequently read data fast. To size the cache, see [Capacity Plan](/user-guide/deployments-administration/capacity-plan.md).
 
 ## Storage Responsibilities
 
@@ -29,15 +29,13 @@ A GreptimeDB deployment contains several kinds of state:
 | Local cache | Cached object-storage data and temporary index data | Datanode or standalone local disk | Disposable and rebuildable from persistent data. It should not be part of the durability boundary. |
 | Process logs | Operational logs from GreptimeDB components | Local logging destination or configured log collector | Not required for database recovery. Retain them according to operational and compliance requirements. |
 
-These requirements are deployment-dependent. See the recovery documentation below before assigning an RPO or RTO.
-
 <AnchorAlias id="cloud-storage" />
 
 ## Object Storage and Disaster Recovery
 
-Putting persistent data files in object storage does not by itself provide a complete disaster-recovery plan. Recovery also depends on the selected WAL mode, metadata backup or replication, Region state, object-store versioning and retention, and deployment configuration.
+With data files in object storage, a new Datanode can open existing Regions without copying them. A complete recovery plan also includes Remote WAL for unflushed writes, metadata backups, and versioning or replication on the bucket.
 
-For recovery planning, see [Disaster Recovery](/user-guide/deployments-administration/disaster-recovery/overview.md) and the [WAL Overview](/user-guide/deployments-administration/wal/overview.md). Disabling WAL with Noop WAL changes the durability boundary and should be evaluated separately.
+To choose a plan by RPO and RTO, see [Disaster Recovery](/user-guide/deployments-administration/disaster-recovery/overview.md). For the WAL options, see the [WAL Overview](/user-guide/deployments-administration/wal/overview.md).
 
 ## Supported Storage Providers
 

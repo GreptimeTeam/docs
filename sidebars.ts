@@ -42,6 +42,7 @@ const sidebars: SidebarsConfig = {
             'tutorials/k8s-events-monitor',
           ],
         },
+        'getting-started/evaluate-with-your-own-data',
       ],
     },
     {
@@ -59,7 +60,6 @@ const sidebars: SidebarsConfig = {
         'user-guide/concepts/key-concepts',
         'user-guide/concepts/architecture',
         'user-guide/concepts/storage-location',
-        'user-guide/concepts/write-semantics',
         {
           type: 'doc',
           id: 'user-guide/concepts/observability-2',
@@ -139,6 +139,7 @@ const sidebars: SidebarsConfig = {
             'user-guide/integrations/kafka',
             'user-guide/integrations/flink',
             'user-guide/integrations/spark',
+            'user-guide/ingest-data/write-semantics',
           ],
         },
         {

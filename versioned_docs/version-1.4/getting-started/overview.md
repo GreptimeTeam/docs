@@ -22,4 +22,5 @@ Get started with GreptimeDB quickly by following these steps:
   - [Find the cause of a fault with metrics, logs, and traces](../tutorials/otel-fault-correlation.md)
   - [Store and downsample MQTT device readings](../tutorials/iot-mqtt-downsampling.md)
   - Monitor Kubernetes [metrics](../tutorials/k8s-metrics-monitor.md) and [events](../tutorials/k8s-events-monitor.md)
+- [Evaluate with Your Own Data](./evaluate-with-your-own-data.md): Measure the compression ratio and run typical queries on a sample of your logs.
 - [For AI Agents](../faq-and-others/vibecoding.md): Use GreptimeDB with AI agents via the MCP Server, Skills, and machine-readable docs.

@@ -297,6 +297,20 @@ spec:
 
 另外两个组件分别使用 `mycluster-frontend` 和 `mycluster-meta`。
 
+## 扩缩容
+
+修改 `values.yaml` 中的 `replicas`，并使用相同的 `helm upgrade` 命令应用。Frontend 无状态，可以随时扩容或缩容。
+
+**增加 Datanode。** Metasrv 为新表分配 Region 时会用到新的 Datanode，已有的 Region 仍留在原来的节点。如需让已有的表使用新节点，将 [Region 迁移](/user-guide/deployments-administration/manage-data/region-migration.md)过去。如果表的 Region 数量少于 Datanode 数量，先[拆分分区](/user-guide/deployments-administration/manage-data/repartition.md)。
+
+**减少 Datanode。** Kubernetes 先移除编号最大的 Pod，Pod 名称中的编号就是 Datanode ID，例如 `mycluster-datanode-3` 对应 Datanode `3`。
+
+1. [排空](/user-guide/deployments-administration/maintenance/drain-datanode.md)编号最大的 Datanode，并确认其上没有 leader Region。
+2. 将 `datanode.replicas` 减一，然后应用配置。
+3. 需要移除多个 Datanode 时，逐个重复以上步骤。
+
+排空后的 Datanode 保持不可调度状态，移除后再加回来也不会改变。重新加入后，需要[恢复调度](/user-guide/deployments-administration/maintenance/drain-datanode.md#恢复调度)。
+
 ## 选择 WAL 的持久性
 
 | WAL | 故障后保留的数据 | 条件和配置 |
@@ -327,7 +341,7 @@ spec:
 | Metasrv leader | 备用节点接任 leader 期间，读写继续 | 至少两个副本；兼顾升级和可用区故障时使用三个 |
 | 节点 | 与该节点上各 Pod 的故障相同。Datanode 的本地缓存会从对象存储重新加载 | 按主机设置反亲和，其他节点留有余量 |
 | 可用区 | failover 完成后，其他可用区承载全部 Region | Kafka、元数据存储和对象存储在一个可用区不可用时仍能服务，其他可用区有足够的 Datanode |
-| 全部 Metasrv 或元数据存储不可用 | 数据文件和 WAL 不受影响。读写至少可以继续一个 Region 租约的时间（默认 10 秒），之后返回错误，直到服务恢复。DDL 语句会失败 | 跨可用区的元数据库，以及针对 Metasrv 心跳的告警 |
+| 全部 Metasrv 或元数据存储不可用 | 数据文件和 WAL 不受影响。租约无法续期时，各 Region leader 在当前租约到期后停止服务，读写随后返回错误，直到服务恢复。租约时长默认为 10 秒。DDL 语句会失败 | 跨可用区的元数据库，以及针对 Metasrv 心跳的告警 |
 | 元数据丢失 | 数据文件和 WAL 仍然保留，可以从元数据快照重建集群 | 定期[备份元数据](/user-guide/deployments-administration/manage-metadata/restore-backup.md)，熟悉[集群恢复流程](/user-guide/deployments-administration/manage-metadata/restore-cluster-from-metadata.md) |
 | 对象存储不可用 | 写入由 WAL 和 memtable 承接并正常确认，查询缓存中或未 flush 的数据不受影响，读取其他文件的查询会失败。对象存储恢复后 flush 会继续。写缓冲区写满后，写入先阻塞，再被拒绝 | 针对对象存储错误和 flush 失败的告警 |
 | 对象存储中的数据被删除 | 未 flush 的写入仍在 Kafka 中，被删除的数据文件需要从备份恢复 | bucket 版本控制，以及存放在其他位置的[数据备份](/user-guide/deployments-administration/disaster-recovery/export-import-v2.md) |

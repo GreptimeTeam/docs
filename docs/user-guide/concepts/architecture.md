@@ -7,7 +7,7 @@ description: Overview of GreptimeDB standalone and distributed architecture, com
 
 GreptimeDB can run as one standalone process or as a distributed cluster. Standalone deployments use the configured local or object-storage backend. Distributed deployments can use shared object storage to separate persistent data files from compute, allowing compute and storage capacity to be adjusted independently.
 
-Object storage is not the only state in the system. WAL records accepted writes, Metasrv manages cluster metadata and Region routes, and local disks can cache remote data. Availability and failover depend on the selected WAL mode, Metasrv deployment, Region placement, shared storage, and available Datanodes.
+With object storage and Remote WAL, a Region can be reopened on another Datanode without copying its data files. For a highly available deployment, see [Region Failover](/user-guide/deployments-administration/manage-data/region-failover.md).
 
 For why real-time monitoring and historical analysis can share this storage and query foundation, see [Why GreptimeDB](./why-greptimedb.md#one-system-for-real-time-monitoring-and-historical-analysis).
 

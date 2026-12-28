@@ -7,7 +7,7 @@ description: Guide to managing the GreptimeDB Operator on Kubernetes, including 
 
 The GreptimeDB Operator manages the [GreptimeDB](https://github.com/GrepTimeTeam/greptimedb) resources on [Kubernetes](https://kubernetes.io/) using the [Operator pattern](https://kubernetes.io/docs/concepts/extend-kubernetes/operator/). 
 
-It is like an autopilot that automates the deployment, provisioning, and orchestration of the GreptimeDB cluster and standalone. 
+It automates the deployment, provisioning, and orchestration of GreptimeDB clusters and standalone instances.
 
 The GreptimeDB Operator includes, but is not limited to, the following features:
 
@@ -15,7 +15,7 @@ The GreptimeDB Operator includes, but is not limited to, the following features:
 
 - **Multi-Cloud Support**: Users can deploy the GreptimeDB on any Kubernetes cluster, including on-premises and cloud environments(like AWS, GCP, Aliyun, etc.).
 
-- **Scaling**: Scale the GreptimeDB cluster as easily as changing the `replicas` field in the `GreptimeDBCluster` CR.
+- **Scaling**: Scale the GreptimeDB cluster by changing the `replicas` field in the `GreptimeDBCluster` CR.
 
 - **Monitoring Bootstrap**: Bootstrap the GreptimeDB monitoring stack for the GreptimeDB cluster by providing the `monitoring` field in the `GreptimeDBCluster` CR.
 
@@ -131,7 +131,7 @@ helm list -n greptimedb-admin
 <summary>Expected Output</summary>
 ```bash
 NAME                     NAMESPACE               REVISION        UPDATED                                 STATUS          CHART                           APP VERSION
-greptimedb-operator     greptimedb-admin        1               2026-04-26 20:43:58.003167 +0800 CST    deployed        greptimedb-operator-0.5.9       0.5.5
+greptimedb-operator     greptimedb-admin        1               2026-04-26 20:43:58.003167 +0800 CST    deployed        greptimedb-operator-1.3.2       1.4.0-beta.2
 ```
 </details>
 

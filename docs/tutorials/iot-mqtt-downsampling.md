@@ -26,7 +26,7 @@ flowchart LR
 
 ## Prerequisites
 
-- A new GreptimeDB instance with an empty data directory, running in [standalone mode](/getting-started/installation/greptimedb-standalone.md) on the default ports. The tutorial changes and drops tables in the `public` database
+- A new GreptimeDB instance with an empty data directory, running in [standalone mode](/getting-started/installation/greptimedb-standalone.md) on the default ports. The tutorial changes and drops tables in the `public` database. If GreptimeDB already runs on this machine, stop it and start the new instance from another directory, so that it has its own `greptimedb_data`
 - The EMQX package for your platform from the [EMQX 6.3.4 release](https://github.com/emqx/emqx/releases/tag/6.3.4).
   A single node includes the GreptimeDB data integration and starts without a license key.
   The [EMQX license](https://github.com/emqx/emqx/blob/6.3.4/LICENSE) describes the terms for production use.
@@ -390,7 +390,7 @@ The Flow computed the window from one hour ago, and `readings` is 5 although the
 
 ## Build the Grafana Panels
 
-Add a GreptimeDB data source with the server address `http://localhost:4000` and the database `public`.
+Add a GreptimeDB data source with the server address `http://localhost:4000` and the database `public`. If Grafana runs in a container, see [Connection settings](/user-guide/integrations/grafana.md#connection-settings) for the address.
 For each of the following panels, open **Explore** and select the **GreptimeDB** data source.
 Then set **Editor Type** to **SQL Editor**, select the **Query Type**, paste the query, and click **Run Query**.
 To put the result on a dashboard, click **Add**.

@@ -106,6 +106,8 @@ greptimedb-frontend-write   ClusterIP   10.96.223.1     <none>        4001/TCP,4
 greptimedb-meta             ClusterIP   10.96.195.163   <none>        3002/TCP,4000/TCP                     3m4s
 ```
 
-## Conclusion
+<AnchorAlias id="conclusion" />
 
-您已成功部署 GreptimeDB 集群，其 frontend 组由读写实例组成。您现在可以继续探索 GreptimeDB 集群的功能，或根据需要将其与其他工具集成。
+## 总结
+
+至此，GreptimeDB 集群已部署完成，frontend 分为读、写两组。

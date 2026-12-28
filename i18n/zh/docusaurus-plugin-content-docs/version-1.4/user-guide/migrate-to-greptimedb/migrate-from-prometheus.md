@@ -320,7 +320,7 @@ curl -G "http://localhost:4000/v1/prometheus/api/v1/query" \
 
 - [Prometheus Remote Write](/user-guide/ingest-data/for-observability/prometheus.md)
 - [PromQL](/user-guide/query-data/promql.md)
-- [写入语义](/user-guide/concepts/write-semantics.md)
+- [写入语义](/user-guide/ingest-data/write-semantics.md)
 - [如何配置 GreptimeDB 作为 Prometheus 的长期存储](https://greptime.cn/blogs/2024-08-09-prometheus-backend-tutorial)
 - [Scale Prometheus：K8s 部署 GreptimeDB 集群作为 Prometheus 长期存储](https://greptime.cn/blogs/2024-10-07-scale-prometheus)
 - [「用户故事」从 Thanos 到 GreptimeDB，我们实现了 Prometheus 高效长期存储](https://greptime.cn/blogs/2024-10-16-thanos-migration-to-greptimedb)

@@ -139,7 +139,7 @@ datanode:
   replicas: 3
 ```
 
-你可以通过配置其副本数来实现水平扩缩。
+你可以通过配置其副本数来实现水平扩缩。减少 Datanode 之前，先按照[扩缩容](/user-guide/deployments-administration/production-deployment.md#扩缩容)迁走其上的 Region。
 
 ### 环境变量配置
 
@@ -678,7 +678,7 @@ meta:
   configData: |
     [wal]
     provider = "kafka"
-    replication_factor = 1
+    replication_factor = 3
     auto_prune_interval = "30m"
 datanode:
   configData: |
