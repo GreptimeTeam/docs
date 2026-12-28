@@ -51,6 +51,7 @@ Allow access only from cluster components, monitoring systems, and administrator
 | Port | Component | Protocol | What it serves |
 | --- | --- | --- | --- |
 | `4000` | Frontend, Standalone | HTTP | All `/v1` APIs, and `/metrics`, `/config`, `/health`, and `/status`, which do not require credentials |
+| `4010` | Frontend | gRPC | Internal port of the cluster. Allow access only from cluster components |
 | `4000` | Metasrv | HTTP | `/admin/*`: maintenance mode, recovery mode, and other cluster operations. Anonymous access by default |
 | `3002` | Metasrv | gRPC | Heartbeats and metadata requests from the other components |
 | `4001` | Datanode, Flownode | gRPC | Region and Flow requests from the other components |
@@ -60,7 +61,7 @@ Without GreptimeDB Operator, you can also set a `user_provider` on Metasrv, whic
 
 ### Restrict internal ports on Kubernetes
 
-The following policy applies to a cluster named `mycluster`. The policy allows traffic to Metasrv, Datanode, and Flownode only from the namespace of the cluster, from the Operator, and from Prometheus. Replace the namespace names with your own, and use a network plugin that enforces NetworkPolicy.
+The following policies apply to a cluster named `mycluster`. The first policy allows traffic to the cluster components only from the namespace of the cluster, from the Operator, and from Prometheus. The second policy also opens the client ports of Frontend to other sources. Replace the namespace names with your own, and use a network plugin that enforces NetworkPolicy.
 
 ```yaml
 apiVersion: networking.k8s.io/v1
@@ -74,6 +75,7 @@ spec:
       - key: app.greptime.io/component
         operator: In
         values:
+          - mycluster-frontend
           - mycluster-meta
           - mycluster-datanode
           - mycluster-flownode
@@ -88,6 +90,24 @@ spec:
         - namespaceSelector:
             matchLabels:
               kubernetes.io/metadata.name: monitoring
+---
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: mycluster-clients
+  namespace: greptimedb
+spec:
+  podSelector:
+    matchLabels:
+      app.greptime.io/component: mycluster-frontend
+  policyTypes:
+    - Ingress
+  ingress:
+    - ports:
+        - port: 4001
+        - port: 4002
+        - port: 4003
+        - port: 4006
 ```
 
 In this example, the Operator runs in the `greptimedb-admin` namespace and Prometheus runs in `monitoring`. If the Operator cannot reach Metasrv on port `4000`, it cannot turn on maintenance mode during an upgrade.

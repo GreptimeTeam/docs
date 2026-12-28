@@ -51,6 +51,7 @@ description: GreptimeDB 部署的安全概览，包括鉴权、TLS、各端口�
 | 端口 | 组件 | 协议 | 提供的服务 |
 | --- | --- | --- | --- |
 | `4000` | Frontend、单机版 | HTTP | 全部 `/v1` API，以及不需要凭证的 `/metrics`、`/config`、`/health` 和 `/status` |
+| `4010` | Frontend | gRPC | 集群内部端口，只允许集群内组件访问 |
 | `4000` | Metasrv | HTTP | `/admin/*`，包括维护模式、恢复模式等集群操作，默认允许匿名访问 |
 | `3002` | Metasrv | gRPC | 其他组件的心跳和元数据请求 |
 | `4001` | Datanode、Flownode | gRPC | 其他组件的 Region 和 Flow 请求 |
@@ -60,7 +61,7 @@ description: GreptimeDB 部署的安全概览，包括鉴权、TLS、各端口�
 
 ### 在 Kubernetes 上限制内部端口
 
-以下策略适用于名为 `mycluster` 的集群，只允许集群所在命名空间、Operator 和 Prometheus 访问 Metasrv、Datanode 和 Flownode。请替换其中的命名空间名称，并使用支持 NetworkPolicy 的网络插件。
+以下策略适用于名为 `mycluster` 的集群。第一条策略只允许集群所在命名空间、Operator 和 Prometheus 访问集群组件，第二条策略向其他来源开放 Frontend 的客户端端口。请替换其中的命名空间名称，并使用支持 NetworkPolicy 的网络插件。
 
 ```yaml
 apiVersion: networking.k8s.io/v1
@@ -74,6 +75,7 @@ spec:
       - key: app.greptime.io/component
         operator: In
         values:
+          - mycluster-frontend
           - mycluster-meta
           - mycluster-datanode
           - mycluster-flownode
@@ -88,6 +90,24 @@ spec:
         - namespaceSelector:
             matchLabels:
               kubernetes.io/metadata.name: monitoring
+---
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: mycluster-clients
+  namespace: greptimedb
+spec:
+  podSelector:
+    matchLabels:
+      app.greptime.io/component: mycluster-frontend
+  policyTypes:
+    - Ingress
+  ingress:
+    - ports:
+        - port: 4001
+        - port: 4002
+        - port: 4003
+        - port: 4006
 ```
 
 本示例中，Operator 运行在 `greptimedb-admin` 命名空间，Prometheus 运行在 `monitoring` 命名空间。如果 Operator 无法访问 Metasrv 的 `4000` 端口，升级时就无法开启维护模式。
