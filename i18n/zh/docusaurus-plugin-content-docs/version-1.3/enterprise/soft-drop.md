@@ -83,14 +83,14 @@ UNDROP TABLE greptime.public.monitor;
 如果希望在 retention deadline 前永久删除 soft-dropped table，可以使用 admin function `purge_table()`：
 
 ```sql
-ADMIN purge_table("monitor");
+ADMIN purge_table('monitor');
 ```
 
 参数可以是未限定、schema 限定或完整限定的表名：
 
 ```sql
-ADMIN purge_table("public.monitor");
-ADMIN purge_table("greptime.public.monitor");
+ADMIN purge_table('public.monitor');
+ADMIN purge_table('greptime.public.monitor');
 ```
 
 Purge 是永久操作。完成后，表会从 `information_schema.recycle_bin` 中消失，并且不能再恢复。`purge_table()` 只能通过 `ADMIN` 语句调用；在普通 `SELECT` 语句中调用会被拒绝。
@@ -100,7 +100,7 @@ Purge 是永久操作。完成后，表会从 `information_schema.recycle_bin` �
 - 旧表被 soft-drop 后，可以创建同名新表。
 - 如果已经存在同名 live table，`UNDROP TABLE` 会失败。
 - 如果较早的 tombstone 仍占用同一个完整表名，删除后来创建的同名表会失败。请先 purge 或恢复较早的 tombstone。
-- `ADMIN purge_table("table_name")` 解析的是 tombstoned table，而不是同名 live table。
+- `ADMIN purge_table('table_name')` 解析的是 tombstoned table，而不是同名 live table。
 
 ## 自动 purge
 

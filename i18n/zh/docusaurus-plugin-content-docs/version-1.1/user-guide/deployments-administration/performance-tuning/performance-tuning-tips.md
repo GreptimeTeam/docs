@@ -47,7 +47,7 @@ EXPLAIN ANALYZE VERBOSE <SQL>;
 
 索引会占用存储和内存，并可能增加 flush 和 compaction 延迟，因此不要为每一列都创建索引。有关索引如何补充主键排序以及如何选择索引类型，请参阅表设计指南中的[索引](/user-guide/deployments-administration/performance-tuning/design-table.md#索引)。有关索引语法和管理方式，请参阅[数据索引](/user-guide/manage-data/data-index.md)。
 
-添加索引后，请使用 `EXPLAIN ANALYZE VERBOSE` 重新运行同一查询，并比较 `scan_cost` 和 `rows_precise_filtered`。索引裁剪也会体现在对应索引类型的 `rg_*_filtered` 和 `rows_*_filtered` 计数器中。目前，新添加的索引仅对新 flush 的数据生效：后续 flush 生成 SST 文件时会为其构建索引，但不会为已有 SST 文件添加索引。
+添加索引后，请使用 `EXPLAIN ANALYZE VERBOSE` 重新运行同一查询，并比较 `scan_cost` 和 `rows_precise_filtered`。索引裁剪也会体现在对应索引类型的 `rg_*_filtered` 和 `rows_*_filtered` 计数器中。新添加的索引对后续 flush 生成的 SST 文件生效。如需为已有 SST 文件构建索引，请执行 `ADMIN build_index('<table_name>')`，参见[构建索引](/reference/sql/admin.md#构建索引)。
 
 ### 指标
 
@@ -126,7 +126,7 @@ GreptimeDB 默认使用 `flat` 格式将数据存储在 SST 文件中。它适�
 
 ### 禁用预写式日志(WAL)
 
-如果您是从 Kafka 等可以重放的数据源消费并写入到 GreptimeDB，可以通过禁用 WAL 来进一步提升写入吞吐量。
+如果你是从 Kafka 等可以重放的数据源消费并写入到 GreptimeDB，可以通过禁用 WAL 来进一步提升写入吞吐量。
 
 请注意，当 WAL 被禁用后，未刷新到磁盘或对象存储的数据将无法恢复，需要从原始数据源重新恢复，比如重新从 Kafka 读取或重新抓取日志。
 
@@ -134,7 +134,7 @@ GreptimeDB 默认使用 `flat` 格式将数据存储在 SST 文件中。它适�
 
 ```sql
 CREATE TABLE logs(
-  message STRING,
+  `message` STRING,
   ts TIMESTAMP TIME INDEX
 ) WITH (skip_wal = 'true');
 ```

@@ -1,10 +1,13 @@
 import { describe, it, expect } from 'vitest';
+import * as fs from 'fs';
+import * as os from 'os';
 import * as path from 'path';
 import {
   AGENT_ONBOARDING_RE,
   ASK_AI_RE,
   DOC_CARD_LIST_RE,
   HOME_CARDS_RE,
+  UNLINKED_DOCS,
   deriveMdUrlPath,
 } from '../llms-txt-generator';
 
@@ -40,6 +43,39 @@ describe('deriveMdUrlPath', () => {
       outDir,
     );
     expect(result.urlPath).toBe('/user-guide/deployments-administration/wal/remote-wal/configuration.md');
+  });
+});
+
+describe('UNLINKED_DOCS', () => {
+  it('drops every GreptimeCloud page', async () => {
+    // The upstream plugin owns the glob semantics, so match through it.
+    const { readMarkdownFiles } = require('docusaurus-plugin-llms/lib/utils');
+    const siteDir = fs.mkdtempSync(path.join(os.tmpdir(), 'llms-txt-'));
+    try {
+      const pages = [
+        'index.md',
+        'greptimecloud/overview.md',
+        'greptimecloud/billing.md',
+        'greptimecloud/getting-started/overview.md',
+        'greptimecloud/integrations/sdk-libraries/go.md',
+        'user-guide/overview.md',
+      ];
+      for (const page of pages) {
+        const file = path.join(siteDir, 'docs', page);
+        fs.mkdirSync(path.dirname(file), { recursive: true });
+        fs.writeFileSync(file, '# Page\n');
+      }
+
+      const files: string[] = await readMarkdownFiles(
+        path.join(siteDir, 'docs'), siteDir, UNLINKED_DOCS, 'docs',
+      );
+      expect(files.map(f => path.relative(path.join(siteDir, 'docs'), f)).sort()).toEqual([
+        'index.md',
+        'user-guide/overview.md',
+      ]);
+    } finally {
+      fs.rmSync(siteDir, { recursive: true, force: true });
+    }
   });
 });
 

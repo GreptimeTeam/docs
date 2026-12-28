@@ -38,8 +38,8 @@ TEST SUITE: None
 NOTES:
 ***********************************************************************
  Welcome to use greptimedb-standalone
- Chart version: 0.4.2
- GreptimeDB Standalone version: 1.0.1
+ Chart version: 1.3.6
+ GreptimeDB Standalone version: 1.3.3
 ***********************************************************************
 
 Installed components:
@@ -98,8 +98,8 @@ TEST SUITE: None
 NOTES:
 ***********************************************************************
  Welcome to use greptimedb-standalone
- Chart version: 0.4.2
- GreptimeDB Standalone version: 1.0.1
+ Chart version: 1.3.6
+ GreptimeDB Standalone version: 1.3.3
 ***********************************************************************
 
 Installed components:
@@ -123,7 +123,7 @@ greptimedb-standalone-0   1/1     Running   0          3s
 
 ## 访问 GreptimeDB
 
-安装完成后，您可以通过以下方式访问 GreptimeDB:
+安装完成后，你可以通过以下方式访问 GreptimeDB:
 
 ### MySQL 协议
 

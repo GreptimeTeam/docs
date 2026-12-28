@@ -50,8 +50,8 @@ A `BatchingTask` represents a single, independent data flow. Each task is associ
 -   **Execution Loop**: The task runs an infinite loop (`start_executing_loop`) that:
     1.  Checks for a shutdown signal.
     2.  Sleeps until its next evaluation time. A task with an evaluation schedule sleeps until the next scheduled time; an adaptive task sleeps for a polling interval derived from the time window size and the minimum refresh duration.
-    3.  Generates a new query plan (`gen_insert_plan`) based on the current set of dirty time windows.
-    4.  Executes the query (`execute_logical_plan`) against the database.
+    3.  Generates a new query plan based on the current set of dirty time windows.
+    4.  Executes the query against the database.
     5.  Cleans up the processed dirty windows.
 
 ### `TaskState` and `DirtyTimeWindows`
@@ -75,7 +75,7 @@ Here's a simplified step-by-step walkthrough of how a query is executed in batch
 1.  **Data Ingestion**: New data is written to a source table.
 2.  **Marking Dirty**: The `BatchingEngine` receives a notification about the new data. It uses the `TimeWindowExpr` associated with each relevant flow to determine which time windows are affected by the new data points. These windows are then added to the `DirtyTimeWindows` set in the corresponding `TaskState`. Marking a window dirty does not wake the task.
 3.  **Next Evaluation**: The `BatchingTask`'s execution loop reaches its next evaluation, either at a scheduled time or after its adaptive polling interval, and consumes the pending dirty windows.
-4.  **Plan Generation**: The task calls `gen_insert_plan`. This method:
+4.  **Plan Generation**: To build the query plan, the task:
     -   Inspects the `DirtyTimeWindows`.
     -   Generates a series of `OR`'d `WHERE` clauses (e.g., `(ts >= 't1' AND ts < 't2') OR (ts >= 't3' AND ts < 't4') ...`) that cover the dirty windows.
     -   Rewrites the original SQL query to include this new filter, ensuring that only the necessary data is processed.

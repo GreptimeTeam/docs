@@ -34,6 +34,7 @@ description: 介绍如何管理 GreptimeDB 集群维护模式，以便在防止�
 当维护模式启用时：
 - Region Balancer（如果启用）将暂停
 - Region Failover（如果启用）将暂停
+- [GC](/user-guide/deployments-administration/manage-data/gc.md)（如果启用）将暂停，手动 GC 请求会被拒绝
 - 手动操作/迁移 Region 仍然可行
 - 集群读、写服务正常工作
 - 监控和指标收集继续运行

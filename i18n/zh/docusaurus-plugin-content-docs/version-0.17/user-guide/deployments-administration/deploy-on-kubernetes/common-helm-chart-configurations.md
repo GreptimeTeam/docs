@@ -212,7 +212,7 @@ auth:
 ```yaml
 # -- Global logging configuration
 logging:
-  # -- The log level for greptimedb, only support "debug", "info", "warn", "debug"
+  # -- The log level for greptimedb, only support "debug", "info", "warn", "error"
   level: "info"
 
   # -- The log format for greptimedb, only support "json" and "text"
@@ -584,7 +584,7 @@ meta:
   configData: |
     [wal]
     provider = "kafka"
-    replication_factor = 1
+    replication_factor = 3
     auto_prune_interval = "30m"
 datanode:
   configData: |

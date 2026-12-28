@@ -17,7 +17,7 @@ At the moment, GreptimeDB supports Linux (both amd64 and arm64), macOS (both amd
 
 - [Git](https://git-scm.com/book/en/v2/Getting-Started-The-Command-Line) (optional; needed to clone the repository, not to build it)
 - C/C++ Toolchain: provides essential tools for compiling and linking. This is available either as `build-essential` on ubuntu or a similar name on other platforms.
-- [Rustup][1]. The repository pins the required nightly toolchain in `rust-toolchain.toml`.
+- [Rustup][1]. GreptimeDB builds on stable Rust. The repository pins the toolchain version in `rust-toolchain.toml`.
 - Protobuf ([guide][2])
   - Compile the proto file
   - Note that the version needs to be >= 3.15. You can check it with `protoc --version`

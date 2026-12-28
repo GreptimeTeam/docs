@@ -23,7 +23,7 @@ Use the following comparison to choose between standalone leader-follower mode, 
 
 Prefer leader-follower mode when the write workload fits on one standalone node, you want automatic leader promotion without separately deploying cluster components, and you can provide highly available shared metadata and data storage. It suits applications that can reconnect after failover and accept the durability limits of their chosen WAL configuration.
 
-Prefer active-active failover when you need independently writable peers that can continue serving during inter-node connectivity interruptions. Choose a distributed cluster when you need to spread writes or query work across multiple Datanodes. Leader election selects the writable node; the load balancer and clients still handle traffic switching and reconnection.
+For small and medium-sized or edge deployments, prefer active-active failover when both nodes must accept writes and continue serving while the connection between them is interrupted. Choose a distributed cluster when you need to spread writes or query work across multiple Datanodes. Leader election selects the writable node; the load balancer and clients still handle traffic switching and reconnection.
 
 ## System Architecture
 
@@ -149,7 +149,7 @@ For a simple verification, run the following on the leader:
 ```sql
 CREATE TABLE follower_demo (
     ts TIMESTAMP TIME INDEX,
-    value DOUBLE
+    val DOUBLE
 );
 INSERT INTO follower_demo VALUES ('2026-01-01 00:00:00', 1.0);
 ADMIN FLUSH_TABLE('follower_demo');

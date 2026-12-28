@@ -72,7 +72,7 @@ helm upgrade --install kafka \
     --values kafka.yaml \
     --version 32.4.3 \
     --create-namespace \
-    -n kafka-cluster
+    -n kafka
 ```
 
 Wait for Kafka cluster to be ready:
@@ -80,13 +80,13 @@ Wait for Kafka cluster to be ready:
 ```bash
 kubectl wait --for=condition=ready pod \
     -l app.kubernetes.io/instance=kafka \
-    -n kafka-cluster \
+    -n kafka
 ```
 
 Check the status of the Kafka cluster:
 
 ```bash
-kubectl get pods -n kafka-cluster
+kubectl get pods -n kafka
 ```
 
 <details>

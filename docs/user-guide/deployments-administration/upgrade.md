@@ -73,9 +73,21 @@ If you are running a version earlier than v0.16, you must first upgrade to v0.16
 
 ## Breaking Changes by Version
 
-### Unreleased changes after v1.4.0-beta.1
+<AnchorAlias id="unreleased-changes-after-v140-beta1" />
 
-- Looking up a valid procedure ID with no recorded state returns code `1013` (`ResourceNotFound`) instead of `1004`. Metasrv `GET /admin/procedure/status` returns HTTP `404`, gRPC returns `NotFound`, PostgreSQL clients receive SQLSTATE `42704`, and MySQL clients receive `ER_UNKNOWN_ERROR`. A malformed ID still returns `1004`. Update clients that check for `1004`. During a rolling upgrade, `ADMIN procedure_state` on an older Frontend shows `Internal error: 1003` for this case.
+### Unreleased changes after v1.4.0-beta.2
+
+- `matches()` matches whole terms and ignores case. `matches(message, 'error')` matches `ERROR retry` but not `terror alert`. Upgrade every Frontend to get consistent results across nodes.
+- A native inverted index replaces the Tantivy backend of full-text indexes. Existing files remain readable. To restore index pruning on files that have a Tantivy index, run `ADMIN BUILD_INDEX('table_name')` or let compaction rewrite them. In queries on `information_schema.statistics`, replace `greptime_index_type = 'fulltext_tantivy'` with `fulltext_inverted`.
+- Nested attributes of OTLP metrics are now kept as flattened labels, so you can filter and group by them. Update queries that expect the previous label set. Keep each attribute set (resource, scope or data point) within 256 labels. Data points above this limit are rejected.
+
+### Upgrading from v1.4.0-beta.1
+
+Follow these steps if you used Narthex tables or exemplars on v1.4.0-beta.1.
+
+- The time series ID (`__tsid`) of Narthex tables is computed differently, and existing rows keep their old IDs. Write the data into a new table after the upgrade. Do not run v1.4.0-beta.1 nodes together with later versions while writing to Narthex tables.
+- Narthex physical tables can be partitioned only by `__table_id`, or by `__table_id` and `__tsid`. Remove other columns from the partition rule when you create the new table.
+- New exemplars use the same new ID, which differs from the `__tsid` of samples in tables that use other storage formats. To join exemplars with samples in SQL, use the logical table ID and the labels.
 
 <AnchorAlias id="unreleased-nightly-changes" />
 
@@ -104,6 +116,11 @@ Add `EVAL INTERVAL` to SQL flows without a usable time window, including simple 
 - Check clients that use PostgreSQL extended-protocol Describe. The column names now match the results of execution. `SHOW CREATE TABLE` returns `Table` and `Create Table`. [`SHOW VARIABLES`](/reference/sql/show.md#show-variables) preserves the spelling of query options such as `query.parallelism` and uppercases other names (for example, `time_zone` becomes `TIME_ZONE`). In GreptimeDB Enterprise, `SHOW TRIGGERS` returns `Triggers`.
 - For OTLP metrics, compare legacy names and schemas with the [Prometheus mapping](/user-guide/ingest-data/for-observability/opentelemetry.md#prometheus-compatibility). Update queries and dashboards or write to a new destination if schemas conflict. `otlp_metric_compat` no longer switches conversion modes. Existing data is unchanged.
 - Check `RANGE ... ALIGN` queries in non-UTC sessions. The default origin is now local midnight on January 1, 1970. Specify `TO` explicitly if you need a fixed origin and recompute affected rollups.
+- Looking up a valid procedure ID with no recorded state returns code `1013` (`ResourceNotFound`) instead of `1004`. Metasrv `GET /admin/procedure/status` returns HTTP `404`, gRPC returns `NotFound`, PostgreSQL clients receive SQLSTATE `42704`, and MySQL clients receive `ER_UNKNOWN_ERROR`. A malformed ID still returns `1004`. Update clients that check for `1004`. During a rolling upgrade, `ADMIN procedure_state` on an older Frontend shows `Internal error: 1003` for this case.
+- `count(DISTINCT 1)` now returns `1`, or `0` if no row matches. Earlier versions counted distinct timestamps. To count distinct timestamps, use `count(DISTINCT *)`, and recreate existing views that contain it.
+- Check the parameter types of MySQL and PostgreSQL prepared statements. A value that the target type cannot represent, such as `2.7` for an `INT` column, is now rejected. Earlier versions truncated it.
+- Configure write clients to retry HTTP `503`. Writes to a Region that is closed, moved or not yet open previously returned `400`, and writes that could not reach a Datanode or Metasrv returned `500`. Both now return `503`. A retry can write the same rows twice into an append-only table.
+- Prometheus Remote Write now treats a label with an empty value as absent. If a sender writes such labels, new rows store `NULL` in place of `''` and start a new series. Change SQL filters such as `zone = ''` to also cover `NULL`, and expect `rate` and `increase` to miss the increment across the upgrade.
 
 #### Check startup and memory budgets
 
@@ -111,9 +128,12 @@ Add `EVAL INTERVAL` to SQL flows without a usable time window, including simple 
 - Remove the top-level `experimental_metric_export` setting from Frontend and Standalone. To enable the experimental export for a single [`COPY DATABASE ... TO`](/reference/sql/copy.md#copy-database) statement, add `experimental_metric_export='true'` to its `WITH` options. For packed snapshots, use [`--pack-metric-data`](./disaster-recovery/export-import-v2.md#use-metric-packed-snapshots) with `export-v2 create`.
 - Remove `mysql.runtime_size` and `postgres.runtime_size`. By default, the server logs unknown TOML keys at the `ERROR` level and ignores them. With `--strict`, these keys prevent startup. Remove `wal.create_index` and `wal.dump_index_interval` for Kafka WAL. If you enabled the old index, allow for more reads during replay. Existing index files are left in place.
 - The default `region_engine.mito.scan_memory_limit` rises from `25%` to `30%`. Read-ahead reserves 15% of any enabled limit, including explicit limits. Review [scan memory](/user-guide/deployments-administration/configuration.md#scan-memory-accounting) and leave room for query and cache memory. Concurrent range scans may bypass a small `range_result_cache_size` more often because loads and results held by readers now count toward cache budgets.
-- Remove obsolete Mito options from `[region_engine.mito]`. These include `experimental_series_scan_v2`, `experimental_enable_series_index`, `experimental_enable_range_index`, `experimental_series_index_max_size`, `experimental_series_index_bucket_width`, `experimental_manifest_keep_removed_file_count` and `experimental_manifest_keep_removed_file_ttl`.
+- Remove obsolete Mito options from `[region_engine.mito]`. These include `scan_parallelism`, `experimental_series_scan_v2`, `experimental_enable_series_index`, `experimental_enable_range_index`, `experimental_series_index_max_size`, `experimental_series_index_bucket_width`, `experimental_manifest_keep_removed_file_count` and `experimental_manifest_keep_removed_file_ttl`.
 - Eligible scalar `COUNT` queries now use SST metadata by default. Set `region_engine.mito.experimental_metadata_aggr = false` to opt out.
 - If you set `max_in_flight_write_bytes`, retest peak ingestion. Decoder buffers and estimated conversion memory now count toward the quota. Reduce batch size or concurrency if writes are rejected.
+- Monitor failed compactions. Compaction now fails if an input data file is missing. Earlier versions skipped the file. Restore the missing object from a backup.
+- If region failover is enabled, set `failure_detector.min_std_deviation` to at least `1ms`. Metasrv does not start with a smaller value.
+- If you use a GreptimeDB Operator version earlier than v0.6.0, set the environment variable `GREPTIME_METASRV_LEGACY_RPC_MAINTENANCE=true` on every Metasrv. These versions send maintenance requests to the gRPC port.
 
 #### Metric exemplar storage
 
@@ -589,14 +609,14 @@ Incorrect comment styling is no longer allowed in MySQL protocol. Comments must 
 
 ```sql
 --- This is a comment
-SELECT * FROM table;
+SELECT * FROM metrics;
 ```
 
 **After:**
 
 ```sql
 -- This is a comment
-SELECT * FROM table;
+SELECT * FROM metrics;
 ```
 
 **Action Required:** Update any SQL scripts or queries that use `---` style comments to use the standard `--` format.

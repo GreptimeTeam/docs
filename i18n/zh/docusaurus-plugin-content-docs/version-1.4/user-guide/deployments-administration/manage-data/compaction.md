@@ -27,7 +27,7 @@ description: 介绍 GreptimeDB 中的压缩策略，包括时间窗口压缩策�
 
 时间序列工作负载呈现出显著的“窗口”特征，即最近插入的行更有可能被读取。因此，GreptimeDB 将时间轴逻辑上划分为不同的时间窗口，我们更关注压缩那些落在同一时间窗口内的 SST 文件。
 
-特定表的时间窗口参数通常是从最新 flush 到存储的 SST 文件推断出来的，或者如果选择了 TWCS，您可以在建表时手动指定时间窗口。
+特定表的时间窗口参数通常是从最新 flush 到存储的 SST 文件推断出来的，或者如果选择了 TWCS，你可以在建表时手动指定时间窗口。
 
 GreptimeDB 预设了一组窗口大小，它们是：
 - 1 小时
@@ -111,7 +111,7 @@ WITH (
 
 #### 数据库级别压缩设置
 
-您也可以为数据库中的所有表设置默认压缩参数。这些设置将被没有明确设置压缩选项的表继承。参见 [ALTER DATABASE](/reference/sql/alter.md#修改数据库的压缩选项) 获取示例。
+你也可以为数据库中的所有表设置默认压缩参数。这些设置将被没有明确设置压缩选项的表继承。参见 [ALTER DATABASE](/reference/sql/alter.md#修改数据库的压缩选项) 获取示例。
 
 :::note
 与存储在表元数据中的表级别设置不同，数据库级别的压缩设置在运行时动态解析。更改数据库级别的压缩选项会立即影响数据库中所有没有明确设置压缩选项的表。此行为类似于[数据库级别的 TTL](/reference/sql/create.md#create-database) 的工作方式。
@@ -138,13 +138,13 @@ ADMIN COMPACT_TABLE(
 
 ```sql
 ADMIN COMPACT_TABLE(
-    "monitor", 
-    "swcs", 
-    "3600"
+    'monitor',
+    'swcs',
+    '3600'
 );
 
 +------------------------------------------------+
-| ADMIN COMPACT_TABLE("monitor", "swcs", "3600") |
+| ADMIN COMPACT_TABLE('monitor', 'swcs', '3600') |
 +------------------------------------------------+
 |                                              0 |
 +------------------------------------------------+
@@ -157,40 +157,45 @@ SWCS 使用 `compaction.twcs.max_output_file_size` 作为输出文件大小阈�
 
 表级 compaction 配置会覆盖数据库的整组配置，不会按单个键合并。未设置表级配置时，使用数据库配置；数据库未配置时使用内置默认值。在数据库级别设置 `compaction.twcs.max_output_file_size` 时，还须设置 `compaction.type = 'twcs'`。
 
-你还可以指定 `parallelism` 参数来通过并发处理多个文件以加速压缩：
+你还可以指定 `parallelism` 参数来通过并发处理多个文件以加速压缩。以下语句使用默认时间窗口：
 
 ```sql
--- 使用默认时间窗口和并行度为 2 的 SWCS 压缩
-ADMIN COMPACT_TABLE("monitor", "swcs", "parallelism=2");
+ADMIN COMPACT_TABLE('monitor', 'swcs', 'parallelism=2');
+```
 
--- 使用自定义时间窗口和并行度的 SWCS 压缩
-ADMIN COMPACT_TABLE("monitor", "swcs", "window=1800,parallelism=2");
+同时设置时间窗口和并行度：
+
+```sql
+ADMIN COMPACT_TABLE('monitor', 'swcs', 'window=1800,parallelism=2');
 ```
 
 `parallelism` 参数同样适用于常规压缩：
 
 ```sql
--- 并行度为 2 的常规压缩
-ADMIN COMPACT_TABLE("monitor", "regular", "parallelism=2");
+ADMIN COMPACT_TABLE('monitor', 'regular', 'parallelism=2');
 ```
 
 ### 限定手动压缩的时间范围
 
 常规压缩和 SWCS 手动压缩都可以通过在选项字符串中设置 `start_time` 和 `end_time` 来限定时间范围：
 
-```sql
--- 对指定时间范围执行常规压缩
-ADMIN COMPACT_TABLE(
-    "monitor",
-    "regular",
-    "parallelism=2,start_time=2026-01-01T00:00:00Z,end_time=2026-02-01T00:00:00Z"
-);
+常规压缩：
 
--- 对指定时间范围执行 SWCS 压缩
+```sql
 ADMIN COMPACT_TABLE(
-    "monitor",
-    "strict_window",
-    "window=3600,start_time=2026-01-01T00:00:00Z,end_time=2026-02-01T00:00:00Z"
+    'monitor',
+    'regular',
+    'parallelism=2,start_time=2026-01-01T00:00:00Z,end_time=2026-02-01T00:00:00Z'
+);
+```
+
+SWCS 压缩：
+
+```sql
+ADMIN COMPACT_TABLE(
+    'monitor',
+    'strict_window',
+    'window=3600,start_time=2026-01-01T00:00:00Z,end_time=2026-02-01T00:00:00Z'
 );
 ```
 

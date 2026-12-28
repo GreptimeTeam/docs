@@ -32,7 +32,7 @@ chart 版本之间的配置结构已发生变化:
 请参考 chart 仓库中配置 [values.yaml](https://github.com/GreptimeTeam/helm-charts/blob/main/charts/greptimedb-cluster/values.yaml) 以获取最新的结构。
 :::
 
-本示例假设你已经部署了一个 Kafka 集群，运行在 `kafka-cluster` 命名空间中，并且一个 etcd 集群运行在 `etcd-cluster` 命名空间中。`values.yaml` 文件如下：
+本示例假设你已经部署了一个 Kafka 集群，运行在 `kafka` 命名空间中，并且一个 etcd 集群运行在 `etcd-cluster` 命名空间中。`values.yaml` 文件如下：
 
 ```yaml
 meta:
@@ -50,11 +50,11 @@ datanode:
   configData: |
     [wal]
     provider = "kafka"
-    overwrite_entry_start_id = true
+    overwrite_entry_start_id = false
 remoteWal:
   enabled: true
   kafka:
-    brokerEndpoints: ["kafka.kafka-cluster.svc.cluster.local:9092"]
+    brokerEndpoints: ["kafka.kafka.svc.cluster.local:9092"]
 ```
 
 ## 部署 GreptimeDB 集群
@@ -70,7 +70,7 @@ helm upgrade --install mycluster  \
 
 ## 最佳实践
 
-- **不要在已部署的集群中切换 WAL 存储类型**. 如果需要将 WAL 存储从本地更换为远程，必须 删除整个集群并重新部署，包括：
+- **不要在已部署的集群中切换 WAL 存储类型**。如果需要将 WAL 存储从本地更换为远程，必须删除整个集群并重新部署，包括：
   - 删除集群使用的所有 PersistentVolumeClaims（PVCs）
   - 清空对象存储中的集群目录
   - 删除或清理使用的元数据存储

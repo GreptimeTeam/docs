@@ -313,7 +313,7 @@ OTLP/HTTP 累积或增量指数直方图。
 |            | body_limit         | 字符串 | HTTP 最大体积大小，默认为 "64MB"                             |
 |            | enable_cors        | 布尔值 | 是否启用 HTTP CORS 支持，默认为 true。 |
 |            | cors_allowed_origins | 数组 | 自定义 HTTP CORS 允许的来源。 |
-|            | enable_api_server    | 布尔值 | 是否启动专用公共 HTTP API Server。该 Server 仅提供 `/v1` API 和 `/dashboard`，可安全地对外暴露给终端用户。主 HTTP Server（`addr`）用于内部使用。默认禁用；设为 `true` 可启用。 |
+|            | enable_api_server    | 布尔值 | 是否启动专用公共 HTTP API Server。该 Server 仅提供 `/v1` API 和 `/dashboard`。对终端用户开放前，请先配置鉴权和 TLS，参见 [HTTP 端点](/reference/http-endpoints.md)。主 HTTP Server（`addr`）用于内部使用。默认禁用；设为 `true` 可启用。 |
 |            | api_server_addr      | 字符串 | 专用公共 HTTP API Server 的绑定地址，默认为 `"127.0.0.1:4006"`。仅在 `enable_api_server` 为 `true` 时生效。 |
 | grpc       |                    |        | gRPC 服务器选项                                              |
 |            | bind_addr               | 字符串 | gRPC 服务绑定地址，默认为 "127.0.0.1:4001"                          |
@@ -390,13 +390,13 @@ pending_rows_flush_interval = "500ms"
 
 ### 查询选项
 
-`查询`选项在 standalone、datanode 和 frontend 模式下有效，用于控制查询引擎的行为。
+`查询`选项在 standalone、datanode、frontend 和 flownode 模式下有效，用于控制查询引擎的行为。
 
 下表详细描述了这些选项：
 
-| 选项        | 键                 | 类型   | 描述                                                                 |
+| 键          | 类型   | 默认值 | 描述                                                                 |
 | ----------- | ------------------ | ------ | -------------------------------------------------------------------- |
-| parallelism | 整数   | `0`    | 查询引擎的并行度。默认为 0，表示 CPU 核心数。                                |
+| parallelism | 整数   | `0`    | 查询引擎的并行度。默认为 0，表示 CPU 核心数。Flownode 的默认值为 `1`。                                |
 
 示例配置：
 
@@ -637,7 +637,7 @@ GreptimeDB 支持四种 WAL 存储方式：本地 WAL、Remote WAL、对象存�
 
 ### Logging 选项
 
-`frontend`、`metasrv`、`datanode` 和 `standalone` 都可以在 `[logging]` 部分配置 log、tracing 相关参数：
+`frontend`、`metasrv`、`datanode`、`flownode` 和 `standalone` 都可以在 `[logging]` 部分配置 log、tracing 相关参数：
 
 ```toml
 [logging]
@@ -785,7 +785,6 @@ create_on_flush = "auto"
 create_on_compaction = "auto"
 apply_on_query = "auto"
 mem_threshold_on_create = "auto"
-intermediate_path = ""
 ```
 
 Mito 根据表选项和 SST format 为每个 Region 选择 memtable 实现。`default_flat_format` 为 `true` 时，没有显式设置 `sst_format` 的 Region 使用 flat SST 和 bulk memtable。`memtable.type` 是数据库或表选项，不是 `[region_engine.mito.memtable]` 引擎配置。详见[表选项](/reference/sql/create.md#表选项)。
@@ -804,7 +803,7 @@ Mito 根据表选项和 SST format 为每个 Region 选择 memtable 实现。`de
 | `global_write_buffer_size`               | 字符串 | 自动            | 写入缓冲区大小，默认值为内存总量的 1/8，但不会超过 1GB                                                                 |
 | `global_write_buffer_reject_size`        | 字符串 | 自动            | 写入缓冲区内数据的大小超过 `global_write_buffer_reject_size` 后拒绝写入请求，默认为 `global_write_buffer_size` 的 2 倍 |
 | `default_region_write_buffer_size`       | 字符串 | `0`           | 默认的单 region 写缓冲区阻塞阈值。设置为正值后，mutable memtable 内存用量达到该值的一半时，GreptimeDB 会调度 flush；达到该值时会阻塞写入，达到该值的 2 倍时会拒绝写入。设置为 `0` 会禁用默认单 region 限制。表级 `write_buffer_size` 会覆盖该值，包括显式设置为 `0` 以禁用该表的限制。 |
-| `sst_meta_cache_size`                    | 字符串 | 自动          | SST 元数据缓存大小。设为 0 可关闭该缓存<br/>默认为内存的 1/8，不超过 512MB                                             |
+| `sst_meta_cache_size`                    | 字符串 | 自动          | SST 元数据缓存大小。设为 0 可关闭该缓存<br/>默认为内存的 1/8，上限为 512MB |
 | `vector_cache_size`                      | 字符串 | 自动            | 内存向量和 arrow array 的缓存大小。设为 0 可关闭该缓存<br/>默认为内存的 1/16，不超过 512MB                             |
 | `page_cache_size`                        | 字符串 | 自动            | SST 数据页的缓存。设为 0 可关闭该缓存<br/>默认为内存的 1/8                                                             |
 | `write_cache_size`                       | 字符串 | `5GiB`        | 写入缓存容量。如果磁盘空间充足，建议设置更大的值。                                                                     |
@@ -827,7 +826,6 @@ Mito 根据表选项和 SST format 为每个 Region 选择 memtable 实现。`de
 | `default_flat_format`                | 布尔值 | `true`        | 没有显式设置 `sst_format` 的 Region 是否使用 flat SST。Flat SST 使用 bulk memtable。                                  |
 | `experimental_compaction_output_parallelism` | 整数 | `1` | 每个 Compaction 输出文件的并行度，分别用于输入解码和 SST 列编码。小于 `2` 时关闭并行处理。 |
 | `experimental_metadata_aggr` | 布尔值 | `true` | Mito 和 Metric Engine 表上的标量 `COUNT` 查询在过滤条件覆盖整个文件且引擎能确定准确行数时，可使用 SST 元数据计数。其余数据仍需扫描。设为 `false` 可关闭该优化。 |
-| `scan_parallelism`                       | 整数   | `0`           | （已弃用，请使用 `max_concurrent_scan_files`）旧版扫描并发度选项。                                                |
 | `index` | -- | -- | Mito 引擎中索引的选项。 |
 | `index.build_mode` | 字符串 | `sync` | 何时为新的 SST 文件构建索引。<br/>- `sync`: 在 flush 和 compaction 写入 SST 文件的同时构建索引。<br/>- `async`: SST 文件写入后在后台构建索引。构建完成前，查询读取这些文件时不使用索引。 |
 | `index.aux_path` | 字符串 | `""` | 文件系统中索引的辅助目录路径，用于存储创建索引的中间文件和搜索索引的暂存文件，默认为 `{data_home}/index_intermediate`。为了向后兼容，该目录的默认名称为 `index_intermediate`。此路径包含两个子目录：- `__intm`: 用于存储创建索引时使用的中间文件。- `staging`: 用于存储搜索索引时使用的暂存文件。 |
@@ -841,7 +839,7 @@ Mito 根据表选项和 SST format 为每个 Region 选择 memtable 实现。`de
 | `inverted_index.create_on_compaction`    | 字符串 | `auto`        | 是否在 compaction 时构建索引<br/>- `auto`: 自动<br/>- `disable`: 从不                                                  |
 | `inverted_index.apply_on_query`          | 字符串 | `auto`        | 是否在查询时使用索引<br/>- `auto`: 自动<br/>- `disable`: 从不                                                          |
 | `inverted_index.mem_threshold_on_create` | 字符串 | `auto`        | 创建索引时如果超过该内存阈值则改为使用外部排序<br/>- `auto`：系统内存的 1/16<br/>- `unlimited`：关闭外排，在内存中完成所有排序<br/>- 固定大小，例如 `64MB` |
-| `inverted_index.intermediate_path`       | 字符串 | `""`          | 存放外排临时文件的路径 (默认 `{data_home}/index_intermediate`).                                                        |
+| `inverted_index.intermediate_path`       | 字符串 | `""`          | 已弃用，请使用 `index.aux_path`。 |
 
 `auto_flush_interval` 默认为 10 分钟。在 Mito 引擎配置中显式设置的值会覆盖默认值；表级 `auto_flush_interval` 设置会覆盖引擎级配置。
 
@@ -884,7 +882,7 @@ p95、p99 和平均值。其中的 p95 和 p99 是基于直方图桶估算的分
 
 ### 设定 meta client
 
-`meta_client` 选项适用于 `datanode` 和 `frontend` 模块，用于指定 Metasrv 的相关信息。
+`meta_client` 选项适用于 `datanode`、`frontend` 和 `flownode` 模块，用于指定 Metasrv 的相关信息。
 
 ```toml
 [meta_client]
@@ -979,7 +977,6 @@ meta_election_lock_id = 1
 # - `round_robin`（默认值）
 # - `lease_based`
 # - `load_based`
-# 详情请参阅 "https://docs.greptime.com/contributor-guide/metasrv/selector/"
 selector = "round_robin"
 # 是否启用 region failover。
 # 该功能仅适用于运行在集群模式下的 GreptimeDB，并且需要满足以下条件：

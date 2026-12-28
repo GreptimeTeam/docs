@@ -296,7 +296,7 @@ Enterprise Dashboard require users to log in with an account.
 The following screenshot shows the Enterprise Dashboard login page:
 
 <p align="center">
-    <img src="/ent_user/login.png" alt="login page"/>
+    <img src="/ent_user/login.png" alt="Enterprise Dashboard login page"/>
 </p>
 
 For password login, use an account defined in the seeding file, or the fallback
@@ -312,7 +312,7 @@ After logging in as an admin user, click `User Management` in the lower-left
 corner to open the user management page:
 
 <p align="center">
-    <img src="/ent_user/list.png" alt="login page"/>
+    <img src="/ent_user/list.png" alt="User Management page listing users with their ACLs and privileges"/>
 </p>
 
 This page lists users in the current catalog. From here, you can:
@@ -324,7 +324,7 @@ This page lists users in the current catalog. From here, you can:
 The following screenshot shows the form for creating a user:
 
 <p align="center">
-    <img src="/ent_user/create.png" alt="login page"/>
+    <img src="/ent_user/create.png" alt="Add User form with privileges and per-table access control"/>
 </p>
 
 In this form, you can configure:
@@ -341,7 +341,7 @@ access to a range of tables. The following screenshot shows the regular
 expression form:
 
 <p align="center">
-    <img src="/ent_user/regex.png" alt="login page"/>
+    <img src="/ent_user/regex.png" alt="Edit User form with regular expression access control for each database"/>
 </p>
 
 ## Reference

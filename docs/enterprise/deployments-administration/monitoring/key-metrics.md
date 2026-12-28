@@ -17,7 +17,7 @@ The following reference alert rules are **not built in** to GreptimeDB and need 
 | --- | --- | --- |
 | `sum(process_resident_memory_bytes{}) by (instance, pod)` | Process memory usage | Usage rate continuously exceeds threshold |
 | `sum(rate(process_cpu_seconds_total{}[$__rate_interval]) * 1000) by (instance, pod)` | Process CPU usage, displayed in millicores | Utilization rate continuously exceeds threshold |
-| `sum by(instance, pod) (greptime_mito_write_stall_total{instance=~"$datanode"})` | Number of backlogged write requests on datanode | Remains greater than 0 for n minutes |
+| `sum by(instance, pod) (rate(greptime_mito_write_stall_total{instance=~"$datanode"}[$__rate_interval]))` | Stalled write requests per second on datanode | Remains greater than 0 for n minutes |
 | `sum(rate(greptime_table_operator_ingest_rows{instance=~"$frontend"}[$__rate_interval]))` | Current rows written per second | Drops to 0 (or below threshold) for n minutes |
 | `greptime_mito_compaction_failure_total` | Compaction failures | Recent increase greater than 0 |
 | `greptime_mito_flush_failure_total` | Flush failures | Recent increase greater than 0 |

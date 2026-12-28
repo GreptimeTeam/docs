@@ -142,13 +142,13 @@ For example, to trigger compaction with a 1-hour window:
 
 ```sql
 ADMIN COMPACT_TABLE(
-    "monitor", 
-    "swcs", 
-    "3600"
+    'monitor',
+    'swcs',
+    '3600'
 );
 
 +------------------------------------------------+
-| ADMIN COMPACT_TABLE("monitor", "swcs", "3600") |
+| ADMIN COMPACT_TABLE('monitor', 'swcs', '3600') |
 +------------------------------------------------+
 |                                              0 |
 +------------------------------------------------+
@@ -157,21 +157,22 @@ ADMIN COMPACT_TABLE(
 
 When executing this statement, GreptimeDB will split each SST file into segments with a time span of 1 hour (3600 seconds) and merge these segments into a single output, ensuring no overlapping files remain.
 
-You can also specify the `parallelism` parameter to speed up compaction by processing multiple files concurrently:
+You can also specify the `parallelism` parameter to speed up compaction by processing multiple files concurrently. The following statement uses the default time window:
 
 ```sql
--- SWCS compaction with default time window and parallelism set to 2
-ADMIN COMPACT_TABLE("monitor", "swcs", "parallelism=2");
+ADMIN COMPACT_TABLE('monitor', 'swcs', 'parallelism=2');
+```
 
--- SWCS compaction with custom time window and parallelism
-ADMIN COMPACT_TABLE("monitor", "swcs", "window=1800,parallelism=2");
+To set both the time window and the parallelism:
+
+```sql
+ADMIN COMPACT_TABLE('monitor', 'swcs', 'window=1800,parallelism=2');
 ```
 
 The `parallelism` parameter is also available for regular compaction:
 
 ```sql
--- Regular compaction with parallelism set to 2
-ADMIN COMPACT_TABLE("monitor", "regular", "parallelism=2");
+ADMIN COMPACT_TABLE('monitor', 'regular', 'parallelism=2');
 ```
 
 The following diagram shows the process of strict window compression:

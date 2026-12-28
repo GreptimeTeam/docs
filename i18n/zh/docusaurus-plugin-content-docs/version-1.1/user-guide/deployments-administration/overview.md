@@ -1,11 +1,11 @@
 ---
-keywords: [配置项, 鉴权, Kubernetes 部署, Android 运行, 容量规划, GreptimeCloud]
-description: GreptimeDB 部署概述，包括配置项、鉴权、在 Kubernetes 上部署、在 Android 上运行、容量规划和 GreptimeCloud 的介绍。
+keywords: [配置项, 鉴权, Kubernetes 部署, Android 运行, 容量规划]
+description: GreptimeDB 部署概述，包括配置项、鉴权、在 Kubernetes 上部署、在 Android 上运行和容量规划的介绍。
 ---
 
 # 运维部署及管理
 
-GreptimeDB 可以部署在你自己的基础设施上，也可以通过全托管云服务 GreptimeCloud 进行管理。
+GreptimeDB 可以部署在你自己的基础设施上，由你自行管理。
 本指南概述了部署策略、配置、监控和管理的相关内容。
 
 ## GreptimeDB 架构
