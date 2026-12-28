@@ -306,11 +306,7 @@ Stream selector 和行过滤表达式对应 `WHERE` 子句中的条件：
 | `\| trace_id="t7"`（structured metadata） | `json_get_string(structured_metadata, 'trace_id') = 't7'` |
 | `\| json \| status >= 500` | `json_get_int(parse_json(line), 'status') >= 500` |
 
-本节中 `| json` 的替换写法适用于每一行都是 JSON 对象的日志流。查询读到其他内容的行时，`parse_json` 会报错。如果日志流中混有纯文本，将 `parse_json(line)` 换成下面的表达式，纯文本行返回 `NULL`：
-
-```sql no-run
-CASE WHEN line LIKE '{%}' THEN parse_json(line) END
-```
+本节中 `| json` 的替换写法要求按标签筛选出的每一行都是合法的 JSON，否则 `parse_json` 会报错。如果应用同时输出 JSON 和纯文本，增加一个能区分 JSON 行的标签条件，或者在写入时用 [Pipeline](/user-guide/logs/use-custom-pipelines.md) 将日志解析成列。
 
 指标查询对应聚合查询：
 
