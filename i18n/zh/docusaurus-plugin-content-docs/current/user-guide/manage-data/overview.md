@@ -190,7 +190,7 @@ VALUES ("127.0.0.1", "2024-07-11 20:00:01", NULL);
 - 由写入协议自动建表时，在写入请求中携带 HTTP header `x-greptime-hints: append_mode=true`，参见 [Hints](/user-guide/protocols/http.md#hints)。
 - 用 `ALTER TABLE <table> SET 'append_mode'='true'` 修改已有的表。设置后不能改回 `false`。
 
-GreptimeDB 为 OpenTelemetry 日志和链路追踪自动创建的表默认为 append-only 表。
+GreptimeDB 为日志和链路追踪自动创建的表默认为 append-only 表。
 
 设置该选项后，所有[写入数据的协议](/user-guide/ingest-data/overview.md)都将在表中始终插入新数据。
 
@@ -329,6 +329,8 @@ CREATE DATABASE test WITH ('ttl'='7d');
 你可以同时为 table 和 database 设置 TTL 策略。
 如果 table 有自己的 TTL 策略，则该策略将优先于 database 的 TTL 策略，
 否则 database 的 TTL 策略将被应用于 table。
+
+使用 [Metric Engine](/user-guide/ingest-data/for-observability/prometheus.md#通过使用-metric-engine-提高效率) 存储的指标，TTL 设置在物理表上，例如 `ALTER TABLE greptime_physical_table SET 'ttl'='90d'`，对该物理表中的所有指标生效。如果不同指标需要不同的保留时间，将它们写入不同的物理表或数据库。
 
 `'ttl'` 参数的值可以是持续时间（例如 `1hour 12min 5s`）、`instant` 或 `forever`。有关详细信息，请参阅 [CREATE](/reference/sql/create.md#创建指定-ttl-的表) 语句的文档。
 

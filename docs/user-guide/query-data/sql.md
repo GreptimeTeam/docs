@@ -7,9 +7,16 @@ description: Comprehensive guide on querying data in GreptimeDB using SQL, cover
 
 GreptimeDB supports full SQL for querying data from a database.
 
-In this document, we will use the `monitor` table to demonstrate how to query data.
-For instructions on creating the `monitor` table and inserting data into it,
-Please refer to [table management](/user-guide/deployments-administration/manage-data/basic-table-operations.md#create-a-table) and [Ingest Data](/user-guide/ingest-data/for-iot/sql.md).
+The examples use the `monitor` table from [table management](/user-guide/deployments-administration/manage-data/basic-table-operations.md#create-a-table) with the following rows:
+
+```sql
+INSERT INTO monitor (host, ts, cpu, memory) VALUES
+    ('127.0.0.1', 1667446797450, 0.1, 0.4),
+    ('127.0.0.1', 1667446798450, 0.5, 0.2),
+    ('127.0.0.2', 1667446798450, 0.2, 0.3);
+```
+
+If `monitor` already contains other rows, create the table in a new database.
 
 ## Basic query
 
@@ -346,19 +353,16 @@ SELECT DISTINCT ON (host) * FROM monitor ORDER BY host, ts DESC;
 
 GreptimeDB supports [Range Query](/reference/sql/range.md) to aggregate data by time window.
 
-Suppose we have the following data in the [`monitor` table](/user-guide/deployments-administration/manage-data/basic-table-operations.md#create-a-table):
+Insert more rows into the `monitor` table:
 
-```text
-+-----------+---------------------+------+--------+
-| host      | ts                  | cpu  | memory |
-+-----------+---------------------+------+--------+
-| 127.0.0.1 | 2023-12-13 02:05:41 |  0.5 |    0.2 |
-| 127.0.0.1 | 2023-12-13 02:05:46 | NULL |   NULL |
-| 127.0.0.1 | 2023-12-13 02:05:51 |  0.4 |    0.3 |
-| 127.0.0.2 | 2023-12-13 02:05:41 |  0.3 |    0.1 |
-| 127.0.0.2 | 2023-12-13 02:05:46 | NULL |   NULL |
-| 127.0.0.2 | 2023-12-13 02:05:51 |  0.2 |    0.4 |
-+-----------+---------------------+------+--------+
+```sql
+INSERT INTO monitor (host, ts, cpu, memory) VALUES
+    ('127.0.0.1', '2023-12-13 02:05:41', 0.5, 0.2),
+    ('127.0.0.1', '2023-12-13 02:05:46', NULL, NULL),
+    ('127.0.0.1', '2023-12-13 02:05:51', 0.4, 0.3),
+    ('127.0.0.2', '2023-12-13 02:05:41', 0.3, 0.1),
+    ('127.0.0.2', '2023-12-13 02:05:46', NULL, NULL),
+    ('127.0.0.2', '2023-12-13 02:05:51', 0.2, 0.4);
 ```
 
 The following query returns the average CPU usage in a 10-second time range and calculates it every 5 seconds:
@@ -369,6 +373,7 @@ SELECT
     host,
     avg(cpu) RANGE '10s' FILL LINEAR
 FROM monitor
+WHERE ts >= '2023-12-13 00:00:00'
 ALIGN '5s' TO '2023-12-01T00:00:00' BY (host) ORDER BY ts ASC;
 ```
 

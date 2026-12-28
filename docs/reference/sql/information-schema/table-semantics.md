@@ -9,11 +9,11 @@ description: Provides an experimental view over GreptimeDB table semantic metada
 The `TABLE_SEMANTICS` view is currently experimental and may change in future releases.
 :::
 
-The `TABLE_SEMANTICS` view provides a queryable interface over GreptimeDB's [table semantics](/user-guide/semantic-layer/table-semantics.md). A table appears in the view when it carries at least one `greptime.semantic.*` table option, or when a built-in convention derives an entity declaration for it. Every other table is absent.
+The `TABLE_SEMANTICS` view provides a queryable interface over GreptimeDB's [table semantics](/user-guide/semantic-layer/table-semantics.md). A table appears in the view when it carries at least one `greptime.semantic.*` table option, or when a built-in convention derives an entity declaration for it. System tables in `information_schema` also appear, with a `table_scope` value in `semantic_options`. To list only your tables, add `WHERE table_schema <> 'information_schema'`.
 
 The semantic options describe what observability concept a table stands for, so a consumer (an LLM agent, an alert/dashboard builder, an ETL job) can align a table with its meaning without guessing from column names. They are set in two ways:
 
-- **Automatically on ingestion.** The OTLP and Prometheus remote write paths stamp the relevant keys when they auto-create a table.
+- **Automatically on ingestion.** OTLP, Prometheus Remote Write, InfluxDB, OpenTSDB, Loki, and Elasticsearch writes set the relevant keys when they create a table.
 - **Manually on DDL.** You can set them yourself in `CREATE TABLE ... WITH (...)`. Only whitelisted keys with a valid value are accepted; an unknown key or an out-of-domain value is rejected.
 
 ```sql
@@ -67,7 +67,7 @@ The output is as follows:
   - `unknown` — could not be determined when the option was stamped.
 - `source`: The ingestion ecosystem that wrote the data. One of `opentelemetry`, `prometheus`, `influxdb`, `opentsdb`, `elasticsearch`, `loki`, `custom`, `mixed`, or `unknown`. `mixed` means one table received data from more than one source; `unknown` means it could not be determined.
 - `source_version`: The version of the source protocol. The Prometheus remote write path stamps `1.0` or `2.0`; other paths leave it empty.
-- `pipeline`: A free-form identifier of the internal ingestion data model. Today the OTLP trace path stamps `greptime_trace_v2` or `greptime_trace_v1`, depending on the [selected trace pipeline](/user-guide/traces/data-model.md#data-model-versioning); other values can be set manually. It is the signal-agnostic successor to the `table_data_model` option.
+- `pipeline`: A free-form identifier of the internal ingestion data model. OTLP traces use `greptime_trace_v2` or `greptime_trace_v1`, depending on the [selected trace pipeline](/user-guide/traces/data-model.md#data-model-versioning), and OTLP logs use `greptime_log_v1`. You can set other values manually. It is the signal-agnostic successor to the `table_data_model` option.
 - `metadata_quality`: How the metric type metadata was obtained — that is, how much you can trust the `metric.type` value. One of:
   - `declared` — the ingestion protocol stated the instrument type explicitly (for example OTLP metrics carry the type). Trustworthy.
   - `inferred` — the type was guessed from the metric name (for example a Prometheus `_total` suffix is read as a counter). May be wrong for non-conventional names.
@@ -108,6 +108,7 @@ Query semantic metadata as follows:
 ```sql
 SELECT table_schema, table_name, signal_type, source, source_version, pipeline, metadata_quality, semantic_options
 FROM information_schema.table_semantics
+WHERE table_schema <> 'information_schema'
 ORDER BY table_name;
 ```
 

@@ -507,7 +507,7 @@ ALTER TABLE monitor MODIFY COLUMN log_text UNSET FULLTEXT INDEX;
 
 The column must be a string type to alter the fulltext index.
 
-If the fulltext index has never been enabled, you can enable it and specify the `analyzer` and `case_sensitive` options. When the fulltext index is already enabled on a column, you can disable it but **cannot modify the options, and so does the skipping index**.
+Choose `analyzer` and `case_sensitive` when you first enable the full-text index on a column. They stay fixed for that column. To change the other full-text options or the skipping index options, run `SET` again. To disable either index, use `UNSET`.
 
 ### Rename table
 

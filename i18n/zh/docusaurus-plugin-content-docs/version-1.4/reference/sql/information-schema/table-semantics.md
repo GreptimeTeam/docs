@@ -9,11 +9,11 @@ description: TABLE_SEMANTICS 表在 INFORMATION_SCHEMA 中提供 GreptimeDB 表�
 `TABLE_SEMANTICS` 视图目前处于实验阶段，未来版本可能会发生变化。
 :::
 
-`TABLE_SEMANTICS` 提供 GreptimeDB [表语义](/user-guide/semantic-layer/table-semantics.md)的查询入口。一张表设置了至少一个 `greptime.semantic.*` 选项，或者内置约定为它派生出实体声明时，会出现在该视图中；其余的表不会出现。
+`TABLE_SEMANTICS` 提供 GreptimeDB [表语义](/user-guide/semantic-layer/table-semantics.md)的查询入口。一张表设置了至少一个 `greptime.semantic.*` 选项，或者内置约定为它派生出实体声明时，会出现在该视图中。`information_schema` 中的系统表也会出现，其 `semantic_options` 中带有 `table_scope`。只查看用户表时，加上 `WHERE table_schema <> 'information_schema'`。
 
 语义选项标识一张表所代表的可观测性概念，使下游工具（LLM agent、告警与仪表盘生成器、ETL）无需依赖列名推断即可识别表的用途。语义选项有两种设置方式：
 
-- **摄入时自动设置。** OTLP、Prometheus remote write 等路径在自动建表时写入相应的 key。
+- **摄入时自动设置。** OTLP、Prometheus Remote Write、InfluxDB、OpenTSDB、Loki 和 Elasticsearch 写入在自动建表时设置相应的 key。
 - **建表时手动设置。** 在 `CREATE TABLE ... WITH (...)` 中指定。仅接受白名单内、取值合法的 key；未知 key 或超出取值范围的值会被拒绝。
 
 ```sql
@@ -67,7 +67,7 @@ DESC TABLE information_schema.table_semantics;
   - `unknown` —— 设置时无法确定。
 - `source`：写入数据的来源生态，取值为 `opentelemetry`、`prometheus`、`influxdb`、`opentsdb`、`elasticsearch`、`loki`、`custom`、`mixed`、`unknown` 之一。`mixed` 表示同一张表接收了多个来源的数据，`unknown` 表示无法确定。
 - `source_version`：来源协议的版本。Prometheus remote write 路径会写入 `1.0` 或 `2.0`，其他路径为空。
-- `pipeline`：内部摄入数据模型的标识，自由格式字符串。当前仅 OTLP trace 路径会自动设置，根据[所选 Trace Pipeline](/user-guide/traces/data-model.md#数据模型版本机制) 取值为 `greptime_trace_v2` 或 `greptime_trace_v1`；其他取值需手动设置。它是 `table_data_model` 的后继选项，不依赖具体信号类型。
+- `pipeline`：内部摄入数据模型的标识，自由格式字符串。OTLP trace 根据[所选 Trace Pipeline](/user-guide/traces/data-model.md#数据模型版本机制) 取值为 `greptime_trace_v2` 或 `greptime_trace_v1`，OTLP 日志取值为 `greptime_log_v1`；其他取值可以手动设置。它是 `table_data_model` 的后继选项，不依赖具体信号类型。
 - `metadata_quality`：`metric.type` 标注的来源，即其可信程度，取值为以下之一：
   - `declared` —— 摄入协议显式提供了 instrument 类型（如 OTLP 指标自带类型），可信。
   - `inferred` —— 类型由指标名推断得到（如 Prometheus 的 `_total` 后缀被识别为 counter），对命名不规范的指标可能不准确。
@@ -108,6 +108,7 @@ DESC TABLE information_schema.table_semantics;
 ```sql
 SELECT table_schema, table_name, signal_type, source, source_version, pipeline, metadata_quality, semantic_options
 FROM information_schema.table_semantics
+WHERE table_schema <> 'information_schema'
 ORDER BY table_name;
 ```
 

@@ -37,7 +37,7 @@ Metric 引擎面向指标数据：表的数量多，每张表较小，列也相�
 
 - **Mito 引擎**：用于日志、链路追踪、事件等大多数表。`CREATE TABLE` 省略 `ENGINE` 子句时默认使用 Mito。
 
-- **Metric 引擎**：用于 Prometheus 风格的指标，即大量列相近的表。Prometheus Remote Write 默认使用该引擎。
+- **Metric 引擎**：用于 Prometheus 风格的指标，即大量列相近的表。Prometheus Remote Write 和 OTLP 指标默认使用该引擎。
 
 - **File 引擎**：用于直接查询外部文件，例如一次性分析，或查询其他数据管道生成的文件。
 

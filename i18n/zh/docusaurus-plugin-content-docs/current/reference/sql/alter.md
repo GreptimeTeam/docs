@@ -508,7 +508,7 @@ ALTER TABLE monitor MODIFY COLUMN log_text UNSET FULLTEXT INDEX;
 
 修改列的全文索引选项时，列的数据类型必须是字符串类型。
 
-当列的全文索引未开启过时，可以启用全文索引，并设置 `analyzer` 和 `case_sensitive` 选项；当列的全文索引选项已经启用时，可以关闭全文索引，**但不能修改选项，跳数索引也是如此**。
+`analyzer` 和 `case_sensitive` 在列首次启用全文索引时确定，之后不能修改。如需修改全文索引的其他选项或跳数索引的选项，再次执行 `SET`；如需关闭索引，使用 `UNSET`。
 
 ### 重命名表
 
