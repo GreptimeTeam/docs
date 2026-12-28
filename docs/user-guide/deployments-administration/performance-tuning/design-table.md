@@ -421,7 +421,7 @@ We recommend placing metrics collected simultaneously into a single table to imp
 
 ### Prometheus metrics and the metric engine
 
-Prometheus Remote Write uses the [Metric Engine](/user-guide/deployments-administration/manage-data/metric-engine.md) by default. Each metric has its own logical table, so you can query it by name even when several metrics share a physical table.
+Prometheus Remote Write and OTLP metrics use the [Metric Engine](/user-guide/deployments-administration/manage-data/metric-engine.md) by default. Each metric has its own logical table, so you can query it by name even when several metrics share a physical table.
 
 In a cluster, [partition the physical table](/user-guide/deployments-administration/manage-data/metric-engine.md#partition-a-physical-table) to distribute writes across Datanodes. For example, if you use Parquet and most queries filter by Kubernetes namespace, consider [partitioning by the `namespace` label](/user-guide/ingest-data/for-observability/prometheus.md#greptimedb-cluster-with-metric-engine). Check that writes are distributed evenly across the ranges you choose.
 

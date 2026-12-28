@@ -411,7 +411,7 @@ GreptimeDB 中的索引十分灵活。
 ### Prometheus 指标和 Metric Engine
 
 对于 Prometheus 风格的指标，GreptimeDB 依赖 [Metric Engine](/contributor-guide/datanode/metric-engine.md)。
-如果通过 Prometheus remote write API 写入数据，GreptimeDB 会自动将其路由到 metric engine：表会自动创建，无需额外配置。
+通过 Prometheus Remote Write 或 OTLP 写入指标时，GreptimeDB 会自动将其路由到 metric engine：表会自动创建，无需额外配置。
 
 在底层，metric engine 通过把许多小的指标表存储在共享的物理宽表上，高效处理 Prometheus 的单值模型。
 每个指标仍然是独立的逻辑表，而共享存储可以提高读写吞吐量和压缩效率。

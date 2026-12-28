@@ -901,6 +901,7 @@ for diagnosis and compaction steps.
 The `meta_client` options are valid in `datanode`, `frontend` and `flownode` mode, which specify the Metasrv client information.
 
 ```toml
+[meta_client]
 metasrv_addrs = ["127.0.0.1:3002"]
 timeout = "3s"
 connect_timeout = "1s"
