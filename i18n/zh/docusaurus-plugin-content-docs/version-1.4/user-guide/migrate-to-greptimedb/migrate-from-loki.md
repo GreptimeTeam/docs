@@ -429,7 +429,7 @@ SET FULLTEXT INDEX WITH (analyzer = 'English', case_sensitive = 'false', backend
    TRUNCATE TABLE loki_app_logs_import;
    ```
 
-如果第 4 步的 `INSERT` 失败或连接中断，部分或全部数据可能已经写入 `loki_app_logs`。保留暂存表。如果是连接中断，原来的 `INSERT` 可能仍在服务端执行；请等到 [`SHOW PROCESSLIST`](/reference/sql/show.md#show-processlist) 不再列出它，两次复制同时进行会写入重复行。
+如果第 4 步的 `INSERT` 失败或连接中断，部分或全部数据可能已经写入 `loki_app_logs`。保留暂存表。连接中断后，原来的 `INSERT` 可能仍在服务端执行。两次复制同时进行会写入重复行，因此请先确认 [`SHOW PROCESSLIST`](/reference/sql/show.md#show-processlist) 不再列出它。
 
 然后执行下面的语句，它只复制缺少的行。上一次执行结束后，可以重复执行。这里使用上面 Alloy 示例中的列，请换成自己表的所有列：
 
