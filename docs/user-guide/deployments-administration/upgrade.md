@@ -75,7 +75,7 @@ If you are running a version earlier than v0.16, you must first upgrade to v0.16
 
 <AnchorAlias id="unreleased-changes-after-v140-beta1" />
 
-### Unreleased changes after v1.4.0-beta.3
+### Unreleased changes after v1.4.0-beta.2
 
 - `matches()` matches whole terms and ignores case. `matches(message, 'error')` matches `ERROR retry` but not `terror alert`. Upgrade every Frontend to get consistent results across nodes.
 - A native inverted index replaces the Tantivy backend of full-text indexes. Existing files remain readable. To restore index pruning on files that have a Tantivy index, run `ADMIN BUILD_INDEX('table_name')` or let compaction rewrite them. In queries on `information_schema.statistics`, replace `greptime_index_type = 'fulltext_tantivy'` with `fulltext_inverted`.
