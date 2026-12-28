@@ -61,7 +61,7 @@ Without GreptimeDB Operator, you can also set a `user_provider` on Metasrv, whic
 
 ### Restrict internal ports on Kubernetes
 
-The following policies apply to a cluster named `mycluster`. The first policy allows traffic to the cluster components only from the namespace of the cluster, from the Operator, and from Prometheus. The second policy also opens the client ports of Frontend to other sources. Replace the namespace names with your own, and use a network plugin that enforces NetworkPolicy.
+The following policies apply to a cluster named `mycluster`. The first policy allows traffic to Metasrv, Datanode, and Flownode only from the namespace of the cluster, from the Operator, and from Prometheus. The second policy applies to Frontend: it opens the client ports to all sources, port `4000` to the namespace of the cluster and Prometheus, and port `4010` to the cluster components. Replace the namespace names with your own, and use a network plugin that enforces NetworkPolicy.
 
 ```yaml
 apiVersion: networking.k8s.io/v1
@@ -75,7 +75,6 @@ spec:
       - key: app.greptime.io/component
         operator: In
         values:
-          - mycluster-frontend
           - mycluster-meta
           - mycluster-datanode
           - mycluster-flownode
@@ -94,7 +93,7 @@ spec:
 apiVersion: networking.k8s.io/v1
 kind: NetworkPolicy
 metadata:
-  name: mycluster-clients
+  name: mycluster-frontend
   namespace: greptimedb
 spec:
   podSelector:
@@ -108,6 +107,25 @@ spec:
         - port: 4002
         - port: 4003
         - port: 4006
+    - from:
+        - podSelector: {}
+        - namespaceSelector:
+            matchLabels:
+              kubernetes.io/metadata.name: monitoring
+      ports:
+        - port: 4000
+    - from:
+        - podSelector:
+            matchExpressions:
+              - key: app.greptime.io/component
+                operator: In
+                values:
+                  - mycluster-frontend
+                  - mycluster-meta
+                  - mycluster-datanode
+                  - mycluster-flownode
+      ports:
+        - port: 4010
 ```
 
 In this example, the Operator runs in the `greptimedb-admin` namespace and Prometheus runs in `monitoring`. If the Operator cannot reach Metasrv on port `4000`, it cannot turn on maintenance mode during an upgrade.
