@@ -20,6 +20,13 @@ description: 选择 GreptimeDB 的生产拓扑，使用完整的 Helm 配置示�
 
 ## 部署单机版
 
+添加 GreptimeDB 的 Helm 仓库。如果之前已经添加，更新仓库索引，以便获取本页使用的 Chart 版本：
+
+```bash
+helm repo add greptime https://greptimeteam.github.io/helm-charts/
+helm repo update
+```
+
 准备用户文件并存入 Secret。[文件格式](/user-guide/deployments-administration/authentication/static.md#单机模式)为每行一个 `user:permission=password`。
 
 ```bash
@@ -79,6 +86,7 @@ helm upgrade --install greptimedb greptime/greptimedb-standalone \
 ### 准备依赖
 
 - **Kubernetes**：已安装 [GreptimeDB Operator](/user-guide/deployments-administration/deploy-on-kubernetes/greptimedb-operator-management.md)。
+- **Prometheus Operator**：示例中的 `prometheusMonitor.enabled: true` 需要它，GreptimeDB Operator 会据此创建 `PodMonitor` 资源。缺少 `PodMonitor` CRD 时，集群会停留在 `Error` 状态，不会创建任何 Pod。如果用其他方式采集指标，将该值设为 `false`。
 - **对象存储**：与集群在同一地域。为 bucket 开启版本控制或同类保护，因为从 bucket 中删除的数据文件无法由 GreptimeDB 重建。
 - **Kafka**：至少三个 broker，分布在三个可用区。参见[权限和 topic 设置](/user-guide/deployments-administration/wal/remote-wal/configuration.md#kafka-topic-与权限要求)。
 - **MySQL 或 PostgreSQL**：用于存储元数据，需要支持跨可用区故障切换和自动备份。各后端的比较参见[元数据存储](/user-guide/deployments-administration/manage-metadata/overview.md)。
@@ -248,6 +256,8 @@ prometheusMonitor:
 
 ### 安装集群
 
+按[部署单机版](#部署单机版)中的命令添加或更新 Helm 仓库。
+
 先检查渲染结果，再安装 Chart。本示例使用的 Chart 版本为 `1.3.11`。
 
 ```bash
@@ -308,6 +318,8 @@ spec:
 
 下表描述上述示例集群的行为。请求到达故障组件时会返回错误，直到流量切换到其他副本，因此客户端需要配置带退避的重试。
 
+在三可用区的 Kubernetes 集群上用 GreptimeDB v1.3.3 和小数据量测试该拓扑，停掉一个可用区后，各分区的写入中断了 16～37 秒，failover 完成后所有已确认的写入均可读取。需要回放的 WAL 越多，failover 耗时越长。
+
 | 故障 | 继续工作的部分和保留的数据 | 需要准备 |
 | --- | --- | --- |
 | Frontend 进程或 Pod | 其他 Frontend 继续处理请求。Frontend 不保存数据 | 至少两个副本，前面使用 Service 或负载均衡器 |
@@ -315,7 +327,7 @@ spec:
 | Metasrv leader | 备用节点接任 leader 期间，读写继续 | 至少两个副本；兼顾升级和可用区故障时使用三个 |
 | 节点 | 与该节点上各 Pod 的故障相同。Datanode 的本地缓存会从对象存储重新加载 | 按主机设置反亲和，其他节点留有余量 |
 | 可用区 | failover 完成后，其他可用区承载全部 Region | Kafka、元数据存储和对象存储在一个可用区不可用时仍能服务，其他可用区有足够的 Datanode |
-| 全部 Metasrv 或元数据存储不可用 | 数据文件和 WAL 不受影响。Region 租约到期（默认 10 秒）之前读写继续，到期后返回错误，直到服务恢复。DDL 语句会失败 | 跨可用区的元数据库，以及针对 Metasrv 心跳的告警 |
+| 全部 Metasrv 或元数据存储不可用 | 数据文件和 WAL 不受影响。读写至少可以继续一个 Region 租约的时间（默认 10 秒），之后返回错误，直到服务恢复。DDL 语句会失败 | 跨可用区的元数据库，以及针对 Metasrv 心跳的告警 |
 | 元数据丢失 | 数据文件和 WAL 仍然保留，可以从元数据快照重建集群 | 定期[备份元数据](/user-guide/deployments-administration/manage-metadata/restore-backup.md)，熟悉[集群恢复流程](/user-guide/deployments-administration/manage-metadata/restore-cluster-from-metadata.md) |
 | 对象存储不可用 | 写入由 WAL 和 memtable 承接并正常确认，查询缓存中或未 flush 的数据不受影响，读取其他文件的查询会失败。对象存储恢复后 flush 会继续。写缓冲区写满后，写入先阻塞，再被拒绝 | 针对对象存储错误和 flush 失败的告警 |
 | 对象存储中的数据被删除 | 未 flush 的写入仍在 Kafka 中，被删除的数据文件需要从备份恢复 | bucket 版本控制，以及存放在其他位置的[数据备份](/user-guide/deployments-administration/disaster-recovery/export-import-v2.md) |

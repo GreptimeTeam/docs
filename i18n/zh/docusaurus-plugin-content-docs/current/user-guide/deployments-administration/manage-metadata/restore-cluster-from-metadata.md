@@ -37,9 +37,16 @@ description: 从元数据快照恢复 GreptimeDB 集群的完整步骤，包括�
 ## 第 1 步：停止写入和 DDL
 
 1. 停止向集群写入数据或执行 DDL 的应用和采集端。
-2. 如果原 Metasrv 仍能响应，[暂停 Procedure Manager](/user-guide/deployments-administration/maintenance/prevent-metadata-changes.md)，等待执行中的 procedure 结束，再记录待分配表 ID：
+2. 如果原 Metasrv 仍能响应，[暂停 Procedure Manager](/user-guide/deployments-administration/maintenance/prevent-metadata-changes.md)，等待执行中的 procedure 结束，再记录待分配表 ID。暂停请求必须发送到 Metasrv leader，其他副本会返回 HTTP `503` 和 `The requested meta node is not leader`。先找到 leader，转发它的端口，再暂停：
+
+   ```sql
+   SELECT peer_hostname, peer_addr
+   FROM information_schema.cluster_info
+   WHERE peer_type = 'METASRV' AND node_status LIKE '%"is_leader":true%';
+   ```
 
    ```bash
+   kubectl -n greptimedb port-forward pod/<leader-pod> 4000:4000
    curl -X POST 'http://localhost:4000/admin/procedure-manager/pause'
    ```
 
@@ -212,6 +219,14 @@ FROM information_schema.cluster_info;
    SELECT procedure_id, procedure_type, status
    FROM information_schema.procedure_info
    WHERE status = 'Failed';
+   ```
+
+   查询事件记录可以看到具体的表和失败原因。快照之后已删除的表会以 `Some regions are not opened` 失败，在第 8 步删除即可。
+
+   ```sql
+   SELECT table_name, table_id, procedure_error
+   FROM greptime_private.events
+   WHERE type = 'reconcile_table' AND procedure_state = 'Failed';
    ```
 
 修复的具体范围参见[表元数据修复](/user-guide/deployments-administration/maintenance/table-reconciliation.md)。
