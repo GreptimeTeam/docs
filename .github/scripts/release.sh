@@ -21,9 +21,6 @@ sed -i '/^- \[GreptimeCloud\]/d' i18n/zh/docusaurus-plugin-content-docs/version-
 echo "Generating new version"
 npm run docusaurus docs:version $VERSION
 
-echo "Generating configuration reference"
-node scripts/sync-config-reference.mjs $VERSION
-
 # echo "Removing oldest version"
 # OLDEST_VERSION=$(jq -r '.[-1]' versions.json)
 # rm -rf versioned_docs/version-$OLDEST_VERSION

@@ -304,8 +304,9 @@ Do not edit generated outputs:
 - Generate `docs/reference/sql/functions/df-functions.md` with
   `ruby src/misc/update_functions.rb`, then update the matching localized file.
 - Generate `reference/configuration-options.md` with `pnpm sync-config-reference`
-  after `greptimedbVersion` changes in `variables/`. The version bump workflows
-  run it. Fix option descriptions in the GreptimeDB repository, in
+  after `greptimedbVersion` changes in `variables/`. The Nightly and patch
+  version workflows run it. A new minor version starts with the Nightly copy,
+  because its release tag may not exist yet. Fix option descriptions in the GreptimeDB repository, in
   `config/*.example.toml`.
 
 ## Backport Nightly changes
