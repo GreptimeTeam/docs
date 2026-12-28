@@ -48,6 +48,25 @@ This header applies to Remote Write 1.0 and 2.0, including writes batched by Gre
 When WAL is disabled, unflushed data is lost if the process restarts.
 See [Disable WAL for a single write request](/user-guide/protocols/http.md#disable-wal-for-a-single-write-request) for details.
 
+### Check that data arrives
+
+Restart Prometheus or reload its configuration. GreptimeDB creates one table for each metric when the first samples arrive. Query `up`, which Prometheus writes for every scrape target, in the database set in the URL:
+
+```sql
+SELECT * FROM up ORDER BY greptime_timestamp DESC LIMIT 2;
+```
+
+```text varies
++-------------------------+----------------+----------------+------------+
+| greptime_timestamp      | greptime_value | instance       | job        |
++-------------------------+----------------+----------------+------------+
+| 2026-12-28 04:41:59.710 |              1 | localhost:9090 | prometheus |
+| 2026-12-28 04:41:57.706 |              1 | localhost:9090 | prometheus |
++-------------------------+----------------+----------------+------------+
+```
+
+If the table does not exist, look for `remote` in the Prometheus log. A failed request includes the URL and the error that GreptimeDB returned.
+
 ### Remote Read label matching
 
 Starting with v1.3.1, Prometheus Remote Read requires label columns to have a string type. Timestamp and sample-value columns are exempt. Requests fail if the table contains other non-string columns.

@@ -22,5 +22,6 @@ import AgentOnboarding from '@site/src/components/AgentOnboarding';
   - [关联指标、日志和链路追踪定位故障原因](../tutorials/otel-fault-correlation.md)
   - [存储 MQTT 设备读数并降采样](../tutorials/iot-mqtt-downsampling.md)
   - 监控 Kubernetes 的[指标](../tutorials/k8s-metrics-monitor.md)和[事件](../tutorials/k8s-events-monitor.md)
-- [用自己的数据评估](./evaluate-with-your-own-data.md)：用一份日志样本测量压缩率，并运行典型查询。
+- [样例数据](./sample-data.md)：加载一小时的日志、指标和链路追踪数据，并查找支付失败的原因。
+- [用自己的数据评估](./evaluate-with-your-own-data.md)：测量压缩率并运行典型查询，先用样例，再换成自己的日志。
 - [For AI Agents](../faq-and-others/vibecoding.md)：通过 MCP Server、Skills 和机器可读文档，让 AI agent 使用 GreptimeDB。

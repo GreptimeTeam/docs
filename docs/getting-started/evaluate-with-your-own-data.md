@@ -1,76 +1,138 @@
 ---
 keywords: [evaluation, compression ratio, storage size, proof of concept, benchmark]
-description: Load a sample of your own logs into GreptimeDB, measure its compressed size, and run typical queries.
+description: Measure the compressed size of logs in GreptimeDB and run typical queries, first with sample data and then with your own.
 ---
 
 # Evaluate with Your Own Data
 
-Load a log sample whose raw size you know, compare that size with what GreptimeDB stores, and run the queries your team uses. The steps below work on a standalone instance started from the [Quick Start](/getting-started/quick-start.md).
+Measure how much space logs take in GreptimeDB and run typical log queries. Start with the sample data to see the expected results, then repeat the steps with your own logs.
 
-1. Export a representative sample to `sample.ndjson`, one JSON object per line. The commands below expect the fields `ts` (Unix epoch in milliseconds), `service`, `level`, `message`, and `duration_ms`; change the names to match your data. Record the number of lines and bytes:
+## Load the sample
+
+Follow [Sample Data](./sample-data.md) to load the `sample` database, and connect to it with a MySQL client. The `logs` table holds 100,000 lines, which are 18,319,011 bytes of uncompressed NDJSON.
+
+## Measure the compressed size
+
+Write the data in memory to disk, then read the size of the table:
+
+```sql
+ADMIN flush_table('logs');
+```
+
+```sql
+SELECT
+  sum(r.region_rows) AS row_count,
+  sum(r.sst_size) AS sst_bytes,
+  sum(r.index_size) AS index_bytes
+FROM information_schema.region_statistics r
+JOIN information_schema.tables t ON r.table_id = t.table_id
+WHERE t.table_schema = database() AND t.table_name = 'logs';
+```
+
+```text varies
++-----------+-----------+-------------+
+| row_count | sst_bytes | index_bytes |
++-----------+-----------+-------------+
+|    100000 |    397790 |           0 |
++-----------+-----------+-------------+
+```
+
+Divide the raw size by `sst_bytes` to get the compression ratio: 18,319,011 / 397,790 is about 46. The sample is generated and its messages are uniform, so measure your own logs for a sizing decision.
+
+`index_bytes` is `0` because the table that GreptimeDB created has no indexes. If you add [indexes](/user-guide/manage-data/data-index.md), count both values.
+
+## Run typical queries
+
+Recent logs of one service:
+
+```sql
+SELECT ts, level, message
+FROM logs
+WHERE service = 'payment'
+ORDER BY ts DESC
+LIMIT 5;
+```
+
+```text
++-------------------------+-------+----------------------------------+
+| ts                      | level | message                          |
++-------------------------+-------+----------------------------------+
+| 2026-12-01 00:59:59.845 | INFO  | payment accepted order_id=409844 |
+| 2026-12-01 00:59:59.525 | INFO  | payment accepted order_id=695639 |
+| 2026-12-01 00:59:59.125 | INFO  | payment accepted order_id=300192 |
+| 2026-12-01 00:59:58.805 | INFO  | payment accepted order_id=907955 |
+| 2026-12-01 00:59:58.405 | INFO  | payment accepted order_id=882924 |
++-------------------------+-------+----------------------------------+
+```
+
+Keyword search:
+
+```sql
+SELECT count(*) FROM logs WHERE matches_term(message, 'timeout');
+```
+
+```text
++----------+
+| count(*) |
++----------+
+|      326 |
++----------+
+```
+
+Row count and p95 latency per 10 minutes. The payment timeouts are visible in the window that starts at 00:20:
+
+```sql
+SELECT
+  date_bin('10 minutes'::INTERVAL, ts) AS time_window,
+  count(*) AS row_count,
+  round(approx_percentile_cont(0.95) WITHIN GROUP (ORDER BY duration_ms)) AS p95_ms
+FROM logs
+WHERE service = 'payment'
+GROUP BY time_window
+ORDER BY time_window;
+```
+
+```text
++---------------------+-----------+--------+
+| time_window         | row_count | p95_ms |
++---------------------+-----------+--------+
+| 2026-12-01 00:00:00 |      1666 |    163 |
+| 2026-12-01 00:10:00 |      1667 |    164 |
+| 2026-12-01 00:20:00 |      1667 |   3142 |
+| 2026-12-01 00:30:00 |      1666 |    162 |
+| 2026-12-01 00:40:00 |      1667 |    163 |
+| 2026-12-01 00:50:00 |      1667 |    162 |
++---------------------+-----------+--------+
+```
+
+Run a query several times, because later runs can be served from cache. Prefix it with `EXPLAIN ANALYZE` to see the time spent in each operator.
+
+## Use your own logs
+
+1. Export a representative sample to `my-logs.ndjson`, one JSON object per line, and record the number of lines and bytes:
 
    ```shell
-   wc -l -c sample.ndjson
+   wc -l -c my-logs.ndjson
    ```
 
-2. Load the file. The built-in `greptime_identity` pipeline creates an append-only table from the JSON fields:
+2. Load the file. Replace `ts` with the name of your timestamp field, and `ms` with its unit. For timestamps in other formats, see [`custom_time_index`](/reference/pipeline/built-in-pipelines.md#specify-time-index).
 
    ```shell
-   curl -X POST \
-     "http://localhost:4000/v1/ingest?db=public&table=eval_logs&pipeline_name=greptime_identity&custom_time_index=ts;epoch;ms" \
-     -H "Content-Type: application/x-ndjson" \
-     --data-binary @sample.ndjson
+   gzip -c my-logs.ndjson |
+     curl "http://localhost:4000/v1/ingest?db=public&table=my_logs&pipeline_name=greptime_identity&custom_time_index=ts;epoch;ms" \
+       -H "Content-Type: application/x-ndjson" -H "Content-Encoding: gzip" --data-binary @-
    ```
 
-   The default HTTP request limit is 64 MB. Split a larger sample and send the parts one by one.
+   The request limit is 64 MB by default. Split a larger file and send the parts one by one.
 
-3. Flush the table, then read its size in a MySQL client:
+3. Connect to the `public` database and run the queries on this page with `my_logs` and your column names. The row count should equal the number of lines from step 1.
 
-   ```sql
-   ADMIN flush_table('eval_logs');
+4. To compare with your current system, use its disk usage for the same logs. Then remove the table:
 
-   SELECT
-     sum(r.region_rows) AS row_count,
-     sum(r.sst_size) AS sst_bytes,
-     sum(r.index_size) AS index_bytes
-   FROM information_schema.region_statistics r
-   JOIN information_schema.tables t ON r.table_id = t.table_id
-   WHERE t.table_schema = 'public' AND t.table_name = 'eval_logs';
+   ```sql no-run
+   DROP TABLE my_logs;
    ```
 
-   `row_count` should equal the line count from step 1. Divide the raw byte count by `sst_bytes` to get the compression ratio relative to NDJSON. To compare with your current system, use its disk usage for the same data.
+For Parquet, CSV, or ORC files, [query them in place](/user-guide/query-data/query-external-data.md), or create a table and import them with [`COPY FROM`](/reference/sql/copy.md#copy-from).
 
-   `index_bytes` is `0` here because the auto-created table has no indexes. To include them, create the table with your production [indexes](/user-guide/manage-data/data-index.md) before loading, and count `sst_bytes` and `index_bytes` together.
-
-4. Run three typical queries: recent rows for one service, a keyword count, and an aggregation over time.
-
-   ```sql
-   SELECT ts, `level`, `message`
-   FROM eval_logs
-   WHERE service = 'checkout'
-   ORDER BY ts DESC
-   LIMIT 100;
-
-   SELECT count(*)
-   FROM eval_logs
-   WHERE matches_term(`message`, 'timeout');
-
-   SELECT
-     date_bin('10 minutes'::INTERVAL, ts) AS time_window,
-     service,
-     count(*) AS row_count,
-     approx_percentile_cont(0.95) WITHIN GROUP (ORDER BY duration_ms) AS p95_ms
-   FROM eval_logs
-   GROUP BY time_window, service
-   ORDER BY time_window, service;
-   ```
-
-   Run each query several times, because later runs can be served from cache. Prefix a query with `EXPLAIN ANALYZE` to see the time spent in each operator.
-
-5. Remove the sample:
-
-   ```sql
-   DROP TABLE eval_logs;
-   ```
-
-For metrics, add GreptimeDB as a second [Prometheus remote write](/user-guide/ingest-data/for-observability/prometheus.md) target and run the same PromQL queries on both systems. To size a cluster, see [Capacity Plan](/user-guide/deployments-administration/capacity-plan.md).
+For metrics, add GreptimeDB as a second [Prometheus Remote Write](/user-guide/ingest-data/for-observability/prometheus.md) target and run the same PromQL queries on both systems. To size a cluster, see [Capacity Plan](/user-guide/deployments-administration/capacity-plan.md).
