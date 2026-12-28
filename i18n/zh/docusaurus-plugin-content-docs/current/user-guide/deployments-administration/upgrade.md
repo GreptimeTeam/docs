@@ -52,7 +52,7 @@ v0.16 和 v0.17 可以直接升级到 v1.0。更早的版本须先升级到 v0.1
 
 <AnchorAlias id="v140-beta1-之后的未发布变更" />
 
-### v1.4.0-beta.3 之后的未发布变更
+### v1.4.0-beta.2 之后的未发布变更
 
 - `matches()` 改为按完整的词匹配，且不区分大小写。`matches(message, 'error')` 能匹配 `ERROR retry`，不匹配 `terror alert`。所有 Frontend 升级完成后，各节点的匹配结果保持一致。
 - 全文索引的 Tantivy 后端由原生倒排索引取代。已有文件仍可读取。对于带有 Tantivy 索引的文件，请执行 `ADMIN BUILD_INDEX('table_name')` 重建索引，或等待 Compaction 重写文件，以恢复索引裁剪。查询 `information_schema.statistics` 时，请将 `greptime_index_type = 'fulltext_tantivy'` 改为 `fulltext_inverted`。
