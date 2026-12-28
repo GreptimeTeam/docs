@@ -40,8 +40,8 @@ Replication is asynchronous, so writes complete without a round trip to the peer
 
 Plan DR around the following behavior:
 
-- A write is acknowledged when the receiving node commits it, and reaches the peer afterwards. Monitor the replication delay: it determines how many acknowledged writes are still pending.
-- Pending changes are stored on the source node until the peer receives them. If a node and its local storage are permanently lost, replay the writes that were still pending from the upstream source, such as a message queue. Retain upstream data for longer than the longest expected peer outage.
+- Writes that a node acknowledges reach the peer with a delay. Monitor the replication delay.
+- If a node and its local storage are permanently lost, replay the writes that had not reached the peer from the upstream source, such as a message queue. Retain upstream data for longer than the longest expected peer outage.
 - After a peer outage, compare the schemas that changed during the outage on both nodes, and reconcile any difference before restoring traffic.
 - An external traffic layer chooses the active node and switches client connections.
 
