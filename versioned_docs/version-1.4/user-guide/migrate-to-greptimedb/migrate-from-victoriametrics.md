@@ -322,6 +322,7 @@ curl -G "http://localhost:4000/v1/prometheus/api/v1/query" \
 ```
 
 The two values are equal when the range is complete. Repeat the check for one time range before the dual-write started, one after it, and one that contains the switch, and for the metrics behind your most important dashboards and alerts.
+Use a time at least one minute in the past, because VictoriaMetrics leaves the last 30 seconds out of query results by default (`-search.latencyOffset`).
 If VictoriaMetrics runs with `-dedup.minScrapeInterval`, it counts fewer samples in the dual-write period, because GreptimeDB keeps every sample that it receives. For that period, compare the expressions that you use instead of the sample counts.
 
 Then compare the expressions that you use, with `/api/v1/query_range` and the same `start`, `end`, and `step`. Two differences are expected:

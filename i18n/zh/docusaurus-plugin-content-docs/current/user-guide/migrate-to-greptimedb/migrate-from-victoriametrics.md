@@ -322,6 +322,7 @@ curl -G "http://localhost:4000/v1/prometheus/api/v1/query" \
 ```
 
 数据完整时，两边的值相等。在双写开始之前、之后，以及包含切换时刻的时间范围内各比对一次，并覆盖重要仪表盘和告警用到的指标。
+比对的时间点至少取一分钟之前，因为 VictoriaMetrics 默认不返回最近 30 秒的数据（`-search.latencyOffset`）。
 如果 VictoriaMetrics 设置了 `-dedup.minScrapeInterval`，双写期间它的样本数会更少，因为 GreptimeDB 保留收到的每个样本。这段时间不比对样本数，直接比对实际使用的表达式。
 
 然后用 `/api/v1/query_range` 和相同的 `start`、`end`、`step` 执行实际使用的表达式。以下两处差异属于正常情况：
