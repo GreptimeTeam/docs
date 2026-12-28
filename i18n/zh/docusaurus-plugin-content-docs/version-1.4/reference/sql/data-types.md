@@ -431,7 +431,7 @@ CREATE TABLE data_types (
   s STRING,
   vbi BINARY,
   b BOOLEAN,
-  tint INT8,
+  tint TINYINT,
   sint INT16,
   i INT32,
   bint INT64,

@@ -5,7 +5,7 @@ description: Step-by-step procedure to upgrade open-source GreptimeDB standalone
 
 # Upgrade Procedure
 
-This page describes how to upgrade a standalone instance or a cluster. With at least two replicas of Metasrv and Frontend, a cluster continues to serve reads and writes during a rolling upgrade.
+This page describes how to upgrade a standalone instance or a cluster. With at least two replicas of Metasrv and Frontend, a cluster stays online during a rolling upgrade. While a Datanode restarts, reads and writes to its Regions fail or wait until the Regions are open again, so configure clients to retry.
 
 ## Before you begin
 
@@ -64,7 +64,7 @@ kubectl -n greptimedb get pods --watch
 ## Upgrade a cluster with GreptimeDB Operator
 
 1. Upgrade [GreptimeDB Operator](/user-guide/deployments-administration/deploy-on-kubernetes/greptimedb-operator-management.md) first, if the new cluster chart requires it.
-2. Set `image.tag` in `values.yaml` to the target version. If you set an `image` for a single component, update it as well. Remove configuration options that the target version no longer supports.
+2. Set `image.tag` in `values.yaml` to the target version. If you set an `image` for a single component or a [Frontend group](/user-guide/deployments-administration/deploy-on-kubernetes/configure-frontend-groups.md), update it as well. Remove configuration options that the target version no longer supports.
 3. Compare the rendered resource with the running one. Use the installed chart version from `helm list` as `<chart-version>`, unless you also want to upgrade the chart. Without `--version`, Helm uses the latest release:
 
    ```bash
@@ -75,7 +75,7 @@ kubectl -n greptimedb get pods --watch
      | kubectl diff -f -
    ```
 
-4. Apply the values:
+4. If [GC](/user-guide/deployments-administration/manage-data/gc.md) is enabled, turn on [maintenance mode](/user-guide/deployments-administration/maintenance/maintenance-mode.md#managing-maintenance-mode), so that GC does not run while Metasrv and Datanodes have different versions. Then apply the values:
 
    ```bash
    helm upgrade mycluster greptime/greptimedb-cluster \
@@ -90,7 +90,7 @@ kubectl -n greptimedb get pods --watch
    kubectl -n greptimedb get greptimedbclusters.greptime.io mycluster
    ```
 
-   If Region failover is enabled, the Operator turns on maintenance mode while Datanodes restart and turns it off afterward. If you enabled [GC](/user-guide/deployments-administration/manage-data/gc.md) but not Region failover, enable [maintenance mode](/user-guide/deployments-administration/maintenance/maintenance-mode.md) yourself before step 4, and disable it after the rollout, so that GC does not run while versions are mixed.
+   If Region failover is enabled, the Operator turns on maintenance mode while Datanodes restart, and turns it off after all Datanodes are upgraded. Without Region failover, turn off the maintenance mode that you enabled in step 4 yourself after the rollout.
 
 6. When the cluster is `Running` again, [verify the upgrade](#verify-the-upgrade).
 
@@ -161,7 +161,7 @@ The new version can write metadata and data files that an earlier version cannot
 
 Roll back in the reverse order: Flownodes, Frontends, Datanodes, and then Metasrv. A new Frontend on an old Datanode can send requests that the Datanode does not support.
 
-The Operator always updates the components in the upgrade order. Roll back in three steps to reverse it:
+The Operator always updates the components in the upgrade order. Roll back in three steps to reverse it. If [GC](/user-guide/deployments-administration/manage-data/gc.md) is enabled, turn on [maintenance mode](/user-guide/deployments-administration/maintenance/maintenance-mode.md#managing-maintenance-mode) before each step, because the Operator can turn it off after it updates the Datanodes. Turn it off after step 3.
 
 1. Keep `image.tag` at the new version, set the earlier image for Frontend and Flownode, and apply the values:
 
@@ -176,6 +176,16 @@ The Operator always updates the components in the upgrade order. Roll back in th
      podTemplate:
        main:
          image: docker.io/greptime/greptimedb:<previous-version>
+   ```
+
+   If you use Frontend groups, set the image in every group instead of `frontend`. A group without its own image uses `image.tag`:
+
+   ```yaml
+   frontendGroups:
+     - name: read
+       template:
+         main:
+           image: docker.io/greptime/greptimedb:<previous-version>
    ```
 
 2. When the Frontends and Flownodes are ready, set the earlier image for `datanode.podTemplate.main.image` in the same way, and apply the values.

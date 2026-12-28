@@ -306,6 +306,12 @@ A stream selector or a line filter becomes a condition in the `WHERE` clause:
 | `\| trace_id="t7"` (structured metadata) | `json_get_string(structured_metadata, 'trace_id') = 't7'` |
 | `\| json \| status >= 500` | `json_get_int(parse_json(line), 'status') >= 500` |
 
+The replacements for `| json` in this section apply to streams in which every line is a JSON object. `parse_json` returns an error for any other line that the query reads. If a stream also contains plain text, replace `parse_json(line)` with the following expression, which returns `NULL` for the plain-text lines:
+
+```sql no-run
+CASE WHEN line LIKE '{%}' THEN parse_json(line) END
+```
+
 A metric query becomes an aggregation:
 
 | LogQL | SQL |

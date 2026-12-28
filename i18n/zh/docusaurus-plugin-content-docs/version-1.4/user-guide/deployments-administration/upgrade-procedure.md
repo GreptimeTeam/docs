@@ -5,7 +5,7 @@ description: 升级开源版 GreptimeDB 单机版和集群的操作步骤，包�
 
 # 升级步骤
 
-本文介绍如何升级单机版实例和集群。Metasrv 和 Frontend 都有至少两个副本时，集群在滚动升级期间继续提供读写服务。
+本文介绍如何升级单机版实例和集群。Metasrv 和 Frontend 都有至少两个副本时，集群在滚动升级期间保持在线。Datanode 重启时，对其上 Region 的读写会失败或等待，直到 Region 重新打开，因此客户端需要配置重试。
 
 ## 准备工作
 
@@ -64,7 +64,7 @@ kubectl -n greptimedb get pods --watch
 ## 使用 GreptimeDB Operator 升级集群
 
 1. 如果新的集群 Chart 要求更高版本的 Operator，先升级 [GreptimeDB Operator](/user-guide/deployments-administration/deploy-on-kubernetes/greptimedb-operator-management.md)。
-2. 将 `values.yaml` 中的 `image.tag` 改为目标版本。如果为某个组件单独设置了 `image`，也要一并修改。同时删除目标版本不再支持的配置项。
+2. 将 `values.yaml` 中的 `image.tag` 改为目标版本。如果为某个组件或 [Frontend 组](/user-guide/deployments-administration/deploy-on-kubernetes/configure-frontend-groups.md)单独设置了 `image`，也要一并修改。同时删除目标版本不再支持的配置项。
 3. 比较渲染结果与正在运行的资源。除非需要同时升级 Chart，否则 `<chart-version>` 使用 `helm list` 显示的已安装版本。不指定 `--version` 时，Helm 使用最新版本：
 
    ```bash
@@ -75,7 +75,7 @@ kubectl -n greptimedb get pods --watch
      | kubectl diff -f -
    ```
 
-4. 应用配置：
+4. 如果启用了 [GC](/user-guide/deployments-administration/manage-data/gc.md)，先开启[维护模式](/user-guide/deployments-administration/maintenance/maintenance-mode.md#管理维护模式)，避免 Metasrv 与 Datanode 版本不一致时运行 GC。然后应用配置：
 
    ```bash
    helm upgrade mycluster greptime/greptimedb-cluster \
@@ -90,7 +90,7 @@ kubectl -n greptimedb get pods --watch
    kubectl -n greptimedb get greptimedbclusters.greptime.io mycluster
    ```
 
-   如果启用了 Region failover，Operator 会在 Datanode 重启期间开启维护模式，完成后关闭。如果启用了 [GC](/user-guide/deployments-administration/manage-data/gc.md) 但没有启用 Region failover，请在第 4 步之前手动开启[维护模式](/user-guide/deployments-administration/maintenance/maintenance-mode.md)，升级完成后再关闭，避免在新旧版本混用时运行 GC。
+   如果启用了 Region failover，Operator 会在 Datanode 重启期间开启维护模式，全部 Datanode 升级完成后关闭。如果没有启用 Region failover，升级完成后需要手动关闭第 4 步开启的维护模式。
 
 6. 集群状态恢复为 `Running` 后，[验证升级结果](#验证升级结果)。
 
@@ -161,7 +161,7 @@ kubectl -n greptimedb get pods --watch
 
 按与升级相反的顺序回滚：Flownode、Frontend、Datanode，最后是 Metasrv。新版本 Frontend 可能向旧版本 Datanode 发送后者不支持的请求。
 
-Operator 总是按升级顺序更新各组件。分三步回滚，使顺序与升级相反：
+Operator 总是按升级顺序更新各组件。分三步回滚，使顺序与升级相反。如果启用了 [GC](/user-guide/deployments-administration/manage-data/gc.md)，每一步之前都要开启[维护模式](/user-guide/deployments-administration/maintenance/maintenance-mode.md#管理维护模式)，因为 Operator 更新完 Datanode 后可能将其关闭。第 3 步完成后再关闭维护模式。
 
 1. 保持 `image.tag` 为新版本，单独为 Frontend 和 Flownode 指定旧版本镜像，然后应用配置：
 
@@ -176,6 +176,16 @@ Operator 总是按升级顺序更新各组件。分三步回滚，使顺序与�
      podTemplate:
        main:
          image: docker.io/greptime/greptimedb:<previous-version>
+   ```
+
+   如果使用 Frontend 组，不设置 `frontend`，而是为每个组指定镜像。没有单独设置镜像的组使用 `image.tag`：
+
+   ```yaml
+   frontendGroups:
+     - name: read
+       template:
+         main:
+           image: docker.io/greptime/greptimedb:<previous-version>
    ```
 
 2. Frontend 和 Flownode 就绪后，用同样的方式将 `datanode.podTemplate.main.image` 设为旧版本镜像，然后应用配置。

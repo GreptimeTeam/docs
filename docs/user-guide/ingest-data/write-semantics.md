@@ -47,7 +47,7 @@ Choose one of the following approaches when a resend must not leave extra rows:
   WHERE trace_id = '<trace_id>';
   ```
 
-- **Deduplicate in the table.** If each record carries a unique ID, create the table without `append_mode` before the first write, and include the ID in the primary key. Data written through a pipeline, including Elasticsearch `_bulk` with `pipeline_name`, follows the settings of the existing table:
+- **Deduplicate in the table.** If each record carries a unique ID, create the table without `append_mode` before the first write, and include the ID in the primary key. Data written through a pipeline, including Elasticsearch `_bulk` with `pipeline_name`, follows the settings of the existing table. In the pipeline, keep the ID field and define it as a tag. For `_bulk`, the ID must be in the document body, because `_id` in the action metadata is not stored. See [Update documents by ID](/user-guide/migrate-to-greptimedb/migrate-from-elasticsearch.md#update-documents-by-id):
 
   ```sql only=http,mysql
   CREATE TABLE audit_events (

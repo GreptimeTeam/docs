@@ -17,7 +17,7 @@ description: 介绍如何管理 GreptimeDB 集群维护模式，以便在防止�
 ## 何时使用维护模式
 
 ### 使用 GreptimeDB Operator
-启用 Region Failover 时，GreptimeDB Operator 会在升级过程中重启 Datanode 期间开启维护模式，完成后关闭。如果启用了 [GC](/user-guide/deployments-administration/manage-data/gc.md) 但没有启用 Region Failover，请在升级前手动开启维护模式，升级完成后再关闭，参见[升级步骤](/user-guide/deployments-administration/upgrade-procedure.md#使用-greptimedb-operator-升级集群)。
+启用 Region Failover 时，GreptimeDB Operator 会在升级过程中重启 Datanode 期间开启维护模式，完成后关闭。如果启用了 [GC](/user-guide/deployments-administration/manage-data/gc.md)，无论是否启用 Region Failover，都要在升级前手动开启维护模式，参见[升级步骤](/user-guide/deployments-administration/upgrade-procedure.md#使用-greptimedb-operator-升级集群)。
 
 默认情况下，Metasrv 仅通过 HTTP 端口（默认 `4000`）提供维护模式接口。GreptimeDB Operator 从 `v0.6.0` 起使用该端口，无需额外配置。
 

@@ -17,7 +17,7 @@ This mode is particularly useful during:
 ## When to Use Maintenance Mode
 
 ### With GreptimeDB Operator
-When Region Failover is enabled, GreptimeDB Operator turns on maintenance mode while it restarts Datanodes during an upgrade, and turns it off afterwards. If [GC](/user-guide/deployments-administration/manage-data/gc.md) is enabled without Region Failover, turn on maintenance mode manually before the upgrade and turn it off afterwards. See [Upgrade Procedure](/user-guide/deployments-administration/upgrade-procedure.md#upgrade-a-cluster-with-greptimedb-operator).
+When Region Failover is enabled, GreptimeDB Operator turns on maintenance mode while it restarts Datanodes during an upgrade, and turns it off afterwards. If [GC](/user-guide/deployments-administration/manage-data/gc.md) is enabled, turn on maintenance mode manually before the upgrade, with or without Region Failover. See [Upgrade Procedure](/user-guide/deployments-administration/upgrade-procedure.md#upgrade-a-cluster-with-greptimedb-operator).
 
 ### Without GreptimeDB Operator
 When upgrading a cluster without using GreptimeDB Operator, **you must manually enable Metasrv's maintenance mode before**:
