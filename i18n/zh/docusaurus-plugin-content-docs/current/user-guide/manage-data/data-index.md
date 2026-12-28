@@ -265,7 +265,9 @@ SET FULLTEXT INDEX WITH (
     case_sensitive = 'false',
     backend = 'bloom'
 );
+```
 
+```sql no-run
 -- 更改全文索引配置
 ALTER TABLE logs
 MODIFY COLUMN message
