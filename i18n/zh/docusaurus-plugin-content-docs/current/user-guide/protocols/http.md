@@ -176,7 +176,7 @@ curl -X POST \
   - `json`: JSON 对象，`data` 字段是行数组，每行是列名到值的映射
   - `table`: 控制台输出的 ASCII 表格格式
   - `null`: 简洁的纯文本输出，仅显示行数和执行时间，用于评估查询性能。
-- `limit`: 返回的最大行数。可选。
+- `limit`: 每条语句返回的最大行数。可选。适用于 `greptimedb_v1`、`json`、`table` 和 CSV 格式；其他格式请在 SQL 语句中使用 `LIMIT`。
 
 ### Body
 
