@@ -55,10 +55,20 @@ GreptimeDB serves as the long-term storage backend for Prometheus metrics.
 For detailed installation steps,
 please refer to the [Deploy GreptimeDB Cluster](/user-guide/deployments-administration/deploy-on-kubernetes/deploy-greptimedb-cluster.md) documentation.
 
+This guide uses a cluster named `greptimedb` in the `greptime-cluster` namespace with two datanodes.
+At the step that installs the cluster, use the following command instead:
+
+```bash
+helm upgrade --install greptimedb \
+  greptime/greptimedb-cluster \
+  --values /path/to/values.yaml \
+  --set datanode.replicas=2 \
+  -n greptime-cluster --create-namespace
+```
+
 ### Verify the GreptimeDB Installation
 
 After deploying GreptimeDB, verify that the cluster is running.
-In this guide we assume the GreptimeDB cluster is deployed in the `greptime-cluster` namespace and named `greptimedb`.
 
 ```bash
 kubectl -n greptime-cluster get greptimedbclusters.greptime.io greptimedb

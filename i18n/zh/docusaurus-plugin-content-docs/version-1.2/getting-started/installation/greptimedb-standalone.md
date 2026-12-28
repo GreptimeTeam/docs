@@ -13,7 +13,7 @@ description: 介绍如何在单机模式下安装和运行 GreptimeDB，包括�
 
 对于生产环境，我们建议在 Kubernetes 中部署 GreptimeDB 单机版。请参考 [在 Kubernetes 上部署](/user-guide/deployments-administration/deploy-on-kubernetes/overview.md)。
 
-### 二进制
+## 二进制
 
 你可以在[下载页面](https://greptime.cn/download)通过发布的最新稳定版本尝试使用 GreptimeDB。
 
@@ -46,7 +46,7 @@ curl -fsSL \
 .\greptime standalone start
 ```
 
-### Docker
+## Docker
 
 请确保已经安装了 [Docker](https://www.docker.com/)。如果还没有安装，可以参考 Docker 官方的[文档](https://www.docker.com/get-started/)进行安装。
 
