@@ -353,15 +353,57 @@ SET FULLTEXT INDEX WITH (analyzer = 'English', case_sensitive = 'false', backend
 * 将选定的 Loki 查询结果导出为按行分隔的记录，转换为 Loki Push JSON 后写入 GreptimeDB。
 * 仅回填切换后必须可查询的保留窗口，并通过双写覆盖新增数据。
 
-回填时，请保留原始纳秒时间戳，以便 GreptimeDB 保留事件发生时间。
-建议按有限时间范围分批导入，便于验证和重试。
+每次导入一个时间范围，先写入暂存表，便于逐段核对，导入失败时也可以重来：
+
+1. 双写自动创建 `loki_app_logs` 之后，创建暂存表：
+
+   ```sql
+   CREATE TABLE loki_app_logs_import LIKE loki_app_logs;
+   ```
+
+2. 重放日志，保留原始时间戳，并将 `X-Greptime-Log-Table-Name` 设为 `loki_app_logs_import`。使用 Alloy 时，为回填单独配置一组 `loki.source.file` 和 `loki.write` 组件，并从日志行中解析时间。如果没有 `stage.timestamp`，日志的时间戳是 Alloy 读取它的时间。以下示例适用于以 RFC 3339 时间开头的日志：
+
+   ```hcl
+   loki.process "backfill" {
+     forward_to = [loki.write.backfill.receiver]
+
+     stage.regex {
+       expression = "^(?P<time>\\S+)"
+     }
+
+     stage.timestamp {
+       source = "time"
+       format = "RFC3339Nano"
+     }
+
+     stage.static_labels {
+       values = {
+         job = "app",
+         env = "prod",
+       }
+     }
+   }
+   ```
+
+3. 与源数据核对行数。如果不一致，执行 `TRUNCATE TABLE loki_app_logs_import`，然后重新重放这个范围。
+
+4. 复制双写开始之前的数据，并清空暂存表。将时间替换为实际的双写开始时间（UTC）：
+
+   ```sql
+   INSERT INTO loki_app_logs
+   SELECT * FROM loki_app_logs_import
+   WHERE greptime_timestamp < '2026-12-15 08:00:00';
+   TRUNCATE TABLE loki_app_logs_import;
+   ```
+
+对每个时间范围重复第 2 到第 4 步，全部完成后删除暂存表。
 
 ### 切换读写流量
 
 在停止写入 Loki 之前，请验证：
 
 * 每个重要 service、namespace 和 environment 的最新日志都已写入 GreptimeDB。
-* 同一时间窗口内的行数或抽样记录与 Loki 匹配。
+* 同一时间窗口内的行数或抽样记录与 Loki 匹配。对于 label、时间戳和内容都相同的日志，Loki 只保留一条；如果采集器重试过请求，请按去重后的条数比较。
 * GreptimeDB 保留策略满足日志保留要求。
 * 仪表盘和告警已从 LogQL 改写为 SQL 或 GreptimeDB 日志查询。
 * 常用检索列已经具备全文索引或跳数索引。

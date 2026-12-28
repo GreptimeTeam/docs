@@ -322,7 +322,7 @@ FROM (
 ) AS missing_rows;
 ```
 
-`copy_number` numbers log records with identical content, so every record is kept.
+`copy_number` numbers log records with identical content, so every record is kept. Also use this statement if an `INSERT` in step 5 was interrupted, with the time range of that import in the `WHERE` clause.
 
 Drop the staging table after the last range:
 

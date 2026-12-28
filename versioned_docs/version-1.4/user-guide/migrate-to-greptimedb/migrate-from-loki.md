@@ -353,15 +353,57 @@ Common approaches include:
 * Export selected Loki query results into newline-delimited records, convert them to Loki push JSON, and write them to GreptimeDB.
 * Backfill only the retention window that must remain searchable after cutover, then rely on dual-write for new data.
 
-During backfill, keep the original timestamps in nanoseconds so GreptimeDB preserves event time.
-Run imports in bounded time ranges to make validation and retries manageable.
+Import one time range at a time through a staging table, so that you can check each range and repeat a failed import:
+
+1. After dual write has created `loki_app_logs`, create the staging table:
+
+   ```sql
+   CREATE TABLE loki_app_logs_import LIKE loki_app_logs;
+   ```
+
+2. Replay the logs with their original timestamps and with `X-Greptime-Log-Table-Name` set to `loki_app_logs_import`. In Alloy, copy the `loki.source.file` and `loki.write` components for the backfill, and parse the timestamp from the log line. Without `stage.timestamp`, each entry gets the time at which Alloy reads it. The following example is for lines that start with an RFC 3339 timestamp:
+
+   ```hcl
+   loki.process "backfill" {
+     forward_to = [loki.write.backfill.receiver]
+
+     stage.regex {
+       expression = "^(?P<time>\\S+)"
+     }
+
+     stage.timestamp {
+       source = "time"
+       format = "RFC3339Nano"
+     }
+
+     stage.static_labels {
+       values = {
+         job = "app",
+         env = "prod",
+       }
+     }
+   }
+   ```
+
+3. Compare the row count with the source. If the counts differ, run `TRUNCATE TABLE loki_app_logs_import` and replay the range again.
+
+4. Copy the rows that are older than the start of dual write, and empty the staging table. Replace the timestamp with your start time in UTC:
+
+   ```sql
+   INSERT INTO loki_app_logs
+   SELECT * FROM loki_app_logs_import
+   WHERE greptime_timestamp < '2026-12-15 08:00:00';
+   TRUNCATE TABLE loki_app_logs_import;
+   ```
+
+Repeat steps 2 to 4 for each time range, and then drop the staging table.
 
 ### Cut over reads and writes
 
 Before disabling Loki writes, validate:
 
 * Recent logs are present in GreptimeDB for every important service, namespace, and environment.
-* Row counts or sampled records match Loki for the same time windows.
+* Row counts or sampled records match Loki for the same time windows. Loki stores entries with the same labels, timestamp, and line once, so compare distinct entries if the collector retried requests.
 * GreptimeDB retention settings match the required log retention period.
 * Dashboards and alerts have been moved from LogQL to SQL or GreptimeDB log queries.
 * Full-text or skipping indexes exist for the columns used by frequent searches.
