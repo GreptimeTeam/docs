@@ -111,7 +111,7 @@ kubectl -n greptimedb create secret generic greptimedb-license \
   --from-file=current=./license.txt
 ```
 
-Then merge the license configuration from Greptime into `greptimedb-cluster-values.yaml`. Before you scale out, move the deployment, or upgrade, confirm with Greptime that the license covers the change.
+Then merge the license configuration from Greptime into `greptimedb-cluster-values.yaml`. Contact Greptime about the license before you change the deployment.
 
 #### Renew the license
 

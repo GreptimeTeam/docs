@@ -9,6 +9,12 @@ const PAGE = 'reference/configuration-options.md';
 const ZH = 'i18n/zh/docusaurus-plugin-content-docs';
 const SECTIONS = ['Standalone Mode', 'Frontend', 'Metasrv', 'Datanode', 'Flownode'];
 
+// Descriptions that replace the ones in config.md, keyed by section and option.
+const DESCRIPTIONS = {
+  'Metasrv/wal.prefix':
+    'The root prefix of the `experimental_object_store` WAL in GreptimeDB Enterprise.<br/>Use the same prefix and shared object storage as the Datanodes.',
+};
+
 const LOCALES = {
   en: {
     header: ['Option', 'Type', 'Default', 'Description'],
@@ -59,9 +65,11 @@ function parseComponents(source) {
     } else if (line.startsWith('| `')) {
       const cells = line.trim().slice(1, -1).split(/(?<!\\)\|/).map((cell) => cell.trim());
       if (cells.length !== 4) throw new Error(`Expected 4 cells: ${line}`);
-      const [key, type, defaultValue, description] = cells;
+      const [rawKey, type, defaultValue, sourceDescription] = cells;
+      const key = rawKey.replaceAll('`', '');
+      const description = DESCRIPTIONS[`${section}/${key}`] ?? sourceDescription;
       if (!components.has(section)) components.set(section, []);
-      components.get(section).push({ key: key.replaceAll('`', ''), type, defaultValue, description });
+      components.get(section).push({ key, type, defaultValue, description });
     }
   }
   const found = [...components.keys()];

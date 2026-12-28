@@ -11,7 +11,7 @@ With at least two replicas of Metasrv and Frontend, the cluster continues to ser
 
 ## Before you begin
 
-1. Get the image tag of the target version from Greptime, and confirm that your [license](./installation.md#configure-the-license) covers that version.
+1. Contact Greptime for the image tag of the target version and for any [license](./installation.md#configure-the-license) update.
 2. Read the [release notes](/enterprise/release-notes/release-26_05.md) of every Enterprise version after your current version, up to and including the target version.
 3. Save the current values and node versions. You need them for verification and rollback:
 

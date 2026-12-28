@@ -5,7 +5,7 @@ description: All GreptimeDB configuration options for standalone, Frontend, Meta
 
 # Configuration Options
 
-This page lists the configuration options of each component in GreptimeDB `v1.4.0-beta.2`. It is generated from the [example configuration files](https://github.com/GreptimeTeam/greptimedb/tree/v1.4.0-beta.2/config).
+This page lists the configuration options of each component in GreptimeDB `v1.4.0-beta.3`. It is generated from the [example configuration files](https://github.com/GreptimeTeam/greptimedb/tree/v1.4.0-beta.3/config).
 
 Options are grouped by TOML table: `addr` under `http` is the key `addr` in the `[http]` table. For how to set options in a file, in environment variables, or with Helm, and for guidance on common options, see [Configuration](/user-guide/deployments-administration/configuration.md).
 
@@ -338,7 +338,9 @@ The Mito engine options.
 | `worker_request_batch_size` | Integer | `64` | Max batch size for a worker to handle requests. |
 | `manifest_checkpoint_distance` | Integer | `10` | Number of meta action updated to trigger a new checkpoint for the manifest. |
 | `compress_manifest` | Bool | `false` | Whether to compress manifest and checkpoint file by gzip (default false). |
-| `experimental_series_index_maintenance_interval` | String | `30m` | Interval for periodic series-index maintenance. Zero uses the default of 30 minutes. |
+| `experimental_series_index_maintenance_interval` | String | `30m` | Interval for periodic series-index maintenance. Zero uses the default of 30 minutes.<br/>Set `GREPTIMEDB_SERIES_INDEX_MERGE_FAN_IN` before startup to choose how many files<br/>each regular Narthex series-index merge combines (3–64, default 4). Invalid values<br/>use the default. Upgrade remote executors before changing the fan-in from 4. |
+| `experimental_series_index_cache_size` | String | `0B` | Memory budget of the exact cache that omits a series index row a published index<br/>already covers. Zero disables the cache, which is the default. |
+| `experimental_series_index_coverage_bucket` | String | `6h` | Time window one cached series index row stands for. Must be a multiple of 60 seconds<br/>that divides the 5-day series-index merge window. |
 | `max_background_flushes` | Integer | Auto | Max number of running background flush jobs (default: 1/2 of cpu cores). |
 | `max_background_compactions` | Integer | Auto | Max number of running background compaction jobs (default: 1/4 of cpu cores).<br/>The same limit bounds engine-wide admission of local compaction units and<br/>the merge-output budget of each automatic per-region pick. Outputs sharing<br/>inputs form one unit. Expired SSTs may add one expiration-only unit outside<br/>the merge-output budget; it still consumes a slot in the same admission limit.<br/>Manual compaction keeps using the request's parallelism. |
 | `max_background_purges` | Integer | Auto | Max number of running background purge jobs (default: number of cpu cores). |
@@ -348,7 +350,7 @@ The Mito engine options.
 | `global_write_buffer_size` | String | Auto | Global write buffer size for all regions. If not set, it's default to 1/8 of OS memory with a max limitation of 1GB. |
 | `global_write_buffer_reject_size` | String | Auto | Global write buffer size threshold to reject write requests. If not set, it's default to 2 times of `global_write_buffer_size`. |
 | `default_region_write_buffer_size` | String | `0` | Default write buffer size for each region. Regions stall at this size and reject writes at twice this size. Setting it to 0 disables both limits unless the table specifies `write_buffer_size`. |
-| `sst_meta_cache_size` | String | Auto | Cache size for SST metadata. Setting it to 0 to disable the cache.<br/>If not set, it's default to 1/8 of OS memory with a max limitation of 512MB. |
+| `sst_meta_cache_size` | String | Auto | Cache size for SST metadata. Setting it to 0 to disable the cache.<br/>If not set, it's default to 1/8 of OS memory with a max limitation of 512MB or 1/64 of OS memory, whichever is larger. |
 | `vector_cache_size` | String | Auto | Cache size for vectors and arrow arrays. Setting it to 0 to disable the cache.<br/>If not set, it's default to 1/16 of OS memory with a max limitation of 512MB. |
 | `page_cache_size` | String | Auto | Cache size for pages of SST row groups. Setting it to 0 to disable the cache.<br/>If not set, it's default to 1/8 of OS memory. |
 | `selector_result_cache_size` | String | Auto | Cache size for time series selector (e.g. `last_value()`). Setting it to 0 to disable the cache.<br/>If not set, it's default to 1/16 of OS memory with a max limitation of 512MB. |
@@ -1011,7 +1013,7 @@ Datanode client options.
 | Option | Type | Default | Description |
 | --- | --- | --- | --- |
 | `provider` | String | `raft_engine` | -- |
-| `prefix` | String | `wal` | Public root prefix for `experimental_object_store` WAL (enterprise builds only).<br/>The distributed WAL enablement plugin is also required. Metasrv only reads<br/>this prefix; it can use the same WAL configuration as the datanodes.<br/>All datanodes must configure the same prefix and shared object storage. |
+| `prefix` | String | `wal` | The root prefix of the `experimental_object_store` WAL in GreptimeDB Enterprise.<br/>Use the same prefix and shared object storage as the Datanodes. |
 | `broker_endpoints` | Array | -- | The broker endpoints of the Kafka cluster.<br/><br/>**It's only used when the provider is `kafka`**. |
 | `connect_timeout` | String | `3s` | The connect timeout for kafka client.<br/>**It's only used when the provider is `kafka`**. |
 | `timeout` | String | `5s` | The total request timeout for kafka client.<br/>**It's only used when the provider is `kafka`**. |
@@ -1289,7 +1291,9 @@ The Mito engine options.
 | `worker_request_batch_size` | Integer | `64` | Max batch size for a worker to handle requests. |
 | `manifest_checkpoint_distance` | Integer | `10` | Number of meta action updated to trigger a new checkpoint for the manifest. |
 | `compress_manifest` | Bool | `false` | Whether to compress manifest and checkpoint file by gzip (default false). |
-| `experimental_series_index_maintenance_interval` | String | `30m` | Interval for periodic series-index maintenance. Zero uses the default of 30 minutes. |
+| `experimental_series_index_maintenance_interval` | String | `30m` | Interval for periodic series-index maintenance. Zero uses the default of 30 minutes.<br/>Set `GREPTIMEDB_SERIES_INDEX_MERGE_FAN_IN` before startup to choose how many files<br/>each regular Narthex series-index merge combines (3–64, default 4). Invalid values<br/>use the default. Upgrade remote executors before changing the fan-in from 4. |
+| `experimental_series_index_cache_size` | String | `0B` | Memory budget of the exact cache that omits a series index row a published index<br/>already covers. Zero disables the cache, which is the default. |
+| `experimental_series_index_coverage_bucket` | String | `6h` | Time window one cached series index row stands for. Must be a multiple of 60 seconds<br/>that divides the 5-day series-index merge window. |
 | `max_background_flushes` | Integer | Auto | Max number of running background flush jobs (default: 1/2 of cpu cores). |
 | `max_background_compactions` | Integer | Auto | Max number of running background compaction jobs (default: 1/4 of cpu cores).<br/>The same limit bounds engine-wide admission of local compaction units and<br/>the merge-output budget of each automatic per-region pick. Outputs sharing<br/>inputs form one unit. Expired SSTs may add one expiration-only unit outside<br/>the merge-output budget; it still consumes a slot in the same admission limit.<br/>Manual compaction keeps using the request's parallelism. |
 | `max_background_purges` | Integer | Auto | Max number of running background purge jobs (default: number of cpu cores). |
@@ -1299,7 +1303,7 @@ The Mito engine options.
 | `global_write_buffer_size` | String | Auto | Global write buffer size for all regions. If not set, it's default to 1/8 of OS memory with a max limitation of 1GB. |
 | `global_write_buffer_reject_size` | String | Auto | Global write buffer size threshold to reject write requests. If not set, it's default to 2 times of `global_write_buffer_size` |
 | `default_region_write_buffer_size` | String | `0` | Default write buffer size for each region. Regions stall at this size and reject writes at twice this size. Setting it to 0 disables both limits unless the table specifies `write_buffer_size`. |
-| `sst_meta_cache_size` | String | Auto | Cache size for SST metadata. Setting it to 0 to disable the cache.<br/>If not set, it's default to 1/8 of OS memory with a max limitation of 512MB. |
+| `sst_meta_cache_size` | String | Auto | Cache size for SST metadata. Setting it to 0 to disable the cache.<br/>If not set, it's default to 1/8 of OS memory with a max limitation of 512MB or 1/64 of OS memory, whichever is larger. |
 | `vector_cache_size` | String | Auto | Cache size for vectors and arrow arrays. Setting it to 0 to disable the cache.<br/>If not set, it's default to 1/16 of OS memory with a max limitation of 512MB. |
 | `page_cache_size` | String | Auto | Cache size for pages of SST row groups. Setting it to 0 to disable the cache.<br/>If not set, it's default to 1/8 of OS memory. |
 | `selector_result_cache_size` | String | Auto | Cache size for time series selector (e.g. `last_value()`). Setting it to 0 to disable the cache.<br/>If not set, it's default to 1/16 of OS memory with a max limitation of 512MB. |

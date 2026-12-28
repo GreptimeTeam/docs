@@ -111,7 +111,7 @@ kubectl -n greptimedb create secret generic greptimedb-license \
   --from-file=current=./license.txt
 ```
 
-再将 Greptime 提供的许可证配置合并到 `greptimedb-cluster-values.yaml`。扩容、迁移部署或升级之前，请与 Greptime 确认许可证适用。
+再将 Greptime 提供的许可证配置合并到 `greptimedb-cluster-values.yaml`。变更部署之前，请就许可证事宜联系 Greptime。
 
 #### 更新许可证
 

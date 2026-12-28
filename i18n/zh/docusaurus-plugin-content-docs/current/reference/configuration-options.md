@@ -1011,7 +1011,7 @@ Datanode client options.
 | 配置项 | 类型 | 默认值 | 说明 |
 | --- | --- | --- | --- |
 | `provider` | String | `raft_engine` | -- |
-| `prefix` | String | `wal` | Public root prefix for `experimental_object_store` WAL (enterprise builds only).<br/>The distributed WAL enablement plugin is also required. Metasrv only reads<br/>this prefix; it can use the same WAL configuration as the datanodes.<br/>All datanodes must configure the same prefix and shared object storage. |
+| `prefix` | String | `wal` | The root prefix of the `experimental_object_store` WAL in GreptimeDB Enterprise.<br/>Use the same prefix and shared object storage as the Datanodes. |
 | `broker_endpoints` | Array | -- | The broker endpoints of the Kafka cluster.<br/><br/>**It's only used when the provider is `kafka`**. |
 | `connect_timeout` | String | `3s` | The connect timeout for kafka client.<br/>**It's only used when the provider is `kafka`**. |
 | `timeout` | String | `5s` | The total request timeout for kafka client.<br/>**It's only used when the provider is `kafka`**. |

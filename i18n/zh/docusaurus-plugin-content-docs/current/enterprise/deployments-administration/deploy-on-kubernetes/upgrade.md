@@ -11,7 +11,7 @@ Metasrv 和 Frontend 都有至少两个副本时，集群在滚动升级期间�
 
 ## 准备工作
 
-1. 向 Greptime 获取目标版本的镜像 tag，并确认[许可证](./installation.md#配置许可证)适用于该版本。
+1. 联系 Greptime 获取目标版本的镜像 tag，并确认是否需要更新[许可证](./installation.md#配置许可证)。
 2. 阅读当前版本之后、直到目标版本为止的各企业版[发布说明](/enterprise/release-notes/release-26_05.md)。
 3. 保存当前配置和各节点版本，验证和回滚时需要用到：
 
