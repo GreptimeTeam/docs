@@ -55,7 +55,7 @@ receivers:
 
 exporters:
   otlp_http:
-    endpoint: "http://greptimedb:4000/v1/otlp" # GreptimeDB 的 OTLP 路径
+    endpoint: "http://127.0.0.1:4000/v1/otlp" # GreptimeDB 的 OTLP 地址
     headers:
       x-greptime-pipeline-name: "greptime_trace_v2"
       #authorization: "Basic <base64(username:password)>"
@@ -87,7 +87,7 @@ service:
 ```yaml
 exporters:
   otlp_http:
-    endpoint: "http://greptimedb:4000/v1/otlp"
+    endpoint: "http://127.0.0.1:4000/v1/otlp"
     headers:
       x-greptime-pipeline-name: "greptime_trace_v1"
       x-greptime-trace-table-name: "opentelemetry_traces_v1"
@@ -187,6 +187,8 @@ WHERE span_attributes."http.response.status_code"::BIGINT >= 500
 ORDER BY timestamp DESC
 LIMIT 20;
 ```
+
+以上写法适用于 HTTP API 和 PostgreSQL。使用 MySQL 客户端时改用反引号：``span_attributes.`http.request.method` ``。
 
 例如，`span_attributes."http.request.method"` 读取键 `http.request.method`，而
 `span_attributes.http.request.method` 读取嵌套对象。v1 中的

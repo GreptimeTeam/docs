@@ -49,6 +49,8 @@ Grafana。如果需要与自己 Grafana `root_url` 绑定的签名版本，请[�
 http://<host>:4000
 ```
 
+如果 Grafana 运行在容器中，GreptimeDB 运行在同一台机器上：使用 Docker Desktop 时填写 `http://host.docker.internal:4000`；在 Linux 上用 `--network host` 启动 Grafana 容器，并填写 `http://localhost:4000`。
+
 GreptimeDB 开启认证时，在 **Authentication** 部分选择 **Basic authentication**，并填写用户名和密码：
 
 - User: `<username>`

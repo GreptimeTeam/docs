@@ -110,7 +110,7 @@ otelcol.exporter.otlphttp "greptimedb_logs" {
       coalesce(sys.env("GREPTIME_PORT"), "4000") + "/v1/otlp/"
     headers = {
       "X-Greptime-DB-Name"          = coalesce(sys.env("GREPTIME_DB"), "public"),
-      "X-Greptime-Log-Table-Name"   = coalesce(sys.env("GREPTIME_LOG_TABLE_NAME"), "demo_logs"),
+      "X-Greptime-Log-Table-Name"   = coalesce(sys.env("GREPTIME_LOG_TABLE_NAME"), "otlp_demo_logs"),
       "X-Greptime-Log-Extract-Keys" = "filename,log.file.name,loki.attribute.labels",
     }
     auth = otelcol.auth.basic.credentials.handler
@@ -125,7 +125,7 @@ otelcol.exporter.otlphttp "greptimedb_logs" {
 
 - `GREPTIME_HOST`: GreptimeDB 主机地址，例如 `localhost`。
 - `GREPTIME_DB`: GreptimeDB 数据库名称，默认是 `public`。
-- `GREPTIME_LOG_TABLE_NAME`: 目标日志表名，默认为 `demo_logs`。
+- `GREPTIME_LOG_TABLE_NAME`: 目标日志表名，默认为 `otlp_demo_logs`。
 - `GREPTIME_USERNAME` 和 `GREPTIME_PASSWORD`: GreptimeDB 的[鉴权认证信息](/user-guide/deployments-administration/authentication/static.md)。
 - `X-Greptime-Log-Extract-Keys`: 从 OTLP 日志属性中提取的键。详情请参阅 [OTLP/HTTP API 文档](/user-guide/ingest-data/for-observability/opentelemetry.md#otlphttp-api-1)。
 
