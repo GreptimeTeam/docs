@@ -172,7 +172,7 @@ Trace 数据可以通过 SQL 查询。默认情况下，Trace 数据写入 `open
 OpenTelemetry 属性键通常包含点号。请用双引号包住完整的键名，将其作为字面键读取，
 而不是嵌套路径：
 
-```sql
+```sql only=http,postgres
 SELECT * FROM public.opentelemetry_traces LIMIT 10;
 
 SELECT

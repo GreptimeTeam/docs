@@ -94,7 +94,7 @@ admin purge_table('test');
 
 该函数只接受一个表名或 Region ID：
 
-```sql
+```sql no-run
 ADMIN discard_unflushed('table_name');
 ADMIN discard_unflushed(region_id);
 ```

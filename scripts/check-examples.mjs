@@ -10,7 +10,8 @@
 // in its own database, once per protocol, so examples can build on earlier ones.
 //   run     every example must succeed
 //   parse   reference pages whose examples use tables that the page does not create;
-//           errors about missing or existing objects are accepted, all other errors fail
+//           errors about missing or existing objects, and GC statements that need a
+//           cluster, are accepted; all other errors fail
 //
 // Fence options, written after the language, change how a block is run:
 //
@@ -50,7 +51,7 @@ const postgresPort = process.env.GREPTIMEDB_POSTGRES_PORT ?? '4003';
 const listFile = path.join(path.dirname(fileURLToPath(import.meta.url)), 'check-examples.json');
 const config = JSON.parse(readFileSync(listFile, 'utf8'));
 const pages = [...config.run, ...config.parse].filter(page => !args.page || args.page.includes(page));
-const EXPECTED_WHEN_PARSING = /not found|failed to find schema|already exists|missing source tables/i;
+const EXPECTED_WHEN_PARSING = /\b(table|view|flow|database|schema|object store) not found|failed to find (schema|table route)|already exists|missing source tables|unsupported operation gc_/i;
 
 function extractBlocks(markdown) {
   const blocks = [];
@@ -83,6 +84,17 @@ function extractBlocks(markdown) {
     .map(({ line, options, lines }) => ({ line, options, sql: lines.join('\n').trim() }));
 }
 
+// Splits a block on semicolons outside quotes and comments.
+function splitStatements(sql) {
+  const tokens = sql.match(/'(?:[^'\\]|\\.|'')*'|"[^"]*"|`[^`]*`|--[^\n]*|\/\*[\s\S]*?\*\/|;|[\s\S]/g) ?? [];
+  const statements = [''];
+  for (const token of tokens) {
+    if (token === ';') statements.push('');
+    else if (!/^(--|\/\*)/.test(token)) statements[statements.length - 1] += token;
+  }
+  return statements.map(statement => statement.trim()).filter(Boolean);
+}
+
 function client(command, argv, input) {
   const result = spawnSync(command, argv, { input, encoding: 'utf8', timeout: 60_000 });
   if (result.error) throw result.error;
@@ -108,7 +120,7 @@ const run = {
     client('psql', ['-h', host, '-p', postgresPort, '-d', database, '-X', '-q', '-v', 'ON_ERROR_STOP=1'], sql),
 };
 
-// Databases and flows are visible to every page, so each run removes the ones it created.
+// Databases, flows, and objects in `public` are visible to every page, so each run removes the ones it created.
 async function listGlobals() {
   const query = async sql => {
     const response = await fetch(`http://${host}:${httpPort}/v1/sql`, { method: 'POST', body: new URLSearchParams({ sql }) });
@@ -118,13 +130,15 @@ async function listGlobals() {
   };
   return {
     FLOW: await query('SELECT flow_name FROM information_schema.flows'),
+    VIEW: await query("SELECT table_name FROM information_schema.tables WHERE table_schema = 'public' AND table_type = 'VIEW'"),
+    TABLE: await query("SELECT table_name FROM information_schema.tables WHERE table_schema = 'public' AND table_type = 'BASE TABLE'"),
     DATABASE: await query('SELECT schema_name FROM information_schema.schemata'),
   };
 }
 
 async function dropCreatedSince(before) {
   const after = await listGlobals();
-  for (const kind of ['FLOW', 'DATABASE']) {
+  for (const kind of ['FLOW', 'VIEW', 'TABLE', 'DATABASE']) {
     for (const name of after[kind].filter(item => !before[kind].includes(item))) {
       const error = await run.http('public', `DROP ${kind} "${name}"`);
       if (error) throw new Error(`cannot drop ${kind} ${name}: ${error}`);
@@ -151,10 +165,16 @@ for (const page of pages) {
       if (options.includes('no-run') || !sql) continue;
       const only = options.find(option => option.startsWith('only='))?.slice(5).split(',');
       if (only && !only.includes(protocol)) continue;
-      let error = await run[protocol](database, sql);
-      executed += 1;
-      if (error && config.parse.includes(page) && EXPECTED_WHEN_PARSING.test(error)) error = null;
       const expected = options.includes('expect-error');
+      const parseOnly = config.parse.includes(page) && !expected;
+      // A client stops at the first error, so parse pages send one statement at a time.
+      let error = null;
+      for (const statement of parseOnly ? splitStatements(sql) : [sql]) {
+        error = await run[protocol](database, statement);
+        if (error && parseOnly && EXPECTED_WHEN_PARSING.test(error)) error = null;
+        if (error) break;
+      }
+      executed += 1;
       if (Boolean(error) !== expected) {
         failed += 1;
         console.error(`${file}:${line} [${protocol}] ${error ?? 'expected an error, but the example succeeded'}`);

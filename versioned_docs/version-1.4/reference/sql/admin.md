@@ -95,7 +95,7 @@ This operation permanently deletes all data in the target regions that has not b
 
 The function takes exactly one table name or Region ID:
 
-```sql
+```sql no-run
 ADMIN discard_unflushed('table_name');
 ADMIN discard_unflushed(region_id);
 ```

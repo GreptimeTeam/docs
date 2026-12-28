@@ -242,8 +242,8 @@ SHOW FLOWS;
 ```
 
 同样也支持 `LIKE` 表达式：
-```sql only=postgres
-show flows like "filter%";
+```sql only=http,mysql
+show flows like 'filter%';
 ```
 
 ```text
@@ -270,8 +270,8 @@ SHOW FLOW STATUS;
 
 `LIKE` 按 Flow 名称匹配：
 
-```sql only=postgres
-SHOW FLOW STATUS LIKE "filter%";
+```sql only=http,mysql
+SHOW FLOW STATUS LIKE 'filter%';
 ```
 
 结果按 Flow 名称排序。返回的列与

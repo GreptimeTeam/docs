@@ -183,7 +183,7 @@ the `x-greptime-trace-table-name` header.
 OpenTelemetry attribute keys often contain dots. Quote the entire key to read
 it as a literal JSON key rather than a nested path:
 
-```sql
+```sql only=http,postgres
 SELECT * FROM public.opentelemetry_traces LIMIT 10;
 
 SELECT

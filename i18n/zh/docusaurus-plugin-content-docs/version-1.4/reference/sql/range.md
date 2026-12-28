@@ -697,7 +697,9 @@ SELECT ts, host, (max(val) - min(val)) RANGE '10s' FROM host_val ALIGN '5s';
 
 ```sql expect-error
 SELECT ts, host, min(val * 2.0) * 2.0 RANGE '10s' FROM host_val ALIGN '5s';
+```
 
+```text
 ERROR 1815 (HY000): sql parser error: Can't use the RANGE keyword in Expr 2.0 without function
 ```
 

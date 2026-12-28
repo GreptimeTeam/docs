@@ -241,8 +241,8 @@ SHOW FLOWS;
 (1 row)
 ```
 also support `LIKE` expression:
-```sql only=postgres
-show flows like "filter%";
+```sql only=http,mysql
+show flows like 'filter%';
 ```
 
 ```text
@@ -269,8 +269,8 @@ SHOW FLOW STATUS;
 
 `LIKE` matches on the flow name:
 
-```sql only=postgres
-SHOW FLOW STATUS LIKE "filter%";
+```sql only=http,mysql
+SHOW FLOW STATUS LIKE 'filter%';
 ```
 
 Results are sorted by flow name. The columns are the same as
