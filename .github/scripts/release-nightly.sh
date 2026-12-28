@@ -5,3 +5,5 @@ VERSION=$1
 echo "Processing variables"
 sed -i "s/greptimedbVersion: 'v[^']*'/greptimedbVersion: 'v$VERSION'/" variables/variables-nightly.ts
 
+echo "Generating configuration reference"
+node scripts/sync-config-reference.mjs nightly

@@ -55,8 +55,11 @@ changes must not touch lockfiles.
   `i18n/zh/docusaurus-plugin-content-docs/*.json`: navigation.
 - `variables/`: version-specific values for `VAR::<name>` placeholders.
 - `src/`: Docusaurus components, theme overrides, plugins, and scripts.
+- `scripts/`: the SQL example checker, backport, and the generators for the
+  configuration reference and the sample data.
 - `skills/`: sources for published GreptimeDB agent skills.
-- `static/`: images, downloads, and generated skill copies.
+- `static/`: images, downloads, and generated skill copies. `static/sample-data/`
+  holds the data that `getting-started/sample-data.md` loads.
 - `blog/`: release notes.
 
 `versions.json` lists released documentation versions with the newest first.
@@ -71,6 +74,26 @@ file to the GA release promotes the version to the root, with no other change
 needed. Set the real pre-release tag in `variables-<version>.ts` right after
 cutting a version whose release is not GA yet — the bump script writes
 `v<version>.0`, which would otherwise move the root to unreleased docs.
+
+### Navigation
+
+The sidebar groups pages by user task. Put a new page in the section that
+matches what the reader wants to do:
+
+| Section | Content | Main directories under `docs/` |
+| --- | --- | --- |
+| Get Started | Installation, quick start, evaluation, and tutorials | `getting-started/`, `tutorials/` |
+| Concepts | What GreptimeDB is and how its parts fit together. Keep these pages short, and link to guides and reference pages for commands, options, and limits | `user-guide/concepts/` |
+| Guides | Ingesting, querying, and modeling data | `user-guide/` |
+| Migrate to GreptimeDB | One page for each source system | `user-guide/migrate-to-greptimedb/` |
+| Deploy & Operate | Planning, deployment, security, monitoring, backup, and upgrades | `user-guide/deployments-administration/` |
+| Reference | SQL, protocols, Pipeline, configuration options, and command lines | `reference/` |
+| GreptimeDB Enterprise | Use, configuration, user-visible behavior, limits, and procedures of Enterprise features | `enterprise/` |
+| Resources | FAQ, version information, release notes, and the contributor guide | `faq-and-others/`, `contributor-guide/` |
+
+The section and the directory of a page can differ. To move a page in the
+sidebar, edit `sidebars.ts` and leave the file where it is, so that its URL
+stays the same.
 
 ## Add or update documentation
 
@@ -100,7 +123,10 @@ When moving or deleting a page:
 - Update every sidebar that references it.
 - Update inbound links in the affected versions and languages.
 - Preserve established routes or anchors when external links may depend on
-  them.
+  them. Add a redirect for a removed route to `createRedirects` in
+  `docusaurus.config.ts`.
+- Update the page path in `scripts/check-examples.json` if the page is listed
+  there.
 
 Versioned docs are user-facing sources, not disposable generated files. When
 creating a version, keep `versions.json`, `versioned_docs/`,
@@ -242,6 +268,60 @@ concepts, use these terms:
 | GreptimeDB Enterprise | GreptimeDB 企业版 | |
 | TQL (Telemetry Query Language) | TQL（Telemetry Query Language） | |
 
+## SQL examples
+
+CI runs the SQL examples of Nightly and v1.4, in English and Chinese, against
+the GreptimeDB version set in `variables/`. Each page runs from top to bottom in
+its own database, once over HTTP, once with `mysql`, and once with `psql`, so an
+example can use the tables that earlier examples on the page create.
+
+Only the pages listed in `scripts/check-examples.json` are checked. Add a new
+page that contains SQL to one of the first two lists:
+
+| List | Use it for |
+| --- | --- |
+| `run` | Pages that create the tables they use. Every example must succeed. |
+| `parse` | Pages whose examples use tables that the page does not create. Errors about missing or existing objects are accepted, and all other errors fail. |
+| `sample` | Pages from the lists above that query the sample data. The data is loaded first, and a `text` block directly after an example must match the query result. |
+
+A listed page must exist in all four trees: `docs/`,
+`versioned_docs/version-1.4/`, and their Chinese counterparts.
+
+To change how a block is checked, add an option after the language:
+
+| Fence | Effect |
+| --- | --- |
+| `` ```sql no-run `` | Not run. Use it for syntax templates and for examples that need an external system, such as object storage. |
+| `` ```sql expect-error `` | Must fail. Use it for statements that the page describes as rejected. |
+| `` ```sql only=mysql `` | Runs only over the listed protocols: `http`, `mysql`, or `postgres`, separated by commas. |
+| `` ```text varies `` | Output that differs between runs. It is not compared with the result. |
+
+The options do not appear on the rendered page. Use the same options in the
+English and Chinese pages. If an example fails, fix the example. Do not add
+`no-run` to hide an error.
+
+To run the check locally, install the `mysql` and `psql` clients and start an
+empty GreptimeDB instance of the version set in `variables/`. The examples drop
+databases, tables, and flows, so never point the script at an instance whose
+data you need:
+
+```shell
+# All listed pages in English Nightly
+node scripts/check-examples.mjs --disposable --root docs
+
+# One page in Chinese Nightly
+node scripts/check-examples.mjs --disposable \
+  --root i18n/zh/docusaurus-plugin-content-docs/current \
+  --page reference/sql/insert.md --verbose
+```
+
+Set `GREPTIMEDB_HOST`, `GREPTIMEDB_HTTP_PORT`, `GREPTIMEDB_MYSQL_PORT`, and
+`GREPTIMEDB_POSTGRES_PORT` if the instance does not use `127.0.0.1` and the
+default ports.
+
+When cutting a documentation version, add it to the matrix and the path filters
+in `.github/workflows/check-examples.yml`.
+
 ## Links and anchors
 
 Include the `.md` extension in links to documentation source files:
@@ -307,6 +387,14 @@ Do not edit generated outputs:
   TypeScript.
 - Generate `docs/reference/sql/functions/df-functions.md` with
   `ruby src/misc/update_functions.rb`, then update the matching localized file.
+- Generate `reference/configuration-options.md` with `pnpm sync-config-reference`
+  after `greptimedbVersion` changes in `variables/`. The Nightly and patch
+  version workflows run it. A new minor version starts with the Nightly copy,
+  because its release tag may not exist yet. Fix option descriptions in the GreptimeDB repository, in
+  `config/*.example.toml`.
+- Generate `static/sample-data/` with `node scripts/generate-sample-data.mjs`.
+  Pages show query results from this data, so run the SQL example check after a
+  change and update the results.
 
 ## Backport Nightly changes
 
@@ -332,12 +420,14 @@ include the upgrade guide itself.
 3. Build each affected language.
 4. Run both strict link commands for link, heading, route, version,
    localization, or MDX changes.
-5. Run `pnpm test` and `pnpm typecheck` for components, plugins, theme, or
+5. Run the [SQL example check](#sql-examples) for the pages whose SQL you
+   changed.
+6. Run `pnpm test` and `pnpm typecheck` for components, plugins, theme, or
    configuration changes.
-6. Check the rendered sidebar after navigation changes.
-7. Use a [Conventional Commit](https://www.conventionalcommits.org/) style PR
+7. Check the rendered sidebar after navigation changes.
+8. Use a [Conventional Commit](https://www.conventionalcommits.org/) style PR
    title and fill in the pull request template.
 
-CI checks the build, unit tests, Markdown, spelling, front matter for
+CI checks the build, links, unit tests, SQL examples, Markdown, spelling, front matter for
 documentation pages, and the PR title. Build success does not replace manual
 review of technical claims and link destinations.

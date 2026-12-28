@@ -6,3 +6,5 @@ echo "Processing variables"
 MAJOR_VERSION=$(echo $VERSION | sed -E 's/^([0-9]+\.[0-9]+)\..*/\1/')
 sed -i "s/greptimedbVersion: 'v[^']*'/greptimedbVersion: 'v$VERSION'/" variables/variables-$MAJOR_VERSION.ts
 
+echo "Generating configuration reference"
+node scripts/sync-config-reference.mjs $MAJOR_VERSION

@@ -6,6 +6,7 @@ import llmsTxtGenerator from './src/plugins/llms-txt-generator';
 import versionNoindex from './src/plugins/version-noindex';
 import robotsTxtGenerator from './src/plugins/robots-txt-generator';
 import faqSchema from './src/plugins/faq-schema';
+import stripNulBytes from './src/plugins/strip-nul-bytes';
 import { resolveLastmod } from './src/plugins/sitemap-lastmod';
 import { resolveLastVersion, stableVersionAliasPath } from './src/site-versions';
 import versions from './versions.json';
@@ -384,6 +385,7 @@ const config: Config = {
     }],
     robotsTxtGenerator,
     [faqSchema, { lastVersion }],
+    stripNulBytes,
     function injectLocaleSwitchScript() {
       return {
         name: 'inject-locale-switch-script',

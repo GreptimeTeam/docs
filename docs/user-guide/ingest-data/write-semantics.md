@@ -83,7 +83,7 @@ GreptimeDB responds after it appends the rows to the WAL and writes them to memo
 | OTLP logs | HTTP `200` | All log records |
 | InfluxDB line protocol | HTTP `204` | All lines |
 | Loki push and `/v1/ingest` | HTTP `200` | The number of rows in `affectedrows` |
-| Elasticsearch `_bulk` | HTTP `200` with `"errors": false` | All documents whose field types match the table |
+| Elasticsearch `_bulk` | HTTP `200` with `"errors": false` | The request was parsed and processed. Compare the stored row count with the number of documents sent. |
 
 [Server-side write batching](/user-guide/deployments-administration/performance-tuning/write-batching.md) keeps this guarantee: GreptimeDB responds after it writes the batch. Keep `PENDING_ROWS_BATCH_SYNC` at its default. With `false`, GreptimeDB responds before the batch is written, and the client does not receive later storage errors.
 
@@ -104,7 +104,7 @@ An error response does not always mean that nothing was stored. GreptimeDB rejec
 | InfluxDB line protocol | A request with a line that has no fields stores nothing. If a field type conflicts with an existing table, that table stores nothing, and other tables in the request can already be stored. | Fix the line and resend the request. For append-only tables, resend only the tables that were not stored. |
 | Loki push | Valid entries are stored. Entries with an invalid timestamp are skipped. | Compare `affectedrows` with the number of entries sent. |
 | `/v1/ingest` with a pipeline | If a record fails in the pipeline, the request stores nothing. With `skip_error=true`, valid records are stored and failed records are skipped. | Fix the record and resend the request. With `skip_error=true`, compare `affectedrows` with the number of records sent. |
-| Elasticsearch `_bulk` | A request with invalid JSON, or with an action other than `create` or `index`, stores nothing. A document whose field type conflicts with the table is skipped. | Use a [pipeline](/user-guide/logs/use-custom-pipelines.md) that converts each field to a fixed type. A value that cannot be converted then rejects the request with an error. |
+| Elasticsearch `_bulk` | A request with invalid JSON, or with an action other than `create` or `index`, stores nothing. A document whose field type conflicts with the table is skipped. | Use a [pipeline](/user-guide/logs/use-custom-pipelines.md) that converts each field to a fixed type. A value that cannot be converted then rejects the request with an error. Compare the stored row count with the number of documents sent. |
 
 In a [partitioned table](/user-guide/deployments-administration/manage-data/table-sharding.md), each Region commits its rows independently. If a write fails in one Region, resend the whole request; a deduplicating table keeps one copy of the rows that other Regions already stored.
 

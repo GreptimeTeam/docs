@@ -10,7 +10,7 @@ description: GreptimeDB 部署的安全概览，包括鉴权、TLS、各端口�
 ## 检查清单
 
 1. 在 Frontend 或单机版上启用鉴权。
-2. 只对外开放以下端口：MySQL `4002`、PostgreSQL `4003`、gRPC `4001` 和公共 HTTP API Server `4006`。使用 `greptimedb-cluster` Helm Chart 时，Service 通过 `4000` 端口提供该服务。
+2. 只对外开放以下端口：MySQL `4002`、PostgreSQL `4003`、gRPC `4001` 和公共 HTTP API Server `4006`。使用 `greptimedb-cluster` 或 `greptimedb-standalone` Helm Chart 时，Service 通过 `4000` 端口提供该服务。
 3. 离开内网的流量全部使用 TLS。
 4. 使用防火墙或 NetworkPolicy 限制内部端口的访问来源。
 5. 将密码、证书和对象存储凭证存放在 Secret 中，访问对象存储时也可以使用工作负载身份（workload identity）。
@@ -37,12 +37,12 @@ description: GreptimeDB 部署的安全概览，包括鉴权、TLS、各端口�
 
 | 端口 | 组件 | 协议 | 保护方式 |
 | --- | --- | --- | --- |
-| `4006` | Frontend、单机版 | 公共 HTTP API Server，提供 `/v1` API 和 `/dashboard` | `/v1` 支持鉴权，在负载均衡器或 Ingress 上使用 HTTPS。直接运行二进制时[默认关闭](/reference/http-endpoints.md)，`greptimedb-cluster` Helm Chart 默认开启 |
+| `4006` | Frontend、单机版 | 公共 HTTP API Server，提供 `/v1` API 和 `/dashboard` | `/v1` 支持鉴权，在负载均衡器或 Ingress 上使用 HTTPS。直接运行二进制时[默认关闭](/reference/http-endpoints.md)，`greptimedb-cluster` 和 `greptimedb-standalone` Helm Chart 默认开启 |
 | `4001` | Frontend、单机版 | gRPC | 鉴权、`grpc.tls` |
 | `4002` | Frontend、单机版 | MySQL | 鉴权、`mysql.tls` |
 | `4003` | Frontend、单机版 | PostgreSQL | 鉴权、`postgres.tls` |
 
-使用 `greptimedb-cluster` Helm Chart 部署时，Kubernetes Service 的 `4000` 端口会转发到公共 HTTP API Server。其他 HTTP 端点只能通过 Pod 的 `4000` 端口访问。
+使用这两个 Helm Chart 部署时，Kubernetes Service 的 `4000` 端口会转发到公共 HTTP API Server。其他 HTTP 端点只能通过 Pod 的 `4000` 端口访问。
 
 ### 面向运维和内部流量的端口
 
@@ -51,6 +51,7 @@ description: GreptimeDB 部署的安全概览，包括鉴权、TLS、各端口�
 | 端口 | 组件 | 协议 | 提供的服务 |
 | --- | --- | --- | --- |
 | `4000` | Frontend、单机版 | HTTP | 全部 `/v1` API，以及不需要凭证的 `/metrics`、`/config`、`/health` 和 `/status` |
+| `4010` | Frontend | gRPC | 集群内部端口，只允许集群内组件访问 |
 | `4000` | Metasrv | HTTP | `/admin/*`，包括维护模式、恢复模式等集群操作，默认允许匿名访问 |
 | `3002` | Metasrv | gRPC | 其他组件的心跳和元数据请求 |
 | `4001` | Datanode、Flownode | gRPC | 其他组件的 Region 和 Flow 请求 |
@@ -60,7 +61,7 @@ description: GreptimeDB 部署的安全概览，包括鉴权、TLS、各端口�
 
 ### 在 Kubernetes 上限制内部端口
 
-以下策略适用于名为 `mycluster` 的集群，只允许集群所在命名空间、Operator 和 Prometheus 访问 Metasrv、Datanode 和 Flownode。请替换其中的命名空间名称，并使用支持 NetworkPolicy 的网络插件。
+以下策略适用于名为 `mycluster` 的集群。第一条策略只允许集群所在命名空间、Operator 和 Prometheus 访问 Metasrv、Datanode 和 Flownode。第二条策略用于 Frontend：客户端端口对所有来源开放，`4000` 端口只对集群所在命名空间和 Prometheus 开放，`4010` 端口只对集群组件开放。请替换其中的命名空间名称，并使用支持 NetworkPolicy 的网络插件。
 
 ```yaml
 apiVersion: networking.k8s.io/v1
@@ -88,6 +89,43 @@ spec:
         - namespaceSelector:
             matchLabels:
               kubernetes.io/metadata.name: monitoring
+---
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: mycluster-frontend
+  namespace: greptimedb
+spec:
+  podSelector:
+    matchLabels:
+      app.greptime.io/component: mycluster-frontend
+  policyTypes:
+    - Ingress
+  ingress:
+    - ports:
+        - port: 4001
+        - port: 4002
+        - port: 4003
+        - port: 4006
+    - from:
+        - podSelector: {}
+        - namespaceSelector:
+            matchLabels:
+              kubernetes.io/metadata.name: monitoring
+      ports:
+        - port: 4000
+    - from:
+        - podSelector:
+            matchExpressions:
+              - key: app.greptime.io/component
+                operator: In
+                values:
+                  - mycluster-frontend
+                  - mycluster-meta
+                  - mycluster-datanode
+                  - mycluster-flownode
+      ports:
+        - port: 4010
 ```
 
 本示例中，Operator 运行在 `greptimedb-admin` 命名空间，Prometheus 运行在 `monitoring` 命名空间。如果 Operator 无法访问 Metasrv 的 `4000` 端口，升级时就无法开启维护模式。

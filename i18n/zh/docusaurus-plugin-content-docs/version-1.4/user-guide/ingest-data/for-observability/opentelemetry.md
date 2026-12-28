@@ -130,7 +130,7 @@ OTLP 指标以 Prometheus 兼容格式存储，可以用 PromQL 查询。名称�
 
 ### 数据模型
 
-每个指标对应一张表，保留的属性作为 tag 列，见[数据模型](/user-guide/ingest-data/for-observability/opentelemetry-metrics.md#数据模型)。
+根据指标类型，一个 OTLP 指标对应一张或多张表，保留的属性作为 tag 列，见[数据模型](/user-guide/ingest-data/for-observability/opentelemetry-metrics.md#数据模型)。
 
 ### 增量指标兼容性
 

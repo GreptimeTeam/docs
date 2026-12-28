@@ -138,7 +138,7 @@ kubectl -n greptimedb get pods --watch
    ```sql
    SELECT region_id, peer_id, status
    FROM information_schema.region_peers
-   WHERE is_leader = 'Yes' AND status != 'ALIVE';
+   WHERE is_leader = 'Yes' AND (peer_id IS NULL OR status != 'ALIVE');
    ```
 
 3. 与之前记录的行数进行比较，运行主要查询，并写入和读取一条测试数据。

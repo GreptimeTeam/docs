@@ -10,7 +10,7 @@ This page lists the controls that protect a GreptimeDB deployment: authenticatio
 ## Checklist
 
 1. Enable authentication on Frontend or Standalone.
-2. Expose only the public ports: MySQL `4002`, PostgreSQL `4003`, gRPC `4001`, and the public HTTP API server `4006`. With the `greptimedb-cluster` Helm chart, the Service exposes this server on port `4000`.
+2. Expose only the public ports: MySQL `4002`, PostgreSQL `4003`, gRPC `4001`, and the public HTTP API server `4006`. With the `greptimedb-cluster` and `greptimedb-standalone` Helm charts, the Service exposes this server on port `4000`.
 3. Use TLS for all traffic that leaves the private network.
 4. Restrict the internal ports with a firewall or a NetworkPolicy.
 5. Store passwords, certificates, and object storage credentials in Secrets, or use workload identity for object storage.
@@ -37,12 +37,12 @@ The table lists the default ports. With authentication enabled, the ports in the
 
 | Port | Component | Protocol | Protection |
 | --- | --- | --- | --- |
-| `4006` | Frontend, Standalone | Public HTTP API server: `/v1` APIs and `/dashboard` | Authentication on `/v1`, HTTPS at a load balancer or Ingress. The server is [disabled by default](/reference/http-endpoints.md) in the binary and enabled in the `greptimedb-cluster` Helm chart |
+| `4006` | Frontend, Standalone | Public HTTP API server: `/v1` APIs and `/dashboard` | Authentication on `/v1`, HTTPS at a load balancer or Ingress. The server is [disabled by default](/reference/http-endpoints.md) in the binary and enabled in the `greptimedb-cluster` and `greptimedb-standalone` Helm charts |
 | `4001` | Frontend, Standalone | gRPC | Authentication, `grpc.tls` |
 | `4002` | Frontend, Standalone | MySQL | Authentication, `mysql.tls` |
 | `4003` | Frontend, Standalone | PostgreSQL | Authentication, `postgres.tls` |
 
-With the `greptimedb-cluster` Helm chart, port `4000` of the Kubernetes Service forwards to the public HTTP API server. The other HTTP endpoints are reachable only on the Pod port `4000`.
+With both Helm charts, port `4000` of the Kubernetes Service forwards to the public HTTP API server. The other HTTP endpoints are reachable only on the Pod port `4000`.
 
 ### Ports for operators and internal traffic
 
@@ -51,6 +51,7 @@ Allow access only from cluster components, monitoring systems, and administrator
 | Port | Component | Protocol | What it serves |
 | --- | --- | --- | --- |
 | `4000` | Frontend, Standalone | HTTP | All `/v1` APIs, and `/metrics`, `/config`, `/health`, and `/status`, which do not require credentials |
+| `4010` | Frontend | gRPC | Internal port of the cluster. Allow access only from cluster components |
 | `4000` | Metasrv | HTTP | `/admin/*`: maintenance mode, recovery mode, and other cluster operations. Anonymous access by default |
 | `3002` | Metasrv | gRPC | Heartbeats and metadata requests from the other components |
 | `4001` | Datanode, Flownode | gRPC | Region and Flow requests from the other components |
@@ -60,7 +61,7 @@ Without GreptimeDB Operator, you can also set a `user_provider` on Metasrv, whic
 
 ### Restrict internal ports on Kubernetes
 
-The following policy applies to a cluster named `mycluster`. The policy allows traffic to Metasrv, Datanode, and Flownode only from the namespace of the cluster, from the Operator, and from Prometheus. Replace the namespace names with your own, and use a network plugin that enforces NetworkPolicy.
+The following policies apply to a cluster named `mycluster`. The first policy allows traffic to Metasrv, Datanode, and Flownode only from the namespace of the cluster, from the Operator, and from Prometheus. The second policy applies to Frontend: it opens the client ports to all sources, port `4000` to the namespace of the cluster and Prometheus, and port `4010` to the cluster components. Replace the namespace names with your own, and use a network plugin that enforces NetworkPolicy.
 
 ```yaml
 apiVersion: networking.k8s.io/v1
@@ -88,6 +89,43 @@ spec:
         - namespaceSelector:
             matchLabels:
               kubernetes.io/metadata.name: monitoring
+---
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: mycluster-frontend
+  namespace: greptimedb
+spec:
+  podSelector:
+    matchLabels:
+      app.greptime.io/component: mycluster-frontend
+  policyTypes:
+    - Ingress
+  ingress:
+    - ports:
+        - port: 4001
+        - port: 4002
+        - port: 4003
+        - port: 4006
+    - from:
+        - podSelector: {}
+        - namespaceSelector:
+            matchLabels:
+              kubernetes.io/metadata.name: monitoring
+      ports:
+        - port: 4000
+    - from:
+        - podSelector:
+            matchExpressions:
+              - key: app.greptime.io/component
+                operator: In
+                values:
+                  - mycluster-frontend
+                  - mycluster-meta
+                  - mycluster-datanode
+                  - mycluster-flownode
+      ports:
+        - port: 4010
 ```
 
 In this example, the Operator runs in the `greptimedb-admin` namespace and Prometheus runs in `monitoring`. If the Operator cannot reach Metasrv on port `4000`, it cannot turn on maintenance mode during an upgrade.

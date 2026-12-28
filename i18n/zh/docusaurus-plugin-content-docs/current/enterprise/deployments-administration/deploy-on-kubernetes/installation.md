@@ -99,8 +99,28 @@ image:
 `image` 中的 `registry`、`repository` 和 `tag` 用于指定 GreptimeDB 企业版镜像，
 因此 `customImageRegistry.secretName` 和 `image.pullSecrets` 需要保持一致以保证拉取镜像时能够找到正确的认证信息。
 
-请联系 Greptime 工作人员获取上述配置项的具体值。
-Greptime 工作人员在首次交付给你 GreptimeDB 企业版时，会通过邮件或其他方式告知你镜像仓库地址和用户名密码。请妥善保存，并切勿分享给外部人员！
+请联系 Greptime 获取上述配置项的值。Greptime 交付企业版时会提供镜像仓库地址、用户名和密码，请妥善保管，不要外传。
+
+### 配置许可证
+
+Greptime 在交付企业版时提供许可证文件和对应的配置。先将许可证存入 Secret：
+
+```bash
+kubectl create namespace greptimedb
+kubectl -n greptimedb create secret generic greptimedb-license \
+  --from-file=current=./license.txt
+```
+
+再将 Greptime 提供的许可证配置合并到 `greptimedb-cluster-values.yaml`。变更部署之前，请就许可证事宜联系 Greptime。
+
+#### 更新许可证
+
+请在许可证到期前联系 Greptime 续期，然后用新的许可证文件更新 Secret：
+
+```bash
+kubectl -n greptimedb create secret generic greptimedb-license \
+  --from-file=current=./license.txt --dry-run=client -o yaml | kubectl apply -f -
+```
 
 ### 配置管理
 
@@ -125,6 +145,7 @@ image:
   tag: <tag>
   pullSecrets:
     - greptimedb-custom-image-pull-secret
+
 
 additionalLabels: {}
 
