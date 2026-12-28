@@ -126,7 +126,7 @@ groups:
         labels:
           severity: warning
         annotations:
-          summary: "{{ $labels.instance }} rejects more than 1 login per second, reason {{ $labels.code }}"
+          summary: "{{ $labels.instance }} rejects more than 1 login per second, code {{ $labels.code }}"
 
   - name: greptimedb-resources
     rules:
@@ -232,7 +232,7 @@ You can also set `prometheusRule.enabled` and `prometheusRule.rules` in the valu
 
 | Alert | Threshold | Meaning | First checks |
 | --- | --- | --- | --- |
-| `GreptimeDBWriteRejected` | Any rejection for 5 minutes | The write buffer reached `global_write_buffer_reject_size`, and clients receive errors | Flush failures, object storage latency, Datanode memory, [write errors](/user-guide/deployments-administration/troubleshooting.md#writes-are-slow-stalled-or-rejected) |
+| `GreptimeDBWriteRejected` | Repeated rejections over 5 minutes. A single rejection does not fire | The write buffer reached `global_write_buffer_reject_size`, and clients receive errors | Flush failures, object storage latency, Datanode memory, [write errors](/user-guide/deployments-administration/troubleshooting.md#writes-are-slow-stalled-or-rejected) |
 | `GreptimeDBWriteStalled` | Stalled requests for 5 minutes | Flush cannot keep up with ingestion, and writes wait | Same as above. Continued stalls lead to rejections |
 | `GreptimeDBFlushFailed` | Any failure in 10 minutes | Memtables cannot be written to storage. The data remains in the WAL and in memory | Datanode error logs for the storage error, bucket permissions, free disk space |
 | `GreptimeDBCompactionFailed` | Any failure in 1 hour | Small files accumulate, and queries read more files | Datanode error logs, free disk space, memory |
@@ -252,8 +252,8 @@ You can also set `prometheusRule.enabled` and `prometheusRule.rules` in the valu
 | Alert | Threshold | Meaning | First checks |
 | --- | --- | --- | --- |
 | `GreptimeDBMemoryHigh` | Resident memory above 85% of the limit for 10 minutes | The process is close to being killed by the kernel | Write buffer size, large queries, cache sizes, [memory usage](/user-guide/deployments-administration/troubleshooting.md#memory-usage-is-high-or-the-process-is-oomkilled) |
-| `GreptimeDBQueryMemoryRejected` | Any rejection for 5 minutes | Queries exceed `query.memory_pool_size` or `scan_memory_limit` | [Slow queries](/user-guide/deployments-administration/monitoring/slow-query.md) with wide time ranges, then the two limits |
-| `GreptimeDBRequestMemoryRejected` | Any rejection for 5 minutes | In-flight requests exceed the request memory limit of the server | Client batch size and concurrency, `max_in_flight_write_bytes` |
+| `GreptimeDBQueryMemoryRejected` | Repeated rejections over 5 minutes. A single rejection does not fire | Queries exceed `query.memory_pool_size` or `scan_memory_limit` | [Slow queries](/user-guide/deployments-administration/monitoring/slow-query.md) with wide time ranges, then the two limits |
+| `GreptimeDBRequestMemoryRejected` | Repeated rejections over 5 minutes. A single rejection does not fire | In-flight requests exceed the request memory limit of the server | Client batch size and concurrency, `max_in_flight_write_bytes` |
 | `GreptimeDBObjectStorageErrors` | Any error other than `NotFound` for 10 minutes | Calls to object storage fail | The `operation` and `error` labels, provider status, credentials, rate limits |
 
 ## Background jobs

@@ -126,7 +126,7 @@ groups:
         labels:
           severity: warning
         annotations:
-          summary: "{{ $labels.instance }} rejects more than 1 login per second, reason {{ $labels.code }}"
+          summary: "{{ $labels.instance }} rejects more than 1 login per second, code {{ $labels.code }}"
 
   - name: greptimedb-resources
     rules:
@@ -232,7 +232,7 @@ spec:
 
 | 告警 | 阈值 | 含义 | 首要检查项 |
 | --- | --- | --- | --- |
-| `GreptimeDBWriteRejected` | 持续 5 分钟出现拒绝 | 写缓冲区达到 `global_write_buffer_reject_size`，客户端收到错误 | flush 失败、对象存储延迟、Datanode 内存、[写入错误](/user-guide/deployments-administration/troubleshooting.md#写入变慢阻塞或被拒绝) |
+| `GreptimeDBWriteRejected` | 5 分钟内反复出现拒绝，单次拒绝不触发 | 写缓冲区达到 `global_write_buffer_reject_size`，客户端收到错误 | flush 失败、对象存储延迟、Datanode 内存、[写入错误](/user-guide/deployments-administration/troubleshooting.md#写入变慢阻塞或被拒绝) |
 | `GreptimeDBWriteStalled` | 持续 5 分钟存在阻塞的请求 | flush 跟不上写入，写入正在等待 | 同上。阻塞持续下去会导致写入被拒绝 |
 | `GreptimeDBFlushFailed` | 10 分钟内出现失败 | memtable 无法写入存储，数据仍保留在 WAL 和内存中 | Datanode 日志中的存储错误、bucket 权限、磁盘剩余空间 |
 | `GreptimeDBCompactionFailed` | 1 小时内出现失败 | 小文件不断累积，查询需要读取更多文件 | Datanode 错误日志、磁盘剩余空间、内存 |
@@ -252,8 +252,8 @@ spec:
 | 告警 | 阈值 | 含义 | 首要检查项 |
 | --- | --- | --- | --- |
 | `GreptimeDBMemoryHigh` | 常驻内存超过限制的 85%，持续 10 分钟 | 进程可能很快被内核终止 | 写缓冲区大小、大查询、缓存大小、[内存占用](/user-guide/deployments-administration/troubleshooting.md#内存占用高或进程被-oomkilled) |
-| `GreptimeDBQueryMemoryRejected` | 持续 5 分钟出现拒绝 | 查询超出 `query.memory_pool_size` 或 `scan_memory_limit` | [慢查询](/user-guide/deployments-administration/monitoring/slow-query.md)中时间范围较大的语句，以及这两项限制 |
-| `GreptimeDBRequestMemoryRejected` | 持续 5 分钟出现拒绝 | 正在处理的请求超出服务端的请求内存限制 | 客户端的批次大小和并发、`max_in_flight_write_bytes` |
+| `GreptimeDBQueryMemoryRejected` | 5 分钟内反复出现拒绝，单次拒绝不触发 | 查询超出 `query.memory_pool_size` 或 `scan_memory_limit` | [慢查询](/user-guide/deployments-administration/monitoring/slow-query.md)中时间范围较大的语句，以及这两项限制 |
+| `GreptimeDBRequestMemoryRejected` | 5 分钟内反复出现拒绝，单次拒绝不触发 | 正在处理的请求超出服务端的请求内存限制 | 客户端的批次大小和并发、`max_in_flight_write_bytes` |
 | `GreptimeDBObjectStorageErrors` | 出现 `NotFound` 以外的错误，持续 10 分钟 | 对象存储调用失败 | `operation` 和 `error` 标签、云厂商服务状态、凭证、限流 |
 
 ## 后台任务
