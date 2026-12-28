@@ -27,9 +27,9 @@ Append-only 表保留所有写入的行，主键重复时会新增一行。详�
 
 ## 压缩率是多少？
 
-原始日志和指标落盘后通常约为原始大小的 1/10。公开测试的结果：
+日志和指标的压缩率通常在 10 倍以上，具体取决于数据内容和表结构。公开测试的结果：
 
-- 83 GB etcd 原始日志占用 3.03 GB，Loki 占用 6.59 GB（[报告](https://greptime.cn/blogs/2025-08-07-beyond-loki-greptimedb-log-scenario-performance-report.html)）。
+- 83 GB etcd 原始日志占用 3.03 GB，压缩率约 27 倍；Loki 占用 6.59 GB（[报告](https://greptime.cn/blogs/2025-08-07-beyond-loki-greptimedb-log-scenario-performance-report.html)）。
 - 10 GB nginx 日志解析为结构化列后占用 1.3 GB（[报告](https://greptime.cn/blogs/2025-03-07-greptimedb-log-benchmark)）。
 - 1.036 亿行 TSBS 数据占用 1.1 GB，TimescaleDB 占用 20 GB（[报告](https://greptime.cn/blogs/2025-12-09-greptimedb-vs-timescaledb-benchmark)）。
 
