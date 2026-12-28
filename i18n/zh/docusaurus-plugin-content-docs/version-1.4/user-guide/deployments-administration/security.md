@@ -137,7 +137,7 @@ HTTP 服务默认响应来自任意源的跨域请求。请先启用鉴权，使
 
 ## 使用非 root 用户运行
 
-容器镜像默认以 root 用户运行。改用其他用户时，除了设置用户 ID，还要确保该用户可以写入数据目录。以下配置适用于 `greptimedb-cluster` Helm Chart 的所有组件，其中 `fsGroup` 使该用户可以访问挂载的卷：
+容器镜像默认以 root 用户运行。改用其他用户时，除了设置用户 ID，还要确保该用户可以写入数据目录。以下配置适用于 `greptimedb-cluster` Helm Chart 中的 Metasrv、Frontend、Datanode 和 Flownode，其中 `fsGroup` 使该用户可以访问挂载的卷：
 
 ```yaml
 base:
@@ -148,6 +148,8 @@ base:
       runAsGroup: 1000
       fsGroup: 1000
 ```
+
+`monitoring.enabled` 为 `true` 时，监控实例需要在 `monitoring.standalone.base.securityContext` 下设置相同的字段。该配置要求 Chart 1.3.9 或更高版本。
 
 使用 `greptimedb-standalone` Chart 时，在 `podSecurityContext` 下设置相同的字段。使用 Docker 时，通过 `--user` 指定用户，并挂载该用户拥有的数据目录。如果现有部署以 root 运行，已有文件属于 root，请先在数据副本上测试，再修改该部署。
 

@@ -137,7 +137,7 @@ The dashboard at `/dashboard` uses the same origin as the API and works with COR
 
 ## Run as a non-root user
 
-The container image runs as root by default. To use another user, set the user ID together with a data directory that this user can write to. The following values apply to all components of the `greptimedb-cluster` Helm chart. `fsGroup` gives the user access to the mounted volumes:
+The container image runs as root by default. To use another user, set the user ID together with a data directory that this user can write to. The following values apply to Metasrv, Frontend, Datanode, and Flownode in the `greptimedb-cluster` Helm chart. `fsGroup` gives the user access to the mounted volumes:
 
 ```yaml
 base:
@@ -148,6 +148,8 @@ base:
       runAsGroup: 1000
       fsGroup: 1000
 ```
+
+If `monitoring.enabled` is `true`, set the same fields under `monitoring.standalone.base.securityContext` for the monitoring instance. This value requires chart version 1.3.9 or later.
 
 In the `greptimedb-standalone` chart, set the same fields under `podSecurityContext`. In Docker, pass `--user` and mount a data directory that the user owns. Test the change on a copy of the data before you apply it to a deployment that has run as root, because its existing files belong to root.
 
