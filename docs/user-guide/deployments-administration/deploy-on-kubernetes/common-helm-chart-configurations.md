@@ -161,6 +161,8 @@ frontend:
           value: "frontend_value"
 ```
 
+The `env` list of a role replaces the global list. In this example, Frontend has only `FRONTEND_ENV`, and the other roles have `GLOBAL_ENV`. To set a global variable on such a role, repeat it in the list of the role. When `auth.enabled` is `true`, the chart sets an environment variable on Frontend, so the global list does not apply to Frontend either.
+
 ### Injecting Configuration Files
 
 For different Role services, you can inject custom TOML configuration files through the `${role}.configData` field, as shown below:
@@ -176,14 +178,18 @@ datanode:
 
 For all GreptimeDB options, see [Configuration Options](/reference/configuration-options.md).
 
-In addition to using the `${role}.configData` field to inject configuration files, you can also specify corresponding files through `${role}.configFile`, as shown below:
+Each role has one `configData` string. If you use several of the `configData` examples on this page for the same role, put all settings in that string. Keep one `[[region_engine]]` entry for the Mito engine and add its tables, such as `[region_engine.mito.gc]`, below it.
 
-```yaml
-frontend:
-  configFile: "configs/frontend.toml"
+To keep the configuration in a separate TOML file, pass the file to `helm upgrade` with `--set-file`:
+
+```bash
+helm upgrade --install ${release-name} greptime/greptimedb-cluster \
+  --namespace ${namespace} \
+  -f values.yaml \
+  --set-file frontend.configData=configs/frontend.toml
 ```
 
-In this case, ensure that the configuration file path matches the directory where the `helm upgrade` command is executed.
+The path is relative to the directory where you run the command. If you deploy from a local copy of the chart, you can also store the file in the chart directory and set `${role}.configFile` to its path relative to that directory, for example `configs/frontend.toml`.
 
 :::note
 User-injected configuration files have lower priority by default than configuration items managed by GreptimeDB Operator. Some configuration items can only be configured through GreptimeDB Operator, and these items are exposed by default in `values.yaml`. 
@@ -593,11 +599,27 @@ meta:
 
 ### Enable Region Failover
 
-You can enable Region Failover through the `meta.enableRegionFailover` field. Before enabling Region Failover, ensure your deployment meets the prerequisites outlined in the [Region Failover](/user-guide/deployments-administration/manage-data/region-failover.md) documentation. If your configuration does not meet the prerequisites, the **Operator will fail to deploy the cluster components**.
+You can enable Region Failover through the `meta.enableRegionFailover` field. Before enabling Region Failover, ensure your deployment meets the prerequisites outlined in the [Region Failover](/user-guide/deployments-administration/manage-data/region-failover.md) documentation. With local WAL, Metasrv starts with Region Failover only if you also apply the setting in [Enable Region Failover on Local WAL](#enable-region-failover-on-local-wal).
+
+```yaml
+meta:
+  enableRegionFailover: true
+```
+
+#### Enable Region Failover on Local WAL
+
+To enable Region Failover on local WAL, you need to set both `meta.enableRegionFailover: true` and add `allow_region_failover_on_local_wal = true` in the `meta.configData` field.
+
+:::warning WARNING
+Enabling Region Failover on local WAL may lead to data loss during failover. Ensure your operator version is greater than or equal to v0.2.2.
+:::
 
 ```yaml
 meta: 
   enableRegionFailover: true
+  configData: |
+    allow_region_failover_on_local_wal = true
+
 ```
 
 ### Enable IPv6
@@ -630,22 +652,6 @@ datanode:
 ```
 
 Make sure the datanode `lingering_time` is longer than the metasrv `gc_cooldown_period` to avoid deleting files that may still be in use.
-
-#### Enable Region Failover on Local WAL
-
-To enable Region Failover on local WAL, you need to set both `meta.enableRegionFailover: true` and add `allow_region_failover_on_local_wal = true` in the `meta.configData` field.
-
-:::warning WARNING
-Enabling Region Failover on local WAL may lead to data loss during failover. Ensure your operator version is greater than or equal to v0.2.2.
-:::
-
-```yaml
-meta: 
-  enableRegionFailover: true
-  configData: |
-    allow_region_failover_on_local_wal = true
-
-```
 
 ### Dedicated WAL Volume
 

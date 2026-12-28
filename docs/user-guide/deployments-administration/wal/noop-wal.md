@@ -21,6 +21,8 @@ Do not use it in a cluster that uses the [object store WAL](/enterprise/deployme
 
 **When using Noop WAL, all unflushed data will be lost when the Datanode is shutdown or restarted.** Only use this provider temporarily when the normal WAL provider is unavailable. Not recommended for production use except in emergency situations.
 
+When a Datanode switches to Noop WAL, its Regions open without replaying the existing WAL. Acknowledged writes that were not flushed before the switch are missing from query results until you switch the Datanode back to the original WAL provider. Keep the data of the original WAL until then.
+
 ## Configuration
 
 To configure Noop WAL for a Datanode in a cluster that does not use the object store WAL:

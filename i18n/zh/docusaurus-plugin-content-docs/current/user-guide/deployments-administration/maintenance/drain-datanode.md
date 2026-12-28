@@ -78,6 +78,8 @@ curl -X GET 'http://localhost:4000/admin/procedure/status?procedure_id=a3b9f746-
 
 如果 Drain 失败，排除原因后重新提交即可。新的 Procedure 会重新扫描该节点剩余的 Leader Region，并跳过已经迁走的 Region，不会从头开始。
 
+如果 Drain 期间 Metasrv 的 leader 发生变化，请向新 leader 查询 Procedure 状态。
+
 ## 确认节点上没有 Leader Region
 
 调度状态和 Procedure 状态都不反映 Region 分布。请查询当前 catalog 中该节点仍在担任 leader 的 Region：

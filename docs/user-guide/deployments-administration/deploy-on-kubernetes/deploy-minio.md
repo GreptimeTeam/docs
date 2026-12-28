@@ -231,7 +231,9 @@ objectStorage:
 - Install Prometheus Operator (e.g: [kube-prometheus-stack](https://github.com/prometheus-community/helm-charts/tree/main/charts/kube-prometheus-stack)).
 - Install the ServiceMonitor CRD.
 
-To monitor the MinIO cluster, you need to have a monitoring system (such as Prometheus and Grafana) deployed in advance. Then add the following content to minio-values.yaml and re-run the command to update the MinIO configuration:
+To monitor the MinIO cluster, you need to have a monitoring system (such as Prometheus and Grafana) deployed in advance. Then add the following content to `minio-values.yaml` and re-run the command to update the MinIO configuration.
+
+`labels` must match the `serviceMonitorSelector` of your Prometheus instance. By default, kube-prometheus-stack selects the label `release: <release-name>`, where `<release-name>` is its Helm release name. This example uses a release named `prometheus`.
 
 ```yaml
 metrics:
@@ -240,7 +242,7 @@ metrics:
     enabled: true
     namespace: minio
     labels:
-      release: kube-prometheus-stack
+      release: prometheus
     interval: 30s
 ```
 

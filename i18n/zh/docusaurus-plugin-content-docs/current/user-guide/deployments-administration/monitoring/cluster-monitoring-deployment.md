@@ -91,7 +91,7 @@ NAME                                 READY   STATUS    RESTARTS   AGE
 mycluster-datanode-0                 2/2     Running   0          77s
 mycluster-flownode-0                 2/2     Running   0          2m26s
 mycluster-frontend-6ffdd549b-9s7gx   2/2     Running   0          66s
-mycluster-grafana-675b64786-ktqps    1/1     Running   0          6m35s
+mycluster-grafana-675b64786-ktqps    2/2     Running   0          6m35s
 mycluster-meta-58bc88b597-ppzvj      2/2     Running   0          86s
 mycluster-monitor-standalone-0       1/1     Running   0          6m35s
 ```
@@ -133,7 +133,17 @@ kubectl get greptimedbstandalones.greptime.io ${cluster-name}-monitor -n ${names
 ### 自定义监控数据存储
 
 默认情况下，GreptimeDB Standalone 实例使用 Kubernetes 默认的 StorageClass 将监控数据存储在本地存储中。
-你可以通过 `values.yaml` 中的 `monitoring.standalone` 字段来配置 GreptimeDB Standalone 实例。例如，以下配置使用 S3 对象存储来存储监控数据：
+你可以通过 `values.yaml` 中的 `monitoring.standalone` 字段来配置 GreptimeDB Standalone 实例。例如，以下配置使用 S3 对象存储来存储监控数据。
+
+请先创建存储桶，以及保存访问凭据的 Secret。Secret 中的键必须是 `access-key-id` 和 `secret-access-key`：
+
+```bash
+kubectl -n ${namespace} create secret generic s3-credentials \
+  --from-literal=access-key-id=<your-access-key-id> \
+  --from-literal=secret-access-key=<your-secret-access-key>
+```
+
+请在启用监控时确定存储类型。如果监控实例已经在本地存储了数据，需要先[删除它的 PVC](#清理-pvc)（已收集的指标和日志会一并删除）并重启 Pod，才能使用新的存储类型启动。
 
 ```yaml
 monitoring:
@@ -225,7 +235,7 @@ grafana:
 
 默认情况下，Grafana 使用 `mycluster` 和 `default` 作为集群名称和命名空间来创建数据源。
 要监控其他名称或命名空间的集群，请根据实际的集群名称和命名空间自定义配置。
-以下是 `values.yaml` 配置示例：
+以下是 `values.yaml` 配置示例。预配置的仪表盘会引用这些数据源，请保留示例中的数据源名称：
 
 ```yaml
 monitoring:
@@ -237,19 +247,19 @@ grafana:
     datasources.yaml:
       datasources:
         # Query the cluster metrics.
-        - name: greptimedb-metrics
+        - name: metrics
           type: prometheus
           url: http://${cluster-name}-monitor-standalone.${namespace}.svc.cluster.local:4000/v1/prometheus
           access: proxy
 
         # Query the cluster traces.
-        - name: greptimedb-traces
+        - name: traces
           type: jaeger
           url: http://${cluster-name}-monitor-standalone.${namespace}.svc.cluster.local:4000/v1/jaeger
           access: proxy
 
         # Query the cluster logs and slow queries.
-        - name: greptimedb-logs
+        - name: logs
           type: mysql
           url: ${cluster-name}-monitor-standalone.${namespace}.svc.cluster.local:4002
           access: proxy
@@ -265,9 +275,9 @@ grafana:
 
 此配置会在 Grafana 中为 GreptimeDB 集群的监控创建以下数据源：
 
-- **`greptimedb-metrics`**：用于存储监控数据的单机数据库中的集群指标，通过 Prometheus 协议提供服务（`type: prometheus`）。
-- **`greptimedb-logs`**：用于存储监控数据的单机数据库中的集群日志，通过 MySQL 协议提供服务（`type: mysql`），默认使用 `public` 数据库。
-- **`greptimedb-traces`**: 用于存储监控数据的单机数据库中的集群 traces，通过 Jaeger 协议提供服务 (`type: jaeger`)。
+- **`metrics`**：用于存储监控数据的单机数据库中的集群指标，通过 Prometheus 协议提供服务（`type: prometheus`）。
+- **`logs`**：用于存储监控数据的单机数据库中的集群日志，通过 MySQL 协议提供服务（`type: mysql`），默认使用 `public` 数据库。
+- **`traces`**: 用于存储监控数据的单机数据库中的集群 traces，通过 Jaeger 协议提供服务 (`type: jaeger`)。
 - **`information_schema`**: 用于存储数据库中的集群信息，通过 MySQL 协议提供服务 (`type: mysql`)。
 
 ### 访问 Grafana 仪表盘

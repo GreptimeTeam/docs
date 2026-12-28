@@ -194,9 +194,11 @@ remoteWal:
 # 监控
 
 - 安装 Prometheus Operator (例如: [kube-prometheus-stack](https://github.com/prometheus-community/helm-charts/tree/main/charts/kube-prometheus-stack))。
-- 安装 podmonitor CRD。
+- 安装 ServiceMonitor CRD。
 
-要监控 Kafka 集群，你需要提前部署好监控系统（如 Prometheus 和 Grafana）。然后在 `kafka-values.yaml` 中增加以下内容，并重新执行更新 Kafka 配置：
+要监控 Kafka 集群，你需要提前部署好监控系统（如 Prometheus 和 Grafana）。然后在 `kafka-values.yaml` 中增加以下内容，并重新执行更新 Kafka 配置。
+
+`labels` 必须与 Prometheus 实例的 `serviceMonitorSelector` 匹配。kube-prometheus-stack 默认选择标签 `release: <release-name>`，其中 `<release-name>` 是它的 Helm release 名称。以下示例使用的 release 名称为 `prometheus`。
 
 ```yaml
 metrics:
@@ -211,7 +213,7 @@ metrics:
     namespace: "kafka"
     interval: "10s"
     labels:
-      release: kube-prometheus-stack
+      release: prometheus
 ```
 
 ## Grafana dashboard

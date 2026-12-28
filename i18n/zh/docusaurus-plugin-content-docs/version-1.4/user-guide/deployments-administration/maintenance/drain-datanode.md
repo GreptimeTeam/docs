@@ -78,6 +78,8 @@ curl -X GET 'http://localhost:4000/admin/procedure/status?procedure_id=a3b9f746-
 
 如果 Drain 失败，排除原因后重新提交即可。新的 Procedure 会重新扫描该节点剩余的 Leader Region，并跳过已经迁走的 Region，不会从头开始。
 
+如果 Drain 期间 Metasrv 的 leader 发生变化，请向新 leader 查询 Procedure 状态。
+
 ## 确认节点上没有 Leader Region
 
 调度状态和 Procedure 状态都不反映 Region 分布。请查询当前 catalog 中该节点仍在担任 leader 的 Region：
@@ -125,7 +127,8 @@ curl -X POST 'http://localhost:4000/admin/datanode/mark-schedulable' \
 
 - `1012`（`NotLeader`，HTTP `503`）：请求发给了 follower。请改用 leader 的 HTTP 地址。
 - `1006`（`IllegalState`，HTTP `500`）：该节点已有 Drain 在运行；恢复调度时该节点正在 Drain；或 Metasrv 尚未完成 Procedure 恢复。
-- `1004`（`InvalidArguments`，HTTP `400`）：Drain 的目标节点与源节点相同；`parallelism` 超出 1–32；`timeout` 为零或大到无法调度；或 `procedure_id` 格式不合法、不存在。
+- `1004`（`InvalidArguments`，HTTP `400`）：Drain 的目标节点与源节点相同；`parallelism` 超出 1–32；`timeout` 为零或大到无法调度；或 `procedure_id` 格式不合法。
+- `1013`（`ResourceNotFound`，HTTP `404`）：`procedure_id` 是有效的 UUID，但找不到对应的 Procedure。
 - HTTP `422`（错误码 `1004`）：JSON 语法正确，但缺少必填字段、`strategy` 取值未知或 `timeout` 格式错误。JSON 语法错误返回 HTTP `400`；提交 JSON 请求体时未指定正确的 `Content-Type` 返回 HTTP `415`。
 
 需要文本响应时，可在上述命令中添加 `-H 'Accept: text/plain'`。对于 Admin API 返回的错误，响应体只包含错误消息，HTTP 状态码和 `x-greptime-err-code` 响应头不变。若请求在 HTTP 中间件中超时，HTTP `408` 响应可能没有响应体，也没有该响应头。

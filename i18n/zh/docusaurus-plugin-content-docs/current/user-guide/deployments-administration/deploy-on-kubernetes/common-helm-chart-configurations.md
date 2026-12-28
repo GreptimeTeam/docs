@@ -161,6 +161,8 @@ frontend:
           value: "frontend_value"
 ```
 
+Role 自己的 `env` 列表会替换全局列表。上面的例子中，Frontend 只有 `FRONTEND_ENV`，其他 Role 有 `GLOBAL_ENV`。如果这类 Role 也需要某个全局变量，请在它自己的列表里再写一次。`auth.enabled` 为 `true` 时，chart 会为 Frontend 设置一个环境变量，因此全局列表同样不会应用到 Frontend。
+
 ### 注入配置文件
 
 对于不同 Role 的服务，你可以通过 `${role}.configData` 字段注入自定义的 TOML 配置文件，如下所示：
@@ -176,14 +178,18 @@ datanode:
 
 GreptimeDB 的全部配置项参见[配置项参考](/reference/configuration-options.md)。
 
-除了使用 `${role}.configData` 字段注入配置文件，你还可以通过 `${role}.configFile` 来指定相应的文件，如下所示：
+每个 Role 只有一个 `configData` 字符串。如果要对同一个 Role 使用本页的多段 `configData` 示例，请把所有配置写在这一个字符串里。Mito 引擎只保留一个 `[[region_engine]]`，并把 `[region_engine.mito.gc]` 等子表放在它下面。
 
-```yaml
-frontend:
-  configFile: "configs/frontend.toml"
+如果希望把配置放在单独的 TOML 文件中，可以在执行 `helm upgrade` 时用 `--set-file` 传入：
+
+```bash
+helm upgrade --install ${release-name} greptime/greptimedb-cluster \
+  --namespace ${namespace} \
+  -f values.yaml \
+  --set-file frontend.configData=configs/frontend.toml
 ```
 
-此时需要确保对应的配置文件路径与执行 `helm upgrade` 命令时所处的目录一致。
+文件路径相对于执行命令时所在的目录。如果使用本地的 chart 目录部署，也可以把文件放进 chart 目录，并将 `${role}.configFile` 设为相对于该目录的路径，例如 `configs/frontend.toml`。
 
 :::note
 用户注入的配置文件默认优先级低于由 GreptimeDB Operator 所接管的配置项，某些配置项仅能通过 GreptimeDB Operator 进行配置，而这些配置项默认会暴露在 `values.yaml` 中。
@@ -258,7 +264,7 @@ logging:
 - `logging.logsDir`：用于配置全局日志目录，默认位于 `/data/greptimedb/logs`；
 - `logging.onlyLogToStdout`：用于配置是否仅输出到标准输出，默认不启用；
 - `logging.persistentWithData`：用于配置是否将日志持久化到数据存储，仅适用于 `datanode` 组件，默认不启用；
-- `logging.filters`：用于配置全局日志过滤器，支持 `target[span\{field=value\}]=level` 的语法，特步地，如果你希望对某些组件启动 `debug` 级别的日志，可以配置如下：
+- `logging.filters`：用于配置全局日志过滤器，支持 `target[span\{field=value\}]=level` 的语法，特别地，如果你希望对某些组件启动 `debug` 级别的日志，可以配置如下：
 
    ```yaml
    logging:
@@ -596,11 +602,28 @@ meta:
 
 ### 启用 Region Failover
 
-你可以通过 `meta.enableRegionFailover` 字段启用 Region Failover。在启用 Region Failover 之前，请确保你的部署满足 [Region Failover](/user-guide/deployments-administration/manage-data/region-failover.md) 文档中的先决条件。如果你的配置不满足条件，**Operator 将无法部署集群组件**。
+你可以通过 `meta.enableRegionFailover` 字段启用 Region Failover。在启用 Region Failover 之前，请确保你的部署满足 [Region Failover](/user-guide/deployments-administration/manage-data/region-failover.md) 文档中的先决条件。使用本地 WAL 时，还需要加上[启用 Region Failover 在本地 WAL](#enable-region-failover-on-local-wal) 一节的配置，Metasrv 才能启动。
 
 ```yaml
 meta: 
   enableRegionFailover: true
+```
+
+<AnchorAlias id="enable-region-failover-on-local-wal" />
+
+#### 启用 Region Failover 在本地 WAL
+
+在本地 WAL 上启用 Region Failover，你需要设置 `meta.enableRegionFailover: true` 和在 `meta.configData` 字段中添加 `allow_region_failover_on_local_wal = true`。
+
+:::warning WARNING
+在本地 WAL 启用 Region Failover 可能会导致数据丢失。另外，确保你的 Operator 版本大于或等于 v0.2.2。
+:::
+
+```yaml
+meta:
+  enableRegionFailover: true
+  configData: |
+    allow_region_failover_on_local_wal = true
 ```
 
 ### 启用 IPv6
@@ -633,21 +656,6 @@ datanode:
 ```
 
 请确保 `datanode` 的 `lingering_time` 大于 `meta` 的 `gc_cooldown_period`，以避免正在使用的文件过早被删除。
-
-#### 启用 Region Failover 在本地 WAL
-
-在本地 WAL 上启用 Region Failover，你需要设置 `meta.enableRegionFailover: true` 和在 `meta.configData` 字段中添加 `allow_region_failover_on_local_wal = true`。
-
-:::warning WARNING
-在本地 WAL 启用 Region Failover 可能会导致数据丢失。另外，确保你的 Operator 版本大于或等于 v0.2.2。
-:::
-
-```yaml
-meta: 
-  enableRegionFailover: true
-  configData: |
-    allow_region_failover_on_local_wal = true
-```
 
 ### 专用 WAL 卷
 

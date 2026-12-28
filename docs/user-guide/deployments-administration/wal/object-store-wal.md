@@ -28,7 +28,7 @@ Every WAL file is written with a conditional create; with `type = "S3"`, Greptim
 
 GreptimeDB checks this at startup, before it reads the WAL. It creates an object with a unique name under `<prefix>/datanodes/<node_id>/epochs/<generation>/probes/` twice, and the object store must refuse the second create. Then GreptimeDB deletes the object. If the object store accepts the second create, GreptimeDB refuses to start with an `Invalid WAL object store` error that says the object store overwrote an existing object on a conditional create. The check costs two writes and one delete per start. If the delete fails, GreptimeDB logs a warning and the object stays; GreptimeDB never reads it, and you can delete it. The check finds a store that ignores the condition, but not one that enforces it only some of the time, so also check the versions below.
 
-Credentials and bucket policies must allow access to the whole `<prefix>/`, not only `objects/`. Otherwise the first create fails and GreptimeDB refuses to start with `Failed to write WAL object, path: .../probes/<uuid>`.
+Credentials and bucket policies must allow access to the whole `<prefix>/`, not only `objects/`. Otherwise the first create fails and GreptimeDB refuses to start with `Failed to write WAL object, path: .../probes/<uuid>`. If the WAL has a storage provider of its own, also allow access to `.greptime_probe/` under the root of that provider. The [storage startup probe](/user-guide/deployments-administration/configuration/storage.md) uses this directory, and GreptimeDB refuses to start when the probe fails.
 
 The following object stores are known to support conditional create:
 

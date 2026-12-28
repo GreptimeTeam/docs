@@ -87,7 +87,7 @@ NAME                                 READY   STATUS    RESTARTS   AGE
 mycluster-datanode-0                 2/2     Running   0          77s
 mycluster-flownode-0                 2/2     Running   0          2m26s
 mycluster-frontend-6ffdd549b-9s7gx   2/2     Running   0          66s
-mycluster-grafana-675b64786-ktqps    1/1     Running   0          6m35s
+mycluster-grafana-675b64786-ktqps    2/2     Running   0          6m35s
 mycluster-meta-58bc88b597-ppzvj      2/2     Running   0          86s
 mycluster-monitor-standalone-0       1/1     Running   0          6m35s
 ```
@@ -128,7 +128,17 @@ The Service and StatefulSet it creates are named `${cluster-name}-monitor-standa
 ### Customize Monitoring Storage
 
 By default, the GreptimeDB Standalone instance stores monitoring data using the Kubernetes default StorageClass in local storage.
-You can configure the GreptimeDB Standalone instance through the `monitoring.standalone` field in `values.yaml`. For example, the following configuration uses S3 object storage to store monitoring data:
+You can configure the GreptimeDB Standalone instance through the `monitoring.standalone` field in `values.yaml`. For example, the following configuration uses S3 object storage to store monitoring data.
+
+Create the bucket and a Secret with the credentials first. The keys in the Secret must be `access-key-id` and `secret-access-key`:
+
+```bash
+kubectl -n ${namespace} create secret generic s3-credentials \
+  --from-literal=access-key-id=<your-access-key-id> \
+  --from-literal=secret-access-key=<your-secret-access-key>
+```
+
+Set the storage type when you enable monitoring. A monitoring instance that already stores data locally does not start with a new storage type until you [delete its PVC](#cleanup-the-pvcs), which removes the collected metrics and logs, and restart its Pod.
 
 ```yaml
 monitoring:
@@ -220,7 +230,7 @@ grafana:
 
 By default, Grafana uses `mycluster` and `default` as the cluster name and namespace to create data sources.
 To monitor clusters with different names or namespaces, you need to create custom data source configurations based on the actual cluster names and namespaces.
-Here's an example `values.yaml` configuration:
+Keep the data source names in the following `values.yaml` example, because the pre-configured dashboards refer to them:
 
 ```yaml
 monitoring:
@@ -232,19 +242,19 @@ grafana:
     datasources.yaml:
       datasources:
         # Query the cluster metrics.
-        - name: greptimedb-metrics
+        - name: metrics
           type: prometheus
           url: http://${cluster-name}-monitor-standalone.${namespace}.svc.cluster.local:4000/v1/prometheus
           access: proxy
 
         # Query the cluster traces.
-        - name: greptimedb-traces
+        - name: traces
           type: jaeger
           url: http://${cluster-name}-monitor-standalone.${namespace}.svc.cluster.local:4000/v1/jaeger
           access: proxy
 
         # Query the cluster logs and slow queries.
-        - name: greptimedb-logs
+        - name: logs
           type: mysql
           url: ${cluster-name}-monitor-standalone.${namespace}.svc.cluster.local:4002
           access: proxy
@@ -260,9 +270,9 @@ grafana:
 
 This configuration creates the following data sources for GreptimeDB cluster monitoring in Grafana:
 
-- **`greptimedb-metrics`**: Cluster metrics stored in the standalone monitoring database, exposed via Prometheus protocol (`type: prometheus`)
-- **`greptimedb-logs`**: Cluster logs stored in the standalone monitoring database, exposed via MySQL protocol (`type: mysql`). Uses the `public` database by default
-- **`greptimedb-traces`**: Cluster traces stored in the standalone monitoring database, exposed via Jaeger protocol (`type: jaeger`). Uses the `public` database by default
+- **`metrics`**: Cluster metrics stored in the standalone monitoring database, exposed via Prometheus protocol (`type: prometheus`)
+- **`logs`**: Cluster logs stored in the standalone monitoring database, exposed via MySQL protocol (`type: mysql`). Uses the `public` database by default
+- **`traces`**: Cluster traces stored in the standalone monitoring database, exposed via Jaeger protocol (`type: jaeger`). Uses the `public` database by default
 - **`information_schema`**: Cluster information stored in the frontend database, exposed via MySQL protocol (`type: mysql`). Uses the `information_schema` database by default
 
 ### Access Grafana Dashboard
