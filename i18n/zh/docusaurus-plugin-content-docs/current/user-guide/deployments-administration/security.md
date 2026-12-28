@@ -5,7 +5,7 @@ description: GreptimeDB 部署的安全概览，包括鉴权、TLS、各端口�
 
 # 安全
 
-本文列出保护 GreptimeDB 部署的各项措施：鉴权、TLS、各端口的网络访问控制和租户隔离。GreptimeDB 默认不启用鉴权，默认监听地址为 `127.0.0.1`。Docker 部署和 Helm Chart 会监听所有网络接口，对外开放端口之前请先完成本文中的配置。
+本文列出保护 GreptimeDB 部署的各项措施：鉴权、TLS、各端口的网络访问控制、浏览器访问、运行用户和租户隔离。GreptimeDB 默认不启用鉴权，默认监听地址为 `127.0.0.1`。Docker 部署和 Helm Chart 会监听所有网络接口，对外开放端口之前请先完成本文中的配置。
 
 ## 检查清单
 
@@ -14,6 +14,8 @@ description: GreptimeDB 部署的安全概览，包括鉴权、TLS、各端口�
 3. 离开内网的流量全部使用 TLS。
 4. 使用防火墙或 NetworkPolicy 限制内部端口的访问来源。
 5. 将密码、证书和对象存储凭证存放在 Secret 中，访问对象存储时也可以使用工作负载身份（workload identity）。
+6. 只允许需要的源进行[浏览器访问](#浏览器访问)，并[使用非 root 用户运行](#使用非-root-用户运行)。
+7. 根据负载设置 [`http.body_limit` 和 `max_in_flight_write_bytes`](/user-guide/deployments-administration/configuration.md)，并了解 [SQL 访问本地文件](/user-guide/deployments-administration/migrate-local-sql-file-access.md)的规则。
 
 ## 鉴权
 
@@ -108,7 +110,46 @@ MySQL 和 PostgreSQL 端口是否接受明文连接，由 TLS 的 `mode` 决定�
 
 `greptimedb-cluster` Helm Chart 的 `frontend.tls.secretName` 会将模式设置为 `prefer`，此时 gRPC 和 HTTP 仍使用明文。如需强制使用 TLS，挂载证书，在 `frontend.configData` 中为每个协议设置 `mode = "require"`，并且不要设置 `frontend.tls`，因为它会覆盖 `configData` 中的模式。
 
+HTTP 和 gRPC 服务的 TLS 配置用于加密流量，不校验客户端证书。如果客户端需要使用证书认证，请在反向代理或 Ingress 上校验。
+
 由 Operator 管理 Pod 时，不要通过 `configData` 设置 `http.tls`。健康检查使用明文 HTTP，启用后探针会失败。
+
+## 浏览器访问
+
+HTTP 服务默认响应来自任意源的跨域请求。请先启用鉴权，使这些请求必须携带凭证，再为浏览器可以访问的 HTTP 端口设置 `http.enable_cors` 和 `http.cors_allowed_origins`：
+
+- 没有其他源的网页调用 HTTP API 时，关闭 CORS：
+
+  ```toml
+  [http]
+  enable_cors = false
+  ```
+
+- Web 应用直接调用 HTTP API 时，列出允许的源：
+
+  ```toml
+  [http]
+  enable_cors = true
+  cors_allowed_origins = ["https://app.example.com"]
+  ```
+
+`/dashboard` 与 API 同源，关闭 CORS 后仍可使用。gRPC-Web 由单独的 [`grpc.enable_cors`](/user-guide/deployments-administration/configuration.md#协议选项) 控制，默认关闭。
+
+## 使用非 root 用户运行
+
+容器镜像默认以 root 用户运行。改用其他用户时，除了设置用户 ID，还要确保该用户可以写入数据目录。以下配置适用于 `greptimedb-cluster` Helm Chart 的所有组件，其中 `fsGroup` 使该用户可以访问挂载的卷：
+
+```yaml
+base:
+  podTemplate:
+    securityContext:
+      runAsNonRoot: true
+      runAsUser: 1000
+      runAsGroup: 1000
+      fsGroup: 1000
+```
+
+使用 `greptimedb-standalone` Chart 时，在 `podSecurityContext` 下设置相同的字段。使用 Docker 时，通过 `--user` 指定用户，并挂载该用户拥有的数据目录。如果现有部署以 root 运行，已有文件属于 root，请先在数据副本上测试，再修改该部署。
 
 ## 租户隔离
 

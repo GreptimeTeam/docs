@@ -43,7 +43,7 @@ description: 按现象排查 GreptimeDB 的问题，列出完整的错误信息�
 | `password authentication failed` | PostgreSQL | 用户不存在或密码错误 |
 | `User is not authorized to perform this action` | 所有协议 | 用户的权限模式不允许执行该语句，例如 `ro` 用户执行写入 |
 
-**检查**：直接发送请求测试凭证。指标 `greptime_servers_auth_failure_count` 按原因统计失败次数。
+**检查**：直接发送请求测试凭证。指标 `greptime_servers_auth_failure_count` 按 `code` 标签统计失败次数。
 
 ```bash
 curl -u '<user>:<password>' 'http://<host>:4000/v1/sql' -d 'sql=SELECT 1'

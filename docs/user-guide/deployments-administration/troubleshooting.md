@@ -43,7 +43,7 @@ If you open an [issue](https://github.com/GreptimeTeam/greptimedb/issues), inclu
 | `password authentication failed` | PostgreSQL | Unknown user or wrong password |
 | `User is not authorized to perform this action` | All | The permission mode of the user does not allow the statement, for example a write with an `ro` user |
 
-**Check**: Test the credentials with a direct request. The `greptime_servers_auth_failure_count` metric counts failures by reason.
+**Check**: Test the credentials with a direct request. The `greptime_servers_auth_failure_count` metric counts failures by the `code` label.
 
 ```bash
 curl -u '<user>:<password>' 'http://<host>:4000/v1/sql' -d 'sql=SELECT 1'
