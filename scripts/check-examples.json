@@ -39,7 +39,6 @@
     "user-guide/query-data/promql.md",
     "user-guide/semantic-layer/declaring-entities.md",
     "user-guide/semantic-layer/table-semantics.md",
-    "user-guide/vectors/vector-type.md",
     "user-guide/logs/fulltext-search.md",
     "user-guide/query-data/view.md",
     "getting-started/sample-data.md",

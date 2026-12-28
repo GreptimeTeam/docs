@@ -278,7 +278,9 @@ CREATE TABLE logs (
         case_sensitive = 'false'
     )
 );
+```
 
+```sql no-run
 -- Using the inverted backend for high-selectivity queries
 CREATE TABLE logs (
     `timestamp` TIMESTAMP(9) TIME INDEX,
@@ -301,7 +303,9 @@ SET FULLTEXT INDEX WITH (
     case_sensitive = 'false',
     backend = 'bloom'
 );
+```
 
+```sql no-run
 -- Change full-text index configuration
 ALTER TABLE logs
 MODIFY COLUMN message

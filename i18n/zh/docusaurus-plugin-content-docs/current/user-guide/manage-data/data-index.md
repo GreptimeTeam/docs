@@ -240,7 +240,9 @@ CREATE TABLE logs (
         case_sensitive = 'false'
     )
 );
+```
 
+```sql no-run
 -- 使用 Inverted 后端，用于高选择性查询
 CREATE TABLE logs (
     `timestamp` TIMESTAMP(9) TIME INDEX,
@@ -263,7 +265,9 @@ SET FULLTEXT INDEX WITH (
     case_sensitive = 'false',
     backend = 'bloom'
 );
+```
 
+```sql no-run
 -- 更改全文索引配置
 ALTER TABLE logs
 MODIFY COLUMN message
