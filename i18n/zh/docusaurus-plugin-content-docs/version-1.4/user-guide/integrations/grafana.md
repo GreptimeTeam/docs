@@ -1,13 +1,17 @@
 ---
-keywords: [Grafana, 数据源, GreptimeDB 插件, Prometheus 数据源, MySQL 数据源, 仪表盘, 数据可视化]
-description: 介绍如何将 GreptimeDB 配置为 Grafana 数据源，包括使用 GreptimeDB 数据源插件、Prometheus 数据源和 MySQL 数据源的方法。
+keywords: [Grafana, 数据源, GreptimeDB 插件, Prometheus 数据源, Jaeger 数据源, MySQL 数据源, 仪表盘, 数据可视化]
+description: 介绍如何将 GreptimeDB 配置为 Grafana 数据源，包括使用 GreptimeDB 数据源插件、Prometheus 数据源、Jaeger 数据源和 MySQL 数据源的方法。
 ---
 
 # Grafana
 
 GreptimeDB 服务可以配置为 [Grafana 数据源](https://grafana.com/docs/grafana/latest/datasources/add-a-data-source/)。
-你可以使用 [GreptimeDB 插件](#greptimedb-数据源插件)、[Prometheus](#prometheus-数据源)或 [MySQL](#mysql-数据源)连接 GreptimeDB 与 Grafana。
-如需在 Grafana 中搜索和查看 Trace，请使用 [Jaeger 数据源](/user-guide/query-data/jaeger.md#配置-jaeger-插件)。
+按要查看的内容选择数据源：
+
+- [GreptimeDB 插件](#greptimedb-数据源插件)：用 SQL 查看指标、日志和 Trace。
+- [Prometheus](#prometheus-数据源)：用 PromQL 查看指标。
+- [Jaeger](#jaeger-数据源)：搜索和查看 Trace。
+- [MySQL](#mysql-数据源)：使用 Grafana 内置的数据源执行 SQL。
 
 ## GreptimeDB 数据源插件
 
@@ -331,6 +335,34 @@ GreptimeDB 开启认证时，在 **Authentication** 部分选择 **Basic authent
 然后单击 Save & Test 按钮以测试连接。
 
 有关如何使用 PromQL 查询数据，请参阅 [Prometheus 查询语言](/user-guide/query-data/promql.md)文档。
+
+## Jaeger 数据源
+
+使用 Jaeger 数据源在 Grafana 中搜索和查看 Trace。
+
+单击 Add data source 按钮，然后选择 Jaeger 作为类型。
+
+在 **Connection** 部分的 **URL** 中填写：
+
+```txt
+http://<host>:4000/v1/jaeger
+```
+
+GreptimeDB 开启认证时，在 **Authentication** 部分选择 **Basic authentication**，并填写用户名和密码：
+
+- User: `<username>`
+- Password: `<password>`
+
+在 **HTTP headers** 部分按需添加 header：
+
+| Header | Value |
+| --- | --- |
+| `x-greptime-db-name` | 存储 Trace 的数据库，默认为 `public` |
+| `x-greptime-trace-table-name` | Trace 表名，默认为 `opentelemetry_traces` |
+
+单击 Save & Test 后，打开 **Explore**，选择该数据源，并将 **Query type** 设为 **Search**。如果 **Service Name** 列表中出现你的服务，说明配置正确。Save & Test 只检查端点能否访问；如果列表为空，请检查用户名和密码、数据库以及表名。
+
+有关如何写入和查询 Trace 数据，请参阅 [Jaeger](/user-guide/query-data/jaeger.md) 文档。
 
 ## MySQL 数据源
 
