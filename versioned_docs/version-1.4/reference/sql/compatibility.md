@@ -47,7 +47,8 @@ Write string values in single quotes on every connection.
 | --- | --- |
 | `CREATE TABLE` without a time column | Add a timestamp column with `TIME INDEX`. Every `INSERT` supplies its value unless the column has a default. |
 | `CREATE TABLE ... AS SELECT` | [`CREATE TABLE`](./create.md) with a `TIME INDEX`, then `INSERT ... SELECT`. |
-| `UPDATE`, `MERGE`, or `INSERT ... ON CONFLICT` | `INSERT` with the same primary key and timestamp. The new row replaces the old one, or updates only its non-null fields with [`merge_mode='last_non_null'`](./create.md#create-a-table-with-merge-mode). |
+| `UPDATE`, `MERGE`, or `INSERT ... ON CONFLICT DO UPDATE` | `INSERT` with the same primary key and timestamp. The new row replaces the old one, or updates only its non-null fields with [`merge_mode='last_non_null'`](./create.md#create-a-table-with-merge-mode). |
+| `INSERT ... ON CONFLICT DO NOTHING` or `INSERT IGNORE` | `INSERT ... SELECT` from a staging table with `WHERE NOT EXISTS`, to copy only the rows that the target table does not have. Run one such statement at a time. |
 | `UNIQUE` | `PRIMARY KEY` plus `TIME INDEX`, which together identify a row. Set [`append_mode='true'`](./create.md#create-an-append-only-table) to keep every row. |
 | `CREATE INDEX` | [Index options](/user-guide/manage-data/data-index.md) in `CREATE TABLE`, or `ALTER TABLE ... MODIFY COLUMN ... SET ... INDEX`. |
 | `CREATE MATERIALIZED VIEW` | [`CREATE FLOW`](/user-guide/flow-computation/overview.md), which keeps the result up to date as data arrives. |

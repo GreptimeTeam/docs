@@ -47,7 +47,8 @@ GreptimeDB 对 SQL 的扩展：
 | --- | --- |
 | 没有时间列的 `CREATE TABLE` | 增加一个时间戳列并声明为 `TIME INDEX`。该列没有默认值时，每次 `INSERT` 都要提供值。 |
 | `CREATE TABLE ... AS SELECT` | 先用 [`CREATE TABLE`](./create.md) 创建带 `TIME INDEX` 的表，再执行 `INSERT ... SELECT`。 |
-| `UPDATE`、`MERGE` 或 `INSERT ... ON CONFLICT` | 用 `INSERT` 写入主键和时间戳相同的行。新行会替换旧行；设置 [`merge_mode='last_non_null'`](./create.md#创建带有-merge-模式的表) 时，只更新非空的 Field。 |
+| `UPDATE`、`MERGE` 或 `INSERT ... ON CONFLICT DO UPDATE` | 用 `INSERT` 写入主键和时间戳相同的行。新行会替换旧行；设置 [`merge_mode='last_non_null'`](./create.md#创建带有-merge-模式的表) 时，只更新非空的 Field。 |
+| `INSERT ... ON CONFLICT DO NOTHING` 或 `INSERT IGNORE` | 从暂存表执行带 `WHERE NOT EXISTS` 的 `INSERT ... SELECT`，只复制目标表中没有的行。这类语句同一时间只执行一条。 |
 | `UNIQUE` | 用 `PRIMARY KEY` 加 `TIME INDEX` 唯一标识一行。需要保留所有写入的行时，设置 [`append_mode='true'`](./create.md#创建-append-only-表)。 |
 | `CREATE INDEX` | 在 `CREATE TABLE` 中使用[索引选项](/user-guide/manage-data/data-index.md)，或执行 `ALTER TABLE ... MODIFY COLUMN ... SET ... INDEX`。 |
 | `CREATE MATERIALIZED VIEW` | [`CREATE FLOW`](/user-guide/flow-computation/overview.md)，新数据写入时持续更新结果。 |
