@@ -5,6 +5,7 @@
   "scripts": {
     "docusaurus": "docusaurus",
     "sync-skill": "node scripts/sync-skill.mjs",
+    "sync-config-reference": "node scripts/sync-config-reference.mjs",
     "prestart": "pnpm sync-skill",
     "start": "docusaurus start",
     "start:zh": "DOC_LANG=zh pnpm start",

@@ -121,7 +121,7 @@ export GREPTIMEDB_DATANODE__REGION_ENGINE__MITO__GLOBAL_WRITE_BUFFER_REJECT_SIZE
 
 ## 配置项
 
-本节将介绍主要的配置项，请前往 GitHub 查看[所有配置项](https://github.com/GreptimeTeam/greptimedb/blob/VAR::greptimedbVersion/config/config.md)。
+本节介绍主要的配置项。各组件的全部配置项及其类型和默认值，参见[配置项参考](/reference/configuration-options.md)。
 
 ### 运行时选项
 

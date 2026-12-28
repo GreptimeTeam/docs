@@ -279,7 +279,7 @@ ServerError { protocol_error: OffsetOutOfRange, ... }
 - `Failed to create connection pool for Postgres`
 - `Metasrv has no leader at this moment`
 
-**Check**: Without a Metasrv leader, Datanodes cannot renew the Region leases. About 10 seconds later, reads and writes fail, and the Datanode log contains `lease is expired, convert region to follower`.
+**Check**: Without a Metasrv leader, Datanodes cannot renew the Region leases. About 10 seconds later, writes fail, and the Datanode log contains `lease is expired, convert region to follower`. Queries on recently used tables can continue until the metadata cached on the Frontend expires.
 
 1. Check that the metadata storage is running and that Metasrv can connect to it with the configured address and credentials.
 2. Check that at least one Metasrv is running, and that Datanodes and Frontends can reach its gRPC port (default `3002`).

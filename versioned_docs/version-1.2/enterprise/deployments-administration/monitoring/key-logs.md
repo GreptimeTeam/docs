@@ -12,15 +12,8 @@ You can use these logs to understand GreptimeDB's operational status and trouble
 
 Refer to the [important logs](/user-guide/deployments-administration/monitoring/key-logs.md) outlined in the GreptimeDB OSS documentation for recommended monitoring practices.
 
-## License Expiration Logs
+<AnchorAlias id="license-expiration-logs" />
 
-For the Enterprise Edition of GreptimeDB,
-it is crucial to monitor license expiration logs to ensure uninterrupted access to enterprise features.
-When the license expires,
-the metasrv component will generate the following warning log.
-Promptly contact GreptimeDB to renew your license:
+## License Renewal
 
-```bash
-License is expired at xxx, please contact your GreptimeDB vendor to renew it
-```
-
+Contact Greptime to renew your license before it expires.

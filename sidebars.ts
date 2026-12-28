@@ -713,6 +713,7 @@ const sidebars: SidebarsConfig = {
             },
           ],
         },
+        'reference/configuration-options',
         'reference/sql-tools',
         'reference/gtctl',
         'reference/time-durations',

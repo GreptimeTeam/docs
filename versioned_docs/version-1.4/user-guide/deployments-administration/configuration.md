@@ -128,8 +128,7 @@ configuration file the whole list comes from the file, and these variables are i
 
 ## Options
 
-In this section, we will introduce some main configuration options.
-For all options, refer to the [Configuration Reference](https://github.com/GreptimeTeam/greptimedb/blob/VAR::greptimedbVersion/config/config.md) on Github.
+This section describes the main configuration options. For the options of every component, with types and defaults, see [Configuration Options](/reference/configuration-options.md).
 
 ### Runtime options
 

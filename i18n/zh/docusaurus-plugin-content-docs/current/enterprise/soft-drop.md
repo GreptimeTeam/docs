@@ -5,7 +5,7 @@ description: 介绍如何在 GreptimeDB 企业版中开启和使用 soft-drop ta
 
 # Soft-Drop Table
 
-Soft-drop 用于在分布式 GreptimeDB 集群中防止误执行 `DROP TABLE`。开启后，`DROP TABLE` 会关闭表的 regions，并把表元数据移动到 tombstone，而不是立即删除物理数据。你可以在保留期过期前恢复表，也可以在确认不再需要时手动 purge。
+Soft-drop 用于在分布式 GreptimeDB 集群中防止误执行 `DROP TABLE`。开启后，`DROP TABLE` 会把表移到 recycle bin，而不是立即删除数据。你可以在保留期过期前恢复表，也可以在确认不再需要时手动 purge。
 
 Soft-drop 适用于分布式模式下支持该能力的表引擎。Standalone 模式仍保持原有 hard-drop 行为。开启集群级 soft-drop 开关后，file-engine 表和 metric logical 表也仍保持 hard-drop 行为。
 
@@ -99,9 +99,9 @@ Purge 是永久操作。完成后，表会从 `information_schema.recycle_bin` �
 
 - 旧表被 soft-drop 后，可以创建同名新表。
 - 如果已经存在同名 live table，`UNDROP TABLE` 会失败。
-- 如果较早的 tombstone 仍占用同一个完整表名，删除后来创建的同名表会失败。请先 purge 或恢复较早的 tombstone。
-- `ADMIN purge_table('table_name')` 解析的是 tombstoned table，而不是同名 live table。
+- 如果 recycle bin 中已有同一完整表名的表，删除后来创建的同名表会失败。请先 purge 或恢复较早的表。
+- `ADMIN purge_table('table_name')` 作用于 soft-dropped table，而不是同名 live table。
 
 ## 自动 purge
 
-Metasrv GC 会周期性扫描 soft-dropped table。当某个表的 `retention_expires_at` 已过期后，GC 会提交与 `ADMIN purge_table()` 相同的 purge procedure。Retention deadline 在执行 drop 时固定，之后修改 `gc.experimental_soft_drop.retention` 不会影响已经删除的表。
+表的 `retention_expires_at` 过期后，GC 会自动 purge 该表。Retention deadline 在执行 drop 时固定，之后修改 `gc.experimental_soft_drop.retention` 不会影响已经删除的表。

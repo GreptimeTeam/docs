@@ -101,10 +101,3 @@ EXPLAIN ANALYZE SELECT * FROM foo ORDER BY ts;
 ```
 
 * A **non-zero `other_ranges`** value indicates read replicas were involved.
-* With the `VERBOSE` option, you can see details like this:
-
-```plaintext
-extension_ranges: [LeaderMemtableRange{leader: Peer { id: 1, addr: "192.168.50.189:14101" }, num_rows: 2, time_range: (1::Millisecond, 2::Millisecond) ...
-```
-
-If the query runs only on leaders, this `extension_ranges` section will not appear.
