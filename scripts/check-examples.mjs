@@ -204,7 +204,8 @@ for (const page of pages) {
       const compare = usesSample && protocol === 'mysql' && output;
       let error = compare ? compareOutput(database, sql, output) : await run[protocol](database, sql);
       executed += 1;
-      if (error && config.parse.includes(page) && EXPECTED_WHEN_PARSING.test(error)) error = null;
+      const mustRun = usesSample && output;
+      if (error && !mustRun && config.parse.includes(page) && EXPECTED_WHEN_PARSING.test(error)) error = null;
       const expected = options.includes('expect-error');
       if (Boolean(error) !== expected) {
         failed += 1;
