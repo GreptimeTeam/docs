@@ -415,12 +415,19 @@ SET FULLTEXT INDEX WITH (analyzer = 'English', case_sensitive = 'false', backend
 
 3. 与源数据核对行数。如果不一致，停止回填进程，执行 `TRUNCATE TABLE loki_app_logs_import`，再使用新的空 `--storage.path` 目录重新启动回填。Alloy 在该目录中记录每个文件的读取位置，沿用旧目录会跳过已读取的行。
 
-4. 复制双写开始之前的数据。将时间替换为实际的双写开始时间（UTC），并保留 `Z` 后缀，避免受会话时区影响：
+4. 复制双写开始之前的数据。将时间替换为实际的双写开始时间（UTC），并保留 `Z` 后缀，避免受会话时区影响。这里使用上面 Alloy 示例中的列，请在两处都换成自己表的所有列：
 
    ```sql
-   INSERT INTO loki_app_logs
-   SELECT * FROM loki_app_logs_import
+   INSERT INTO loki_app_logs (greptime_timestamp, line, structured_metadata, job, env, filename)
+   SELECT greptime_timestamp, line, structured_metadata, job, env, filename
+   FROM loki_app_logs_import
    WHERE greptime_timestamp < '2026-12-15T08:00:00Z';
+   ```
+
+   新的 label 会在表的末尾增加一列，两张表的列顺序可能不同，因此这里按列名复制。如果暂存表中有 `loki_app_logs` 没有的 label 列，先为 `loki_app_logs` 增加该列：
+
+   ```sql
+   ALTER TABLE loki_app_logs ADD COLUMN IF NOT EXISTS <label> STRING;
    ```
 
 5. `INSERT` 成功后，清空暂存表：
@@ -431,7 +438,7 @@ SET FULLTEXT INDEX WITH (analyzer = 'English', case_sensitive = 'false', backend
 
 如果第 4 步的 `INSERT` 失败或连接中断，部分或全部数据可能已经写入 `loki_app_logs`。保留暂存表。连接中断后，原来的 `INSERT` 可能仍在服务端执行。两次复制同时进行会写入重复行，因此请先确认 [`SHOW PROCESSLIST`](/reference/sql/show.md#show-processlist) 不再列出它。
 
-然后执行下面的语句，它只复制缺少的行。上一次执行结束后，可以重复执行。这里使用上面 Alloy 示例中的列，请换成自己表的所有列：
+然后执行下面的语句，它只复制缺少的行。上一次执行结束后，可以重复执行。列与第 4 步相同：
 
 ```sql
 INSERT INTO loki_app_logs (greptime_timestamp, line, structured_metadata, job, env, filename)

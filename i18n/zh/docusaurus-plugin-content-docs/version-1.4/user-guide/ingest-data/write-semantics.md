@@ -58,7 +58,7 @@ Append-only 表不做去重，扫描时没有合并开销，时间戳相同的�
   );
   ```
 
-- **分批导入。** 回填历史数据时，先把每个时间范围导入空的暂存表，核对行数后用 `INSERT INTO <table> SELECT * FROM <staging_table>` 复制到目标表。如果写入暂存表失败，对它执行 `TRUNCATE TABLE`，再重新导入这个范围。如果最后的复制失败或结果未知，保留暂存表，确认原来的 `INSERT` 已经结束，再复制缺少的行，写法见[从 Loki 迁移](/user-guide/migrate-to-greptimedb/migrate-from-loki.md#迁移历史日志)。
+- **分批导入。** 回填历史数据时，先把每个时间范围导入空的暂存表，核对行数后用 `INSERT INTO <table> (<columns>) SELECT <columns> FROM <staging_table>` 复制到目标表。请写出列名：`SELECT *` 按位置对应各列，而自动增加列的两张表，列顺序可能不同。如果写入暂存表失败，对它执行 `TRUNCATE TABLE`，再重新导入这个范围。如果最后的复制失败或结果未知，保留暂存表，确认原来的 `INSERT` 已经结束，再复制缺少的行，写法见[从 Loki 迁移](/user-guide/migrate-to-greptimedb/migrate-from-loki.md#迁移历史日志)。
 
 ### 自动重试
 

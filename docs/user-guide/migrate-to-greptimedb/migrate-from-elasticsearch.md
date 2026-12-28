@@ -290,14 +290,21 @@ Import one time range at a time into a staging table, and copy the rows to `app_
 
    If the counts differ, run `TRUNCATE TABLE app_logs_import` and import the range again.
 
-5. Copy the rows and empty the staging table:
+5. Copy the rows:
 
    ```sql
-   INSERT INTO app_logs SELECT * FROM app_logs_import;
+   INSERT INTO app_logs (ts, `service`, `level`, `status`, duration_ms, trace_id, `user`, `message`)
+   SELECT ts, `service`, `level`, `status`, duration_ms, trace_id, `user`, `message`
+   FROM app_logs_import;
+   ```
+
+6. After the `INSERT` succeeds, empty the staging table:
+
+   ```sql
    TRUNCATE TABLE app_logs_import;
    ```
 
-Repeat steps 2 to 5 for each time range.
+Repeat steps 2 to 6 for each time range.
 
 For the range in which dual write started, `app_logs` already contains some of the rows. Replace the `INSERT` in step 5 with a statement that copies only the missing ones:
 
@@ -322,7 +329,7 @@ FROM (
 ) AS missing_rows;
 ```
 
-`copy_number` numbers log records with identical content, so every record is kept. If an `INSERT` in step 5 was interrupted, keep the staging table and use this statement, with the time range of that import in the `WHERE` clause.
+`copy_number` numbers log records with identical content, so every record is kept. If an `INSERT` in step 5 was interrupted, keep the staging table, wait until [`SHOW PROCESSLIST`](/reference/sql/show.md#show-processlist) no longer lists it, and use this statement, with the time range of that import in the `WHERE` clause.
 
 Drop the staging table after the last range:
 

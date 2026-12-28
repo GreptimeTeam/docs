@@ -53,13 +53,13 @@ The predefined `combined` log format of Nginx has no timing information.
 This tutorial appends three fields to it:
 
 - `$request_time`: seconds between reading the first bytes from the client and writing the log entry
-- `$upstream_response_time`: seconds spent waiting for the backend
+- `$upstream_response_time`: seconds spent waiting for the backend. When a request goes to several backends, for example after a retry, Nginx writes one value for each, such as `0.001, 0.034`
 - `$request_id`: a unique ID for the request
 
 A log line looks like this:
 
 ```text
-127.0.0.1 - - [28/Dec/2026:03:40:41 +0800] "GET /api/orders?id=1 HTTP/1.1" 200 3 "-" "curl/8.7.1" 0.033 0.034 1d14b08575502a3d778345d253826bc5
+127.0.0.1 - - [28/Dec/2026:03:40:41 +0800] "GET /api/orders?id=1 HTTP/1.1" 200 3 "-" "curl/8.7.1" 0.033 "0.034" 1d14b08575502a3d778345d253826bc5
 ```
 
 Create `nginx_access.yaml`:
@@ -71,7 +71,7 @@ processors:
       fields:
         - message
       patterns:
-        - '%{client_ip} - %{remote_user} [%{time}] "%{request}" %{status_code} %{body_bytes} "%{referer}" "%{user_agent}" %{request_time} %{upstream_time} %{request_id}'
+        - '%{client_ip} - %{remote_user} [%{time}] "%{request}" %{status_code} %{body_bytes} "%{referer}" "%{user_agent}" %{request_time} "%{upstream_time}" %{request_id}'
   - date:
       fields:
         - time
@@ -84,7 +84,12 @@ processors:
         uri = split(string(parts[1]) ?? "", "?", limit: 2)
         .path = uri[0]
         .query = uri[1]
-        if .upstream_time == "-" { .upstream_time = null }
+        times = split(string!(.upstream_time), r'[,:\s]+')
+        .upstream_time = null
+        for_each(times) -> |_, value| {
+          seconds, err = to_float(value)
+          if err == null { .upstream_time = to_float(.upstream_time) + seconds }
+        }
         .greptime_ttl = "30d"
         .
   - select:
@@ -135,7 +140,7 @@ transform:
 The pipeline works as follows:
 
 - The `dissect` processor splits the line, and the `date` processor parses the local time with its UTC offset.
-- The `vrl` processor splits the request into `method`, `path`, and `query`, so that requests with different query strings are grouped under one path. It also turns the `-` that Nginx writes for requests without a backend into `NULL`, and sets the table's TTL to 30 days.
+- The `vrl` processor splits the request into `method`, `path`, and `query`, so that requests with different query strings are grouped under one path. It also adds up the backend times of a request, writes `NULL` for requests without a backend, where Nginx logs `-`, and sets the table's TTL to 30 days.
 - The `select` processor keeps only the listed fields and drops the original line.
 - `status_code` is a tag. It has few distinct values, and most queries filter on it.
 - `path` and `request_id` have [skipping indexes](/user-guide/manage-data/data-index.md#skipping-index), which suit columns with many distinct values.
@@ -174,7 +179,7 @@ http {
     log_format combined_timed '$remote_addr - $remote_user [$time_local] '
                               '"$request" $status $body_bytes_sent '
                               '"$http_referer" "$http_user_agent" '
-                              '$request_time $upstream_response_time $request_id';
+                              '$request_time "$upstream_response_time" $request_id';
 
     server {
         listen 127.0.0.1:8080;

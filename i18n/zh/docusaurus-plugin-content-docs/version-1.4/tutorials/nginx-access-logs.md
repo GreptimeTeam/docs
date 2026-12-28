@@ -53,13 +53,13 @@ Nginx 预定义的 `combined` 日志格式不包含耗时。
 本教程在它后面追加三个字段：
 
 - `$request_time`：从读取客户端的第一个字节到写入日志的秒数
-- `$upstream_response_time`：等待后端响应的秒数
+- `$upstream_response_time`：等待后端响应的秒数。如果一个请求发往多个后端，例如重试时，Nginx 会依次写入每个后端的值，如 `0.001, 0.034`
 - `$request_id`：请求的唯一 ID
 
 日志行如下：
 
 ```text
-127.0.0.1 - - [28/Dec/2026:03:40:41 +0800] "GET /api/orders?id=1 HTTP/1.1" 200 3 "-" "curl/8.7.1" 0.033 0.034 1d14b08575502a3d778345d253826bc5
+127.0.0.1 - - [28/Dec/2026:03:40:41 +0800] "GET /api/orders?id=1 HTTP/1.1" 200 3 "-" "curl/8.7.1" 0.033 "0.034" 1d14b08575502a3d778345d253826bc5
 ```
 
 创建 `nginx_access.yaml`：
@@ -71,7 +71,7 @@ processors:
       fields:
         - message
       patterns:
-        - '%{client_ip} - %{remote_user} [%{time}] "%{request}" %{status_code} %{body_bytes} "%{referer}" "%{user_agent}" %{request_time} %{upstream_time} %{request_id}'
+        - '%{client_ip} - %{remote_user} [%{time}] "%{request}" %{status_code} %{body_bytes} "%{referer}" "%{user_agent}" %{request_time} "%{upstream_time}" %{request_id}'
   - date:
       fields:
         - time
@@ -84,7 +84,12 @@ processors:
         uri = split(string(parts[1]) ?? "", "?", limit: 2)
         .path = uri[0]
         .query = uri[1]
-        if .upstream_time == "-" { .upstream_time = null }
+        times = split(string!(.upstream_time), r'[,:\s]+')
+        .upstream_time = null
+        for_each(times) -> |_, value| {
+          seconds, err = to_float(value)
+          if err == null { .upstream_time = to_float(.upstream_time) + seconds }
+        }
         .greptime_ttl = "30d"
         .
   - select:
@@ -135,7 +140,7 @@ transform:
 该 Pipeline 的处理逻辑如下：
 
 - `dissect` 处理器拆分日志行，`date` 处理器解析带时区偏移的本地时间。
-- `vrl` 处理器将请求拆分为 `method`、`path` 和 `query`，查询参数不同的请求因此归入同一路径。对于没有经过后端的请求，Nginx 会写入 `-`，这里将它转为 `NULL`。表的 TTL 也在这里设为 30 天。
+- `vrl` 处理器将请求拆分为 `method`、`path` 和 `query`，查询参数不同的请求因此归入同一路径。它还会把同一请求在各后端上的耗时相加。没有经过后端的请求，Nginx 写入 `-`，对应的值为 `NULL`。表的 TTL 也在这里设为 30 天。
 - `select` 处理器只保留列出的字段，丢弃原始日志行。
 - `status_code` 是 tag 列。它的取值少，大多数查询都会按它过滤。
 - `path` 和 `request_id` 使用[跳数索引](/user-guide/manage-data/data-index.md#skipping-index)，适合取值很多的列。
@@ -174,7 +179,7 @@ http {
     log_format combined_timed '$remote_addr - $remote_user [$time_local] '
                               '"$request" $status $body_bytes_sent '
                               '"$http_referer" "$http_user_agent" '
-                              '$request_time $upstream_response_time $request_id';
+                              '$request_time "$upstream_response_time" $request_id';
 
     server {
         listen 127.0.0.1:8080;

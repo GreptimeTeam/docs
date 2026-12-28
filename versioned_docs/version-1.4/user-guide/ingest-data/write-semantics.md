@@ -58,7 +58,7 @@ Choose one of the following approaches when a resend must not leave extra rows:
   );
   ```
 
-- **Import in batches.** For a backfill, import each time range into an empty staging table, check the row count, and copy the rows with `INSERT INTO <table> SELECT * FROM <staging_table>`. If loading the staging table fails, run `TRUNCATE TABLE` on it and load the range again. If the final copy fails or its result is unknown, keep the staging table, confirm that the original `INSERT` has ended, and copy only the missing rows, as shown in [Migrate from Loki](/user-guide/migrate-to-greptimedb/migrate-from-loki.md#migrate-historical-logs).
+- **Import in batches.** For a backfill, import each time range into an empty staging table, check the row count, and copy the rows with `INSERT INTO <table> (<columns>) SELECT <columns> FROM <staging_table>`. List the columns, because `SELECT *` matches them by position, and the order can differ between tables whose columns are added automatically. If loading the staging table fails, run `TRUNCATE TABLE` on it and load the range again. If the final copy fails or its result is unknown, keep the staging table, confirm that the original `INSERT` has ended, and copy only the missing rows, as shown in [Migrate from Loki](/user-guide/migrate-to-greptimedb/migrate-from-loki.md#migrate-historical-logs).
 
 ### Automatic retries
 
