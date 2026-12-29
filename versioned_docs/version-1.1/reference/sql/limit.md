@@ -56,8 +56,7 @@ The result of the above query would be:
 +-------+-------+-------------+
 ```
 
-`LIMIT n, m` allows to select the m rows from the result after skipping the first n rows. The `LIMIT m OFFSET n` syntax
-is equivalent.
+`LIMIT m OFFSET n` skips the first n rows and returns the next m rows.
 
 ```sql
 SELECT host, idc, memory_util
@@ -66,7 +65,7 @@ ORDER BY memory_util DESC
 LIMIT 2 OFFSET 1;
 ```
 
-OR
+Over the MySQL protocol, `LIMIT n, m` is equivalent:
 
 ```sql
 SELECT host, idc, memory_util

@@ -25,7 +25,7 @@ allow_loading_unsigned_plugins = info8fcc-greptimedb-datasource
 ```
 
 对应的环境变量是 `GF_PLUGINS_ALLOW_LOADING_UNSIGNED_PLUGINS`。Grafana Cloud 不接受未签名插件，请使用自建
-Grafana。如果需要与自己 Grafana `root_url` 绑定的签名版本，请[联系我们](https://greptime.com/contactus)。
+Grafana。如果需要与自己 Grafana `root_url` 绑定的签名版本，请[联系我们](https://greptime.cn/contactus)。
 
 在安装插件前请确保 Grafana 已经安装并运行。
 

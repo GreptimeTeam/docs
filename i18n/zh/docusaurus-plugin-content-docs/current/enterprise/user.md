@@ -273,7 +273,7 @@ ACL 控制数据库及其表的访问权限。在 HTTP API 中，`acl_map` 将�
 用户使用账号登录。下图展示了 Enterprise Dashboard 的登录页面：
 
 <p align="center">
-    <img src="/ent_user/login.png" alt="login page"/>
+    <img src="/ent_user/login.png" alt="Enterprise Dashboard 登录页面"/>
 </p>
 
 使用密码登录时，可以选择导入文件中定义的账号，或系统创建的后备 `admin` 账号。
@@ -286,7 +286,7 @@ Dashboard 中选择 SSO 登录。
 以 admin 用户登录后，点击左下角的 `User Management`，即可进入用户管理页面：
 
 <p align="center">
-    <img src="/ent_user/list.png" alt="login page"/>
+    <img src="/ent_user/list.png" alt="用户管理页面，列出用户及其 ACL 和权限"/>
 </p>
 
 该页面会列出当前 catalog 中的用户。你可以在此页面执行以下操作：
@@ -298,7 +298,7 @@ Dashboard 中选择 SSO 登录。
 下图展示了创建用户的表单：
 
 <p align="center">
-    <img src="/ent_user/create.png" alt="login page"/>
+    <img src="/ent_user/create.png" alt="创建用户表单，包含权限和按表设置的访问控制"/>
 </p>
 
 在该表单中，你可以配置：
@@ -313,7 +313,7 @@ ACL 表单包含两个页签。你可以选择精确的表，也可以选择整�
 表单：
 
 <p align="center">
-    <img src="/ent_user/regex.png" alt="login page"/>
+    <img src="/ent_user/regex.png" alt="编辑用户表单，为每个数据库设置正则表达式访问控制"/>
 </p>
 
 ## 参考

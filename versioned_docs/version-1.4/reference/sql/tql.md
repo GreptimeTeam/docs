@@ -1,6 +1,6 @@
 ---
-keywords: [TQL, Time-Series Query Language, PromQL extension, EVAL command, EXPLAIN command, ANALYZE command]
-description: Covers the TQL keyword for executing Time-Series Query Language in SQL, including EVAL, EXPLAIN, and ANALYZE commands with syntax and examples.
+keywords: [TQL, Telemetry Query Language, PromQL extension, EVAL command, EXPLAIN command, ANALYZE command]
+description: Covers the TQL keyword for executing Telemetry Query Language in SQL, including EVAL, EXPLAIN, and ANALYZE commands with syntax and examples.
 ---
 
 # TQL
@@ -11,7 +11,7 @@ The `TQL` keyword executes TQL language in SQL. The TQL is Telemetry Query Langu
 
 ### Syntax
 
-```sql
+```sql no-run
 TQL [EVAL | EVALUATE] (start, end, step, [lookback]) expr [AS alias]
 ```
 
@@ -182,4 +182,10 @@ Using `TQL ANALYZE VERBOSE` will get a verbose result of the execution.
 
 ```
 TQL ANALYZE VERBOSE (0, 10, '5s') test;
+```
+
+`FORMAT` accepts `TEXT` (default) and `JSON`. The following statement returns the plan and its metrics as JSON:
+
+```
+TQL ANALYZE FORMAT JSON (0, 10, '5s') test;
 ```

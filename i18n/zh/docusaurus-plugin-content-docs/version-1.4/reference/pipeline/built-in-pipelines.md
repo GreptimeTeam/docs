@@ -40,7 +40,7 @@ GreptimeDB 提供了常见日志格式的内置 Pipeline，允许你直接使用
 
 我们将合并每个批次的行结构以获得最终 schema。注意，嵌套对象会自动展开为单独的列（例如 `object.a`、`object.b`），数组会转换为 JSON 字符串。表 schema 如下所示：
 
-```sql
+```text
 mysql> desc pipeline_logs;
 +--------------------+---------------------+------+------+---------+---------------+
 | Column             | Type                | Key  | Null | Default | Semantic Type |
@@ -60,7 +60,7 @@ mysql> desc pipeline_logs;
 
 数据将存储在表中，如下所示：
 
-```sql
+```text
 mysql> select * from pipeline_logs;
 +------+------------+---------+----------+----------+-------+---------+-----------+----------------------------+
 | age  | is_student | name    | object.a | object.b | score | company | array     | greptime_timestamp         |
@@ -102,7 +102,7 @@ curl -X "POST" "http://localhost:4000/v1/ingest?db=public&table=pipeline_logs&pi
 ```sql
 DESC pipeline_logs;
 ```
-```sql
+```text
 +--------+-----------------+------+------+---------+---------------+
 | Column | Type            | Key  | Null | Default | Semantic Type |
 +--------+-----------------+------+------+---------+---------------+
@@ -118,6 +118,14 @@ DESC pipeline_logs;
 - "2025-07-17T10:00:00+0800": `custom_time_index=input_ts;datestr;%Y-%m-%dT%H:%M:%S%z`
 - "2025-06-27T15:02:23.082253908Z": `custom_time_index=input_ts;datestr;%Y-%m-%dT%H:%M:%S%.9f%#z`
 
+在 URL 中，`%` 要写成 `%25`，`#` 要写成 `%23`。例如，下面的请求用格式 `%Y-%m-%dT%H:%M:%S%.f%#z` 写入 ISO 8601 时间：
+
+```shell
+curl -X "POST" "http://localhost:4000/v1/ingest?db=public&table=pipeline_logs_iso&pipeline_name=greptime_identity&custom_time_index=ts;datestr;%25Y-%25m-%25dT%25H:%25M:%25S%25.f%25%23z" \
+     -H "Content-Type: application/json" \
+     -H "Authorization: Basic <base64-encoded-credentials>" \
+     -d '[{"action": "login", "ts": "2026-12-01T00:00:00.123Z"}]'
+```
 
 ### 展开 JSON 对象
 

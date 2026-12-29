@@ -20,7 +20,7 @@ DESC TABLE measurement_name;
 SHOW CREATE TABLE measurement_name;
 ```
 
-Confirm that the column types and primary key columns match your expectations, especially when measurements contain high-cardinality tags. If you need a different schema, [create the table manually](/user-guide/deployments-administration/manage-data/basic-table-operations.md#create-a-table) before importing data.
+Confirm that the column types and primary key columns match your expectations, especially when measurements contain high-cardinality tags. If you need a different schema, [create the table manually](/user-guide/deployments-administration/manage-data/basic-table-operations.md#create-a-table) before importing data. Set `'merge_mode' = 'last_non_null'` on the table. The InfluxDB export writes one line per field, and this mode combines the fields of a point into one row.
 
 ## Database connection information
 

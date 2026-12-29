@@ -7,7 +7,8 @@ description: Guide on using the Java ingester SDK for GreptimeDB, including inst
 
 GreptimeDB offers ingester libraries for high-throughput data writing.
 It utilizes the gRPC protocol,
-which supports schemaless writing and eliminates the need to create tables before writing data.
+which supports schemaless writing: regular and streaming writes create tables automatically.
+[Bulk Write](#bulk-write) requires an existing table.
 For more information, refer to [Automatic Schema Generation](/user-guide/ingest-data/overview.md#automatic-schema-generation).
 
 The Java ingester SDK provided by GreptimeDB is a lightweight, high-performance client designed for efficient time-series data ingestion. It leverages the gRPC protocol to provide a non-blocking, purely asynchronous API that delivers exceptional throughput while maintaining seamless integration with your applications.
@@ -289,6 +290,11 @@ Bulk Write uses Arrow Flight `DoPut`. To disable WAL with the `insert_skip_wal` 
    - Insert API (which supports auto table creation), or
    - SQL DDL statements (CREATE TABLE)
 2. **Schema Matching**: Columns in the table template must match the target table's column types, time index, and nullability constraints. By default, the server adds template columns that do not exist in the table as field columns. See [Bulk Write schema updates](/user-guide/protocols/grpc.md#bulk-write-schema-updates).
+3. **JVM Option on Java 9 or Later**: Start the application with `--add-opens=java.base/java.nio=ALL-UNNAMED`. Bulk Write stores data in [Apache Arrow](https://arrow.apache.org/java/current/install.html) buffers, which need access to this JDK package. Without the option, Java 17 fails with `Failed to initialize MemoryUtil`:
+
+   ```shell
+   java --add-opens=java.base/java.nio=ALL-UNNAMED -jar <your-application>.jar
+   ```
 
 This API supports writing to one table per stream and handles large data volumes (up to 200MB per write) with adaptive flow control. Performance advantages include:
 - Off-heap memory management with Arrow buffers
@@ -306,7 +312,7 @@ Here's a typical pattern for using the Bulk Write API:
 
 ```java
 // Create a BulkStreamWriter with the table schema
-try (BulkStreamWriter writer = greptimeDB.bulkStreamWriter(schema)) {
+try (BulkStreamWriter writer = client.bulkStreamWriter(schema)) {
     // Write multiple batches
     for (int batch = 0; batch < batchCount; batch++) {
         // Get a TableBufferRoot for this batch
@@ -343,14 +349,16 @@ The Bulk Write API can be configured with several options to optimize performanc
 BulkWrite.Config cfg = BulkWrite.Config.newBuilder()
         .allocatorInitReservation(64 * 1024 * 1024L) // Customize memory allocation: 64MB initial reservation
         .allocatorMaxAllocation(4 * 1024 * 1024 * 1024L) // Customize memory allocation: 4GB max allocation
-        .timeoutMsPerMessage(60 * 1000) // 60 seconds timeout per request
+        .timeoutMsPerMessage(60 * 1000) // 60 seconds timeout for each wait
         .maxRequestsInFlight(8) // Concurrency Control: Configure with 8 maximum in-flight requests
         .build();
 // Enable Zstd compression
 Context ctx = Context.newDefault().withCompression(Compression.Zstd);
 
-BulkStreamWriter writer = greptimeDB.bulkStreamWriter(schema, cfg, ctx);
+BulkStreamWriter writer = client.bulkStreamWriter(schema, cfg, ctx);
 ```
+
+`timeoutMsPerMessage` limits each wait separately: for an in-flight slot, for the stream to become ready, for the response to a batch, and for the stream to complete. A writer cannot be reused after a timeout. Close it, create a new one, and send the batch again. If the server had already written the batch, an append-only table keeps the rows twice. See the [retry example](https://github.com/GreptimeTeam/greptimedb-ingester-java/blob/vVAR::javaSdkVersion/ingester-example/src/main/java/io/greptime/quickstart/write/BulkWriteWithRetryQuickStart.java).
 
 ### Resource Management
 

@@ -26,12 +26,13 @@ GreptimeDB also provides the following MySQL-compatible string functions:
 * `insert(str, pos, len, newstr)` - Inserts a substring at a specified position
 * `space(N)` - Returns a string of N space characters
 * `format(X, D)` - Formats a number with thousand separators and D decimal places
+* `ucase(str)`, `lcase(str)`, and `mid(str, pos, len)` - Aliases of [`upper`](./df-functions.md#upper), [`lower`](./df-functions.md#lower), and [`substr`](./df-functions.md#substr)
 
 ### regexp_extract
 
 Extracts the first substring in a string that matches a [regular expression](https://docs.rs/regex/latest/regex/#syntax). Returns `NULL` if no match is found.
 
-```sql
+```sql no-run
 regexp_extract(str, regexp)
 ```
 
@@ -63,7 +64,7 @@ SELECT regexp_extract('no match here', '\d+\.\d+\.\d+');
 
 Returns the position of the first occurrence of substring `substr` in string `str`. Optionally, you can specify a starting position `pos`. Returns 0 if the substring is not found.
 
-```sql
+```sql no-run
 locate(substr, str[, pos])
 ```
 
@@ -90,7 +91,7 @@ SELECT locate('xyz', 'hello world');
 
 Returns the Nth string from a list of strings. Returns `NULL` if N is less than 1, greater than the number of strings, or `NULL`.
 
-```sql
+```sql no-run
 elt(N, str1, str2, str3, ...)
 ```
 
@@ -113,7 +114,7 @@ SELECT elt(0, 'apple', 'banana', 'cherry');
 
 Returns the index (1-based) of the first string that matches `str` in the list. Returns 0 if no match is found or if `str` is `NULL`.
 
-```sql
+```sql no-run
 field(str, str1, str2, str3, ...)
 ```
 
@@ -136,7 +137,7 @@ SELECT field('grape', 'apple', 'banana', 'cherry');
 
 Inserts a substring into a string at a specified position, replacing a specified number of characters.
 
-```sql
+```sql no-run
 insert(str, pos, len, newstr)
 ```
 
@@ -161,7 +162,7 @@ SELECT insert('Quadratic', 3, 100, 'What');
 
 Returns a string consisting of N space characters.
 
-```sql
+```sql no-run
 space(N)
 ```
 
@@ -183,7 +184,7 @@ SELECT concat('hello', space(3), 'world');
 
 Formats a number with thousand separators and a specified number of decimal places.
 
-```sql
+```sql no-run
 format(X, D)
 ```
 
@@ -214,7 +215,9 @@ GreptimeDB provides:
 
 ```sql
 SELECT CLAMP(10, 0, 1);
+```
 
+```text
 +------------------------------------+
 | clamp(Int64(10),Int64(0),Int64(1)) |
 +------------------------------------+
@@ -224,7 +227,9 @@ SELECT CLAMP(10, 0, 1);
 
 ```sql
 SELECT CLAMP(0.5, 0, 1)
+```
 
+```text
 +---------------------------------------+
 | clamp(Float64(0.5),Int64(0),Int64(1)) |
 +---------------------------------------+
@@ -232,18 +237,61 @@ SELECT CLAMP(0.5, 0, 1)
 +---------------------------------------+
 ```
 
+### clamp_min
+
+* `clamp_min(value, lower)` to raise values below the lower bound to the bound:
+
+```sql
+SELECT clamp_min(5, 10);
+```
+
+```text
++-------------------------------+
+| clamp_min(Int64(5),Int64(10)) |
++-------------------------------+
+|                            10 |
++-------------------------------+
+```
+
+### clamp_max
+
+* `clamp_max(value, upper)` to reduce values above the upper bound to the bound:
+
+```sql
+SELECT clamp_max(5, 1);
+```
+
+```text
++------------------------------+
+| clamp_max(Int64(5),Int64(1)) |
++------------------------------+
+|                            1 |
++------------------------------+
+```
+
 ### mod
 
 * `mod(x, y)` to get the remainder of a number divided by another number:
 ```sql
 SELECT mod(18, 4);
+```
 
+```text
 +-------------------------+
 | mod(Int64(18),Int64(4)) |
 +-------------------------+
 |                       2 |
 +-------------------------+
 ```
+
+### MySQL aliases
+
+| Alias | Function |
+| --- | --- |
+| `ceiling(x)` | [`ceil`](./df-functions.md#ceil) |
+| `rand()` | [`random`](./df-functions.md#random) |
+| `std(x)` | [`stddev_pop`](./df-functions.md#stddev_pop) |
+| `variance(x)` | [`var_pop`](./df-functions.md#var_pop) |
 
 ## Date and Time Functions
 
@@ -357,7 +405,9 @@ select timezone();
 * `isnull(expression)` to check whether an expression is `NULL`:
 ```sql
  SELECT isnull(1);
+```
 
+```text
  +------------------+
 | isnull(Int64(1)) |
 +------------------+
@@ -367,7 +417,9 @@ select timezone();
 
 ```sql
 SELECT isnull(NULL);
+```
 
+```text
 +--------------+
 | isnull(NULL) |
 +--------------+
@@ -382,13 +434,20 @@ SELECT isnull(NULL);
 
 ```sql
 select database();
+```
 
+```text
 +------------+
 | database() |
 +------------+
 | public     |
 +------------+
 ```
+
+* `schema()` and `current_schema()` retrieve the current session database, like `database()`.
+* `user()`, `current_user()`, and `session_user()` retrieve the user name of the current session.
+* `connection_id()` retrieves the ID of the current connection. `pg_backend_pid()` is the PostgreSQL equivalent. Use the ID with [`KILL QUERY`](../session.md#kill) on the same Frontend. IDs are not unique across Frontends.
+* `read_preference()` retrieves the [read preference](/enterprise/read-replicas/query-read-replicas.md) of the current session.
 
 ## Mergeable aggregate states
 

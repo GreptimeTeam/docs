@@ -5,9 +5,9 @@ description: 详细介绍了 GreptimeDB 的数据模型使用指南，以及常�
 
 # 数据建模指南
 
-表结构设计将极大影响写入和查询性能。
-在写入数据之前，你需要了解业务中涉及到的数据类型、数据规模以及常用查询，
-并根据这些数据特征进行数据建模。
+通过 OTLP、Prometheus Remote Write、Loki、Elasticsearch、InfluxDB 行协议等大多数协议写入时，GreptimeDB 会自动建表，可以先写入数据，使用默认的表结构。详见[自动生成表结构](/user-guide/ingest-data/overview.md#自动生成表结构)。
+
+使用 SQL、Flink 或 Spark 写入，或者数据规模和查询需要特定的主键、索引或分区时，再自行设计表。表结构同时影响写入和查询性能，应根据数据类型、数据规模和常用查询来设计。
 
 设计一张表时，主要需要做出以下几个决定：
 
@@ -74,7 +74,7 @@ GreptimeDB 将数据存储在不可变文件（SST 文件）中。
 
 以查询 `PRIMARY KEY (host, region)` 的 `host_metrics` 表为例：
 
-```sql
+```sql no-run
 SELECT ts, cpu
 FROM host_metrics
 WHERE host = 'host-a'
@@ -131,7 +131,7 @@ Append-only 表会跳过这项工作。
 ```sql
 CREATE TABLE http_logs (
   access_time TIMESTAMP TIME INDEX,
-  application STRING,
+  app_name STRING,
   remote_addr STRING,
   http_status STRING,
   http_method STRING,
@@ -155,19 +155,19 @@ CREATE TABLE http_logs (
 - 大多数查询可以从排序中受益。
 - 你需要通过主键和时间索引对行进行去重（包括删除）。
 
-例如，如果你总是只查询特定应用程序的日志，可以将 `application` 列设为主键（tag）。
+例如，如果你总是只查询特定应用程序的日志，可以将 `app_name` 列设为主键（tag）。
 
 ```sql
-SELECT request FROM http_logs WHERE application = 'greptimedb' AND access_time > now() - '5 minute'::INTERVAL;
+SELECT request FROM http_logs WHERE app_name = 'greptimedb' AND access_time > now() - '5 minute'::INTERVAL;
 ```
 
-应用程序的数量通常是有限的。表 `http_logs_v2` 使用 `application` 作为主键。
+应用程序的数量通常是有限的。表 `http_logs_v2` 使用 `app_name` 作为主键。
 它按应用程序对日志进行排序，因此查询同一应用程序下的日志速度更快，因为它只需要扫描少量行。设置 tag 还能减少磁盘空间，因为它提高了数据的局部性，对压缩更友好。
 
 ```sql
 CREATE TABLE http_logs_v2 (
   access_time TIMESTAMP TIME INDEX,
-  application STRING,
+  app_name STRING,
   remote_addr STRING,
   http_status STRING,
   http_method STRING,
@@ -175,7 +175,7 @@ CREATE TABLE http_logs_v2 (
   user_agent STRING,
   request_id STRING,
   request STRING,
-  PRIMARY KEY(application),
+  PRIMARY KEY(app_name),
 ) with ('append_mode'='true');
 ```
 
@@ -240,22 +240,34 @@ GreptimeDB 使用基于 LSM-Tree 的存储引擎，
 这些版本在查询时再合并。
 默认的合并行为是 `last_row`，意味着只保留最近插入的行。
 
-![merge-mode-last-row](/merge-mode-last-row.png)
+例如，对 `system_metrics` 的第二次写入与第一次的 `host` 和 `ts` 相同，但只提供了 `cpu_util`。使用 `last_row` 时，第二行会替换第一行：
+
+|  | `host` | `cpu_util` | `memory_util` | `disk_util` | `ts` |
+| --- | --- | --- | --- | --- | --- |
+| 第一次写入 | host-1 | 30.2 | 55.6 | 10.4 | 08:00:00 |
+| 第二次写入 | host-1 | 27.3 | NULL | NULL | 08:00:00 |
+| **查询结果** | host-1 | 27.3 | NULL | NULL | 08:00:00 |
 
 在 `last_row` 合并模式下，
 对于相同主键和时间值，只返回最新的行，
-所以更新一行时需要提供所有 field 的值。
+所以更新一行时需要提供所有 Field 列的值。
 
-对于只需要更新特定 field 值而其他 field 保持不变的场景，
+对于只需要更新特定 Field 列而其他 Field 列保持不变的场景，
 可以将 `merge_mode` 选项设为 `last_non_null`。
-该模式在查询时会选取每个字段的最新的非空值，
-这样可以在更新时只提供需要更改的 field 的值。
+该模式在查询时会选取每个 Field 列最新的非空值，
+这样可以在更新时只提供需要更改的 Field 列的值。
 
-![merge-mode-last-non-null](/merge-mode-last-non-null.png)
+使用 `last_non_null` 时，同样的两次写入会返回新的 `cpu_util`，并保留其他 Field 列的值：
+
+|  | `host` | `cpu_util` | `memory_util` | `disk_util` | `ts` |
+| --- | --- | --- | --- | --- | --- |
+| 第一次写入 | host-1 | 30.2 | 55.6 | 10.4 | 08:00:00 |
+| 第二次写入 | host-1 | 27.3 | NULL | NULL | 08:00:00 |
+| **查询结果** | host-1 | 27.3 | 55.6 | 10.4 | 08:00:00 |
 
 通过 InfluxDB line protocol 自动创建的表默认使用 `last_non_null`，以便与 InfluxDB 的更新行为保持一致；你可以通过 [`influxdb.default_merge_mode`](/user-guide/deployments-administration/configuration.md) 选项配置该行为。
 
-`last_row` 合并模式不需要检查每个单独的字段值，因此通常比 `last_non_null` 模式更快。
+`last_row` 合并模式不需要逐个检查 Field 列的值，因此通常比 `last_non_null` 模式更快。
 
 :::warning 去重和分区
 去重和合并只发生在**单个分区内**。
@@ -285,7 +297,7 @@ GreptimeDB 通过去重功能实现 `DELETE`，因此 append-only 表目前不�
 - **主键**为每张表提供一种物理排序。它有助于范围扫描和数据局部性，也是去重和删除所必需的。
 - **索引**是辅助结构，可以添加到任意列上，无论该列是 tag 还是 field。它用于加速排序本身无法覆盖的选择性过滤条件（例如高基数列上的点查）。
 
-一个查询可以同时使用主键和索引。例如，当 `application` 是主键且 `request_id` 上有[跳数索引](#跳数索引)时，GreptimeDB 会先用时间范围和 `application` 排序读取较小的数据范围，再用 `request_id` 上的索引定位匹配行。
+一个查询可以同时使用主键和索引。例如，当 `app_name` 是主键且 `request_id` 上有[跳数索引](#跳数索引)时，GreptimeDB 会先用时间范围和 `app_name` 排序读取较小的数据范围，再用 `request_id` 上的索引定位匹配行。
 
 ### 倒排索引
 
@@ -296,7 +308,7 @@ GreptimeDB 支持倒排索引，可以加速对低基数列的过滤。
 ```sql
 CREATE TABLE http_logs_v3 (
   access_time TIMESTAMP TIME INDEX,
-  application STRING,
+  app_name STRING,
   remote_addr STRING,
   http_status STRING,
   http_method STRING INVERTED INDEX,
@@ -304,14 +316,14 @@ CREATE TABLE http_logs_v3 (
   user_agent STRING,
   request_id STRING,
   request STRING,
-  PRIMARY KEY(application),
+  PRIMARY KEY(app_name),
 ) with ('append_mode'='true');
 ```
 
 以下查询可以使用 `http_method` 列上的倒排索引。
 
 ```sql
-SELECT request FROM http_logs_v3 WHERE application = 'greptimedb' AND http_method = 'GET' AND access_time > now() - '5 minute'::INTERVAL;
+SELECT request FROM http_logs_v3 WHERE app_name = 'greptimedb' AND http_method = 'GET' AND access_time > now() - '5 minute'::INTERVAL;
 ```
 
 倒排索引支持以下运算符：
@@ -334,7 +346,7 @@ SELECT request FROM http_logs_v3 WHERE application = 'greptimedb' AND http_metho
 ```sql
 CREATE TABLE http_logs_v4 (
   access_time TIMESTAMP TIME INDEX,
-  application STRING,
+  app_name STRING,
   remote_addr STRING,
   http_status STRING,
   http_method STRING INVERTED INDEX,
@@ -342,14 +354,14 @@ CREATE TABLE http_logs_v4 (
   user_agent STRING,
   request_id STRING SKIPPING INDEX,
   request STRING,
-  PRIMARY KEY(application),
+  PRIMARY KEY(app_name),
 ) with ('append_mode'='true');
 ```
 
 以下查询可以使用跳数索引过滤 `request_id` 列。
 
 ```sql
-SELECT request FROM http_logs_v4 WHERE application = 'greptimedb' AND request_id = '25b6f398-41cf-4965-aa19-e1c63a88a7a9' AND access_time > now() - '5 minute'::INTERVAL;
+SELECT request FROM http_logs_v4 WHERE app_name = 'greptimedb' AND request_id = '25b6f398-41cf-4965-aa19-e1c63a88a7a9' AND access_time > now() - '5 minute'::INTERVAL;
 ```
 
 然而，请注意跳数索引的查询功能通常不如倒排索引丰富。
@@ -361,9 +373,9 @@ SELECT request FROM http_logs_v4 WHERE application = 'greptimedb' AND request_id
 
 例如，`raw_logs` 表在 `message` 字段中存储非结构化日志。
 
-```sql
+```sql only=http,mysql
 CREATE TABLE IF NOT EXISTS `raw_logs` (
-  message STRING NULL FULLTEXT INDEX WITH(analyzer = 'English', case_sensitive = 'false'),
+  `message` STRING NULL FULLTEXT INDEX WITH(analyzer = 'English', case_sensitive = 'false'),
   ts TIMESTAMP(9) NOT NULL,
   TIME INDEX (ts),
 ) with ('append_mode'='true');
@@ -406,12 +418,12 @@ GreptimeDB 中的索引十分灵活。
 在监控或 IoT 场景中，通常同时收集多个指标。
 我们建议将同时收集的指标放在单个表中，以提高读写吞吐量和数据压缩效率。
 
-![wide_table](/wide_table.png)
+例如，[去重和 Append-Only](#去重和-append-only) 中的 `system_metrics` 表把 CPU、内存和磁盘使用率保存在同一行，而不是为每个指标单独建表。
 
 ### Prometheus 指标和 Metric Engine
 
 对于 Prometheus 风格的指标，GreptimeDB 依赖 [Metric Engine](/contributor-guide/datanode/metric-engine.md)。
-如果通过 Prometheus remote write API 写入数据，GreptimeDB 会自动将其路由到 metric engine：表会自动创建，无需额外配置。
+通过 Prometheus Remote Write 或 OTLP 写入指标时，GreptimeDB 会自动将其路由到 metric engine：表会自动创建，无需额外配置。
 
 在底层，metric engine 通过把许多小的指标表存储在共享的物理宽表上，高效处理 Prometheus 的单值模型。
 每个指标仍然是独立的逻辑表，而共享存储可以提高读写吞吐量和压缩效率。

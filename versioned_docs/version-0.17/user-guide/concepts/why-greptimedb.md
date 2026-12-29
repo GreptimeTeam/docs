@@ -59,7 +59,6 @@ From embedded and standalone deployments to cloud-native clusters, GreptimeDB ad
 
 GreptimeDB simplifies deployment and maintenance with tools like:
 - [K8s Operator](https://github.com/GreptimeTeam/greptimedb-operator)
-- [Command-line Tool](https://github.com/GreptimeTeam/gtctl)
 - Embedded [Dashboard](https://github.com/GreptimeTeam/dashboard)
 
 For an even simpler experience, check out the fully managed [GreptimeCloud](https://greptime.com/product/cloud).

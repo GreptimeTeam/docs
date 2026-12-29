@@ -14,7 +14,7 @@ DESC STATISTICS;
 
 结果如下：
 
-```sql
+```text
 +---------------------+--------+------+------+---------+---------------+
 | Column              | Type   | Key  | Null | Default | Semantic Type |
 +---------------------+--------+------+------+---------+---------------+
@@ -82,7 +82,7 @@ ORDER BY table_name, index_name, seq_in_index, column_name;
 
 结果如下：
 
-```sql
+```text
 +--------------+----------------+------------+----------------------+--------------+-------------+------------+---------------------+
 | table_schema | table_name     | non_unique | index_name           | seq_in_index | column_name | index_type | greptime_index_type |
 +--------------+----------------+------------+----------------------+--------------+-------------+------------+---------------------+
@@ -102,7 +102,7 @@ ORDER BY table_name, index_name, seq_in_index, column_name;
 
 以下语句是等价的：
 
-```sql
+```sql no-run
 SELECT table_name, non_unique, index_name, seq_in_index, column_name
 FROM information_schema.statistics
 WHERE table_schema = '<db_name>' AND table_name = '<table_name>';
@@ -130,4 +130,4 @@ SHOW INDEX FROM <table_name> IN <db_name>;
 - `index_comment`：面向用户的索引注释。目前为空字符串。
 - `is_visible`：索引是否可见。目前始终为 `YES`。
 - `expression`：函数索引对应的表达式。目前为 `NULL`。
-- `greptime_index_type`：GreptimeDB 内部索引类型标识：主键为 `dense` 或 `sparse`，倒排索引为 `inverted`，全文索引为 `fulltext_bloom` 或 `fulltext_tantivy`，`SKIPPING INDEX` 为 `bloom_filter`。时间索引此列为空。
+- `greptime_index_type`：GreptimeDB 内部索引类型标识：主键为 `dense` 或 `sparse`，倒排索引为 `inverted`，全文索引为 `fulltext_bloom` 或 `fulltext_inverted`，`SKIPPING INDEX` 为 `bloom_filter`。时间索引此列为空。

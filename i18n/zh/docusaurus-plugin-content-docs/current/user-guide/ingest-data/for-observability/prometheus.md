@@ -32,7 +32,7 @@ remote_read:
 #    password: greptime_pwd
 ```
 
-- URL 中的 host 和 port 表示 GreptimeDB 服务器。在此示例中，服务器运行在 `localhost:4000` 上。你可以将其替换为你自己的服务器地址。有关 GreptimeDB 中 HTTP 协议的配置，请参阅 [协议选项](/user-guide/deployments-administration/configuration.md#protocol-options)。
+- URL 中的 host 和 port 表示 GreptimeDB 服务器。在此示例中，服务器运行在 `localhost:4000` 上。你可以将其替换为你自己的服务器地址。有关 GreptimeDB 中 HTTP 协议的配置，请参阅 [协议选项](/user-guide/deployments-administration/configuration/protocols.md)。
 - URL 中的 `db` 参数表示要写入的数据库。它是可选的。默认情况下，数据库设置为 `public`。
 - `basic_auth` 是身份鉴权配置。如果 GreptimeDB 启用了鉴权，请填写用户名和密码。请参阅 [鉴权认证文档](/user-guide/deployments-administration/authentication/overview.md)。
 
@@ -48,6 +48,25 @@ remote_write:
 该请求头适用于 Remote Write 1.0 和 2.0，包括由 GreptimeDB 合并批次后执行的写入。
 禁用 WAL 后，进程重启会导致尚未刷盘的数据丢失。
 详情请参阅[为单个写入请求禁用 WAL](/user-guide/protocols/http.md#为单个写入请求禁用-wal)。
+
+### 确认数据已写入
+
+重启 Prometheus 或重新加载配置。收到首批样本后，GreptimeDB 会为每个指标创建一张表。Prometheus 会为每个采集目标写入 `up` 指标，可以在 URL 指定的数据库中查询它：
+
+```sql
+SELECT * FROM up ORDER BY greptime_timestamp DESC LIMIT 2;
+```
+
+```text varies
++-------------------------+----------------+----------------+------------+
+| greptime_timestamp      | greptime_value | instance       | job        |
++-------------------------+----------------+----------------+------------+
+| 2026-12-28 04:41:59.710 |              1 | localhost:9090 | prometheus |
+| 2026-12-28 04:41:57.706 |              1 | localhost:9090 | prometheus |
++-------------------------+----------------+----------------+------------+
+```
+
+如果提示表不存在，在 Prometheus 日志中搜索 `remote`。写入失败的日志包含请求的 URL 和 GreptimeDB 返回的错误。
 
 ### Remote Read 标签匹配
 
@@ -121,10 +140,7 @@ remote_write:
 ## 数据模型
 
 在 GreptimeDB 的[数据模型](/user-guide/concepts/data-model.md)中，数据被组织成具有 tag、time index 和 field 的表。
-GreptimeDB 可以被视为多值数据模型，自动将多个 Prometheus 指标分组到相应的表中。
-这样可以实现高效的数据管理和查询。
-
-![数据模型](/PromQL-multi-value-data-model.png)
+每个 Prometheus 指标写入一张与指标同名的表，可以用 PromQL 或 SQL 查询。
 
 当指标通过远程写入端点写入 GreptimeDB 时，它们将被转换为以下形式：
 
@@ -194,10 +210,6 @@ WITH (physical_metric_table = 'true');
 只需提前定义分区规则中用到的标签。Metric Engine 会自动添加其他标签。
 
 ## 特殊标签
-
-:::warning Experimental Feature
-该实验性功能可能存在非预期行为，未来功能也可能发生变化。
-:::
 
 通过特殊标签，可以将同一个 Remote Write 请求中的不同指标写入不同的数据库或物理表。以下示例同时使用了两个特殊标签。
 
@@ -278,7 +290,7 @@ Prometheus Remote Write 通过 metric engine 逻辑表批量处理进行配置�
 
 ### 请求超时与重试
 
-当 [`http.timeout`](/user-guide/deployments-administration/configuration.md#协议选项) 设置为非零值，
+当 [`http.timeout`](/user-guide/deployments-administration/configuration/protocols.md) 设置为非零值，
 且发往 `/v1/prometheus/write` 的 Remote Write 请求处理时间超过该值时，
 GreptimeDB 会返回 `504 Gateway Timeout` 而不是 `408 Request Timeout`。
 Prometheus 及其他 Remote Write 发送端会对 `5xx` 响应进行重试，
@@ -309,7 +321,7 @@ WITH (
 );
 ```
 
-这个实验性选项适用于物理表中的所有 `FLOAT` 和 `DOUBLE` 字段列。请先用实际数据测试效果，再在生产环境中启用。此选项只能在建表时设置，无法通过 `ALTER TABLE` 或 `x-greptime-hints` 请求头修改。
+这个实验性选项适用于物理表中的所有 `FLOAT` 和 `DOUBLE` 字段列。此选项只能在建表时设置，无法通过 `ALTER TABLE` 或 `x-greptime-hints` 请求头修改。
 
 ### 启用跳数索引
 
@@ -320,7 +332,7 @@ WITH (
 VictoriaMetrics 对 Prometheus 远程写入协议进行了轻微修改，以实现更好的压缩效果。
 当你使用 `vmagent` 将数据发送到兼容的后端时，该协议会被自动启用。
 
-GreptimeDB 也支持这个变种。只需将 GreptimeDB 的 Remote Write URL 配置为 `vmagent`。
+GreptimeDB 也支持这个变种。将 `vmagent` 的 `-remoteWrite.url` 设为 GreptimeDB 的 Remote Write 地址即可。
 例如，如果你在本地安装了 GreptimeDB：
 
 ```shell
@@ -330,7 +342,7 @@ vmagent -remoteWrite.url=http://localhost:4000/v1/prometheus/write
 ## Metric 表的时间戳精度
 
 Metric 物理表的时间索引支持 `TIMESTAMP(0)`、`TIMESTAMP(3)`、`TIMESTAMP(6)` 和 `TIMESTAMP(9)`，分别表示秒、毫秒、微秒和纳秒。
-自动创建的物理表默认使用毫秒精度。要修改新表的默认精度，请设置 [`auto_create_physical_table_timestamp_unit`](/user-guide/deployments-administration/configuration.md#协议选项)。如果只需为某张表指定精度，可以在写入前创建物理表，并通过 `physical_table` 指定该表。
+自动创建的物理表默认使用毫秒精度。要修改新表的默认精度，请设置 [`auto_create_physical_table_timestamp_unit`](/user-guide/deployments-administration/configuration/protocols.md)。如果只需为某张表指定精度，可以在写入前创建物理表，并通过 `physical_table` 指定该表。
 
 ```sql
 CREATE TABLE metrics_ns (

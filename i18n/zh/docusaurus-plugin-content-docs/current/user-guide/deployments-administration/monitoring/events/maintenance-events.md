@@ -5,7 +5,7 @@ description: 查看 GreptimeDB 记录的 GC、Remote WAL 裁剪和表元数据�
 
 # 维护事件
 
-在分布式部署中，Metasrv 会记录 GC 和 Remote WAL 裁剪事件。Standalone 和 Metasrv 都会记录表元数据修复事件。
+在分布式部署中，Metasrv 会记录 GC、Remote WAL 裁剪和表元数据修复事件。
 
 ## GC 事件
 

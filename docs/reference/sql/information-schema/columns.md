@@ -13,7 +13,7 @@ DESC COLUMNS;
 ```
 The output is as follows:
 
-```sql
+```text
 +--------------------------+--------+------+------+---------+---------------+
 | Column                   | Type   | Key  | Null | Default | Semantic Type |
 +--------------------------+--------+------+------+---------+---------------+
@@ -46,14 +46,14 @@ The output is as follows:
 ```
 Create a table `public.t1` and query the information in the `COLUMNS` table:
 
-```sql
+```sql only=mysql
 CREATE TABLE public.t1 (h STRING, v FLOAT64, ts TIMESTAMP DEFAULT CURRENT_TIMESTAMP() TIME INDEX, PRIMARY KEY(h));
 SELECT * FROM COLUMNS WHERE table_schema='public' AND TABLE_NAME='t1'\G
 ```
 
 The output is as follows:
 
-```sql
+```text
 *************************** 1. row ***************************
            table_catalog: greptime
             table_schema: public
@@ -161,13 +161,13 @@ The description of columns in the `COLUMNS` table is as follows:
 
 The corresponding `SHOW` statement is as follows:
 
-```sql
+```sql only=http,mysql
 SHOW COLUMNS FROM t1 FROM public;
 ```
 
 The output is as follows:
 
-```sql
+```text
 +-------+--------------+------+------------+---------------------+-------+----------------------+
 | Field | Type         | Null | Key        | Default             | Extra | Greptime_type        |
 +-------+--------------+------+------------+---------------------+-------+----------------------+

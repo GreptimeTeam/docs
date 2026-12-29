@@ -77,7 +77,7 @@ If write throughput is lower than expected load
 
 ![p99-latencies](/dashboard-p99-latencies.jpg)
 
-You can check if any nodes are experiencing stall through the `Write Stall` panel in the `Mito Engine` area (stall values remaining above 0 for extended periods).
+You can check if any nodes are experiencing stall through the `Write Rejects and Stalls` panel in the `Datanode` area or the `greptime_mito_write_stalling_count` metric (stall values remaining above 0 for extended periods).
 If so, it indicates that node writes have encountered bottlenecks.
 
 ![write-stall](/write-stall.jpg)
@@ -140,7 +140,7 @@ you can also determine if caches are full by checking cache sizes.
 
 ## Object Storage Latency
 
-You can view object storage operation latency through panels in the `OpenDAL` area of the dashboard.
+You can view object storage operation latency through panels in the `Object Store` area of the dashboard.
 For example, the following panel shows response latency for object storage write operations:
 
 ![opendal](/opendal.jpg)

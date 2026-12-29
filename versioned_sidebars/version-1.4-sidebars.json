@@ -7,13 +7,14 @@
     },
     {
       "type": "category",
-      "label": "Getting Started",
+      "label": "Get Started",
       "items": [
         {
           "type": "doc",
           "id": "getting-started/overview",
           "label": "Overview"
         },
+        "getting-started/quick-start",
         {
           "type": "category",
           "label": "Installation",
@@ -28,40 +29,52 @@
             "getting-started/installation/greptimedb-dashboard"
           ]
         },
-        "getting-started/quick-start"
+        {
+          "type": "category",
+          "label": "Tutorials",
+          "items": [
+            "tutorials/nginx-access-logs",
+            "tutorials/otel-fault-correlation",
+            "tutorials/iot-mqtt-downsampling",
+            "tutorials/k8s-metrics-monitor",
+            "tutorials/k8s-events-monitor"
+          ]
+        },
+        "getting-started/sample-data",
+        "getting-started/evaluate-with-your-own-data"
       ]
     },
     {
       "type": "category",
-      "label": "User Guide",
+      "label": "Concepts",
+      "items": [
+        {
+          "type": "doc",
+          "id": "user-guide/concepts/overview",
+          "label": "Overview"
+        },
+        "user-guide/concepts/why-greptimedb",
+        "user-guide/concepts/features-that-you-concern",
+        "user-guide/concepts/data-model",
+        "user-guide/concepts/key-concepts",
+        "user-guide/concepts/architecture",
+        "user-guide/concepts/storage-location",
+        {
+          "type": "doc",
+          "id": "user-guide/concepts/observability-2",
+          "label": "Observability 2.0 and wide events"
+        },
+        "user-guide/concepts/semantic-layer"
+      ]
+    },
+    {
+      "type": "category",
+      "label": "Guides",
       "items": [
         {
           "type": "doc",
           "id": "user-guide/overview",
           "label": "Overview"
-        },
-        {
-          "type": "category",
-          "label": "Concepts",
-          "items": [
-            {
-              "type": "doc",
-              "id": "user-guide/concepts/overview",
-              "label": "Overview"
-            },
-            "user-guide/concepts/why-greptimedb",
-            "user-guide/concepts/data-model",
-            "user-guide/concepts/architecture",
-            {
-              "type": "doc",
-              "id": "user-guide/concepts/observability-2",
-              "label": "Observability 2.0 and wide events"
-            },
-            "user-guide/concepts/semantic-layer",
-            "user-guide/concepts/storage-location",
-            "user-guide/concepts/key-concepts",
-            "user-guide/concepts/features-that-you-concern"
-          ]
         },
         {
           "type": "category",
@@ -74,29 +87,29 @@
             },
             {
               "type": "category",
-              "label": "For observability",
+              "label": "Metrics, Logs, and Traces",
               "items": [
                 {
                   "type": "doc",
                   "id": "user-guide/ingest-data/for-observability/overview",
                   "label": "Overview"
                 },
-                "user-guide/ingest-data/for-observability/prometheus",
-                "user-guide/ingest-data/for-observability/vector",
                 "user-guide/ingest-data/for-observability/opentelemetry",
-                "user-guide/ingest-data/for-iot/influxdb-line-protocol",
-                "user-guide/ingest-data/for-observability/kafka",
-                "user-guide/ingest-data/for-observability/loki",
+                "user-guide/ingest-data/for-observability/opentelemetry-metrics",
                 "user-guide/ingest-data/for-observability/otel-collector",
-                "user-guide/ingest-data/for-observability/alloy",
+                "user-guide/ingest-data/for-observability/prometheus",
+                "user-guide/ingest-data/for-observability/loki",
                 "user-guide/ingest-data/for-observability/elasticsearch",
                 "user-guide/ingest-data/for-observability/splunk",
-                "user-guide/ingest-data/for-observability/fluent-bit"
+                "user-guide/ingest-data/for-observability/vector",
+                "user-guide/ingest-data/for-observability/fluent-bit",
+                "user-guide/ingest-data/for-observability/alloy",
+                "user-guide/ingest-data/for-observability/kafka"
               ]
             },
             {
               "type": "category",
-              "label": "For IoT",
+              "label": "Applications and IoT",
               "items": [
                 {
                   "type": "doc",
@@ -118,11 +131,14 @@
                   ]
                 },
                 "user-guide/ingest-data/for-iot/influxdb-line-protocol",
-                "user-guide/ingest-data/for-observability/kafka",
                 "user-guide/ingest-data/for-iot/emqx",
                 "user-guide/ingest-data/for-iot/opentsdb"
               ]
-            }
+            },
+            "user-guide/integrations/kafka",
+            "user-guide/integrations/flink",
+            "user-guide/integrations/spark",
+            "user-guide/ingest-data/write-semantics"
           ]
         },
         {
@@ -136,107 +152,12 @@
             },
             "user-guide/query-data/sql",
             "user-guide/query-data/promql",
+            "user-guide/query-data/log-query",
+            "user-guide/query-data/jaeger",
             "user-guide/query-data/view",
             "user-guide/query-data/cte",
             "user-guide/query-data/query-external-data",
-            "user-guide/query-data/log-query",
-            "user-guide/query-data/jaeger"
-          ]
-        },
-        {
-          "type": "category",
-          "label": "Manage Data",
-          "items": [
-            {
-              "type": "doc",
-              "id": "user-guide/manage-data/overview",
-              "label": "Update, Delete, and TTL"
-            },
-            "user-guide/manage-data/data-index"
-          ]
-        },
-        {
-          "type": "category",
-          "label": "Integrations",
-          "items": [
-            {
-              "type": "doc",
-              "id": "user-guide/integrations/overview",
-              "label": "Overview"
-            },
-            "user-guide/integrations/prometheus",
-            "user-guide/integrations/vmalert",
-            "user-guide/integrations/vector",
-            "user-guide/integrations/kafka",
-            "user-guide/integrations/flink",
-            "user-guide/integrations/spark",
-            "user-guide/integrations/telegraf",
-            "user-guide/integrations/grafana",
-            "user-guide/integrations/perses",
-            "user-guide/integrations/superset",
-            "user-guide/integrations/metabase",
-            "user-guide/integrations/emqx",
-            "user-guide/integrations/dbeaver",
-            "user-guide/integrations/alloy",
-            "user-guide/integrations/streamlit",
-            "user-guide/integrations/mindsdb",
-            "user-guide/integrations/fluent-bit",
-            "user-guide/integrations/coroot",
-            "user-guide/integrations/mcp"
-          ]
-        },
-        {
-          "type": "category",
-          "label": "Protocols",
-          "items": [
-            {
-              "type": "doc",
-              "id": "user-guide/protocols/overview",
-              "label": "Overview"
-            },
-            "user-guide/protocols/influxdb-line-protocol",
-            "user-guide/protocols/opentelemetry",
-            "user-guide/protocols/mysql",
-            "user-guide/protocols/postgresql",
-            "user-guide/protocols/postgresql-copy-in",
-            "user-guide/protocols/http",
-            "user-guide/protocols/grpc",
-            "user-guide/protocols/opentsdb",
-            "user-guide/protocols/loki",
-            "user-guide/protocols/elasticsearch",
-            "user-guide/protocols/splunk"
-          ]
-        },
-        "user-guide/timezone",
-        {
-          "type": "category",
-          "label": "Migrate to GreptimeDB",
-          "items": [
-            {
-              "type": "doc",
-              "id": "user-guide/migrate-to-greptimedb/overview",
-              "label": "Overview"
-            },
-            "user-guide/migrate-to-greptimedb/migrate-from-influxdb",
-            "user-guide/migrate-to-greptimedb/migrate-from-clickhouse",
-            "user-guide/migrate-to-greptimedb/migrate-from-mysql",
-            "user-guide/migrate-to-greptimedb/migrate-from-postgresql",
-            "user-guide/migrate-to-greptimedb/migrate-from-prometheus",
-            "user-guide/migrate-to-greptimedb/migrate-from-loki"
-          ]
-        },
-        {
-          "type": "category",
-          "label": "Flow Computation",
-          "items": [
-            {
-              "type": "doc",
-              "id": "user-guide/flow-computation/overview",
-              "label": "Overview"
-            },
-            "user-guide/flow-computation/continuous-aggregation",
-            "user-guide/flow-computation/manage-flow",
-            "user-guide/flow-computation/expressions"
+            "user-guide/timezone"
           ]
         },
         {
@@ -249,10 +170,10 @@
               "label": "Overview"
             },
             "user-guide/logs/quick-start",
-            "user-guide/logs/json2",
             "user-guide/logs/use-custom-pipelines",
+            "user-guide/logs/manage-pipelines",
             "user-guide/logs/fulltext-search",
-            "user-guide/logs/manage-pipelines"
+            "user-guide/logs/json2"
           ]
         },
         {
@@ -271,6 +192,35 @@
         },
         {
           "type": "category",
+          "label": "Table Design and Management",
+          "items": [
+            "user-guide/deployments-administration/performance-tuning/design-table",
+            "user-guide/manage-data/data-index",
+            {
+              "type": "doc",
+              "id": "user-guide/manage-data/overview",
+              "label": "Update, Delete, and TTL"
+            },
+            "user-guide/deployments-administration/manage-data/basic-table-operations",
+            "user-guide/deployments-administration/manage-data/table-sharding"
+          ]
+        },
+        {
+          "type": "category",
+          "label": "Flow Computation",
+          "items": [
+            {
+              "type": "doc",
+              "id": "user-guide/flow-computation/overview",
+              "label": "Overview"
+            },
+            "user-guide/flow-computation/continuous-aggregation",
+            "user-guide/flow-computation/manage-flow",
+            "user-guide/flow-computation/expressions"
+          ]
+        },
+        {
+          "type": "category",
           "label": "Semantic Layer",
           "items": [
             {
@@ -285,67 +235,105 @@
         },
         {
           "type": "category",
-          "label": "Vector Storage",
+          "label": "Visualization and Alerting",
           "items": [
-            "user-guide/vectors/vector-type"
+            "user-guide/integrations/grafana",
+            "user-guide/integrations/perses",
+            "user-guide/integrations/superset",
+            "user-guide/integrations/metabase",
+            "user-guide/integrations/streamlit",
+            "user-guide/integrations/coroot",
+            "user-guide/integrations/vmalert"
           ]
         },
         {
           "type": "category",
-          "label": "Deployments & Administration",
+          "label": "AI and Developer Tools",
+          "items": [
+            "faq-and-others/vibecoding",
+            "user-guide/integrations/mcp",
+            "user-guide/integrations/mindsdb",
+            "user-guide/integrations/dbeaver"
+          ]
+        },
+        "user-guide/integrations/overview"
+      ]
+    },
+    {
+      "type": "category",
+      "label": "Migrate to GreptimeDB",
+      "items": [
+        {
+          "type": "doc",
+          "id": "user-guide/migrate-to-greptimedb/overview",
+          "label": "Overview"
+        },
+        "user-guide/migrate-to-greptimedb/migrate-from-prometheus",
+        "user-guide/migrate-to-greptimedb/migrate-from-loki",
+        "user-guide/migrate-to-greptimedb/migrate-from-elasticsearch",
+        "user-guide/migrate-to-greptimedb/migrate-from-influxdb",
+        "user-guide/migrate-to-greptimedb/migrate-from-clickhouse",
+        "user-guide/migrate-to-greptimedb/migrate-from-mysql",
+        "user-guide/migrate-to-greptimedb/migrate-from-postgresql"
+      ]
+    },
+    {
+      "type": "category",
+      "label": "Deploy & Operate",
+      "items": [
+        {
+          "type": "doc",
+          "id": "user-guide/deployments-administration/overview",
+          "label": "Overview"
+        },
+        {
+          "type": "category",
+          "label": "Plan",
+          "items": [
+            "user-guide/deployments-administration/production-deployment",
+            "user-guide/deployments-administration/capacity-plan"
+          ]
+        },
+        {
+          "type": "category",
+          "label": "Kubernetes",
           "items": [
             {
               "type": "doc",
-              "id": "user-guide/deployments-administration/overview",
+              "id": "user-guide/deployments-administration/deploy-on-kubernetes/overview",
               "label": "Overview"
             },
+            "user-guide/deployments-administration/deploy-on-kubernetes/deploy-greptimedb-standalone",
+            "user-guide/deployments-administration/deploy-on-kubernetes/deploy-greptimedb-cluster",
+            "user-guide/deployments-administration/deploy-on-kubernetes/greptimedb-operator-management",
+            "user-guide/deployments-administration/deploy-on-kubernetes/common-helm-chart-configurations",
+            "user-guide/deployments-administration/deploy-on-kubernetes/configure-frontend-groups",
+            "user-guide/deployments-administration/deploy-on-kubernetes/configure-remote-wal",
+            "user-guide/deployments-administration/deploy-on-kubernetes/deploy-minio",
+            "user-guide/deployments-administration/deploy-on-kubernetes/deploy-kafka",
+            "user-guide/deployments-administration/deploy-on-kubernetes/deploy-greptimedb-infra-test"
+          ]
+        },
+        {
+          "type": "category",
+          "label": "Configuration",
+          "items": [
             {
-              "type": "category",
-              "label": "Kubernetes",
-              "items": [
-                {
-                  "type": "doc",
-                  "id": "user-guide/deployments-administration/deploy-on-kubernetes/overview",
-                  "label": "Overview"
-                },
-                "user-guide/deployments-administration/deploy-on-kubernetes/deploy-greptimedb-standalone",
-                "user-guide/deployments-administration/deploy-on-kubernetes/deploy-greptimedb-cluster",
-                "user-guide/deployments-administration/deploy-on-kubernetes/greptimedb-operator-management",
-                "user-guide/deployments-administration/deploy-on-kubernetes/common-helm-chart-configurations",
-                "user-guide/deployments-administration/deploy-on-kubernetes/configure-frontend-groups",
-                "user-guide/deployments-administration/deploy-on-kubernetes/configure-remote-wal"
-              ]
+              "type": "doc",
+              "id": "user-guide/deployments-administration/configuration",
+              "label": "Overview"
             },
-            {
-              "type": "category",
-              "label": "Manage Metadata",
-              "items": [
-                "user-guide/deployments-administration/manage-metadata/overview",
-                "user-guide/deployments-administration/manage-metadata/configuration",
-                "user-guide/deployments-administration/manage-metadata/restore-backup",
-                "user-guide/deployments-administration/manage-metadata/manage-etcd"
-              ]
-            },
-            {
-              "type": "category",
-              "label": "Write-Ahead Logging (WAL)",
-              "items": [
-                "user-guide/deployments-administration/wal/overview",
-                "user-guide/deployments-administration/wal/local-wal",
-                {
-                  "type": "category",
-                  "label": "Remote WAL",
-                  "items": [
-                    "user-guide/deployments-administration/wal/remote-wal/configuration",
-                    "user-guide/deployments-administration/wal/remote-wal/manage-kafka"
-                  ]
-                },
-                "user-guide/deployments-administration/wal/object-store-wal",
-                "user-guide/deployments-administration/wal/noop-wal"
-              ]
-            },
-            "user-guide/deployments-administration/configuration",
-            "user-guide/deployments-administration/rustfs-object-storage",
+            "user-guide/deployments-administration/configuration/protocols",
+            "user-guide/deployments-administration/configuration/storage",
+            "user-guide/deployments-administration/configuration/region-engine",
+            "user-guide/deployments-administration/configuration/metasrv"
+          ]
+        },
+        {
+          "type": "category",
+          "label": "Security",
+          "items": [
+            "user-guide/deployments-administration/security",
             {
               "type": "category",
               "label": "Authentication",
@@ -358,110 +346,378 @@
                 "user-guide/deployments-administration/authentication/static"
               ]
             },
+            "user-guide/deployments-administration/migrate-local-sql-file-access"
+          ]
+        },
+        {
+          "type": "category",
+          "label": "Storage and WAL",
+          "items": [
+            "user-guide/deployments-administration/rustfs-object-storage",
             {
               "type": "category",
-              "label": "Monitoring",
+              "label": "Write-Ahead Logging (WAL)",
               "items": [
-                {
-                  "type": "doc",
-                  "id": "user-guide/deployments-administration/monitoring/overview",
-                  "label": "Overview"
-                },
-                "user-guide/deployments-administration/monitoring/check-db-status",
-                "user-guide/deployments-administration/monitoring/standalone-monitoring",
-                "user-guide/deployments-administration/monitoring/cluster-monitoring-deployment",
-                "user-guide/deployments-administration/monitoring/monitor-cluster-with-prometheus",
-                "user-guide/deployments-administration/monitoring/key-logs",
-                "user-guide/deployments-administration/monitoring/tracing",
-                "user-guide/deployments-administration/monitoring/slow-query",
+                "user-guide/deployments-administration/wal/overview",
+                "user-guide/deployments-administration/wal/local-wal",
                 {
                   "type": "category",
-                  "label": "Events",
+                  "label": "Remote WAL",
                   "items": [
-                    {
-                      "type": "doc",
-                      "id": "user-guide/deployments-administration/monitoring/events/overview",
-                      "label": "Overview"
-                    },
-                    "user-guide/deployments-administration/monitoring/events/query-events",
-                    "user-guide/deployments-administration/monitoring/events/event-data-model",
-                    "user-guide/deployments-administration/monitoring/events/ddl-events",
-                    "user-guide/deployments-administration/monitoring/events/region-events",
-                    "user-guide/deployments-administration/monitoring/events/maintenance-events"
+                    "user-guide/deployments-administration/wal/remote-wal/configuration",
+                    "user-guide/deployments-administration/wal/remote-wal/manage-kafka",
+                    "user-guide/deployments-administration/wal/remote-wal/automq"
                   ]
                 },
-                "user-guide/deployments-administration/monitoring/runtime-info"
+                "user-guide/deployments-administration/wal/object-store-wal",
+                "user-guide/deployments-administration/wal/noop-wal"
               ]
-            },
-            "user-guide/deployments-administration/capacity-plan",
-            {
-              "type": "category",
-              "label": "Table and Region Operations",
-              "items": [
-                {
-                  "type": "doc",
-                  "id": "user-guide/deployments-administration/manage-data/overview",
-                  "label": "Overview"
-                },
-                "user-guide/deployments-administration/manage-data/basic-table-operations",
-                "user-guide/deployments-administration/manage-data/table-sharding",
-                "user-guide/deployments-administration/manage-data/region-migration",
-                "user-guide/deployments-administration/manage-data/region-failover",
-                "user-guide/deployments-administration/manage-data/repartition",
-                "user-guide/deployments-administration/manage-data/compaction",
-                "user-guide/deployments-administration/manage-data/gc"
-              ]
-            },
-            {
-              "type": "category",
-              "label": "Performance Tuning",
-              "items": [
-                "user-guide/deployments-administration/performance-tuning/performance-tuning-tips",
-                "user-guide/deployments-administration/performance-tuning/design-table",
-                "user-guide/deployments-administration/performance-tuning/write-batching"
-              ]
-            },
-            {
-              "type": "category",
-              "label": "Disaster Recovery",
-              "items": [
-                {
-                  "type": "doc",
-                  "id": "user-guide/deployments-administration/disaster-recovery/overview",
-                  "label": "Overview"
-                },
-                "user-guide/deployments-administration/disaster-recovery/back-up-&-restore-data",
-                "user-guide/deployments-administration/disaster-recovery/export-import-v2",
-                "user-guide/deployments-administration/disaster-recovery/back-up-&-restore-meta-data",
-                "user-guide/deployments-administration/disaster-recovery/dr-solution-based-on-cross-region-deployment-in-single-cluster"
-              ]
-            },
-            {
-              "type": "category",
-              "label": "Maintenance",
-              "items": [
-                "user-guide/deployments-administration/maintenance/maintenance-mode",
-                "user-guide/deployments-administration/maintenance/drain-datanode",
-                "user-guide/deployments-administration/maintenance/recovery-mode",
-                "user-guide/deployments-administration/maintenance/prevent-metadata-changes",
-                "user-guide/deployments-administration/maintenance/sequence-management",
-                "user-guide/deployments-administration/maintenance/table-reconciliation"
-              ]
-            },
-            "user-guide/deployments-administration/migrate-local-sql-file-access",
-            "user-guide/deployments-administration/troubleshooting",
-            "user-guide/deployments-administration/run-on-android",
-            "user-guide/deployments-administration/upgrade"
+            }
           ]
-        }
+        },
+        {
+          "type": "category",
+          "label": "Monitoring",
+          "items": [
+            {
+              "type": "doc",
+              "id": "user-guide/deployments-administration/monitoring/overview",
+              "label": "Overview"
+            },
+            "user-guide/deployments-administration/monitoring/check-db-status",
+            "user-guide/deployments-administration/monitoring/standalone-monitoring",
+            "user-guide/deployments-administration/monitoring/cluster-monitoring-deployment",
+            "user-guide/deployments-administration/monitoring/monitor-cluster-with-prometheus",
+            "user-guide/deployments-administration/monitoring/key-logs",
+            "user-guide/deployments-administration/monitoring/tracing",
+            "user-guide/deployments-administration/monitoring/slow-query",
+            "user-guide/deployments-administration/monitoring/alerts",
+            {
+              "type": "category",
+              "label": "Events",
+              "items": [
+                {
+                  "type": "doc",
+                  "id": "user-guide/deployments-administration/monitoring/events/overview",
+                  "label": "Overview"
+                },
+                "user-guide/deployments-administration/monitoring/events/query-events",
+                "user-guide/deployments-administration/monitoring/events/event-data-model",
+                "user-guide/deployments-administration/monitoring/events/ddl-events",
+                "user-guide/deployments-administration/monitoring/events/region-events",
+                "user-guide/deployments-administration/monitoring/events/maintenance-events"
+              ]
+            },
+            "user-guide/deployments-administration/monitoring/runtime-info"
+          ]
+        },
+        "user-guide/deployments-administration/troubleshooting",
+        {
+          "type": "category",
+          "label": "Performance Tuning",
+          "items": [
+            "user-guide/deployments-administration/performance-tuning/performance-tuning-tips",
+            "user-guide/deployments-administration/performance-tuning/write-batching"
+          ]
+        },
+        {
+          "type": "category",
+          "label": "Table and Region Operations",
+          "items": [
+            {
+              "type": "doc",
+              "id": "user-guide/deployments-administration/manage-data/overview",
+              "label": "Overview"
+            },
+            "user-guide/deployments-administration/manage-data/repartition",
+            "user-guide/deployments-administration/manage-data/region-migration",
+            "user-guide/deployments-administration/manage-data/region-failover",
+            "user-guide/deployments-administration/manage-data/compaction",
+            "user-guide/deployments-administration/manage-data/gc"
+          ]
+        },
+        {
+          "type": "category",
+          "label": "Backup and Disaster Recovery",
+          "items": [
+            {
+              "type": "doc",
+              "id": "user-guide/deployments-administration/disaster-recovery/overview",
+              "label": "Overview"
+            },
+            "user-guide/deployments-administration/disaster-recovery/back-up-&-restore-data",
+            "user-guide/deployments-administration/disaster-recovery/export-import-v2",
+            "user-guide/deployments-administration/disaster-recovery/back-up-&-restore-meta-data",
+            "user-guide/deployments-administration/disaster-recovery/dr-solution-based-on-cross-region-deployment-in-single-cluster",
+            "user-guide/deployments-administration/manage-metadata/restore-cluster-from-metadata"
+          ]
+        },
+        {
+          "type": "category",
+          "label": "Manage Metadata",
+          "items": [
+            "user-guide/deployments-administration/manage-metadata/overview",
+            "user-guide/deployments-administration/manage-metadata/configuration",
+            "user-guide/deployments-administration/manage-metadata/restore-backup",
+            "user-guide/deployments-administration/manage-metadata/manage-etcd"
+          ]
+        },
+        {
+          "type": "category",
+          "label": "Upgrade",
+          "items": [
+            "user-guide/deployments-administration/upgrade-procedure",
+            "user-guide/deployments-administration/upgrade",
+            "user-guide/deployments-administration/upgrade/v1-4",
+            "user-guide/deployments-administration/upgrade/v1-3",
+            "user-guide/deployments-administration/upgrade/v1-2",
+            "user-guide/deployments-administration/upgrade/v1-0"
+          ]
+        },
+        {
+          "type": "category",
+          "label": "Maintenance",
+          "items": [
+            "user-guide/deployments-administration/maintenance/maintenance-mode",
+            "user-guide/deployments-administration/maintenance/drain-datanode",
+            "user-guide/deployments-administration/maintenance/recovery-mode",
+            "user-guide/deployments-administration/maintenance/prevent-metadata-changes",
+            "user-guide/deployments-administration/maintenance/sequence-management",
+            "user-guide/deployments-administration/maintenance/table-reconciliation"
+          ]
+        },
+        "user-guide/deployments-administration/run-on-android"
       ]
     },
     {
       "type": "category",
-      "label": "Tutorials",
+      "label": "Reference",
       "items": [
-        "tutorials/k8s-metrics-monitor",
-        "tutorials/k8s-events-monitor"
+        {
+          "type": "category",
+          "label": "SQL",
+          "items": [
+            {
+              "type": "doc",
+              "id": "reference/sql/overview",
+              "label": "Overview"
+            },
+            "reference/sql/data-types",
+            "reference/sql/compatibility",
+            {
+              "type": "category",
+              "label": "Queries",
+              "items": [
+                "reference/sql/select",
+                "reference/sql/distinct",
+                "reference/sql/where",
+                "reference/sql/group_by",
+                "reference/sql/having",
+                "reference/sql/order_by",
+                "reference/sql/limit",
+                "reference/sql/offset",
+                "reference/sql/join",
+                "reference/sql/with",
+                "reference/sql/range",
+                "reference/sql/case",
+                "reference/sql/cast",
+                "reference/sql/tql",
+                "reference/sql/explain"
+              ]
+            },
+            {
+              "type": "category",
+              "label": "Data Definition",
+              "items": [
+                "reference/sql/create",
+                "reference/sql/alter",
+                "reference/sql/drop",
+                "reference/sql/comment",
+                "reference/sql/trigger-syntax"
+              ]
+            },
+            {
+              "type": "category",
+              "label": "Data Changes",
+              "items": [
+                "reference/sql/insert",
+                "reference/sql/replace",
+                "reference/sql/delete",
+                "reference/sql/truncate",
+                "reference/sql/copy"
+              ]
+            },
+            {
+              "type": "category",
+              "label": "Inspection and Administration",
+              "items": [
+                "reference/sql/show",
+                "reference/sql/session",
+                "reference/sql/describe_table",
+                "reference/sql/admin"
+              ]
+            },
+            {
+              "type": "category",
+              "label": "Functions",
+              "items": [
+                {
+                  "type": "doc",
+                  "id": "reference/sql/functions/overview",
+                  "label": "Overview"
+                },
+                {
+                  "type": "category",
+                  "label": "GreptimeDB Functions",
+                  "items": [
+                    {
+                      "type": "doc",
+                      "id": "reference/sql/functions/greptimedb",
+                      "label": "Core Functions"
+                    },
+                    "reference/sql/functions/geo",
+                    "reference/sql/functions/ip",
+                    "reference/sql/functions/json",
+                    "reference/sql/functions/vector",
+                    "reference/sql/functions/approximate",
+                    "reference/sql/functions/anomaly",
+                    "reference/sql/functions/partition"
+                  ]
+                },
+                {
+                  "type": "category",
+                  "label": "AI Functions",
+                  "items": [
+                    {
+                      "type": "doc",
+                      "id": "reference/sql/functions/ai/overview",
+                      "label": "Overview"
+                    },
+                    "reference/sql/functions/ai/functions"
+                  ]
+                },
+                "reference/sql/functions/df-functions"
+              ]
+            },
+            {
+              "type": "category",
+              "label": "Information Schema",
+              "items": [
+                {
+                  "type": "doc",
+                  "id": "reference/sql/information-schema/overview",
+                  "label": "Overview"
+                },
+                "reference/sql/information-schema/build-info",
+                "reference/sql/information-schema/character-sets",
+                "reference/sql/information-schema/collations",
+                "reference/sql/information-schema/collation-character-set-applicability",
+                "reference/sql/information-schema/columns",
+                "reference/sql/information-schema/compaction-tasks",
+                "reference/sql/information-schema/engines",
+                "reference/sql/information-schema/key-column-usage",
+                "reference/sql/information-schema/partitions",
+                "reference/sql/information-schema/procedure-info",
+                "reference/sql/information-schema/recycle-bin",
+                "reference/sql/information-schema/schemata",
+                "reference/sql/information-schema/statistics",
+                "reference/sql/information-schema/tables",
+                "reference/sql/information-schema/table-constraints",
+                "reference/sql/information-schema/table-semantics",
+                "reference/sql/information-schema/views",
+                "reference/sql/information-schema/flows",
+                "reference/sql/information-schema/flow-statistics",
+                "reference/sql/information-schema/region-peers",
+                "reference/sql/information-schema/region-info",
+                "reference/sql/information-schema/region-statistics",
+                "reference/sql/information-schema/cluster-info",
+                "reference/sql/information-schema/process-list",
+                "reference/sql/information-schema/ssts-index-meta",
+                "reference/sql/information-schema/ssts-manifest",
+                "reference/sql/information-schema/ssts-storage",
+                "reference/sql/information-schema/triggers",
+                "reference/sql/information-schema/alerts"
+              ]
+            },
+            {
+              "type": "category",
+              "label": "Greptime Private",
+              "items": [
+                {
+                  "type": "doc",
+                  "id": "reference/sql/greptime-private/overview",
+                  "label": "Overview"
+                },
+                "reference/sql/greptime-private/events",
+                "reference/sql/greptime-private/slow_queries",
+                "reference/sql/greptime-private/pipelines",
+                "reference/sql/greptime-private/semantic-entities",
+                "reference/sql/greptime-private/semantic-relationships"
+              ]
+            }
+          ]
+        },
+        {
+          "type": "category",
+          "label": "Protocols and APIs",
+          "items": [
+            {
+              "type": "doc",
+              "id": "user-guide/protocols/overview",
+              "label": "Overview"
+            },
+            "user-guide/protocols/http",
+            "reference/http-endpoints",
+            "user-guide/protocols/mysql",
+            "user-guide/protocols/postgresql",
+            "user-guide/protocols/postgresql-copy-in",
+            "user-guide/protocols/grpc",
+            "user-guide/protocols/influxdb-line-protocol",
+            "user-guide/protocols/opentsdb",
+            "user-guide/protocols/loki",
+            "user-guide/protocols/elasticsearch",
+            "user-guide/protocols/splunk"
+          ]
+        },
+        {
+          "type": "category",
+          "label": "Pipeline",
+          "items": [
+            "reference/pipeline/built-in-pipelines",
+            "reference/pipeline/write-log-api",
+            "reference/pipeline/pipeline-config",
+            "reference/pipeline/processors"
+          ]
+        },
+        {
+          "type": "category",
+          "label": "GreptimeDB Command Line Interface",
+          "items": [
+            "reference/command-lines/overview",
+            "reference/command-lines/metasrv",
+            "reference/command-lines/datanode",
+            "reference/command-lines/flownode",
+            "reference/command-lines/frontend",
+            "reference/command-lines/standalone",
+            {
+              "type": "category",
+              "label": "Utilities",
+              "items": [
+                "reference/command-lines/utilities/data",
+                "reference/command-lines/utilities/metadata",
+                "reference/command-lines/utilities/metadata-interaction",
+                "reference/command-lines/utilities/repair-logical-tables",
+                "reference/command-lines/utilities/repair-partition-columns"
+              ]
+            }
+          ]
+        },
+        "reference/configuration-options",
+        "reference/sql-tools",
+        "reference/time-durations",
+        "reference/about-greptimedb-engines",
+        "reference/telemetry",
+        "reference/glossary"
       ]
     },
     {
@@ -592,302 +848,107 @@
     },
     {
       "type": "category",
-      "label": "Reference",
+      "label": "Resources",
       "items": [
-        "reference/glossary",
-        {
-          "type": "category",
-          "label": "GreptimeDB Command Line Interface",
-          "items": [
-            "reference/command-lines/overview",
-            "reference/command-lines/metasrv",
-            "reference/command-lines/datanode",
-            "reference/command-lines/flownode",
-            "reference/command-lines/frontend",
-            "reference/command-lines/standalone",
-            {
-              "type": "category",
-              "label": "Utilities",
-              "items": [
-                "reference/command-lines/utilities/data",
-                "reference/command-lines/utilities/metadata",
-                "reference/command-lines/utilities/metadata-interaction",
-                "reference/command-lines/utilities/repair-logical-tables",
-                "reference/command-lines/utilities/repair-partition-columns"
-              ]
-            }
-          ]
-        },
-        "reference/sql-tools",
-        "reference/time-durations",
-        "reference/about-greptimedb-engines",
-        {
-          "type": "category",
-          "label": "SQL",
-          "items": [
-            {
-              "type": "doc",
-              "id": "reference/sql/overview",
-              "label": "Overview"
-            },
-            "reference/sql/data-types",
-            "reference/sql/alter",
-            "reference/sql/case",
-            "reference/sql/cast",
-            "reference/sql/comment",
-            "reference/sql/copy",
-            "reference/sql/create",
-            "reference/sql/delete",
-            "reference/sql/describe_table",
-            "reference/sql/distinct",
-            "reference/sql/drop",
-            "reference/sql/explain",
-            "reference/sql/group_by",
-            "reference/sql/having",
-            "reference/sql/insert",
-            "reference/sql/join",
-            "reference/sql/limit",
-            "reference/sql/offset",
-            "reference/sql/order_by",
-            "reference/sql/range",
-            "reference/sql/replace",
-            "reference/sql/select",
-            "reference/sql/show",
-            "reference/sql/tql",
-            "reference/sql/truncate",
-            "reference/sql/where",
-            "reference/sql/with",
-            "reference/sql/trigger-syntax",
-            {
-              "type": "category",
-              "label": "Functions",
-              "items": [
-                {
-                  "type": "doc",
-                  "id": "reference/sql/functions/overview",
-                  "label": "Overview"
-                },
-                {
-                  "type": "category",
-                  "label": "GreptimeDB Functions",
-                  "items": [
-                    {
-                      "type": "doc",
-                      "id": "reference/sql/functions/greptimedb",
-                      "label": "Core Functions"
-                    },
-                    "reference/sql/functions/geo",
-                    "reference/sql/functions/ip",
-                    "reference/sql/functions/json",
-                    "reference/sql/functions/vector",
-                    "reference/sql/functions/approximate",
-                    "reference/sql/functions/anomaly",
-                    "reference/sql/functions/partition"
-                  ]
-                },
-                {
-                  "type": "category",
-                  "label": "AI Functions",
-                  "items": [
-                    {
-                      "type": "doc",
-                      "id": "reference/sql/functions/ai/overview",
-                      "label": "Overview"
-                    },
-                    "reference/sql/functions/ai/functions"
-                  ]
-                },
-                "reference/sql/functions/df-functions"
-              ]
-            },
-            "reference/sql/admin",
-            "reference/sql/compatibility",
-            {
-              "type": "category",
-              "label": "Greptime Private",
-              "items": [
-                {
-                  "type": "doc",
-                  "id": "reference/sql/greptime-private/overview",
-                  "label": "Overview"
-                },
-                "reference/sql/greptime-private/events",
-                "reference/sql/greptime-private/slow_queries",
-                "reference/sql/greptime-private/pipelines",
-                "reference/sql/greptime-private/semantic-entities",
-                "reference/sql/greptime-private/semantic-relationships"
-              ]
-            },
-            {
-              "type": "category",
-              "label": "Information Schema",
-              "items": [
-                {
-                  "type": "doc",
-                  "id": "reference/sql/information-schema/overview",
-                  "label": "Overview"
-                },
-                "reference/sql/information-schema/build-info",
-                "reference/sql/information-schema/character-sets",
-                "reference/sql/information-schema/collations",
-                "reference/sql/information-schema/collation-character-set-applicability",
-                "reference/sql/information-schema/columns",
-                "reference/sql/information-schema/compaction-tasks",
-                "reference/sql/information-schema/engines",
-                "reference/sql/information-schema/key-column-usage",
-                "reference/sql/information-schema/partitions",
-                "reference/sql/information-schema/procedure-info",
-                "reference/sql/information-schema/recycle-bin",
-                "reference/sql/information-schema/schemata",
-                "reference/sql/information-schema/statistics",
-                "reference/sql/information-schema/tables",
-                "reference/sql/information-schema/table-constraints",
-                "reference/sql/information-schema/table-semantics",
-                "reference/sql/information-schema/views",
-                "reference/sql/information-schema/flows",
-                "reference/sql/information-schema/flow-statistics",
-                "reference/sql/information-schema/region-peers",
-                "reference/sql/information-schema/region-info",
-                "reference/sql/information-schema/region-statistics",
-                "reference/sql/information-schema/cluster-info",
-                "reference/sql/information-schema/process-list",
-                "reference/sql/information-schema/ssts-index-meta",
-                "reference/sql/information-schema/ssts-manifest",
-                "reference/sql/information-schema/ssts-storage",
-                "reference/sql/information-schema/triggers",
-                "reference/sql/information-schema/alerts"
-              ]
-            }
-          ]
-        },
-        {
-          "type": "category",
-          "label": "Pipeline",
-          "items": [
-            "reference/pipeline/built-in-pipelines",
-            "reference/pipeline/write-log-api",
-            "reference/pipeline/pipeline-config"
-          ]
-        },
-        "reference/http-endpoints",
-        "reference/telemetry",
-        "reference/gtctl"
-      ]
-    },
-    {
-      "type": "category",
-      "label": "Contributor Guide",
-      "items": [
-        {
-          "type": "doc",
-          "id": "contributor-guide/overview",
-          "label": "Overview"
-        },
-        "contributor-guide/getting-started",
-        {
-          "type": "category",
-          "label": "Frontend",
-          "items": [
-            {
-              "type": "doc",
-              "id": "contributor-guide/frontend/overview",
-              "label": "Overview"
-            },
-            "contributor-guide/frontend/table-sharding",
-            "contributor-guide/frontend/distributed-querying"
-          ]
-        },
-        {
-          "type": "category",
-          "label": "Datanode",
-          "items": [
-            {
-              "type": "doc",
-              "id": "contributor-guide/datanode/overview",
-              "label": "Overview"
-            },
-            "contributor-guide/datanode/storage-engine",
-            "contributor-guide/datanode/memtable",
-            "contributor-guide/datanode/query-engine",
-            "contributor-guide/datanode/data-persistence-indexing",
-            "contributor-guide/datanode/wal",
-            "contributor-guide/datanode/metric-engine"
-          ]
-        },
-        {
-          "type": "category",
-          "label": "Metasrv",
-          "items": [
-            {
-              "type": "doc",
-              "id": "contributor-guide/metasrv/overview",
-              "label": "Overview"
-            },
-            "contributor-guide/metasrv/admin-api",
-            "contributor-guide/metasrv/selector"
-          ]
-        },
-        {
-          "type": "category",
-          "label": "Flownode",
-          "items": [
-            {
-              "type": "doc",
-              "id": "contributor-guide/flownode/overview",
-              "label": "Overview"
-            },
-            "contributor-guide/flownode/batching_mode",
-            "contributor-guide/flownode/dataflow"
-          ]
-        },
-        {
-          "type": "category",
-          "label": "Tests",
-          "items": [
-            {
-              "type": "doc",
-              "id": "contributor-guide/tests/overview",
-              "label": "Overview"
-            },
-            "contributor-guide/tests/unit-test",
-            "contributor-guide/tests/integration-test",
-            "contributor-guide/tests/sqlness-test"
-          ]
-        },
-        {
-          "type": "category",
-          "label": "How To",
-          "items": [
-            "contributor-guide/how-to/how-to-write-sdk",
-            "contributor-guide/how-to/how-to-use-tokio-console",
-            "contributor-guide/how-to/how-to-trace-greptimedb"
-          ]
-        }
-      ]
-    },
-    {
-      "type": "category",
-      "label": "Release Notes",
-      "items": [
+        "faq-and-others/faq",
         "reference/about-greptimedb-version",
         {
           "type": "link",
           "label": "Releases",
           "href": "/release-notes"
-        }
-      ]
-    },
-    {
-      "type": "category",
-      "label": "FAQ and Others",
-      "items": [
-        {
-          "type": "doc",
-          "id": "faq-and-others/overview",
-          "label": "Overview"
         },
-        "faq-and-others/vibecoding",
-        "faq-and-others/faq"
+        {
+          "type": "category",
+          "label": "Contributor Guide",
+          "items": [
+            {
+              "type": "doc",
+              "id": "contributor-guide/overview",
+              "label": "Overview"
+            },
+            "contributor-guide/getting-started",
+            {
+              "type": "category",
+              "label": "Frontend",
+              "items": [
+                {
+                  "type": "doc",
+                  "id": "contributor-guide/frontend/overview",
+                  "label": "Overview"
+                },
+                "contributor-guide/frontend/table-sharding",
+                "contributor-guide/frontend/distributed-querying"
+              ]
+            },
+            {
+              "type": "category",
+              "label": "Datanode",
+              "items": [
+                {
+                  "type": "doc",
+                  "id": "contributor-guide/datanode/overview",
+                  "label": "Overview"
+                },
+                "contributor-guide/datanode/storage-engine",
+                "contributor-guide/datanode/memtable",
+                "contributor-guide/datanode/query-engine",
+                "contributor-guide/datanode/scan-metrics",
+                "contributor-guide/datanode/data-persistence-indexing",
+                "contributor-guide/datanode/wal",
+                "contributor-guide/datanode/metric-engine"
+              ]
+            },
+            {
+              "type": "category",
+              "label": "Metasrv",
+              "items": [
+                {
+                  "type": "doc",
+                  "id": "contributor-guide/metasrv/overview",
+                  "label": "Overview"
+                },
+                "contributor-guide/metasrv/admin-api",
+                "contributor-guide/metasrv/selector"
+              ]
+            },
+            {
+              "type": "category",
+              "label": "Flownode",
+              "items": [
+                {
+                  "type": "doc",
+                  "id": "contributor-guide/flownode/overview",
+                  "label": "Overview"
+                },
+                "contributor-guide/flownode/batching_mode"
+              ]
+            },
+            {
+              "type": "category",
+              "label": "Tests",
+              "items": [
+                {
+                  "type": "doc",
+                  "id": "contributor-guide/tests/overview",
+                  "label": "Overview"
+                },
+                "contributor-guide/tests/unit-test",
+                "contributor-guide/tests/integration-test",
+                "contributor-guide/tests/sqlness-test"
+              ]
+            },
+            {
+              "type": "category",
+              "label": "How To",
+              "items": [
+                "contributor-guide/how-to/how-to-write-sdk",
+                "contributor-guide/how-to/how-to-use-tokio-console",
+                "contributor-guide/how-to/how-to-trace-greptimedb",
+                "contributor-guide/how-to/how-to-benchmark-region-scans"
+              ]
+            }
+          ]
+        }
       ]
     }
   ]

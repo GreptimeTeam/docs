@@ -14,8 +14,8 @@ description: 介绍表分片技术及其在 GreptimeDB 中的应用，包括分�
 | 需求 | 建议做法 |
 | --- | --- |
 | 自行划分边界，将相关数据放在同一分区 | 按列值范围[创建分区表](#创建分区表)。 |
-| 建表时将大量不同的键分散到指定数量的分区 | 使用[哈希分区](#哈希分区)。对于 Metric Engine 物理表，可在建表时设置 `metric_table_partitions`。 |
-| 让 GreptimeDB Enterprise 根据写入负载自动拆分热点 Region | 先创建未分区表，再[配置 Auto Repartition](/enterprise/autopilot/auto-repartition.md)。Auto Repartition 无法拆分哈希分区。 |
+| 建表时将大量不同的键分散到指定数量的分区 | 使用[哈希分区](#哈希分区)。Metric Engine 物理表默认有 16 个哈希分区，可在建表时通过 `metric_table_partitions` 调整。 |
+| 让 GreptimeDB Enterprise 根据写入负载自动拆分热点 Region | 先创建未分区表，再[配置 Auto Repartition](/enterprise/autopilot/auto-repartition.md)。Auto Repartition 无法拆分哈希分区，因此创建 Metric Engine 物理表时需设置 `metric_table_partitions = '1'`。 |
 | 手动调整已有表的分区边界 | 使用[重分区](/user-guide/deployments-administration/manage-data/repartition.md)。 |
 
 选择分区列时，尽量让写入分散到不同分区。如果大部分写入的键值相同，即使采用哈希分区，这些数据仍会写入同一个分区。还应考虑常用的查询条件。按分区列过滤有助于 GreptimeDB 跳过无关分区。
@@ -26,11 +26,10 @@ description: 介绍表分片技术及其在 GreptimeDB 中的应用，包括分�
 
 ## 分区
 
-在 GreptimeDB 中，表可以按列值范围进行水平分区。
-目前，GreptimeDB 支持使用 `PARTITION ON COLUMNS` 语法进行范围分区。
+在 GreptimeDB 中，表可以按列值范围或[哈希](#哈希分区)进行水平分区，
+两种方式都使用 `PARTITION ON COLUMNS` 语法。
 
-每个分区仅包含表中的一部分数据，
-并按某些列的值范围进行分组。
+每个分区仅包含表中的一部分数据。
 例如，我们可以在 GreptimeDB 中这样分区一个表：
 
 ```sql
@@ -106,7 +105,7 @@ iceberg_hash("host") >= 1073741824
 下方的示例创建了一个表并基于 `device_id` 列进行分区。
 
 ```SQL
-CREATE TABLE sensor_readings (
+CREATE TABLE sensor_readings_by_device (
   device_id INT16,
   reading_value FLOAT64,
   ts TIMESTAMP DEFAULT current_timestamp(),
@@ -144,10 +143,11 @@ PARTITION ON COLUMNS (device_id, area) (
 ## 为已有表分区
 
 你也可以使用 `ALTER TABLE ... PARTITION ON COLUMNS` 为已有的未分区表分区。
-它的语法和创建分区表类似，只是把分区规则添加到已有表上：
+它的语法和创建分区表类似，只是把分区规则添加到已有表上。
+以下示例为未分区的 `sensor_history` 表分区，该表的列与 `sensor_readings` 相同：
 
 ```sql
-ALTER TABLE sensor_readings PARTITION ON COLUMNS (device_id, area) (
+ALTER TABLE sensor_history PARTITION ON COLUMNS (device_id, area) (
   device_id < 100 AND area < 'South',
   device_id < 100 AND area >= 'South',
   device_id >= 100 AND area <= 'East',

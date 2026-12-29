@@ -3,9 +3,9 @@ keywords: [数据管理, 数据更新, 数据删除, TTL 策略, 数据保留]
 description: 在 GreptimeDB 中更新、删除和清空数据，以及用 TTL 策略控制数据留存。
 ---
 
-<AnchorAlias id="管理数据" />
-
 # 更新、删除与 TTL
+
+<AnchorAlias id="管理数据" />
 
 GreptimeDB 没有 `UPDATE` 语句，更新通过覆盖写入完成，具体行为取决于表的 merge 模式。本页覆盖数据的更新、删除和过期。表和 Region 的运维操作——分片、迁移、compaction——见[表与 Region 运维](/user-guide/deployments-administration/manage-data/overview.md)。
 
@@ -54,7 +54,7 @@ VALUES ("127.0.0.1", "2024-07-11 20:00:00", 0.8, 0.1);
 SELECT * FROM monitor;
 ```
 
-```sql
+```text
 +-----------+---------------------+------+--------+
 | host      | ts                  | cpu  | memory |
 +-----------+---------------------+------+--------+
@@ -77,7 +77,7 @@ VALUES ("127.0.0.1", "2024-07-11 20:00:00", 0.5, 0.1);
 SELECT * FROM monitor;
 ```
 
-```sql
+```text
 +-----------+---------------------+------+--------+
 | host      | ts                  | cpu  | memory |
 +-----------+---------------------+------+--------+
@@ -103,7 +103,7 @@ VALUES ("127.0.0.1", "2024-07-11 20:00:00", 0.5);
 SELECT * FROM monitor;
 ```
 
-```sql
+```text
 +-----------+---------------------+------+--------+
 | host      | ts                  | cpu  | memory |
 +-----------+---------------------+------+--------+
@@ -145,7 +145,7 @@ VALUES ("127.0.0.1", "2024-07-11 20:00:00", 0.5);
 这将更新 `cpu` 字段，同时保持 `memory` 字段不变。
 结果将为：
 
-```sql
+```text
 +-----------+---------------------+------+--------+
 | host      | ts                  | cpu  | memory |
 +-----------+---------------------+------+--------+
@@ -169,7 +169,7 @@ VALUES ("127.0.0.1", "2024-07-11 20:00:01", NULL);
 
 不会更新任何内容：
 
-```sql
+```text
 +-----------+---------------------+------+--------+
 | host      | ts                  | cpu  | memory |
 +-----------+---------------------+------+--------+
@@ -184,13 +184,20 @@ VALUES ("127.0.0.1", "2024-07-11 20:00:01", NULL);
 在创建表时，GreptimeDB 支持 `append_mode` 选项，该选项始终将新数据插入表中。
 当你想要保留所有历史数据（例如日志）时十分有用。
 
-你只能使用 SQL 创建带有 `append_mode` 选项的表。
-成功创建表后，所有[写入数据的协议](/user-guide/ingest-data/overview.md)都将在表中始终插入新数据。
+可以用以下方式设置 `append_mode`：
+
+- 在 `CREATE TABLE` 语句中指定该选项。
+- 由写入协议自动建表时，在写入请求中携带 HTTP header `x-greptime-hints: append_mode=true`，参见 [Hints](/user-guide/protocols/http.md#hints)。
+- 用 `ALTER TABLE <table> SET 'append_mode'='true'` 修改已有的表。设置后不能改回 `false`。
+
+GreptimeDB 为日志和链路追踪自动创建的表默认为 append-only 表。
+
+设置该选项后，所有[写入数据的协议](/user-guide/ingest-data/overview.md)都将在表中始终插入新数据。
 
 例如，你可以创建一个带有 `append_mode` 选项的 `app_logs` 表，如下所示。
 `host` 和 `log_level` 列表示 tag，`ts` 列表示 time index。
 
-```sql
+```sql only=http,mysql
 CREATE TABLE app_logs (
     ts TIMESTAMP TIME INDEX,
     host STRING,
@@ -203,7 +210,7 @@ CREATE TABLE app_logs (
 
 向 `app_logs` 表中插入一行新数据：
 
-```sql
+```sql only=http,mysql
 INSERT INTO app_logs (ts, host, api_path, log_level, `log`)
 VALUES ('2024-07-11 20:00:10', 'host1', '/api/v1/resource', 'ERROR', 'Connection timeout');
 ```
@@ -216,7 +223,7 @@ SELECT * FROM app_logs;
 
 输出将为：
 
-```sql
+```text
 +---------------------+-------+------------------+-----------+--------------------+
 | ts                  | host  | api_path         | log_level | log                |
 +---------------------+-------+------------------+-----------+--------------------+
@@ -227,7 +234,7 @@ SELECT * FROM app_logs;
 
 你可以插入具有相同 tag 和 time index 的新数据：
 
-```sql
+```sql only=http,mysql
 INSERT INTO app_logs (ts, host, api_path, log_level, `log`)
 -- 与现有数据相同的标签 `host1` 和 `ERROR`，相同的时间索引 2024-07-11 20:00:10
 VALUES ('2024-07-11 20:00:10', 'host1', '/api/v1/resource', 'ERROR', 'Connection reset');
@@ -239,7 +246,7 @@ VALUES ('2024-07-11 20:00:10', 'host1', '/api/v1/resource', 'ERROR', 'Connection
 SELECT * FROM app_logs;
 ```
 
-```sql
+```text
 +---------------------+-------+------------------+-----------+--------------------+
 | ts                  | host  | api_path         | log_level | log                |
 +---------------------+-------+------------------+-----------+--------------------+
@@ -259,7 +266,8 @@ SELECT * FROM app_logs;
 过多的删除可能会对查询性能产生负面影响。
 :::
 
-只能使用 SQL 删除数据。
+启用了 `append_mode` 的表不支持 `DELETE`，可以用 [TTL 策略](#使用-ttl-策略保留数据)清理过期数据。
+
 例如，要从 `monitor` 表中删除具有 tag `host` 和 time index `ts` 的行：
 
 ```sql
@@ -268,7 +276,7 @@ DELETE FROM monitor WHERE host='127.0.0.2' AND ts=1667446798450;
 
 输出将为：
 
-```sql
+```text
 Query OK, 1 row affected (0.00 sec)
 ```
 
@@ -321,6 +329,8 @@ CREATE DATABASE test WITH ('ttl'='7d');
 你可以同时为 table 和 database 设置 TTL 策略。
 如果 table 有自己的 TTL 策略，则该策略将优先于 database 的 TTL 策略，
 否则 database 的 TTL 策略将被应用于 table。
+
+使用 [Metric Engine](/user-guide/ingest-data/for-observability/prometheus.md#通过使用-metric-engine-提高效率) 存储的指标，TTL 设置在物理表上，例如 `ALTER TABLE greptime_physical_table SET 'ttl'='90d'`，对该物理表中的所有指标生效。如果不同指标需要不同的保留时间，将它们写入不同的物理表或数据库。
 
 `'ttl'` 参数的值可以是持续时间（例如 `1hour 12min 5s`）、`instant` 或 `forever`。有关详细信息，请参阅 [CREATE](/reference/sql/create.md#创建指定-ttl-的表) 语句的文档。
 

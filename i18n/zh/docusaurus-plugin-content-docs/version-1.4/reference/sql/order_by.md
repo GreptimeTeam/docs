@@ -11,19 +11,21 @@ description: 介绍了 `ORDER BY` 语法的基本用法，通过示例展示了�
 
 `ORDER BY` 的基本语法如下：
 
-```sql
+```sql no-run
 SELECT column1, column2, ...
 FROM table_name
-ORDER BY column1 [ASC | DESC], column2 [ASC | DESC], ...;
+ORDER BY column1 [ASC | DESC] [NULLS { FIRST | LAST }], column2 [ASC | DESC] [NULLS { FIRST | LAST }], ...;
 ```
 
 `ORDER BY` 可以用于一个或多个列。ASC 关键字用于升序排序（默认），DESC 关键字用于降序排序。
+
+默认情况下，升序时 `NULL` 排在最后，降序时 `NULL` 排在最前。使用 `NULLS FIRST` 或 `NULLS LAST` 可以指定 `NULL` 的位置。
 
 # 示例
 
 假如我们有一个名为 `system_metrics` 的表：
 
-```sql
+```text
 +-------+-------+----------+-------------+-----------+---------------------+
 | host  | idc   | cpu_util | memory_util | disk_util | ts                  |
 +-------+-------+----------+-------------+-----------+---------------------+
@@ -44,7 +46,7 @@ ORDER BY memory_util ASC;
 
 结果为：
 
-```sql
+```text
 +-------+-------+----------+-------------+-----------+---------------------+
 | host  | idc   | cpu_util | memory_util | disk_util | ts                  |
 +-------+-------+----------+-------------+-----------+---------------------+
@@ -65,7 +67,7 @@ ORDER BY disk_util DESC;
 
 结果为：
 
-```sql
+```text
 +-------+-------+----------+-------------+-----------+---------------------+
 | host  | idc   | cpu_util | memory_util | disk_util | ts                  |
 +-------+-------+----------+-------------+-----------+---------------------+
@@ -75,4 +77,25 @@ ORDER BY disk_util DESC;
 | host1 | idc_e |     NULL |        66.7 |      40.6 | 2022-11-03 03:39:57 |
 | host1 | idc_a |     11.8 |        10.3 |      10.3 | 2022-11-03 03:39:57 |
 +-------+-------+----------+-------------+-----------+---------------------+
+```
+
+根据 `cpu_util` 列降序排序，并将 `NULL` 排在最后：
+
+```sql
+SELECT idc, cpu_util FROM system_metrics
+ORDER BY cpu_util DESC NULLS LAST;
+```
+
+结果为：
+
+```text
++-------+----------+
+| idc   | cpu_util |
++-------+----------+
+| idc_a |     80.1 |
+| idc_c |     50.1 |
+| idc_b |       50 |
+| idc_a |     11.8 |
+| idc_e |     NULL |
++-------+----------+
 ```

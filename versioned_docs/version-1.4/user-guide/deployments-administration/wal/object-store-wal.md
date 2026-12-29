@@ -28,7 +28,7 @@ Every WAL file is written with a conditional create; with `type = "S3"`, Greptim
 
 GreptimeDB checks this at startup, before it reads the WAL. It creates an object with a unique name under `<prefix>/datanodes/<node_id>/epochs/<generation>/probes/` twice, and the object store must refuse the second create. Then GreptimeDB deletes the object. If the object store accepts the second create, GreptimeDB refuses to start with an `Invalid WAL object store` error that says the object store overwrote an existing object on a conditional create. The check costs two writes and one delete per start. If the delete fails, GreptimeDB logs a warning and the object stays; GreptimeDB never reads it, and you can delete it. The check finds a store that ignores the condition, but not one that enforces it only some of the time, so also check the versions below.
 
-Credentials and bucket policies must allow access to the whole `<prefix>/`, not only `objects/`. Otherwise the first create fails and GreptimeDB refuses to start with `Failed to write WAL object, path: .../probes/<uuid>`.
+Credentials and bucket policies must allow access to the whole `<prefix>/`, not only `objects/`. Otherwise the first create fails and GreptimeDB refuses to start with `Failed to write WAL object, path: .../probes/<uuid>`. If the WAL has a storage provider of its own, also allow access to `.greptime_probe/` under the root of that provider. The [storage startup probe](/user-guide/deployments-administration/configuration/storage.md) uses this directory, and GreptimeDB refuses to start when the probe fails.
 
 The following object stores are known to support conditional create:
 
@@ -76,7 +76,7 @@ For a new instance that meets the [Requirements](#requirements), setting `provid
 | Configuration Option    | Description | Default Value |
 | ----------------------- | ----------- | ------------- |
 | `provider`              | The provider of the WAL. Set it to `experimental_object_store` to use the object store WAL. | `"raft_engine"` |
-| `storage_provider`      | The storage provider that stores the WAL. Leave it empty to use the default object store configured in `[storage]`. Otherwise, set it to the `name` of a configured storage provider, see [Storage engine provider](/user-guide/deployments-administration/configuration.md#storage-engine-provider). | `""` |
+| `storage_provider`      | The storage provider that stores the WAL. Leave it empty to use the default object store configured in `[storage]`. Otherwise, set it to the `name` of a configured storage provider, see [Storage engine provider](/user-guide/deployments-administration/configuration/storage.md#storage-engine-provider). | `""` |
 | `prefix`                | The path under which the WAL is stored in the storage provider. It must be a non-empty relative path without empty or `..` components. | `"wal"` |
 | `flush_interval`        | How often buffered writes are written to the object store. It must be at least `10ms`. See [Latency and request cost](#latency-and-request-cost). | `"100ms"` |
 | `max_batch_bytes`       | The amount of buffered data at which it is written to the object store without waiting for `flush_interval`. | `"8MB"` |
@@ -102,7 +102,7 @@ The general form is `<prefix>/datanodes/<node_id>/epochs/<generation>/objects/`.
 
 To move only the WAL to another location, store it in a storage provider of its own:
 
-1. If the new location is not configured yet, add it as a storage provider in `[[storage.providers]]`, see [Storage engine provider](/user-guide/deployments-administration/configuration.md#storage-engine-provider). Keep the storage providers that your tables use unchanged.
+1. If the new location is not configured yet, add it as a storage provider in `[[storage.providers]]`, see [Storage engine provider](/user-guide/deployments-administration/configuration/storage.md#storage-engine-provider). Keep the storage providers that your tables use unchanged.
 2. Stop GreptimeDB.
 3. Copy every file under `<prefix>/` from the old location to the same paths in the new location.
 4. Set `storage_provider` to the `name` of the new storage provider and start GreptimeDB.

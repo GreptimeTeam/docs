@@ -292,7 +292,7 @@ WITH (FORMAT = 'parquet');
 
 ## Local/server-side Parquet path
 
-`COPY TO` writes on the GreptimeDB server node, not the agent/client machine. On a v1.3 or later self-monitoring instance, the path must be inside `storage.copy_root`; see the path rule in [`export-copy.md`](export-copy.md).
+`COPY TO` writes on the GreptimeDB server node, not the agent/client machine. On a v1.2 or later self-monitoring instance, the path is relative to the copy root; for earlier versions and the full rule, see the path rule in [`export-copy.md`](export-copy.md).
 
 ```sql
 COPY (
@@ -301,7 +301,7 @@ COPY (
   WHERE timestamp >= '<export_start_utc>'
     AND timestamp < '<export_end_utc>'
   ORDER BY timestamp
-) TO '/tmp/greptimedb-incident-export/<incident-id>/gt_logs_<start>_<end>.parquet'
+) TO 'greptimedb-incident-export/<incident-id>/gt_logs_<start>_<end>.parquet'
 WITH (FORMAT = 'parquet');
 ```
 

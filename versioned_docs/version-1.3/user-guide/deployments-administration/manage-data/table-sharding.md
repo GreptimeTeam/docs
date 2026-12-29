@@ -75,7 +75,7 @@ You can use the MySQL CLI to [connect to GreptimeDB](/user-guide/protocols/mysql
 The following example creates a table and partitions it based on the `device_id` column.
 
 ```SQL
-CREATE TABLE sensor_readings (
+CREATE TABLE sensor_readings_by_device (
     device_id INT16,
     reading_value FLOAT64,
     ts TIMESTAMP DEFAULT current_timestamp(),
@@ -113,10 +113,11 @@ The following content uses the `sensor_readings` table with two partition column
 ## Partition an existing table
 
 You can also partition an existing unpartitioned table with `ALTER TABLE ... PARTITION ON COLUMNS`.
-The syntax is similar to creating a partitioned table, except that the partition rule is added to an existing table:
+The syntax is similar to creating a partitioned table, except that the partition rule is added to an existing table.
+The following example partitions `sensor_history`, an unpartitioned table with the same columns as `sensor_readings`:
 
 ```sql
-ALTER TABLE sensor_readings PARTITION ON COLUMNS (device_id, area) (
+ALTER TABLE sensor_history PARTITION ON COLUMNS (device_id, area) (
   device_id < 100 AND area < 'South',
   device_id < 100 AND area >= 'South',
   device_id >= 100 AND area <= 'East',
@@ -239,4 +240,4 @@ ORDER BY device_id;
 
 ## Inspect a sharded table
 
-GreptimeDB provides severals system table to check DB's state. For table sharding information, you can query [`information_schema.partitions`](/reference/sql/information-schema/partitions.md) which gives the detail of partitions inside one table, and [`information_schema.region_peers`](/reference/sql/information-schema/region-peers.md) which gives the runtime distribution of regions.
+GreptimeDB provides several system tables to check DB's state. For table sharding information, you can query [`information_schema.partitions`](/reference/sql/information-schema/partitions.md) which gives the detail of partitions inside one table, and [`information_schema.region_peers`](/reference/sql/information-schema/region-peers.md) which gives the runtime distribution of regions.

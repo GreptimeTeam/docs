@@ -1,6 +1,6 @@
 ---
 keywords: [release notes, greptimedb enterprise]
-description: Release notes for GreptimeDB Enterprise version 25.05, highlighting new features like elasticsearch compatibility, read replicas and triggers.
+description: Release notes for GreptimeDB Enterprise version 25.11, covering bulk ingestion for Prometheus remote write and alert state management for triggers.
 ---
 
 # GreptimeDB Enterprise 25.11

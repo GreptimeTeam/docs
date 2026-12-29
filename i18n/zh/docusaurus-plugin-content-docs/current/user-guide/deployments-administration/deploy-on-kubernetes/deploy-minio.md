@@ -7,6 +7,10 @@ description: 在 Kubernetes 上使用 Helm Chart 部署 MinIO 分布式对象存
 
 在该指南中，你将学会如何使用 Helm Chart 在 Kubernetes 上部署 MinIO 集群。
 
+:::note
+MinIO 的[开源仓库](https://github.com/minio/minio)已归档，处于只读状态。新部署请使用云对象存储服务或 [RustFS](/user-guide/deployments-administration/rustfs-object-storage.md)。
+:::
+
 ## 前置依赖
 
 - Kubernetes >= v1.18.0
@@ -227,7 +231,9 @@ objectStorage:
 - 安装 Prometheus Operator (例如: [kube-prometheus-stack](https://github.com/prometheus-community/helm-charts/tree/main/charts/kube-prometheus-stack))。
 - 安装 ServiceMonitor CRD。
 
-要监控 MinIO 集群，你需要提前部署好监控系统（如 Prometheus 和 Grafana）。然后在 `minio-values.yaml` 中增加以下内容，并重新执行更新 MinIO 配置：
+要监控 MinIO 集群，请先部署监控系统（如 Prometheus 和 Grafana）。然后在 `minio-values.yaml` 中增加以下内容，并重新执行部署命令，更新 MinIO 配置。
+
+`labels` 必须与 Prometheus 实例的 `serviceMonitorSelector` 匹配。kube-prometheus-stack 默认选择标签 `release: <release-name>`，其中 `<release-name>` 是它的 Helm release 名称。以下示例使用的 release 名称为 `prometheus`。
 
 ```yaml
 metrics:
@@ -236,7 +242,7 @@ metrics:
     enabled: true
     namespace: minio
     labels:
-      release: kube-prometheus-stack
+      release: prometheus
     interval: 30s
 ```
 

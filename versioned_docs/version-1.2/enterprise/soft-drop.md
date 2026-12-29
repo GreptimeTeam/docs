@@ -5,7 +5,7 @@ description: How to enable and use soft-drop tables in GreptimeDB Enterprise.
 
 # Soft-Drop Tables
 
-Soft-drop protects tables from accidental `DROP TABLE` operations in distributed GreptimeDB clusters. When enabled, `DROP TABLE` closes the table regions and moves the table metadata to tombstones instead of immediately deleting the physical data. You can restore the table before the retention period expires, or purge it manually when you are sure the table is no longer needed.
+Soft-drop protects tables from accidental `DROP TABLE` operations in distributed GreptimeDB clusters. When enabled, `DROP TABLE` moves the table to a recycle bin instead of immediately deleting its data. You can restore the table before the retention period expires, or purge it manually when you are sure the table is no longer needed.
 
 Soft-drop applies to supported table engines in distributed mode. Standalone mode keeps the existing hard-drop behavior. File-engine tables and metric logical tables also keep hard-drop behavior when the cluster-wide soft-drop switch is enabled.
 
@@ -83,14 +83,14 @@ The table is restored with its original data if no live table with the same full
 Use the admin function `purge_table()` to permanently delete a soft-dropped table before the retention deadline:
 
 ```sql
-ADMIN purge_table("monitor");
+ADMIN purge_table('monitor');
 ```
 
 You can pass an unqualified, schema-qualified, or fully qualified table name:
 
 ```sql
-ADMIN purge_table("public.monitor");
-ADMIN purge_table("greptime.public.monitor");
+ADMIN purge_table('public.monitor');
+ADMIN purge_table('greptime.public.monitor');
 ```
 
 Purging is permanent. After purge finishes, the table disappears from `information_schema.recycle_bin` and cannot be restored. `purge_table()` is available only through the `ADMIN` statement; calling it from a normal `SELECT` statement is rejected.
@@ -99,9 +99,9 @@ Purging is permanent. After purge finishes, the table disappears from `informati
 
 - You can create a new table with the same name after the old table is soft-dropped.
 - `UNDROP TABLE` fails if a live table with the same full name already exists.
-- Dropping a newly recreated table fails while an older tombstone still owns the same full name. Purge or restore the older tombstone first.
-- `ADMIN purge_table("table_name")` resolves the tombstoned table, not a live table with the same name.
+- Dropping a newly recreated table fails while an older soft-dropped table has the same full name. Purge or restore the older table first.
+- `ADMIN purge_table('table_name')` applies to the soft-dropped table, not a live table with the same name.
 
 ## Automatic purge
 
-Metasrv GC periodically scans soft-dropped tables. When a table's `retention_expires_at` deadline has passed, GC submits the same purge procedure used by `ADMIN purge_table()`. The retention deadline is fixed when the table is dropped, so changing `gc.experimental_soft_drop.retention` later does not change existing dropped tables.
+After a table's `retention_expires_at` deadline has passed, GC purges it automatically. The retention deadline is fixed when the table is dropped, so changing `gc.experimental_soft_drop.retention` later does not change existing dropped tables.

@@ -54,7 +54,7 @@ curl -i -XPOST "http://localhost:4000/v1/influxdb/write?db=public&precision=ms&u
 
 ```shell
 curl -i -XPOST "http://localhost:4000/v1/influxdb/write?db=public&precision=ms&u=<greptime_user>&p=<greptimedb_password>" \
-  -H 'x-greptime-hint-append_mode: true' \
+  -H 'x-greptime-hints: append_mode=true' \
   --data-binary \
   'monitor,host=127.0.0.1 cpu=0.1,memory=0.4 1667446797450'
 ```

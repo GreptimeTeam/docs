@@ -11,7 +11,7 @@ The `TABLE_CONSTRAINTS` table describes which tables have constraints.
 DESC INFORMATION_SCHEMA.table_constraints;
 ```
 
-```sql
+```text
 +--------------------+--------+------+------+---------+---------------+
 | Column             | Type   | Key  | Null | Default | Semantic Type |
 +--------------------+--------+------+------+---------+---------------+
@@ -35,13 +35,13 @@ The columns in the table:
 * `CONSTRAINT_TYPE`: The type of the constraint. The value can be `TIME INDEX` or `PRIMARY KEY`. These key constraints are also visible in [`STATISTICS`](./statistics.md), which backs `SHOW INDEX`.
 * `ENFORCED`: Whether the constraint is enforced. GreptimeDB reports `YES` for time-index and primary-key constraints.
 
-```sql
+```sql only=mysql
 select * from INFORMATION_SCHEMA.table_constraints WHERE table_name = 'monitor'\G;
 ```
 
 The output:
 
-```sql
+```text
 *************************** 1. row ***************************
 constraint_catalog: def
  constraint_schema: public
@@ -58,3 +58,4 @@ constraint_catalog: def
         table_name: monitor
    constraint_type: PRIMARY KEY
           enforced: YES
+```

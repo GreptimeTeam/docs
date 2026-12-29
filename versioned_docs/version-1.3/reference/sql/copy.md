@@ -19,24 +19,24 @@ Remote connections follow the [SQL remote storage policy](/user-guide/deployment
 The syntax for using `COPY TO` is as follows:
 
 ```sql
-COPY tbl TO '/xxx/xxx/output.parquet' WITH (FORMAT = 'parquet');
+COPY tbl TO 'output.parquet' WITH (FORMAT = 'parquet');
 ```
 
 The command starts with the keyword `COPY`, followed by the name of the table you want to export data from (`tbl` in this case).
 
 `TO` specifies the file path and name to save the exported
-data (`/xxx/xxx/output.parquet` in this case).
+data (`output.parquet` in this case).
 
 :::tip NOTE
 The output file is created on the GreptimeDB server node that executes the query, not on the client machine that issues the SQL. Make sure the path is accessible and writable on that server, or export to S3, GCS, Azure Blob Storage, or other supported cloud storage services via `CONNECTION`.
 
-In standalone deployments, local file paths are sandboxed to the `storage.copy_root` directory (default `<data_home>/copy`). In distributed deployments, local file access is disabled entirely. See [Migrate Local SQL File Access](/user-guide/deployments-administration/migrate-local-sql-file-access.md) for details.
+Standalone deployments read and write local files under `storage.copy_root` (default `<data_home>/copy`). Relative paths resolve against this directory, and absolute paths must be inside it. Distributed deployments read and write object storage such as S3, OSS, GCS, or Azure Blob Storage. See [Migrate Local SQL File Access](/user-guide/deployments-administration/migrate-local-sql-file-access.md) for details.
 :::
 
 For example, to export data to CSV or JSON with custom timestamp and date formats:
 
 ```sql
-COPY tbl TO '/path/to/file.csv' WITH (
+COPY tbl TO 'tbl.csv' WITH (
   FORMAT = 'csv',
   TIMESTAMP_FORMAT = '%Y/%m/%d %H:%M:%S',
   DATE_FORMAT = '%Y-%m-%d'
@@ -44,7 +44,7 @@ COPY tbl TO '/path/to/file.csv' WITH (
 ```
 
 ```sql
-COPY tbl TO '/path/to/file.json' WITH (
+COPY (SELECT * FROM tbl) TO 'tbl.json' WITH (
   FORMAT = 'json',
   TIMESTAMP_FORMAT = '%Y/%m/%d %H:%M:%S',
   DATE_FORMAT = '%Y-%m-%d'
@@ -54,7 +54,7 @@ COPY tbl TO '/path/to/file.json' WITH (
 You can also export data to a compressed CSV or JSON file:
 
 ```sql
-COPY tbl TO '/path/to/file.csv.gz' WITH (
+COPY tbl TO 'tbl.csv.gz' WITH (
   FORMAT = 'csv',
   COMPRESSION_TYPE = 'gzip'
 );
@@ -73,9 +73,9 @@ When using compression, ensure the file extension matches the compression type: 
 | `FORMAT` | Target file(s) format, e.g., JSON, CSV, Parquet  | **Required** |
 | `START_TIME`/`END_TIME`| The time range within which data should be exported. `START_TIME` is inclusive and `END_TIME` is exclusive. | Optional |
 | `COMPRESSION_TYPE` | Compression algorithm for the exported file. Supported values: `gzip`, `zstd`, `bzip2`, `xz`. Only supported for CSV and JSON formats. | Optional |
-| `TIMESTAMP_FORMAT` | Custom format for timestamp columns when exporting to CSV or JSON format. Uses [strftime](https://docs.rs/chrono/latest/chrono/format/strftime/index.html) format specifiers (e.g., `'%Y-%m-%d %H:%M:%S'`). Supported for CSV and JSON formats. | Optional |
-| `DATE_FORMAT` | Custom format for date columns when exporting to CSV or JSON format. Uses [strftime](https://docs.rs/chrono/latest/chrono/format/strftime/index.html) format specifiers (e.g., `'%Y-%m-%d'`). Supported for CSV and JSON formats. | Optional |
-| `TIME_FORMAT` | Custom format for time columns when exporting to CSV or JSON format. Uses [strftime](https://docs.rs/chrono/latest/chrono/format/strftime/index.html) format specifiers (e.g., `'%H:%M:%S'`). Supported for CSV and JSON formats. | Optional |
+| `TIMESTAMP_FORMAT` | Custom format for timestamp columns when exporting to CSV format. Uses [strftime](https://docs.rs/chrono/latest/chrono/format/strftime/index.html) format specifiers (e.g., `'%Y-%m-%d %H:%M:%S'`). To set it for JSON output, [export query results](#copy-query-results). | Optional |
+| `DATE_FORMAT` | Custom format for date columns when exporting to CSV format. Uses [strftime](https://docs.rs/chrono/latest/chrono/format/strftime/index.html) format specifiers (e.g., `'%Y-%m-%d'`). To set it for JSON output, [export query results](#copy-query-results). | Optional |
+| `TIME_FORMAT` | Custom format for time columns when exporting to CSV format. Uses [strftime](https://docs.rs/chrono/latest/chrono/format/strftime/index.html) format specifiers (e.g., `'%H:%M:%S'`). To set it for JSON output, [export query results](#copy-query-results). | Optional |
 
 #### `CONNECTION` Option
 
@@ -109,24 +109,22 @@ The command starts with the keyword `COPY`, followed by the name of the table yo
 
 `FORMAT` specifies the file format of the imported file. In this example, the format is Parquet.
 
-The option `PATTERN` allows the usage of wildcard characters like * to specify multiple input files that
-match a certain pattern. For example, you can use the following syntax to import all files in the
-directory(which must be an absolute path) "/path/to/folder" with the filename that contains `parquet`:
+`PATTERN` is a regular expression that selects files by name. The following statement imports every file in `backup/` whose name contains `parquet`:
 
 ```sql
-COPY tbl FROM '/path/to/folder/' WITH (FORMAT = 'parquet', PATTERN = '.*parquet.*');
+COPY tbl FROM 'backup/' WITH (FORMAT = 'parquet', PATTERN = '.*parquet.*');
 ```
 
 Specifically, if you only have one file to import, you can use the following syntax:
 
 ```sql
-COPY tbl FROM '/path/to/folder/xxx.parquet' WITH (FORMAT = 'parquet');
+COPY tbl FROM 'backup/tbl.parquet' WITH (FORMAT = 'parquet');
 ```
 
 You can also import data from a compressed CSV or JSON file:
 
 ```sql
-COPY tbl FROM '/path/to/file.csv.gz' WITH (
+COPY tbl FROM 'tbl.csv.gz' WITH (
   FORMAT = 'csv',
   COMPRESSION_TYPE = 'gzip'
 );
@@ -135,7 +133,7 @@ COPY tbl FROM '/path/to/file.csv.gz' WITH (
 When importing CSV data, you can set `SKIP_BAD_RECORDS = 'true'` to skip rows with parsing or casting errors and continue importing:
 
 ```sql
-COPY tbl FROM '/path/to/file.csv' WITH (
+COPY tbl FROM 'tbl.csv' WITH (
   FORMAT = 'csv',
   SKIP_BAD_RECORDS = 'true'
 );
@@ -144,7 +142,7 @@ COPY tbl FROM '/path/to/file.csv' WITH (
 | Option  | Description  | Required |
 |---|---|---|
 | `FORMAT` | Target file(s) format, e.g., JSON, CSV, Parquet, ORC  | **Required** |
-| `PATTERN` | Use regex to match files. e.g., `*_today.parquet` | Optional |
+| `PATTERN` | Regular expression that selects files by name, e.g., `.*_today\.parquet` | Optional |
 | `COMPRESSION_TYPE` | Compression algorithm for the imported file. Supported values: `gzip`, `zstd`, `bzip2`, `xz`. Only supported for CSV and JSON formats. | Optional |
 | `HEADERS` | Whether the CSV file has a header row. Supported values: `true`, `false`. Default is `true`. | Optional |
 | `SKIP_BAD_RECORDS` | Whether to skip rows with parsing or casting errors during CSV import. Supported values: `true`, `false`. Default is `false`. Only supported for CSV format. | Optional |
@@ -206,14 +204,15 @@ Notes: You should specify a file using `S3://bucket/key-name`. The following exa
 s3://my-bucket/data.parquet
 ```
 
-Another way is using Virtual-hosted–style(`ENABLE_VIRTUAL_HOST_STYLE` must be set to `true` to enable this). The following example shows the correct format.
+To address the bucket in virtual-hosted style, keep the same URL and set `ENABLE_VIRTUAL_HOST_STYLE` to `true` in `CONNECTION`:
 
-```
-s3://bucket-name.s3.region-code.amazonaws.com/key-name
+```sql
+COPY tbl FROM 's3://my-bucket/data.parquet' WITH (FORMAT = 'parquet')
+  CONNECTION(REGION = 'us-west-2', ENABLE_VIRTUAL_HOST_STYLE = 'true');
 ```
 
 :::tip NOTE
-You can use `Copy S3 URI` or `COPY URL` on S3 console to get S3 URI/HTTP URL prefix or full path.
+Select **Copy S3 URI** in the S3 console to get a URL in this format.
 :::
 
 #### Options
@@ -330,13 +329,13 @@ For example, in `psql` you can use `\copy` to save the streamed result to a loca
 For example, the following statement exports query results to a CSV file:
 
 ```sql
-COPY (SELECT * FROM tbl WHERE host = 'host1') TO '/path/to/file.csv' WITH (FORMAT = 'csv');
+COPY (SELECT * FROM tbl WHERE host = 'host1') TO 'host1.csv' WITH (FORMAT = 'csv');
 ```
 
 You can also export query results to a compressed file:
 
 ```sql
-COPY (SELECT * FROM tbl WHERE host = 'host1') TO '/path/to/file.json.gz' WITH (
+COPY (SELECT * FROM tbl WHERE host = 'host1') TO 'host1.json.gz' WITH (
   FORMAT = 'json',
   COMPRESSION_TYPE = 'gzip'
 );
@@ -345,7 +344,7 @@ COPY (SELECT * FROM tbl WHERE host = 'host1') TO '/path/to/file.json.gz' WITH (
 You can also specify custom date and time formats when exporting to CSV or JSON:
 
 ```sql
-COPY (SELECT * FROM tbl WHERE host = 'host1') TO '/path/to/file.csv' WITH (
+COPY (SELECT * FROM tbl WHERE host = 'host1') TO 'host1.csv' WITH (
   FORMAT = 'csv',
   TIMESTAMP_FORMAT = '%m-%d-%Y %H:%M:%S',
   DATE_FORMAT = '%Y/%m/%d'
@@ -353,7 +352,7 @@ COPY (SELECT * FROM tbl WHERE host = 'host1') TO '/path/to/file.csv' WITH (
 ```
 
 ```sql
-COPY (SELECT * FROM tbl WHERE host = 'host1') TO '/path/to/file.json' WITH (
+COPY (SELECT * FROM tbl WHERE host = 'host1') TO 'host1.json' WITH (
   FORMAT = 'json',
   TIMESTAMP_FORMAT = '%m-%d-%Y %H:%M:%S',
   DATE_FORMAT = '%Y/%m/%d'
@@ -369,16 +368,16 @@ COPY DATABASE <db_name>
   [TO | FROM] '<PATH>'
   WITH (
     FORMAT = { 'CSV' | 'JSON' | 'PARQUET' },
-    START_TIME = "<START TIMESTAMP>",
-    END_TIME = "<END TIMESTAMP>",
+    START_TIME = '<START TIMESTAMP>',
+    END_TIME = '<END TIMESTAMP>',
     PARALLELISM = <number>
   )
   [CONNECTION(
-    REGION = "<REGION NAME>",
-    ENDPOINT = "<ENDPOINT>",
-    ACCESS_KEY_ID = "<ACCESS KEY>",
-    SECRET_ACCESS_KEY = "<SECRET KEY>",
-    ENABLE_VIRTUAL_HOST_STYLE = "[true | false]",
+    REGION = '<REGION NAME>',
+    ENDPOINT = '<ENDPOINT>',
+    ACCESS_KEY_ID = '<ACCESS KEY>',
+    SECRET_ACCESS_KEY = '<SECRET KEY>',
+    ENABLE_VIRTUAL_HOST_STYLE = '[true | false]',
   )]
 ```
 
@@ -394,20 +393,20 @@ COPY DATABASE <db_name>
 ### Examples
 
 ```sql
--- Export all tables' data to /tmp/export/
-COPY DATABASE public TO '/tmp/export/' WITH (FORMAT='parquet');
+-- Export all tables' data to export/
+COPY DATABASE public TO 'export/' WITH (FORMAT='parquet');
 
 -- Export all table data using 4 parallel operations
-COPY DATABASE public TO '/tmp/export/' WITH (FORMAT='parquet', PARALLELISM=4);
+COPY DATABASE public TO 'export/' WITH (FORMAT='parquet', PARALLELISM=4);
 
--- Export all tables' data within time range 2022-04-11 08:00:00~2022-04-11 09:00:00 to /tmp/export/
-COPY DATABASE public TO '/tmp/export/' WITH (FORMAT='parquet', START_TIME='2022-04-11 08:00:00', END_TIME='2022-04-11 09:00:00');
+-- Export all tables' data within time range 2022-04-11 08:00:00~2022-04-11 09:00:00 to export/
+COPY DATABASE public TO 'export/' WITH (FORMAT='parquet', START_TIME='2022-04-11 08:00:00', END_TIME='2022-04-11 09:00:00');
 
--- Import files under /tmp/export/ directory to database named public.
-COPY DATABASE public FROM '/tmp/export/' WITH (FORMAT='parquet');
+-- Import files under export/ directory to database named public.
+COPY DATABASE public FROM 'export/' WITH (FORMAT='parquet');
 
 -- Import files using 8 parallel operations
-COPY DATABASE public FROM '/tmp/export/' WITH (FORMAT='parquet', PARALLELISM=8);
+COPY DATABASE public FROM 'export/' WITH (FORMAT='parquet', PARALLELISM=8);
 ```
 
 ## Special reminder for Windows platforms
@@ -416,8 +415,8 @@ Please notice that when executing `COPY`/`COPY DATABASE` statements on Windows p
 
 ```sql
 -- Won't work
-COPY tbl TO 'C:\xxx\xxx\output.parquet' WITH (FORMAT = 'parquet');
+COPY tbl TO 'C:\greptimedb\greptimedb_data\copy\output.parquet' WITH (FORMAT = 'parquet');
 
 -- Correct path:
-COPY tbl TO 'C:/xxx/xxx/output.parquet' WITH (FORMAT = 'parquet');
+COPY tbl TO 'C:/greptimedb/greptimedb_data/copy/output.parquet' WITH (FORMAT = 'parquet');
 ```

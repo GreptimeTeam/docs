@@ -13,7 +13,7 @@ description: Explains the SQL CREATE statement for creating databases, tables, e
 
 Creates a new database:
 
-```sql
+```sql no-run
 CREATE DATABASE [IF NOT EXISTS] db_name [WITH <options>]
 ```
 
@@ -31,6 +31,7 @@ The database can also carry options similar to the `CREATE TABLE` statement by u
 - `merge_mode` - Strategy for merging duplicate rows (`last_row`, `last_non_null`)
 - `skip_wal` - Whether to disable Write-Ahead-Log for tables in the database (`'true'`/`'false'`)
 - `sst_format` - SST (Sorted String Table) file format for tables in the database (`flat`, `primary_key`)
+- `storage` - Name of the storage provider for tables in the database, see [storage engine provider](/user-guide/deployments-administration/configuration/storage.md#storage-engine-provider)
 - `compaction.*` - Compaction-related settings (e.g., `compaction.type`, `compaction.twcs.time_window`)
 
 Read more about [table options](#table-options).
@@ -40,7 +41,7 @@ Database options behave differently:
 
 - **TTL and Compaction options** (`ttl`, `compaction.*`): These options have ongoing effect. Tables without specified values will continuously inherit database-level values. Changing the database TTL or compaction options will immediately impact all tables that don't have their own settings.
 
-- **Other options** (`memtable.type`, `append_mode`, `merge_mode`, `skip_wal`, `sst_format`): These act as template variables that are only applied when creating new tables. Changing these database-level options will NOT affect existing tables - they only serve as defaults for newly created tables.
+- **Other options** (`memtable.type`, `append_mode`, `merge_mode`, `skip_wal`, `sst_format`, `storage`): These are defaults for new tables. Changing them does not affect existing tables.
 :::
 
 When creating a table, options that support table-level settings are inherited from the database if the corresponding table options are not provided.
@@ -53,7 +54,7 @@ Creates a `test` database:
 CREATE DATABASE test;
 ```
 
-```sql
+```text
 Query OK, 1 row affected (0.05 sec)
 ```
 
@@ -117,7 +118,7 @@ To change or remove the limit later, use
 
 Creates a new table in the `db` database or the current database in use:
 
-```sql
+```sql no-run
 CREATE TABLE [IF NOT EXISTS] [db.]table_name
 (
     column1 type1 [NULL | NOT NULL] [DEFAULT expr1] [TIME INDEX] [PRIMARY KEY] [indexes] [COMPRESSION WITH (options)] [COMMENT comment1],
@@ -157,6 +158,8 @@ Every column in `PARTITION ON COLUMNS` must be a `PRIMARY KEY` column or the `TI
 
 The statement won't do anything if the table already exists and `IF NOT EXISTS` is presented; otherwise returns an error.
 
+Enclose SQL keywords in double quotes when you use them as column names, for example `"id"`, `"name"`, or `"region"`. In the MySQL protocol, use backticks.
+
 #### Indexes
 
 GreptimeDB provides various type of indexes to accelerate query. Please refer to [Data Index](/user-guide/manage-data/data-index.md) for more details.
@@ -168,7 +171,7 @@ Users can add table options by using `WITH`. The valid options contain the follo
 | Option                                      | Description                                                     | Value                                                                                                                                                                                                                                                       |
 | ------------------------------------------- | --------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `ttl`                                       | The storage time of the table data                              | A time duration string such as `'60m'`, `'1h'` for one hour, `'14d'` for 14 days etc. Supported time units are: `s` / `m` / `h` / `d`.                                                                                                                      |
-| `storage`                                   | The name of the table storage engine provider                   | String value, such as `S3`, `Gcs`, etc. It must be configured in `[[storage.providers]]`, see [configuration](/user-guide/deployments-administration/configuration.md#storage-engine-provider).                                                                            |
+| `storage`                                   | The name of the table storage engine provider                   | String value, such as `S3`, `Gcs`, etc. It must be configured in `[[storage.providers]]`, see [configuration](/user-guide/deployments-administration/configuration/storage.md#storage-engine-provider).                                                                            |
 | `compaction.type`                           | Compaction strategy of the table                                | String value. Only `twcs` is allowed.                                                                                                                                                                                                                       |
 | `compaction.experimental_output_parallelism` | Per-output parallelism for decoding inputs and encoding SST columns during compaction. Each stage has its own limit. | Positive integer such as `'4'`. Overrides `region_engine.mito.experimental_compaction_output_parallelism` (default `1`). |
 | `compaction.twcs.active_window.trigger_file_num` | Number of L0 files in the active time window to trigger a compaction | String value, such as '8'. Default is '4'. Only available when `compaction.type` is `twcs`. See [Compaction](/user-guide/deployments-administration/manage-data/compaction.md#time-windowed-compaction-strategy-twcs) for active and inactive windows. You can refer to this [document](https://cassandra.apache.org/doc/latest/cassandra/managing/operating/compaction/twcs.html) to learn more about the `twcs` compaction strategy. |
@@ -190,6 +193,10 @@ Users can add table options by using `WITH`. The valid options contain the follo
 | `auto_flush_interval`                     | How long a region of this table may go without a flush before one is triggered | String type, a time duration such as `'5m'` or `'1h'`. Must be greater than zero. The table option overrides the engine-wide `region_engine.mito.auto_flush_interval`. Set it to `NULL` with `ALTER TABLE` to drop the override and fall back to the engine setting. |
 | `max_row_group_row_count`                 | Maximum number of rows in a Parquet row group                                  | String type representing an integer from `1` through `10485760` (`10 * 1024 * 1024`). The default is `102400` (`100 * 1024`) when this option is not set. |
 | `index.type`                                | Index type                                                      | **Only for metric engine** String value, supports `inverted`, `skipping`. If not set, no index is created.                                                                                                                                                   |
+| `index.granularity` | Number of rows covered by each block of a skipping index | **Only for metric engine** String value, such as `'1024'`. Default is `'102400'`. Only available when `index.type` is `skipping`. |
+| `index.false_positive_rate` | False positive rate of a skipping index | **Only for metric engine** String value, such as `'0.05'`. Default is `'0.01'`. Only available when `index.type` is `skipping`. |
+| `physical_metric_table` | Creates a physical table of the metric engine | **Only for metric engine** String value. The key marks the table as physical; the value can be empty. See [Create a physical table with metric engine](#create-a-physical-table-with-metric-engine). |
+| `on_physical_table` | Creates a logical table of the metric engine | **Only for metric engine** Name of the physical table that stores the data. See [Metric Engine](/user-guide/deployments-administration/manage-data/metric-engine.md#create-and-query-metric-tables-with-sql). |
 
 #### Create a table with byte-stream-split float encoding
 
@@ -206,9 +213,9 @@ CREATE TABLE float_metrics (
 WITH ('experimental_sst_float_field_encoding' = 'byte_stream_split');
 ```
 
-Omitting the option or setting it to `default` keeps the current Parquet writer behavior, and the option is experimental. It changes how values are stored, not the values themselves or query results, and GreptimeDB reads SST files written with either encoding. Byte-stream-split does not use dictionary encoding, so the affected float field columns are written without dictionary encoding.
+This experimental option changes how float values are encoded in SST files. Stored values and query results stay the same, and GreptimeDB reads files written with either encoding. The default value, `default`, uses the standard Parquet writer encoding. With `byte_stream_split`, the affected float field columns are written without dictionary encoding.
 
-Whether the encoding reduces storage and I/O depends on the data distribution and the compression codec, and latency can change in either direction. Data that already compresses well, for example where dictionary encoding is effective, may not benefit. Benchmark your own workload before enabling it in production. See [byte-stream-split encoding for Prometheus remote write](/user-guide/ingest-data/for-observability/prometheus.md#byte-stream-split-encoding-for-float-fields) for a metric engine example. Set the option when you create the table; `ALTER TABLE` does not support changing it.
+Byte-stream-split suits float columns with many distinct values. For columns with many repeated values, keep `default`, which uses dictionary encoding. See [byte-stream-split encoding for Prometheus remote write](/user-guide/ingest-data/for-observability/prometheus.md#byte-stream-split-encoding-for-float-fields) for a metric engine example. Set the option when you create the table; `ALTER TABLE` does not support changing it.
 
 #### Create a table with a custom row group size
 
@@ -242,7 +249,7 @@ If a table has its own TTL policy, it will take precedence over the database TTL
 Otherwise, the database TTL policy will be applied to the table.
 
 So if table's TTL is set to `forever`, no matter what the database's TTL is, the data will never be deleted. But if you unset table TTL using:
-```sql
+```sql no-run
 ALTER TABLE <table-name> UNSET 'ttl';
 ```
 Then the database's TTL will be applied to the table.
@@ -256,7 +263,7 @@ Create a table that stores the data in Google Cloud Storage:
 CREATE TABLE IF NOT EXISTS temperatures(
   ts TIMESTAMP TIME INDEX,
   temperature DOUBLE DEFAULT 10,
-) with(ttl='7d', storage="Gcs");
+) with(ttl='7d', storage='Gcs');
 ```
 
 #### Create a table with custom compaction options
@@ -304,7 +311,9 @@ INSERT INTO metrics VALUES ('host1', 0, 0, NULL), ('host2', 1, NULL, 1);
 INSERT INTO metrics VALUES ('host1', 0, NULL, 10), ('host2', 1, 11, NULL);
 
 SELECT * from metrics ORDER BY host, ts;
+```
 
+```text
 +-------+-------------------------+------+--------+
 | host  | ts                      | cpu  | memory |
 +-------+-------------------------+------+--------+
@@ -333,7 +342,9 @@ INSERT INTO metrics VALUES ('host1', 0, 0, NULL), ('host2', 1, NULL, 1);
 INSERT INTO metrics VALUES ('host1', 0, NULL, 10), ('host2', 1, 11, NULL);
 
 SELECT * from metrics ORDER BY host, ts;
+```
 
+```text
 +-------+-------------------------+------+--------+
 | host  | ts                      | cpu  | memory |
 +-------+-------------------------+------+--------+
@@ -407,8 +418,8 @@ CREATE TABLE greptime_physical_table (
 )
 engine = metric
 with (
-    "physical_metric_table" = "",
-    "index.type" = "skipping",
+    'physical_metric_table' = '',
+    'index.type' = 'skipping',
 );
 ```
 
@@ -449,7 +460,7 @@ GreptimeDB supports the following column options:
 
 The table constraints `TIME INDEX` and `PRIMARY KEY` can also be set by column option, but they can only be specified once in column definitions. So you can't specify `PRIMARY KEY` for more than one column except by the table constraint `PRIMARY KEY` :
 
-```sql
+```sql expect-error
 CREATE TABLE system_metrics (
     host STRING PRIMARY KEY,
     idc STRING PRIMARY KEY,
@@ -463,7 +474,7 @@ CREATE TABLE system_metrics (
 
 Goes wrong:
 
-```sql
+```text
  Illegal primary keys definition: not allowed to inline multiple primary keys in columns options
 ```
 
@@ -479,7 +490,7 @@ CREATE TABLE system_metrics (
 );
 ```
 
-```sql
+```text
 Query OK, 0 rows affected (0.01 sec)
 ```
 
@@ -523,6 +534,20 @@ Restrictions:
 
 Please refer to [Partition](/user-guide/deployments-administration/manage-data/table-sharding.md#partition) for more details.
 
+### CREATE TABLE LIKE
+
+`CREATE TABLE ... LIKE` creates an empty table with the same columns, primary key, time index, partition rules, and table options as an existing table:
+
+```sql no-run
+CREATE TABLE [IF NOT EXISTS] [db.]table_name LIKE [db.]source_table
+```
+
+For example:
+
+```sql
+CREATE TABLE temperatures_copy LIKE temperatures;
+```
+
 ## CREATE EXTERNAL TABLE
 
 Use the default file engine for files in local or object storage. To query a MySQL table, use the [relational engine](#mysql-external-tables).
@@ -533,7 +558,7 @@ Creating or scanning a remote file table uses the [SQL remote storage policy](/u
 
 Creates a new file external table in the `db` database or the current database in use:
 
-```sql
+```sql no-run
 CREATE EXTERNAL TABLE [IF NOT EXISTS] [db.]table_name
 [
  (
@@ -561,9 +586,9 @@ CREATE EXTERNAL TABLE [IF NOT EXISTS] [db.]table_name
 
 | Option     | Description                                                                     | Required     |
 | ---------- | ------------------------------------------------------------------------------- | ------------ |
-| `LOCATION` | External files locations, e.g., `s3://<bucket>[<path>]`, `/<path>/[<filename>]` | **Required** |
+| `LOCATION` | External files locations, e.g., `s3://<bucket>[<path>]`, `[<path>/]<filename>`. Local files are available in standalone deployments, and paths resolve against `storage.copy_root`. See [Migrate Local SQL File Access](/user-guide/deployments-administration/migrate-local-sql-file-access.md). | **Required** |
 | `FORMAT`   | Target file(s) format, e.g., JSON, CSV, Parquet, ORC                            | **Required** |
-| `PATTERN`  | Use regex to match files. e.g., `*_today.parquet`                               | Optional     |
+| `PATTERN`  | Regular expression that selects files by name, e.g., `.*_today\.parquet`                               | Optional     |
 
 #### S3
 
@@ -586,8 +611,8 @@ For nested JSON objects, omitting column definitions allows them to be inferred 
 
 You can create an external table without columns definitions, the column definitions will be automatically inferred:
 
-```sql
-CREATE EXTERNAL TABLE IF NOT EXISTS city WITH (location='/var/data/city.csv',format='csv');
+```sql no-run
+CREATE EXTERNAL TABLE IF NOT EXISTS city WITH (location='city.csv',format='csv');
 ```
 
 In this example, we did not explicitly define the columns of the table. To satisfy the requirement that the external table must specify a **Time Index** column, the `CREATE EXTERNAL TABLE` statement will infer the Time Index column according to the following rules:
@@ -598,7 +623,7 @@ In this example, we did not explicitly define the columns of the table. To satis
 
 Or
 
-```sql
+```sql no-run
 CREATE EXTERNAL TABLE city (
             host string,
             ts timestamp,
@@ -606,7 +631,7 @@ CREATE EXTERNAL TABLE city (
             memory float64,
             TIME INDEX (ts),
             PRIMARY KEY(host)
-) WITH (location='/var/data/city.csv', format='csv');
+) WITH (location='city.csv', format='csv');
 ```
 
 In this example, we explicitly defined the `ts` column as the Time Index column. If there is no suitable Time Index column in the file, you can also create a placeholder column and add a `DEFAULT expr` constraint.
@@ -616,7 +641,7 @@ In this example, we explicitly defined the `ts` column as the Time Index column.
 
 Use `ENGINE=relational` to create a read-only table backed by MySQL. GreptimeDB reads the remote schema at creation and fetches rows from MySQL when you query the table.
 
-```sql
+```sql no-run
 CREATE EXTERNAL TABLE products_ext
 ENGINE=relational
 WITH (
@@ -634,7 +659,7 @@ See [Query a MySQL table](/user-guide/query-data/query-external-data.md#query-a-
 
 ## CREATE FLOW
 
-```sql
+```sql no-run
 CREATE [OR REPLACE] FLOW [ IF NOT EXISTS ] <flow-name>
 SINK TO <sink-table-name>
 [ EXPIRE AFTER <expr> ]
@@ -676,7 +701,7 @@ For the statement to create or update a flow, please read the [flow management d
 
 ## CREATE VIEW
 
-```sql
+```sql no-run
 CREATE [OR REPLACE] VIEW [ IF NOT EXISTS ] <view-name>
 AS select_statement
 ```

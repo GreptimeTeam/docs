@@ -14,7 +14,7 @@ mysql -h <host> -P 4002 -u <username> -p
 ```
 
 - 请参考[鉴权认证](/user-guide/deployments-administration/authentication/overview.md) 来设置 GreptimeDB 的用户名和密码。
-- 如果你想使用其他端口连接 MySQL，请参考配置文档中的[协议选项](/user-guide/deployments-administration/configuration.md#协议选项)。
+- 如果你想使用其他端口连接 MySQL，请参考配置文档中的[协议选项](/user-guide/deployments-administration/configuration/protocols.md)。
 
 
 ## 管理表
@@ -43,13 +43,13 @@ GreptimeDB 的 MySQL 协议接口遵循原始 MySQL 服务器的 [时区处理�
 
 你可以使用 `SELECT` 来查看当前的时区设置。例如：
 
-```sql
+```sql only=mysql
 SELECT @@system_time_zone, @@time_zone;
 ```
 
 结果显示系统时区和会话时区都设置为 `UTC`：
 
-```SQL
+```text
 +--------------------+-------------+
 | @@system_time_zone | @@time_zone |
 +--------------------+-------------+
@@ -59,15 +59,17 @@ SELECT @@system_time_zone, @@time_zone;
 
 将会话时区更改为 `+1:00`：
 
-```SQL
+```sql
 SET time_zone = '+1:00'
 ```
 
 你可以看到系统时区和会话时区之间的差异：
 
-```SQL
+```sql only=mysql
 SELECT @@system_time_zone, @@time_zone;
+```
 
+```text
 +--------------------+-------------+
 | @@system_time_zone | @@time_zone |
 +--------------------+-------------+
@@ -83,6 +85,6 @@ SELECT @@system_time_zone, @@time_zone;
 
 例如，将最大执行时间设置为 10 秒：
 
-```SQL
+```sql only=mysql
 SET max_execution_time=10000;
 ```

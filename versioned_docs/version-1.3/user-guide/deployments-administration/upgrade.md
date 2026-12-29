@@ -450,6 +450,8 @@ user.age = 30
 
 Stored as separate columns.
 
+In a table created before the upgrade, existing rows stay in the `user` column, and new rows are written to `user.name` and `user.age`. A query that covers both periods must read both.
+
 #### Metric Engine TSID Generation Algorithm Change
 
 **Impact:** Time Series ID generation optimization with query implications
@@ -503,7 +505,7 @@ This ensures you're aware of all changes that occurred between v0.16 and v1.0.
 
 **Impact:** SQL syntax change
 
-Ordered-set aggregate functions now require a `WITHIN GROUP (ORDER BY …)` clause.
+v0.17 requires a `WITHIN GROUP (ORDER BY …)` clause in ordered-set aggregate functions. v1.0 and later accept both forms.
 
 **Before:**
 
@@ -517,7 +519,7 @@ SELECT approx_percentile_cont(latency, 0.95) FROM metrics;
 SELECT approx_percentile_cont(0.95) WITHIN GROUP (ORDER BY latency) FROM metrics;
 ```
 
-**Action Required:** Update all queries using ordered-set aggregate functions (`approx_percentile_cont`, `approx_percentile_cont_weight`, etc.) to include the `WITHIN GROUP (ORDER BY …)` clause.
+**Action Required:** Add the `WITHIN GROUP (ORDER BY …)` clause to queries that must run on v0.17 and use ordered-set aggregate functions such as `approx_percentile_cont` and `approx_percentile_cont_with_weight`. A direct upgrade from v0.16 to v1.0 needs no change to these queries.
 
 #### MySQL Protocol Comment Styling
 
@@ -529,14 +531,14 @@ Incorrect comment styling is no longer allowed in MySQL protocol. Comments must 
 
 ```sql
 --- This is a comment
-SELECT * FROM table;
+SELECT * FROM metrics;
 ```
 
 **After:**
 
 ```sql
 -- This is a comment
-SELECT * FROM table;
+SELECT * FROM metrics;
 ```
 
 **Action Required:** Update any SQL scripts or queries that use `---` style comments to use the standard `--` format.
@@ -606,7 +608,6 @@ Before upgrading to your target version, complete the following checklist:
 - [ ] If upgrading to v1.2, identify `COPY` workflows and external tables that reference local file paths
 - [ ] If upgrading to v1.2, review pipelines that narrow values into `int8`/`int16`/`int32`/`uint8`/`uint16`/`uint32`, or that write negative values into unsigned targets
 - [ ] If upgrading to v1.3, check pipelines for [restricted VRL functions and arguments](/reference/pipeline/pipeline-config.md#vrl-host-access)
-- [ ] Identify queries using ordered-set aggregate functions (if upgrading from v0.16 or earlier)
 - [ ] Identify pipelines using `greptime_identity` with JSON data
 - [ ] Check for usage of deprecated Jaeger HTTP header (if upgrading from v0.17 or earlier)
 - [ ] Review metric tables if using Metric Engine
@@ -629,7 +630,7 @@ Before upgrading to your target version, complete the following checklist:
 - [ ] If upgrading to v1.2, rewrite PromQL queries that use `fill`, `fill_left`, or `fill_right`
 - [ ] If upgrading to v1.2, update pipelines that relied on integer wraparound and set an explicit `on_failure` policy when needed
 - [ ] If upgrading to v1.3, update dashboard selectors and alert rules that match the OTLP `job` label for resources with `service.namespace`
-- [ ] Update SQL queries with ordered-set aggregates to use `WITHIN GROUP (ORDER BY ...)`
+- [ ] If queries must also run on v0.17, use `WITHIN GROUP (ORDER BY ...)` in ordered-set aggregates
 - [ ] Update SQL scripts using `---` comments to use `--`
 - [ ] Update queries that access nested JSON fields to use dot notation
 - [ ] Remove Jaeger header configuration if present

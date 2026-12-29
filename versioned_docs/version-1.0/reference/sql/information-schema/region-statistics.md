@@ -7,7 +7,7 @@ description: Provides detailed information about a region's statistics, includin
 
 The `REGION_STATISTICS` table provides detailed information about a region's statistics, including the total number of rows, disk size, and more. These statistics are approximate values.
 ```sql
-USE INFORMATION_SCHEMA;
+USE information_schema;
 DESC REGION_STATISTICS;
 ```
 
@@ -51,7 +51,7 @@ Fields in the `REGION_STATISTICS` table are described as follows:
 Retrieve a table's region statistics information as follows:
 
 ```sql
-SELECT r.* FROM REGION_STATISTICS r LEFT JOIN TABLES t on r.table_id = t.table_id \
+SELECT r.* FROM REGION_STATISTICS r LEFT JOIN TABLES t on r.table_id = t.table_id
 WHERE t.table_name = 'system_metrics';
 ```
 Output:

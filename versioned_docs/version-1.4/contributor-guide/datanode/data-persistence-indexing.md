@@ -25,9 +25,7 @@ The following diagram from the Apache Parquet specification also shows the physi
 
 ## Data Persistence
 
-GreptimeDB provides a configuration item `region_engine.mito.global_write_buffer_size`, which is flush threshold of the total memory usage for all MemTables.
-
-When the size of data buffered in MemTables reaches that threshold, GreptimeDB will pick MemTables and flush them to SST files.
+The configuration item `region_engine.mito.global_write_buffer_size` sets the total memory that memtables can use before a flush is triggered. When the buffered data reaches this threshold, Mito selects memtables and flushes them to SST files.
 
 ## Indexing Data in SST Files
 
@@ -41,27 +39,27 @@ For example, a query filtering for `name` = `Emily` can skip row group 0 because
 
 When an SST has one or more configured index outputs, GreptimeDB writes them to a Puffin file associated with that SST. An SST with no applicable index does not need a Puffin file.
 
-Puffin provides a container for index blobs and their metadata, allowing different index structures to share one file.
+[Puffin][3] provides a container for index blobs and their metadata, allowing different index structures to share one file.
 
-![Puffin](/puffin.png)
+![A Puffin file starts with magic bytes, followed by one blob per index, and ends with a footer that records the type and offset of each blob.](/puffin-file-layout.svg)
 
-GreptimeDB stores several index structures in the Puffin file as Blobs, including the inverted index, the skipping index (backed by a bloom filter), and the full-text index. The inverted index was the first one supported and is described in detail below.
+Mito can write three kinds of index for an SST. Each one narrows the rows to scan for the predicates that suit it:
+
+| Index | Structure | Suitable predicates |
+| --- | --- | --- |
+| [Inverted](#inverted-index) | FST and bitmaps per column | Equality, ranges, `IN`, and regular expressions on columns with few distinct values |
+| Skipping | Bloom filter per block of rows | Equality on columns with many distinct values, such as a trace ID |
+| Full-text | Tokenized terms, with a Bloom filter or Tantivy backend | Term searches in text columns |
+
+See [Data Index](/user-guide/manage-data/data-index.md) for how to create and choose them.
 
 ## Inverted Index
 
-In version 0.7, GreptimeDB introduced the inverted index to accelerate queries.
+An inverted index maps each value of a column to the data segments that contain it. A data segment is a fixed number of consecutive rows in an SST file. With the index, a scan skips the segments that cannot match the query.
 
-The inverted index is a common index structure used for full-text searches, mapping each word in the document to a list of documents containing that word. GreptimeDB applies this search-engine technique to indexes over time-series data.
+![Three filters find the segment sets {0,1,2}, {1,2,3,5}, and {2} in the indexes of job, handler, and status. Only segment 2 is in all of them, so only segment 2 is scanned.](/inverted-index-search.svg)
 
-Search engines and time series databases operate in separate domains, yet the principle behind the applied inverted index technology is similar. This similarity requires some conceptual adjustments:
-1. Term: In GreptimeDB, it refers to the column value of the time series.
-2. Document: In GreptimeDB, it refers to the data segment containing multiple time series.
-
-The inverted index enables GreptimeDB to skip data segments that do not meet query conditions, thus improving scanning efficiency.
-
-![Inverted index searching](/inverted-index-searching.png)
-
-The query above uses the inverted index to identify data segments where `job` equals `apiserver`, `handler` matches `.*users`, and `status` matches `4..`. It scans only those segments before applying the remaining filters.
+The query in the figure looks for rows where `job` equals `apiserver`, `handler` matches `.*users`, and `status` matches `4..`. It intersects the segments found for each filter, scans the segments that remain, and applies the filters to their rows.
 
 ### Inverted Index Format
 
@@ -69,11 +67,11 @@ The query above uses the inverted index to identify data segments where `job` eq
 
 GreptimeDB builds inverted indexes by column. Each column index contains a null bitmap, multiple posting bitmaps, and an FST. The blob footer records the offsets, sizes, and metadata needed to locate and decode the column indexes.
 
-The FST (Finite State Transducer) enables GreptimeDB to store mappings from column values to Bitmap positions in a compact format and provides excellent search performance and supports complex search capabilities (such as regular expression matching). The Bitmaps maintain a list of data segment IDs, with each bit representing a data segment.
+The FST (Finite State Transducer) maps column values to the positions of their bitmaps. It is compact and supports searches such as regular expression matching. In a bitmap, each bit represents one data segment.
 
 ### Index Data Segments
 
-GreptimeDB divides an SST file into multiple indexed data segments, with each segment housing an equal number of rows. This segmentation is designed to optimize query performance by scanning only the data segments that match the query conditions. 
+GreptimeDB divides an SST file into data segments with an equal number of rows. A scan reads only the segments that match the query conditions.
 
 For example, if a data segment contains 1024 rows and the list of data segments identified through the inverted index for the query conditions is `[0, 2]`, then only the 0th and 2nd data segments in the SST file—from rows 0 to 1023 and 2048 to 3071, respectively—need to be scanned.
 
@@ -84,5 +82,5 @@ The number of rows in a data segment is controlled by the engine option `index.i
 GreptimeDB uses [OpenDAL][2] to provide a common access layer for local filesystems and object stores. Changing the configured storage backend does not migrate existing data.
 
 [1]: https://parquet.apache.org
-[2]: https://github.com/datafuselabs/opendal
+[2]: https://github.com/apache/opendal
 [3]: https://iceberg.apache.org/puffin-spec

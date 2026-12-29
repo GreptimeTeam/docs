@@ -62,7 +62,7 @@ mvn package
 CREATE TABLE cpu_metrics (
   ts TIMESTAMP(6) TIME INDEX,
   host STRING,
-  usage DOUBLE,
+  cpu_usage DOUBLE,
   PRIMARY KEY (host)
 );
 ```

@@ -36,7 +36,7 @@ datanode 接受 `workload_types` 字段来区分其工作负载类型。支持�
 在配置 datanode 组时，确保每个组都包含 `name` 字段。以下 `values.yaml` 示例展示了如何定义单独的 datanode 组：
 
 ```yaml
-danodata:
+datanode:
   enabled: false
 
 datanodeGroups:    

@@ -9,7 +9,7 @@ description: Details the Metasrv Admin API for status inspection, cluster contro
 Send `/admin` requests to the Metasrv HTTP listener (`http.addr`, default `127.0.0.1:4000`), not the gRPC listener (default port `3002`).
 :::
 
-The Admin API exposes Metasrv status, cluster controls, and metadata recovery operations. Restrict network access to the HTTP listener. By default, `/admin/*` allows anonymous access. If Metasrv has a [`user_provider`](/user-guide/deployments-administration/configuration.md#metasrv-only-configuration), all admin requests, including `GET /admin/health`, require authentication and admin permission. The static and watched-file providers allow users with default, `rw`, or `wo` permissions and deny `ro`. Use [HTTP TLS](/user-guide/deployments-administration/configuration.md#http-tls) to protect credentials.
+The Admin API exposes Metasrv status, cluster controls, and metadata recovery operations. Restrict network access to the HTTP listener. By default, `/admin/*` allows anonymous access. If Metasrv has a [`user_provider`](/user-guide/deployments-administration/configuration/metasrv.md), all admin requests, including `GET /admin/health`, require authentication and admin permission. The static and watched-file providers allow users with default, `rw`, or `wo` permissions and deny `ro`. Use [HTTP TLS](/user-guide/deployments-administration/configuration/protocols.md#http-tls) to protect credentials.
 This page covers the following APIs:
 
 - /health
@@ -303,5 +303,6 @@ curl -i -H 'Accept: text/plain' http://localhost:4000/admin/no-such-endpoint
 - HTTP `403` (`PermissionDenied`, code `7006`): the authenticated user lacks admin permission.
 - `1012` (`NotLeader`, HTTP `503`): a leader-only request reached a follower. Send it to the leader's HTTP listener. This applies to all `/datanode` endpoints, `/procedure/status`, and the POST operations under `/maintenance`, `/procedure-manager`, `/recovery`, and `/sequence/table`.
 - `1006` (`IllegalState`, HTTP `500`): a drain of the node is already running, a drain is in progress when scheduling is restored, or Metasrv has not completed procedure recovery.
-- `1004` (`InvalidArguments`, HTTP `400`): the drain target equals the source node, `parallelism` is outside 1–32, `timeout` is zero or too large to schedule, or the `procedure_id` is malformed or identifies no known procedure.
+- `1004` (`InvalidArguments`, HTTP `400`): the drain target equals the source node, `parallelism` is outside 1–32, `timeout` is zero or too large to schedule, or the `procedure_id` is malformed.
+- `1013` (`ResourceNotFound`, HTTP `404`): the `procedure_id` is a valid UUID, but no procedure with that ID was found. Finished procedure state can expire, so this error does not prove that the procedure was never submitted. Do not resubmit the operation based on this error alone.
 - Invalid requests use code `1004` and retain their HTTP status: `400` for malformed JSON or an invalid query string, `415` for a JSON request without a JSON content type, and `422` for valid JSON that does not match the required fields or types. An unknown admin path returns `404`; a known path with an unsupported method returns `405`.

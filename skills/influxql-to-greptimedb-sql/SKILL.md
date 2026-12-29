@@ -28,6 +28,7 @@ Rewrite InfluxQL queries as reviewable GreptimeDB SQL. Convert queries without e
    - convert InfluxQL percentile arguments from percentages to SQL values in `0..1`;
    - remove `/.../` delimiters from regex literals and escape SQL strings correctly;
    - report leading and trailing window differences for every Range Query `FILL` conversion;
+   - keep UTC-aligned windows for non-UTC sessions; see [`GROUP BY time()`](#group-by-time);
    - never silently drop `SLIMIT`, `SOFFSET`, `tz()`, or unsupported functions;
    - never describe an approximate conversion as exact.
 
@@ -114,6 +115,8 @@ WHERE ts >= now() - '1 hour'::INTERVAL
 ALIGN '5m' BY (host)
 ORDER BY ts;
 ```
+
+InfluxQL aligns windows to UTC unless the query uses `tz()`. Since v1.4, Range Query without `TO` aligns to midnight of 1970-01-01 in the session time zone. For a non-UTC session, add `TO '1970-01-01T00:00:00Z'` after `ALIGN '<interval>'` to keep UTC-aligned windows. `date_bin` always aligns to the UTC epoch by default.
 
 Use `date_bin` only for `fill(none)` or when the user explicitly accepts that empty windows are omitted:
 
@@ -225,6 +228,8 @@ Preserve any additional panel filters and report the Range Query `FILL` boundary
 | `ROUND(x)` | `round(x)` |
 | `SQRT(x)` | `sqrt(x)` |
 
+In Range Query, attach `RANGE` to every aggregate. For example, rewrite `SPREAD(x)` with `GROUP BY time(5m)` as `max(x) RANGE '5m' - min(x) RANGE '5m'`.
+
 SQL `DISTINCT` applies to the complete selected row. Include the series tag columns when distinctness must be scoped per series.
 
 Keep standard trigonometric function names when supported, but confirm them against the target GreptimeDB version.
@@ -284,12 +289,18 @@ regexp_like(host, '^web-[0-9]+$')
 
 Use `NOT regexp_like(...)` for a negative regex. When InfluxQL uses regex to select columns, measurements, or tag keys in `SELECT`, `FROM`, or `GROUP BY`, expand the matching objects first. Use `UNION ALL` for multiple schema-compatible tables; otherwise require an explicit mapping.
 
-Preserve identifier quoting when required. Use single quotes for SQL strings and double quotes for identifiers.
+Use single quotes for SQL strings. Quote identifiers that contain uppercase letters or special characters, and SQL keywords used as column names in `CREATE TABLE`, such as `usage` and `value`. The quote character depends on the protocol:
+
+| Protocol | Identifier quotes |
+|---|---|
+| HTTP (including the GreptimeDB Grafana data source) | Double quotes or backticks |
+| MySQL (including `greptimedb-mcp-server`) | Backticks. Double-quoted text is a string literal: `SELECT "usage"` returns the text `usage` |
+| PostgreSQL | Double quotes |
 
 ### Clauses without direct equivalents
 
 - `SLIMIT` and `SOFFSET` limit series, while SQL `LIMIT` and `OFFSET` limit result rows. Define the series key first, then use `dense_rank` or a distinct-series CTE.
-- `tz()` changes the timezone offset returned by InfluxQL. Set the GreptimeDB connection session timezone instead of silently dropping the clause.
+- `tz()` changes the timezone offset returned by InfluxQL. Set the GreptimeDB session time zone instead of silently dropping the clause: the `X-Greptime-Timezone` header over HTTP, or `SET time_zone` over MySQL and PostgreSQL. Before v1.4, day-sized Range Query windows do not align to midnight in the session time zone, so also set `TO` to a local midnight with its UTC offset.
 - InfluxQL applies `LIMIT` per series, which may differ from a global SQL `LIMIT`.
 - `SELECT INTO` writes data and is outside a read-only conversion. Generate `INSERT INTO ... SELECT` only when the user explicitly requests it.
 - Metadata statements such as `SHOW SERIES` and `SHOW TAG KEYS` are not regular `SELECT` conversions. Design them separately against GreptimeDB information schema.

@@ -1,0 +1,31 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="840" height="418" viewBox="0 0 840 418" role="img" aria-labelledby="title desc" font-family="-apple-system,BlinkMacSystemFont,'Segoe UI',Inter,'PingFang SC','Noto Sans CJK SC',sans-serif">
+<title id="title">Write, flush, compaction, and read paths of the Mito engine</title>
+<desc id="desc">A write is appended to the WAL and then applied to the mutable memtable. A flush writes frozen memtables to SST files and records the files in the manifest. Compaction merges SST files. A query scan reads memtables and SST files, then merges and deduplicates the rows.</desc>
+<defs><marker id="a" markerWidth="7" markerHeight="7" refX="6" refY="3.5" orient="auto-start-reverse"><path d="M0.5,0.5 L6.5,3.5 L0.5,6.5 z" fill="#8B819C"/></marker><marker id="g" markerWidth="7" markerHeight="7" refX="6" refY="3.5" orient="auto-start-reverse"><path d="M0.5,0.5 L6.5,3.5 L0.5,6.5 z" fill="#2A8F57"/></marker></defs>
+<rect x="0.5" y="0.5" width="839" height="417" rx="10" fill="#fff" stroke="#E8E3EE"/>
+<rect x="24" y="44" width="130" height="56" rx="8" fill="#fff" stroke="#CFC8DA" stroke-width="1.25"/><text x="89.0" y="78.0" text-anchor="middle" font-size="15" font-weight="600" fill="#2E1F47">Write request</text>
+<rect x="214" y="44" width="180" height="56" rx="8" fill="#F7F5F2" stroke="#CFC8DA" stroke-width="1.25"/><text x="304.0" y="68.0" text-anchor="middle" font-size="15" font-weight="600" fill="#2E1F47">WAL</text><text x="304.0" y="89.0" text-anchor="middle" font-size="13" font-weight="400" fill="#6B6280">Local disk or Kafka</text>
+<rect x="454" y="44" width="362" height="56" rx="8" fill="#F4EEFE" stroke="#7A2FF2" stroke-width="1.75"/><text x="635.0" y="68.0" text-anchor="middle" font-size="15" font-weight="600" fill="#2E1F47">Mutable memtable</text><text x="635.0" y="89.0" text-anchor="middle" font-size="13" font-weight="400" fill="#6B6280">Receives writes in memory</text>
+<path d="M156 72 L208 72" fill="none" stroke="#8B819C" stroke-width="1.5" marker-end="url(#a)"/>
+<text x="182" y="60" text-anchor="middle" font-size="13" font-weight="600" fill="#6B6280">1</text>
+<path d="M396 72 L448 72" fill="none" stroke="#8B819C" stroke-width="1.5" marker-end="url(#a)"/>
+<text x="422" y="60" text-anchor="middle" font-size="13" font-weight="600" fill="#6B6280">2</text>
+<rect x="454" y="140" width="362" height="50" rx="8" fill="#F4EEFE" stroke="#7A2FF2" stroke-width="1.75"/><text x="635.0" y="171.0" text-anchor="middle" font-size="15" font-weight="600" fill="#2E1F47">Immutable memtables</text>
+<path d="M635 102 L635 134" fill="none" stroke="#8B819C" stroke-width="1.5" marker-end="url(#a)"/>
+<text x="649" y="123" text-anchor="start" font-size="13" font-weight="400" fill="#6B6280">Freeze</text>
+<rect x="214" y="232" width="602" height="122" rx="10" fill="none" stroke="#CFC8DA" stroke-width="1.25" stroke-dasharray="6 5"/>
+<text x="802" y="254" text-anchor="end" font-size="13" font-weight="600" fill="#6B6280">Data directory (local disk or object storage)</text>
+<rect x="650" y="268" width="150" height="66" rx="8" fill="#F7F5F2" stroke="#CFC8DA" stroke-width="1.25"/><text x="725.0" y="297.0" text-anchor="middle" font-size="15" font-weight="600" fill="#2E1F47">Manifest</text><text x="725.0" y="318.0" text-anchor="middle" font-size="13" font-weight="400" fill="#6B6280">SST list and schema</text>
+<rect x="230" y="268" width="336" height="66" rx="8" fill="#F7F5F2" stroke="#CFC8DA" stroke-width="1.25"/><text x="398.0" y="297.0" text-anchor="middle" font-size="15" font-weight="600" fill="#2E1F47">SST files</text><text x="398.0" y="318.0" text-anchor="middle" font-size="13" font-weight="400" fill="#6B6280">Parquet data and Puffin indexes</text>
+<path d="M500 192 L500 262" fill="none" stroke="#8B819C" stroke-width="1.5" marker-end="url(#a)"/>
+<text x="490" y="220" text-anchor="end" font-size="13" font-weight="600" fill="#6B6280">Flush</text>
+<path d="M570 301 L644 301" fill="none" stroke="#8B819C" stroke-width="1.5" marker-end="url(#a)"/>
+<text x="607" y="290" text-anchor="middle" font-size="13" font-weight="400" fill="#6B6280">Record</text>
+<path d="M470 336 L470 378 L330 378 L330 342" fill="none" stroke="#8B819C" stroke-width="1.5" marker-end="url(#a)"/>
+<text x="400" y="398" text-anchor="middle" font-size="13" font-weight="600" fill="#6B6280">Compaction: merge SSTs</text>
+<rect x="24" y="140" width="130" height="194" rx="8" fill="#fff" stroke="#CFC8DA" stroke-width="1.25"/><text x="89.0" y="233.0" text-anchor="middle" font-size="15" font-weight="600" fill="#2E1F47">Query scan</text><text x="89.0" y="254.0" text-anchor="middle" font-size="13" font-weight="400" fill="#6B6280">Merge, deduplicate</text>
+<path d="M452 165 L160 165" fill="none" stroke="#2A8F57" stroke-width="1.5" marker-end="url(#g)"/>
+<path d="M228 301 L160 301" fill="none" stroke="#2A8F57" stroke-width="1.5" marker-end="url(#g)"/>
+<path d="M452 90 L424 90 L424 165" fill="none" stroke="#2A8F57" stroke-width="1.5"/>
+<text x="300" y="156" text-anchor="middle" font-size="13" font-weight="600" fill="#2A8F57">Read</text>
+</svg>

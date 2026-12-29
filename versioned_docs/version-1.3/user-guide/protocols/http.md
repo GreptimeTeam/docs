@@ -16,9 +16,6 @@ The base URL of the API is `http(s)://<host>:<port>/`.
   the base URL is `http://localhost:4000/`.
   You can change the server host and port in the [configuration](/user-guide/deployments-administration/configuration.md#protocol-options) file.
 
-- For GreptimeCloud, the base URL is `https://<host>/`.
-  You can find the host in 'Connection Information' at the GreptimeCloud console.
-
 In the following sections, we use `http://<API-host>/` as the base URL to demonstrate the API usage.
 
 ## Common headers
@@ -124,17 +121,12 @@ For example, the following request sets TTL and append mode for auto-created tab
 curl -X POST \
 -H 'Authorization: Basic <base64-encoded-credentials>' \
 -H 'x-greptime-hints: ttl=7d, append_mode=true' \
--H 'Content-Type: application/x-www-form-urlencoded' \
--d 'sql=INSERT INTO my_table VALUES (...)' \
-http://localhost:4000/v1/sql
+--data-binary 'my_table,host=host1 cpu=1.2' \
+'http://localhost:4000/v1/influxdb/write?db=public'
 ```
 
 
 ## Admin APIs
-
-:::tip NOTE
-These endpoint cannot be used in GreptimeCloud.
-:::
 
 Please refer to the [Admin APIs](/reference/http-endpoints.md#admin-apis) documentation for more information.
 
@@ -169,7 +161,7 @@ curl -X POST \
   - `influxdb_v1`: [influxdb query
     API](https://docs.influxdata.com/influxdb/v1/tools/api/#query-http-endpoint)
     compatible format. Additional parameters:
-    - `epoch`: `[ns,u,µ,ms,s,m,h]`, returns epoch timestamps with the specified
+    - `epoch`: `[ns,u,µ,ms,s]`, returns epoch timestamps with the specified
       precision
   - `csv`: outputs as comma-separated values
   - `csvWithNames`: outputs as comma-separated values with a column names header
@@ -204,7 +196,7 @@ curl -X POST \
   -H 'Authorization: Basic <base64-encoded-credentials>' \
   -H 'Content-Type: application/x-www-form-urlencoded' \
   -d 'sql=INSERT INTO monitor VALUES ("127.0.0.1", 1667446797450, 0.1, 0.4), ("127.0.0.2", 1667446798450, 0.2, 0.3), ("127.0.0.1", 1667446798450, 0.5, 0.2)' \
-  http://localhost:4000/v1/sql?db=public
+  'http://localhost:4000/v1/sql?db=public'
 ```
 
 The response will contain the number of affected rows:
@@ -223,7 +215,7 @@ curl -X POST \
   -H 'Authorization: Basic <base64-encoded-credentials>' \
   -H 'Content-Type: application/x-www-form-urlencoded' \
   -d "sql=SELECT * FROM monitor" \
-  http://localhost:4000/v1/sql?db=public
+  'http://localhost:4000/v1/sql?db=public'
 ```
 
 The response will contain the queried data in JSON format:
@@ -642,7 +634,7 @@ The input parameters are similar to the [`range_query`](https://prometheus.io/do
   - `influxdb_v1`: [influxdb query
     API](https://docs.influxdata.com/influxdb/v1/tools/api/#query-http-endpoint)
     compatible format. Additional parameters:
-    - `epoch`: `[ns,u,µ,ms,s,m,h]`, returns epoch timestamps with the specified
+    - `epoch`: `[ns,u,µ,ms,s]`, returns epoch timestamps with the specified
       precision
   - `csv`: outputs as comma-separated values
   - `csvWithNames`: outputs as comma-separated values with a column names header

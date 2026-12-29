@@ -677,8 +677,8 @@ The above example can also be done in the following `select` processor's configu
 
 ### `vrl`
 
-:::warning Experimental Feature
-This experimental feature may contain unexpected behavior, have its functionality change in the future.
+:::info Experimental feature
+This feature is experimental. Its syntax and options may change in future releases.
 :::
 
 The `vrl` processor runs a VRL script against the pipeline context. It supports transformations that cannot be expressed with the built-in processors, but executing a script uses more resources than a built-in processor. See the [VRL reference](https://vector.dev/docs/reference/vrl/) for language syntax.
@@ -896,9 +896,9 @@ Therefore, GreptimeDB introduces the concept of version to decide which transfor
 version: 2
 processors:
   - date:
-    field: input_str
-    formats:
-      - "%Y-%m-%dT%H:%M:%S%.3fZ"
+      field: input_str
+      formats:
+        - "%Y-%m-%dT%H:%M:%S%.3fZ"
 
 transform:
   - field: input_str, ts
@@ -1210,8 +1210,8 @@ transformations.
 
 ## Table suffix
 
-:::warning Experimental Feature
-This experimental feature may contain unexpected behavior, have its functionality change in the future.
+:::info Experimental feature
+This feature is experimental. Its syntax and options may change in future releases.
 :::
 
 There are cases where you want to split and insert log data into different target table

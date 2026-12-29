@@ -45,7 +45,7 @@ One row per distinct entity observation from one contributing table in one 60-se
 
 An entity id renders values, not column names. A service that appears as `service_name` in a trace table and as `job` in a metric table is therefore one node, provided the two columns carry the same value.
 
-The rows below come from a single metric table, `graph_app_metrics`, that declares `service` (scoped by an `env` column), `service.instance`, `host`, and a `process` identified by `service_name` plus `host`:
+The rows below come from a single metric table, `graph_app_metrics`, that declares `service` (scoped by an `env` column), `service.instance` identified by `service_name` plus `instance`, `host`, and a `process` identified by `service_name` plus `host`:
 
 ```sql
 SELECT entity_type, entity_id, entity_id_attrs, scope, descriptive, source_tables
@@ -55,14 +55,14 @@ ORDER BY entity_type, entity_id;
 ```
 
 ```sql
-+------------------+-----------+-------------------------------------+---------+-------------------+------------------------------+
-| entity_type      | entity_id | entity_id_attrs                     | scope   | descriptive       | source_tables                |
-+------------------+-----------+-------------------------------------+---------+-------------------+------------------------------+
-| host             | h1        | {"host":"h1"}                       |         |                   | ["public.graph_app_metrics"] |
-| process          | cart,h1   | {"host":"h1","service_name":"cart"} |         | {"env":"us-east"} | ["public.graph_app_metrics"] |
-| service          | cart      | {"service_name":"cart"}             | us-east |                   | ["public.graph_app_metrics"] |
-| service.instance | cart-0    | {"instance":"cart-0"}               |         |                   | ["public.graph_app_metrics"] |
-+------------------+-----------+-------------------------------------+---------+-------------------+------------------------------+
++------------------+-------------+---------------------------------------------+---------+-------------------+------------------------------+
+| entity_type      | entity_id   | entity_id_attrs                             | scope   | descriptive       | source_tables                |
++------------------+-------------+---------------------------------------------+---------+-------------------+------------------------------+
+| host             | h1          | {"host":"h1"}                               |         |                   | ["public.graph_app_metrics"] |
+| process          | cart,h1     | {"host":"h1","service_name":"cart"}         |         | {"env":"us-east"} | ["public.graph_app_metrics"] |
+| service          | cart        | {"service_name":"cart"}                     | us-east |                   | ["public.graph_app_metrics"] |
+| service.instance | cart,cart-0 | {"instance":"cart-0","service_name":"cart"} |         |                   | ["public.graph_app_metrics"] |
++------------------+-------------+---------------------------------------------+---------+-------------------+------------------------------+
 ```
 
 `source_tables` holds table names for a follow-up query; SQL does not dereference it. Read the entity's telemetry by querying those tables directly.

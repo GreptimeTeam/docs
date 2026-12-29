@@ -13,7 +13,7 @@ description: 描述在 GreptimeDB 中使用 SQL REPLACE 语句向表中添加记
 
 REPLACE INTO 语句的语法如下：
 
-```sql
+```sql no-run
 REPLACE INTO table_name (column1, column2, column3, ...)
 VALUES (value1, value2, value3, ...);
 ```
@@ -25,7 +25,7 @@ VALUES (value1, value2, value3, ...);
 ```sql
 REPLACE INTO system_metrics (host, idc, cpu_util, memory_util, disk_util, ts)
 VALUES
-    ("host1", "idc_b", 50.0, 66.7, 40.6, 1667446797462);
+    ('host1', 'idc_b', 50.0, 66.7, 40.6, 1667446797462);
 ```
 
 以下是使用 `REPLACE INTO` 语句向 `system_metrics` 表中插入多条记录的示例：
@@ -33,7 +33,7 @@ VALUES
 ```sql
 REPLACE INTO system_metrics (host, idc, cpu_util, memory_util, disk_util, ts)
 VALUES
-    ("host1", "idc_a", 11.8, 10.3, 10.3, 1667446797460),
-    ("host2", "idc_a", 80.1, 70.3, 90.0, 1667446797461),
-    ("host1", "idc_c", 50.1, 66.8, 40.8, 1667446797463);
+    ('host1', 'idc_a', 11.8, 10.3, 10.3, 1667446797460),
+    ('host2', 'idc_a', 80.1, 70.3, 90.0, 1667446797461),
+    ('host1', 'idc_c', 50.1, 66.8, 40.8, 1667446797463);
 ```

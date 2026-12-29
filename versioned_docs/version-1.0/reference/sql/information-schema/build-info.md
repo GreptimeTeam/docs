@@ -8,7 +8,7 @@ description: Contains build information for the SQL information schema, includin
 The `BUILD_INFO` table provides the system build info:
 
 ```sql
-USE INFORMATION_SCHEMA;
+USE information_schema;
 
 SELECT * FROM BUILD_INFO;
 ```

@@ -21,3 +21,11 @@ SELECT DISTINCT idc, host
 FROM system_metrics
 WHERE host != 'host2';
 ```
+
+`DISTINCT ON` keeps the first row of each group defined by the listed expressions. `ORDER BY` must start with the same expressions, and the rest of its list decides which row comes first. The following query returns the latest row of each `idc`:
+
+```sql
+SELECT DISTINCT ON (idc) idc, host, cpu_util
+FROM system_metrics
+ORDER BY idc, ts DESC;
+```

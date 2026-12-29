@@ -11,7 +11,7 @@ description: 介绍了 `TQL` 关键字及其在 GreptimeDB 中的用法，包括
 
 ### Syntax
 
-```sql
+```sql no-run
 TQL [EVAL | EVALUATE] (start, end, step, [lookback]) expr [AS alias]
 ```
 
@@ -182,4 +182,10 @@ TQL ANALYZE (0, 10, '5s') test;
 
 ```
 TQL ANALYZE VERBOSE (0, 10, '5s') test;
+```
+
+`FORMAT` 支持 `TEXT`（默认）和 `JSON`。以下语句以 JSON 格式返回执行计划及其指标：
+
+```
+TQL ANALYZE FORMAT JSON (0, 10, '5s') test;
 ```

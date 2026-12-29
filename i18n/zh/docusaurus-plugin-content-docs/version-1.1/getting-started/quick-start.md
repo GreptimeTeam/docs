@@ -55,7 +55,6 @@ psql -h 127.0.0.1 -p 4003 -d public
 ### Metrics 表
 
 ```sql
--- Metrics：gRPC 调用延迟（毫秒）
 CREATE TABLE grpc_latencies (
   ts TIMESTAMP TIME INDEX,
   host STRING,
@@ -72,7 +71,6 @@ CREATE TABLE grpc_latencies (
 ### Logs 表
 
 ```sql
--- Logs：应用错误日志
 CREATE TABLE app_logs (
   ts TIMESTAMP TIME INDEX,
   host STRING,
@@ -89,7 +87,6 @@ CREATE TABLE app_logs (
 ### Traces 表
 
 ```sql
--- Traces：请求链路 Span
 CREATE TABLE traces (
   ts TIMESTAMP TIME INDEX,
   trace_id STRING SKIPPING INDEX,

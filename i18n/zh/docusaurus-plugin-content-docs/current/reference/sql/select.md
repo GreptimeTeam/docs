@@ -11,7 +11,7 @@ description: 介绍了 `SELECT` 语句的基本语法和用法，包括 `WHERE`�
 
 `SELECT` 的基本语法如下：
 
-```sql
+```sql no-run
 SELECT column1, column2, ...
 FROM table_name
 [WHERE condition]
@@ -34,7 +34,7 @@ FROM table_name;
 
 `WHERE` 子句用于根据指定条件过滤 `SELECT` 语句的结果，其语法如下：
 
-```sql
+```sql no-run
 SELECT column1, column2, ..., columnN
 FROM table_name
 WHERE condition;
@@ -88,7 +88,7 @@ FROM system_metrics ORDER BY cpu_util DESC;
 
 `LIMIT` 用于限制查询返回的行数。当处理大数据集时该子句特别有用，因为它通过减少需要处理的数据量来提高查询性能。
 
-```sql
+```sql no-run
 SELECT column1, column2, ...
 FROM table_name
 LIMIT number_of_rows;
@@ -126,7 +126,7 @@ OFFSET 10;
 
 `JOIN` 用于组合两个或多个表中基于相关列的行，使用 `JOIN` 的语法如下：
 
-```sql
+```sql no-run
 SELECT column1, column2, ...
 FROM table1
 JOIN table2
@@ -139,7 +139,7 @@ table1 和 table2 是要连接的表的名称，column 是两个表之间的相�
 
 使用 `GROUP BY` 可以根据一个或多个列对数据进行分组，并在这些组内执行诸如计数或求平均值之类的计算，其基本语法如下：
 
-```sql
+```sql no-run
 SELECT column1, column2, ..., aggregate_function(column)
 FROM table_name
 GROUP BY column1, column2, ...;
@@ -203,3 +203,18 @@ ALIGN '5s' BY (host) FILL PREV;
 ```
 
 请参考 [RANGE QUERY](range.md) 获取更多信息。
+
+## 集合运算（UNION、INTERSECT 和 EXCEPT）
+
+集合运算用于合并多个查询的结果，这些查询返回的列数必须相同，且对应列的类型兼容：
+
+- `UNION` 返回两个查询去重后的所有行，`UNION ALL` 保留重复行。
+- `INTERSECT` 返回同时出现在两个查询中的行，并去重。
+- `EXCEPT` 返回只出现在第一个查询中的行，并去重。
+
+```sql
+SELECT idc FROM system_metrics
+UNION
+SELECT idc_id FROM idc_info
+ORDER BY idc;
+```

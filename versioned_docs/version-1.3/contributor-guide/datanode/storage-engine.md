@@ -76,17 +76,17 @@ For example, consider a table that stores host metrics:
 ```sql
 CREATE TABLE host_metrics (
   host STRING,
-  region STRING,
+  cloud_region STRING,
   ts TIMESTAMP TIME INDEX,
   cpu DOUBLE,
   memory DOUBLE,
-  PRIMARY KEY (host, region)
+  PRIMARY KEY (host, cloud_region)
 );
 ```
 
 Mito groups rows by primary key and orders them by time, so the data within an SST conceptually looks like:
 
-| host | region | ts | cpu | memory |
+| host | cloud_region | ts | cpu | memory |
 | --- | --- | --- | --- | --- |
 | host-a | us-east | 10:00 | 0.42 | 7.1 |
 | host-a | us-east | 10:01 | 0.47 | 7.4 |

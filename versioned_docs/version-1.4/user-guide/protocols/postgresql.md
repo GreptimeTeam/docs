@@ -15,7 +15,7 @@ psql -h <host> -p 4003 -U <username> -d public
 ```
 
 - To set up username and password for GreptimeDB, please refer to [Authentication](/user-guide/deployments-administration/authentication/overview.md).
-- If you want to use other ports for PostgreSQL, please refer to [Protocol options](/user-guide/deployments-administration/configuration.md#protocol-options) in the configuration document.
+- To use another port for PostgreSQL, see [Protocol options](/user-guide/deployments-administration/configuration/protocols.md).
 
 
 ## Table management
@@ -121,7 +121,7 @@ CREATE TABLE app_logs (
   host STRING,
   api_path STRING FULLTEXT INDEX,
   log_level STRING,
-  log STRING FULLTEXT INDEX,
+  log_msg STRING FULLTEXT INDEX,
   PRIMARY KEY (host, log_level)
 ) with('append_mode'='true');
 ```
@@ -144,7 +144,7 @@ CREATE FOREIGN TABLE ft_app_logs (
   host VARCHAR,
   api_path VARCHAR,
   log_level VARCHAR,
-  log VARCHAR
+  log_msg VARCHAR
 )
 SERVER greptimedb
 OPTIONS (table_name 'app_logs');

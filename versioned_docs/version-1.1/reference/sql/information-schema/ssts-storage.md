@@ -7,7 +7,7 @@ description: Provides access to SST (Sorted String Table) file information from 
 
 The `SSTS_STORAGE` table provides access to SST (Sorted String Table) file information listed directly from the storage layer. This table shows raw file metadata from object storage, which may include files that are not yet reflected in the manifest or files that have been orphaned.
 ```sql
-USE INFORMATION_SCHEMA;
+USE information_schema;
 DESC SSTS_STORAGE;
 ```
 

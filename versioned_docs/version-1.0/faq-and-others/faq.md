@@ -61,7 +61,7 @@ For a detailed comparison, see [GreptimeDB vs InfluxDB](https://greptime.com/com
 
 GreptimeDB uses three semantic column types: **Tag**, **Timestamp**, and **Field**.
 
-- **Tag** columns identify a time-series. Rows with the same tag values belong to the same series. Tags are indexed by default for fast filtering. In SQL, tag columns are declared via `PRIMARY KEY`.
+- **Tag** columns identify a time-series. Rows with the same tag values belong to the same series. In SQL, tag columns are declared via `PRIMARY KEY`, and data is sorted by the primary key, which speeds up filtering on its leading columns. An [inverted index](/user-guide/manage-data/data-index.md#inverted-index) is not created automatically; add one if needed.
 - **Field** columns contain the measured values (numbers, strings, etc.). Fields are not indexed by default, but you can add [indexes](/user-guide/manage-data/data-index.md) as needed.
 - **Timestamp** is the time index — every table must have exactly one.
 
@@ -189,7 +189,7 @@ See [Grafana Integration](/user-guide/integrations/grafana.md) for setup instruc
 GreptimeDB provides migration guides for:
 
 - **From InfluxDB**: Line protocol and data migration
-- **From Prometheus**: Remote write and historical data migration
+- **From Prometheus**: Remote Write ingestion and PromQL queries
 - **From ClickHouse**: Table schema and data migration
 - **From MySQL/PostgreSQL**: SQL-based migration
 
@@ -365,13 +365,14 @@ Key: /__procedure_poison/table/<table_id>
 
 GreptimeDB exposes Prometheus-compatible metrics and provides health check endpoints. For monitoring setup and troubleshooting guides, see [Monitoring Overview](/user-guide/deployments-administration/monitoring/overview.md).
 
-## Open Source vs Enterprise vs Cloud
+<AnchorAlias id="open-source-vs-enterprise-vs-cloud" />
+
+## Open Source vs Enterprise
 
 ### What are the differences between GreptimeDB versions?
 
 - **Open Source**: Full distributed system, multiple protocol support, basic authentication.
 - **Enterprise**: Adds cost-based query optimizer, active-active failover, automatic scaling/indexing, RBAC/LDAP, and 24/7 support.
-- **GreptimeCloud**: Fully managed with resource and performance guarantees for production workloads, predictable pricing, and SLA guarantees.
 
 For a detailed feature comparison, see [Pricing & Features](https://greptime.com/pricing#differences).
 

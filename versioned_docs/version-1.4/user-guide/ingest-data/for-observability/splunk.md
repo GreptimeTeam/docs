@@ -191,7 +191,7 @@ This writes three rows. Dropping `linebreaker` from the same request writes one 
 SHOW CREATE TABLE splunk_raw;
 ```
 
-```sql
+```sql only=http,mysql
 CREATE TABLE IF NOT EXISTS `splunk_raw` (
   `greptime_timestamp` TIMESTAMP(9) NOT NULL,
   `host` STRING NULL,

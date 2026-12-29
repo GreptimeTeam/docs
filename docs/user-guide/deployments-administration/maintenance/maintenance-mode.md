@@ -17,7 +17,7 @@ This mode is particularly useful during:
 ## When to Use Maintenance Mode
 
 ### With GreptimeDB Operator
-If you are upgrading a cluster using GreptimeDB Operator, you don't need to enable the maintenance mode manually. The operator handles this automatically.
+When Region Failover is enabled, GreptimeDB Operator turns on maintenance mode while it restarts Datanodes during an upgrade, and turns it off afterwards. If [GC](/user-guide/deployments-administration/manage-data/gc.md) is enabled, turn on maintenance mode manually before the upgrade, with or without Region Failover. See [Upgrade Procedure](/user-guide/deployments-administration/upgrade-procedure.md#upgrade-a-cluster-with-greptimedb-operator).
 
 By default, Metasrv serves the maintenance API only on its HTTP port (default `4000`). GreptimeDB Operator `v0.6.0` and later use this port without additional configuration.
 
@@ -63,6 +63,7 @@ After the cluster is deployed/upgraded, you can disable the maintenance mode.
 When maintenance mode is enabled:
 - Auto Balancing (if enabled) will be paused
 - Region Failover (if enabled) will be paused
+- [GC](/user-guide/deployments-administration/manage-data/gc.md) (if enabled) will be paused, and manual GC requests are rejected
 - Manual region operations are still possible
 - Read and write operations continue to work normally
 - Monitoring and metrics collection continue to function
@@ -135,6 +136,7 @@ The expected output is:
    - Verify Metasrv is running and accessible
    - Check if you have the correct permissions
    - Ensure the HTTP port is correct
+   - If the response is HTTP `503` with `The requested meta node is not leader`, send the request to the Metasrv leader
 
 ### Best Practices
 

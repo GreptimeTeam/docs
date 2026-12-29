@@ -47,7 +47,7 @@ Vector 没有采集 Kubernetes 事件的 source，
   部署方法请参考[部署 GreptimeDB 集群](/user-guide/deployments-administration/deploy-on-kubernetes/deploy-greptimedb-cluster.md)。
 
 本指南假设 GreptimeDB 集群名为 `greptimedb`，部署在 `greptime-cluster` 命名空间，
-与[使用 Prometheus 和 GreptimeDB 监控 Kubernetes 指标](k8s-metrics-monitor.md)一致。
+与[使用 Prometheus 和 GreptimeDB 监控 Kubernetes 指标](k8s-metrics-monitor.md#安装-greptimedb)一致，安装命令见该文档。
 Kubernetes 集群内的 frontend 服务地址为：
 
 ```text
@@ -129,7 +129,7 @@ transform:
 该 Pipeline 的处理逻辑如下：
 
 - `Body` 和 `ObservedTimestamp` 是 [OTLP 日志 Pipeline 输入](/user-guide/ingest-data/for-observability/opentelemetry.md#自定义-pipeline-输入)中的字段，`Body` 是 JSON 字符串形式的 watch 通知。
-- [`vrl` 处理器](/reference/pipeline/pipeline-config.md#vrl)解析 body，并用选出的字段替换整个 Pipeline 上下文，因此 `managedFields` 等不需要的字段不会被存储。
+- [`vrl` 处理器](/reference/pipeline/processors.md#vrl)解析 body，并用选出的字段替换整个 Pipeline 上下文，因此 `managedFields` 等不需要的字段不会被存储。
 - `timestamp` 是 Collector 收到通知的时间。事件重复发生时，Kubernetes 会更新已有的 Event 对象，更新以 `MODIFIED` 通知的形式到达。事件记录器会对这些更新做批量写回、聚合或限流，因此一条通知可能对应多次发生，部分发生也可能没有对应的通知。
 - `count` 是发送通知时 Event 对象中记录的发生次数。通过 `events.k8s.io/v1` API 写入的事件把次数记录在 `series.count` 中，通过核心 `v1` API 写入的事件（例如 kubelet 产生的事件）记录在 `deprecatedCount` 中。两个字段都没有时，`count` 为 `1`。由于上述批量写回，该值可能落后于实际发生次数。
 - `k8s_namespace`、`object_kind` 和 `event_type` 是 tag，它们的基数较低。
@@ -254,7 +254,7 @@ mysql -h 127.0.0.1 -P 4002
 SHOW CREATE TABLE k8s_events;
 ```
 
-```sql
+```sql only=http,mysql
 CREATE TABLE IF NOT EXISTS `k8s_events` (
   `timestamp` TIMESTAMP(9) NOT NULL,
   `k8s_namespace` STRING NULL,
@@ -294,7 +294,7 @@ ORDER BY timestamp DESC
 LIMIT 5;
 ```
 
-```sql
+```text
 +----------------------------+---------------+-------------+---------------------------+--------+-------------------------------------------------------------+
 | timestamp                  | k8s_namespace | object_kind | object_name               | reason | note                                                        |
 +----------------------------+---------------+-------------+---------------------------+--------+-------------------------------------------------------------+
@@ -318,7 +318,7 @@ GROUP BY reason, object_kind
 ORDER BY notifications DESC;
 ```
 
-```sql
+```text
 +--------+-------------+---------------+
 | reason | object_kind | notifications |
 +--------+-------------+---------------+
@@ -336,7 +336,7 @@ GROUP BY minute, k8s_namespace
 ORDER BY minute;
 ```
 
-```sql
+```text
 +---------------------+---------------+---------------+
 | minute              | k8s_namespace | notifications |
 +---------------------+---------------+---------------+
@@ -346,7 +346,7 @@ ORDER BY minute;
 
 使用[全文搜索](/user-guide/logs/fulltext-search.md)检索事件消息：
 
-```sql
+```sql only=mysql
 SELECT timestamp, object_name, note
 FROM k8s_events
 WHERE note @@ 'Back-off'
@@ -354,7 +354,7 @@ ORDER BY timestamp DESC
 LIMIT 3;
 ```
 
-```sql
+```text
 +----------------------------+---------------------------+-----------------------------------------------+
 | timestamp                  | object_name               | note                                          |
 +----------------------------+---------------------------+-----------------------------------------------+
@@ -373,7 +373,7 @@ WHERE object_name = 'bad-image-66c6f97bd-mtm6v'
 ORDER BY timestamp;
 ```
 
-```sql
+```text
 +----------------------------+-----------+-------+----------------------------------------------------------------------------------+
 | timestamp                  | reason    | count | note                                                                             |
 +----------------------------+-----------+-------+----------------------------------------------------------------------------------+

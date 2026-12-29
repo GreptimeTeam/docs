@@ -38,7 +38,6 @@ Before configuring Fluent Bit, ensure that you understand the [log ingestion flo
 - `json_date_key`: The key in the JSON object that contains the timestamp.
 - `json_date_format`: The format of the timestamp.
 - `compress`: The compression method to use, e.g., `gzip`.
-- `header`: The header to send with the request, e.g., `Authorization` for authentication.
 - `http_user` and `http_passwd`: The [authentication credentials](/user-guide/deployments-administration/authentication/static.md) for GreptimeDB.
 
 In params Uri,
@@ -51,7 +50,7 @@ The `greptime_identity` pipeline creates the table directly from the JSON fields
 
 ## OpenTelemetry
 
-GreptimeDB can also be configured as OpenTelemetry collector. Using Fluent Bit's [OpenTelemetry Output Plugin](https://docs.fluentbit.io/manual/pipeline/outputs/opentelemetry), you can send metrics, logs, and traces to GreptimeDB.
+Using Fluent Bit's [OpenTelemetry Output Plugin](https://docs.fluentbit.io/manual/pipeline/outputs/opentelemetry), you can send metrics, logs, and traces to GreptimeDB.
 
 Use a separate output for each signal because GreptimeDB uses signal-specific headers. Assign a distinct tag to each signal in the Fluent Bit inputs, then match that tag in the corresponding output:
 

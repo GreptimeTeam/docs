@@ -8,7 +8,7 @@ description: Provides information about the collations available in the SQL info
 The `COLLATIONS` provides information about collations for each character set.
 
 ```sql
-USE INFORMATION_SCHEMA;
+USE information_schema;
 
 SELECT * FROM COLLATIONS;
 ```

@@ -1,0 +1,60 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="840" height="370" viewBox="0 0 840 370" role="img" aria-labelledby="title desc" font-family="-apple-system,BlinkMacSystemFont,'Segoe UI',Inter,'PingFang SC','Noto Sans CJK SC',sans-serif">
+<title id="title">Time windows defined by ALIGN and RANGE</title>
+<desc id="desc">ALIGN sets the distance between window starts and RANGE sets the window length. Windows have gaps when ALIGN is larger than RANGE, and overlap when it is smaller.</desc>
+<defs><marker id="a" markerWidth="7" markerHeight="7" refX="6" refY="3.5" orient="auto-start-reverse"><path d="M0.5,0.5 L6.5,3.5 L0.5,6.5 z" fill="#8B819C"/></marker><marker id="g" markerWidth="7" markerHeight="7" refX="6" refY="3.5" orient="auto-start-reverse"><path d="M0.5,0.5 L6.5,3.5 L0.5,6.5 z" fill="#2A8F57"/></marker></defs>
+<rect x="0.5" y="0.5" width="839" height="369" rx="10" fill="#fff" stroke="#E8E3EE"/>
+<text x="24" y="40" text-anchor="start" font-size="14" font-weight="600" fill="#2E1F47">ALIGN '10s', RANGE '5s': gaps between windows</text>
+<rect x="60" y="64" width="85" height="32" rx="6" fill="#F4EEFE" stroke="#7A2FF2" stroke-width="1.5"/>
+<text x="102.5" y="85" text-anchor="middle" font-size="12" font-weight="600" fill="#7A2FF2">RANGE</text>
+<rect x="230" y="64" width="85" height="32" rx="6" fill="#F4EEFE" stroke="#7A2FF2" stroke-width="1.5"/>
+<text x="272.5" y="85" text-anchor="middle" font-size="12" font-weight="600" fill="#7A2FF2">RANGE</text>
+<rect x="400" y="64" width="85" height="32" rx="6" fill="#F4EEFE" stroke="#7A2FF2" stroke-width="1.5"/>
+<text x="442.5" y="85" text-anchor="middle" font-size="12" font-weight="600" fill="#7A2FF2">RANGE</text>
+<rect x="570" y="64" width="85" height="32" rx="6" fill="#F4EEFE" stroke="#7A2FF2" stroke-width="1.5"/>
+<text x="612.5" y="85" text-anchor="middle" font-size="12" font-weight="600" fill="#7A2FF2">RANGE</text>
+<path d="M40 120 L800 120" fill="none" stroke="#8B819C" stroke-width="1.5" marker-end="url(#a)"/>
+<line x1="60" y1="115" x2="60" y2="125" stroke="#8B819C" stroke-width="1.5"/>
+<text font-family="ui-monospace,SFMono-Regular,Menlo,Consolas,monospace" x="60" y="142" text-anchor="middle" font-size="12" font-weight="400" fill="#6B6280">00:00</text>
+<line x1="230" y1="115" x2="230" y2="125" stroke="#8B819C" stroke-width="1.5"/>
+<text font-family="ui-monospace,SFMono-Regular,Menlo,Consolas,monospace" x="230" y="142" text-anchor="middle" font-size="12" font-weight="400" fill="#6B6280">00:10</text>
+<line x1="400" y1="115" x2="400" y2="125" stroke="#8B819C" stroke-width="1.5"/>
+<text font-family="ui-monospace,SFMono-Regular,Menlo,Consolas,monospace" x="400" y="142" text-anchor="middle" font-size="12" font-weight="400" fill="#6B6280">00:20</text>
+<line x1="570" y1="115" x2="570" y2="125" stroke="#8B819C" stroke-width="1.5"/>
+<text font-family="ui-monospace,SFMono-Regular,Menlo,Consolas,monospace" x="570" y="142" text-anchor="middle" font-size="12" font-weight="400" fill="#6B6280">00:30</text>
+<line x1="740" y1="115" x2="740" y2="125" stroke="#8B819C" stroke-width="1.5"/>
+<text font-family="ui-monospace,SFMono-Regular,Menlo,Consolas,monospace" x="740" y="142" text-anchor="middle" font-size="12" font-weight="400" fill="#6B6280">00:40</text>
+<text x="24" y="210" text-anchor="start" font-size="14" font-weight="600" fill="#2E1F47">ALIGN '5s', RANGE '10s': overlapping windows</text>
+<rect x="60" y="234" width="170" height="32" rx="6" fill="#F4EEFE" stroke="#7A2FF2" stroke-width="1.5"/>
+<text x="145.0" y="255" text-anchor="middle" font-size="12" font-weight="600" fill="#7A2FF2">RANGE</text>
+<rect x="145" y="274" width="170" height="32" rx="6" fill="#F4EEFE" stroke="#7A2FF2" stroke-width="1.5"/>
+<text x="230.0" y="295" text-anchor="middle" font-size="12" font-weight="600" fill="#7A2FF2">RANGE</text>
+<rect x="230" y="234" width="170" height="32" rx="6" fill="#F4EEFE" stroke="#7A2FF2" stroke-width="1.5"/>
+<text x="315.0" y="255" text-anchor="middle" font-size="12" font-weight="600" fill="#7A2FF2">RANGE</text>
+<rect x="315" y="274" width="170" height="32" rx="6" fill="#F4EEFE" stroke="#7A2FF2" stroke-width="1.5"/>
+<text x="400.0" y="295" text-anchor="middle" font-size="12" font-weight="600" fill="#7A2FF2">RANGE</text>
+<rect x="400" y="234" width="170" height="32" rx="6" fill="#F4EEFE" stroke="#7A2FF2" stroke-width="1.5"/>
+<text x="485.0" y="255" text-anchor="middle" font-size="12" font-weight="600" fill="#7A2FF2">RANGE</text>
+<rect x="485" y="274" width="170" height="32" rx="6" fill="#F4EEFE" stroke="#7A2FF2" stroke-width="1.5"/>
+<text x="570.0" y="295" text-anchor="middle" font-size="12" font-weight="600" fill="#7A2FF2">RANGE</text>
+<rect x="570" y="234" width="170" height="32" rx="6" fill="#F4EEFE" stroke="#7A2FF2" stroke-width="1.5"/>
+<text x="655.0" y="255" text-anchor="middle" font-size="12" font-weight="600" fill="#7A2FF2">RANGE</text>
+<path d="M40 330 L800 330" fill="none" stroke="#8B819C" stroke-width="1.5" marker-end="url(#a)"/>
+<line x1="60" y1="325" x2="60" y2="335" stroke="#8B819C" stroke-width="1.5"/>
+<text font-family="ui-monospace,SFMono-Regular,Menlo,Consolas,monospace" x="60" y="352" text-anchor="middle" font-size="12" font-weight="400" fill="#6B6280">00:00</text>
+<line x1="145" y1="325" x2="145" y2="335" stroke="#8B819C" stroke-width="1.5"/>
+<text font-family="ui-monospace,SFMono-Regular,Menlo,Consolas,monospace" x="145" y="352" text-anchor="middle" font-size="12" font-weight="400" fill="#6B6280">00:05</text>
+<line x1="230" y1="325" x2="230" y2="335" stroke="#8B819C" stroke-width="1.5"/>
+<text font-family="ui-monospace,SFMono-Regular,Menlo,Consolas,monospace" x="230" y="352" text-anchor="middle" font-size="12" font-weight="400" fill="#6B6280">00:10</text>
+<line x1="315" y1="325" x2="315" y2="335" stroke="#8B819C" stroke-width="1.5"/>
+<text font-family="ui-monospace,SFMono-Regular,Menlo,Consolas,monospace" x="315" y="352" text-anchor="middle" font-size="12" font-weight="400" fill="#6B6280">00:15</text>
+<line x1="400" y1="325" x2="400" y2="335" stroke="#8B819C" stroke-width="1.5"/>
+<text font-family="ui-monospace,SFMono-Regular,Menlo,Consolas,monospace" x="400" y="352" text-anchor="middle" font-size="12" font-weight="400" fill="#6B6280">00:20</text>
+<line x1="485" y1="325" x2="485" y2="335" stroke="#8B819C" stroke-width="1.5"/>
+<text font-family="ui-monospace,SFMono-Regular,Menlo,Consolas,monospace" x="485" y="352" text-anchor="middle" font-size="12" font-weight="400" fill="#6B6280">00:25</text>
+<line x1="570" y1="325" x2="570" y2="335" stroke="#8B819C" stroke-width="1.5"/>
+<text font-family="ui-monospace,SFMono-Regular,Menlo,Consolas,monospace" x="570" y="352" text-anchor="middle" font-size="12" font-weight="400" fill="#6B6280">00:30</text>
+<line x1="655" y1="325" x2="655" y2="335" stroke="#8B819C" stroke-width="1.5"/>
+<text font-family="ui-monospace,SFMono-Regular,Menlo,Consolas,monospace" x="655" y="352" text-anchor="middle" font-size="12" font-weight="400" fill="#6B6280">00:35</text>
+<line x1="740" y1="325" x2="740" y2="335" stroke="#8B819C" stroke-width="1.5"/>
+<text font-family="ui-monospace,SFMono-Regular,Menlo,Consolas,monospace" x="740" y="352" text-anchor="middle" font-size="12" font-weight="400" fill="#6B6280">00:40</text>
+</svg>

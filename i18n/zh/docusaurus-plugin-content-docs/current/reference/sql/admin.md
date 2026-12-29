@@ -1,6 +1,6 @@
 ---
 keywords: [管理函数, ADMIN 语句, SQL ADMIN, 数据库管理, 表管理, 数据管理, 丢弃未刷盘数据, 构建索引]
-description: ADMIN 语句用于运行管理函数，包括刷盘、丢弃未刷盘数据、压缩和构建索引等数据库管理操作。
+description: ADMIN 语句用于运行管理函数，包括刷盘、丢弃未刷盘数据、执行 compaction 和构建索引等数据库管理操作。
 ---
 
 # ADMIN
@@ -9,7 +9,7 @@ description: ADMIN 语句用于运行管理函数，包括刷盘、丢弃未刷�
 
 从 v1.3.1 开始，执行管理函数需要 `ADMIN` 语句权限。对于允许通过 `SELECT` 调用的管理函数，该权限检查同样生效。
 
-```sql
+```sql no-run
 ADMIN function(arg1, arg2, ...)
 ```
 
@@ -20,9 +20,9 @@ GreptimeDB 提供了一些管理函数来管理数据库和数据：
 * `flush_table(table_name)` 根据表名将表的 Memtable 刷新到 SST 文件中。
 * `flush_region(region_id)` 根据 Region ID 将 Region 的 Memtable 刷新到 SST 文件中。通过 [PARTITIONS](./information-schema/partitions.md) 表查找 Region ID。
 * `discard_unflushed(table_name_or_region_id)` 永久丢弃表中所有物理 Region 或指定 Region 的未刷盘数据。
-* `compact_table(table_name, [type], [options])` 为表启动一个 compaction 任务，详细信息请阅读 [compaction](/user-guide/deployments-administration/manage-data/compaction.md#严格窗口压缩策略swcs和手动压缩)。
-* `compact_region(region_id)` 为 Region 启动一个 compaction 任务。
-* `cancel_region_compaction(region_id, task_id)` 请求取消指定 Region 的某个压缩任务。任务 ID 和取消行为请参阅 [COMPACTION_TASKS](./information-schema/compaction-tasks.md)。
+* `compact_table(table_name, [type], [options])` 为表启动一个 compaction 任务，详细信息请阅读 [compaction](/user-guide/deployments-administration/manage-data/compaction.md#严格窗口-compaction-策略swcs和手动-compaction)。
+* `compact_region(region_id, [type], [options])` 根据 Region ID 为 Region 启动一个 compaction 任务。`type` 和 `options` 与 `compact_table` 相同。
+* `cancel_region_compaction(region_id, task_id)` 请求取消指定 Region 的某个 compaction 任务。任务 ID 和取消行为请参阅 [COMPACTION_TASKS](./information-schema/compaction-tasks.md)。
 * `build_index(table_name)` 在新增或修改索引定义后，为表已有的 SST 文件补建缺失的物理索引。
 * `migrate_region(region_id, from_peer, to_peer, [timeout])` 在 Datanode 之间迁移 Region，请阅读 [Region Migration](/user-guide/deployments-administration/manage-data/region-migration.md)。
 * `procedure_state(procedure_id)` 根据 ID 查询 Procedure 状态。执行 `TRUNCATE TABLE t WITH (wait=false)` 等语句后，可以在同一条 MySQL 或 PostgreSQL 连接上用 `SELECT procedure_state()` 查询最近返回的 Procedure ID 对应的状态。同步语句和提交失败的语句不会覆盖该 ID。连接尚未收到过 ID 时，无参调用会报错。跨连接或跨 HTTP 请求时请显式传入 ID。
@@ -37,40 +37,47 @@ GreptimeDB 提供了一些管理函数来管理数据库和数据：
 例如：
 ```sql
 -- 刷新表 test --
-admin flush_table("test");
+admin flush_table('test');
 
 -- 丢弃表 test 所有物理 Region 中的未刷盘数据 --
-admin discard_unflushed("test");
+admin discard_unflushed('test');
 
 -- 丢弃指定 Region 中的未刷盘数据 --
 admin discard_unflushed(4398046511104);
 
 -- 为表 test 启动 compaction 任务，默认并行度为 1 --
-admin compact_table("test");
+admin compact_table('test');
 
 -- 启动常规 compaction，并行度设置为 2 --
-admin compact_table("test", "regular", "parallelism=2");
+admin compact_table('test', 'regular', 'parallelism=2');
 
 -- 启动 SWCS compaction，使用默认时间窗口，并行度设置为 2 --
-admin compact_table("test", "swcs", "parallelism=2");
+admin compact_table('test', 'swcs', 'parallelism=2');
 
 -- 启动 SWCS compaction，自定义时间窗口和并行度 --
-admin compact_table("test", "swcs", "window=1800,parallelism=2");
+admin compact_table('test', 'swcs', 'window=1800,parallelism=2');
 
 -- 对左闭右开的时间范围 [start_time, end_time) 启动常规 compaction --
-admin compact_table("test", "regular", "start_time=2026-01-01T00:00:00Z,end_time=2026-02-01T00:00:00Z");
+admin compact_table('test', 'regular', 'start_time=2026-01-01T00:00:00Z,end_time=2026-02-01T00:00:00Z');
 
 -- 对指定时间范围启动 SWCS compaction --
-admin compact_table("test", "strict_window", "window=3600,start_time=2026-01-01T00:00:00Z,end_time=2026-02-01T00:00:00Z");
+admin compact_table('test', 'strict_window', 'window=3600,start_time=2026-01-01T00:00:00Z,end_time=2026-02-01T00:00:00Z');
+
+-- 为指定 Region 启动 SWCS compaction --
+admin compact_region(4398046511104, 'swcs', 'window=3600,parallelism=2');
 
 -- 在新增或修改索引后，为已有 SST 文件补建索引 --
-admin build_index("test");
+admin build_index('test');
+```
 
+`gc_table` 和 `gc_regions` 只能在集群中使用，`purge_table` 只能在企业版中使用：
+
+```sql no-run
 -- 对已删除的表进行垃圾回收 --
-admin gc_table("test");
+admin gc_table('test');
 
 -- 对已删除的表进行垃圾回收（启用全量文件扫描）--
-admin gc_table("test", true);
+admin gc_table('test', true);
 
 -- 对指定 Region 进行垃圾回收 --
 admin gc_regions(1, 2, 3);
@@ -79,7 +86,7 @@ admin gc_regions(1, 2, 3);
 admin gc_regions(1, 2, 3, true);
 
 -- 永久 purge 一个 soft-dropped table --
-admin purge_table("test");
+admin purge_table('test');
 ```
 
 ## 丢弃未刷盘数据
@@ -94,7 +101,7 @@ admin purge_table("test");
 
 该函数只接受一个表名或 Region ID：
 
-```sql
+```sql no-run
 ADMIN discard_unflushed('table_name');
 ADMIN discard_unflushed(region_id);
 ```
@@ -112,7 +119,7 @@ Metric Engine 逻辑表不支持该操作，因为多个逻辑表共享相同的
 当表元数据要求的索引在部分 SST 文件上还不存在时，可以用 `admin build_index` 手动为已有数据文件构建索引。典型场景包括：给已有列新增索引、迁移索引功能可用之前写入的数据、上一次索引构建失败后重试。
 
 ```sql
-admin build_index("table_name");
+admin build_index('table_name');
 ```
 
 该函数只接受一个字符串参数。表名可以是未限定名，也可以是完整限定名；未限定名按当前查询上下文解析。
@@ -122,20 +129,20 @@ admin build_index("table_name");
 ```sql
 CREATE TABLE logs (
     ts TIMESTAMP TIME INDEX,
-    message TEXT
+    log_message TEXT
 );
 
 INSERT INTO logs VALUES
     (1, 'The quick brown fox jumps over the lazy dog'),
     (2, 'The quick brown fox jumps over the lazy cat');
 
-admin flush_table("logs");
+admin flush_table('logs');
 
-ALTER TABLE logs MODIFY COLUMN message SET FULLTEXT INDEX;
+ALTER TABLE logs MODIFY COLUMN log_message SET FULLTEXT INDEX;
 
-admin build_index("logs");
+admin build_index('logs');
 
-SELECT message FROM logs WHERE matches_term(message, 'fox');
+SELECT log_message FROM logs WHERE matches_term(log_message, 'fox');
 ```
 
 `admin build_index` 会向表的所有 Region 下发构建请求。每个 Region 只为索引元数据与当前表元数据不一致的 SST 文件构建索引，已经具备所需索引元数据的文件会被跳过，因此重复执行是安全的。该命令目前返回受影响行数。

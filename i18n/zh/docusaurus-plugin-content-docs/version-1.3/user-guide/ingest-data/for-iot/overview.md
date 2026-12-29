@@ -14,4 +14,4 @@ description: 物联网场景写入 GreptimeDB 的路径，覆盖设备协议、�
 - [OpenTSDB](opentsdb.md)——通过 `/v1/opentsdb/api/put` HTTP 接口写入。
 - [SQL](sql.md)——通过 MySQL 或 PostgreSQL 协议执行 `INSERT`。
 
-除 SQL 路径外，表和列都在数据到达时自动创建，见[自动生成表结构](../overview.md#自动生成表结构)。
+SQL 和 gRPC Bulk Write 需要先建表，其他路径在数据到达时自动创建表和列，见[自动生成表结构](../overview.md#自动生成表结构)。

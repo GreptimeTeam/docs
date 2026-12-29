@@ -28,7 +28,7 @@ There are pages available, use WebFetch to load and understand them:
 3. Built-in pipelines (e.g. `greptime_identity` for zero-config JSON ingestion)
    https://docs.greptime.com/reference/pipeline/built-in-pipelines/
 
-We will always create version 2 pipeline.
+We will always create version 2 pipeline. Start the YAML with `version: 2`.
 
 If the user just wants to land arbitrary JSON without caring about schema,
 suggest the built-in `greptime_identity` pipeline first. It auto-creates
@@ -149,7 +149,19 @@ only when the user controls the server and trusts all pipeline authors.
 `dryrun_pipeline` tool to test pipeline definition + sample data against
 GreptimeDB without persisting. It accepts either inline YAML (`pipeline=`)
 or a saved name (`pipeline_name=`) together with `data` and `data_type`.
-The output is the parsed row(s) encoded as JSON.
+The output is the parsed row(s) encoded as JSON. Without the MCP server, save
+the pipeline over HTTP, then dryrun it by name:
+
+```shell
+curl -X POST 'http://127.0.0.1:4000/v1/pipelines/<pipeline_name>' \
+  -F 'file=@pipeline.yaml'
+
+curl -X POST 'http://127.0.0.1:4000/v1/pipelines/_dryrun?pipeline_name=<pipeline_name>' \
+  -H 'Content-Type: application/json' \
+  -d '[{"time": "2026-12-01T00:00:00.123Z", "message": "hello"}]'
+```
+
+For auth-enabled deployments, add `-H 'Authorization: Basic <base64(user:pass)>'`.
 
 ### Phase 4. Check index and table options
 
@@ -179,6 +191,7 @@ Recognized variables:
 Example — set suffix and TTL dynamically from input:
 
 ```yaml
+version: 2
 processors:
   - date:
       fields:

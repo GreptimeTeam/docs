@@ -38,11 +38,17 @@ GreptimeDB 支持多种常见的可观测性和数据库协议，多数数据源
 
 ## 自动生成表结构
 
-GreptimeDB 支持写入时无需预先定义表结构：数据到达时自动创建表并添加需要的列。
+通过 Remote Write、OTLP、Loki、Elasticsearch、Splunk、InfluxDB 行协议、OpenTSDB，以及 gRPC SDK 的普通写入和流式写入接口写入数据时，GreptimeDB 会自动创建表并添加需要的列。目标数据库必须已存在。
 
-除 [SQL](./for-iot/sql.md)、[Apache Flink](/user-guide/integrations/flink.md) 和 [Apache Spark](/user-guide/integrations/spark.md) 外，所有协议和集成都支持该行为。
+使用以下方式写入时，需要先建表：
+
+- [SQL](./for-iot/sql.md) `INSERT`
+- [PostgreSQL `COPY FROM STDIN`](/user-guide/protocols/postgresql-copy-in.md) 的 `csv`、`jsonl` 和 `arrow` 格式
+- gRPC [Bulk Write](/user-guide/protocols/grpc.md#bulk-write-schema-更新)
+- [Apache Flink](/user-guide/integrations/flink.md) 和 [Apache Spark](/user-guide/integrations/spark.md)
 
 ## 下一步
 
+- [写入语义](./write-semantics.md)——写入成功的含义，以及哪些请求可以安全重发。
 - [查询数据](/user-guide/query-data/overview.md)——SQL、PromQL 和 Jaeger 兼容接口。
 - [更新、删除与 TTL](/user-guide/manage-data/overview.md)——覆盖写入、删除数据，以及用 TTL 控制留存。

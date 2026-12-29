@@ -20,7 +20,13 @@ SSTs are sorted files generated when memtables are flushed to persistent storage
 
 In GreptimeDB, data rows in SST files are organized by [tags](/user-guide/concepts/data-model.md) and timestamps, as illustrated below. Each SST file covers a specific time range. When a query specifies a time range, GreptimeDB retrieves only the relevant SST files that may contain data within that range, rather than loading all persisted files.
 
-![SST layout](/compaction-sst-file-layout.jpg)
+| `host` (Tag) | `ts` | Fields |
+| --- | --- | --- |
+| host-1 | 10:00 | … |
+| host-1 | 10:01 | … |
+| host-1 | 10:02 | … |
+| host-2 | 10:00 | … |
+| host-2 | 10:01 | … |
 
 Typically, the time ranges of SST files do not overlap during real-time writing workloads. However, due to factors like row deletions and out-of-order writes, SST files may have overlapping time ranges, which can affect query performance.
 
@@ -47,7 +53,7 @@ Sorted runs is a collection of SST files that have sorted and non-overlapping ti
 
 For example, a table contains 5 SSTs with following time ranges (all inclusive): `[0, 10]`, `[12, 23]`, `[22, 25]`,`[24, 30]`,`[26,33]` and we can find 2 sorted runs:
 
-![num-of-sorted-runs](/compaction-num-sorted-runs.jpg)
+![Sorted run 1 has the files [0,10], [12,23], and [24,30]. Sorted run 2 has the files [22,25] and [26,33].](/compaction-sorted-runs.svg)
 
 
 The number of sorted runs indicates the orderliness of SST files. More sorted runs typically lead to worse query performance. The main goal of compactions is to reduce the number of sorted runs.
@@ -140,13 +146,13 @@ For example, to trigger compaction with a 1-hour window:
 
 ```sql
 ADMIN COMPACT_TABLE(
-    "monitor", 
-    "swcs", 
-    "3600"
+    'monitor',
+    'swcs',
+    '3600'
 );
 
 +------------------------------------------------+
-| ADMIN COMPACT_TABLE("monitor", "swcs", "3600") |
+| ADMIN COMPACT_TABLE('monitor', 'swcs', '3600') |
 +------------------------------------------------+
 |                                              0 |
 +------------------------------------------------+
@@ -159,40 +165,45 @@ SWCS uses `compaction.twcs.max_output_file_size` as its output-file size thresho
 
 Table-level compaction settings override the entire database-level configuration; individual keys are not merged. Without a table override, database settings apply, or built-in defaults if the database has none. Setting `compaction.twcs.max_output_file_size` at the database level also requires `compaction.type = 'twcs'`.
 
-You can also specify the `parallelism` parameter to speed up compaction by processing multiple files concurrently:
+You can also specify the `parallelism` parameter to speed up compaction by processing multiple files concurrently. The following statement uses the default time window:
 
 ```sql
--- SWCS compaction with default time window and parallelism set to 2
-ADMIN COMPACT_TABLE("monitor", "swcs", "parallelism=2");
+ADMIN COMPACT_TABLE('monitor', 'swcs', 'parallelism=2');
+```
 
--- SWCS compaction with custom time window and parallelism
-ADMIN COMPACT_TABLE("monitor", "swcs", "window=1800,parallelism=2");
+To set both the time window and the parallelism:
+
+```sql
+ADMIN COMPACT_TABLE('monitor', 'swcs', 'window=1800,parallelism=2');
 ```
 
 The `parallelism` parameter is also available for regular compaction:
 
 ```sql
--- Regular compaction with parallelism set to 2
-ADMIN COMPACT_TABLE("monitor", "regular", "parallelism=2");
+ADMIN COMPACT_TABLE('monitor', 'regular', 'parallelism=2');
 ```
 
 ### Limit manual compaction to a time range
 
 Both regular and SWCS manual compactions can be limited to a time range by setting `start_time` and `end_time` in the options string:
 
-```sql
--- Regular compaction for a time range
-ADMIN COMPACT_TABLE(
-    "monitor",
-    "regular",
-    "parallelism=2,start_time=2026-01-01T00:00:00Z,end_time=2026-02-01T00:00:00Z"
-);
+Regular compaction:
 
--- SWCS compaction for a time range
+```sql
 ADMIN COMPACT_TABLE(
-    "monitor",
-    "strict_window",
-    "window=3600,start_time=2026-01-01T00:00:00Z,end_time=2026-02-01T00:00:00Z"
+    'monitor',
+    'regular',
+    'parallelism=2,start_time=2026-01-01T00:00:00Z,end_time=2026-02-01T00:00:00Z'
+);
+```
+
+SWCS compaction:
+
+```sql
+ADMIN COMPACT_TABLE(
+    'monitor',
+    'strict_window',
+    'window=3600,start_time=2026-01-01T00:00:00Z,end_time=2026-02-01T00:00:00Z'
 );
 ```
 
@@ -210,7 +221,7 @@ In Figure A, there are 3 overlapping SST files: `[0, 3]` (which includes timesta
 The strict window compaction strategy will assign the file `[3, 8]` that covers windows 0, 4, and 8 to three separate windows respectively. This allows it to merge with `[0, 3]` and `[8, 10]` separately.
 Figure B shows the final compaction result with three files: `[0, 3]`, `[4, 7]`, and `[8, 10]`. These files do not overlap with each other.
 
-![compaction-strict-window.jpg](/compaction-strict-window.jpg)
+![Before compaction, the file [3,8] spans windows 0, 4, and 8. After compaction, each of the files [0,3], [4,7], and [8,10] lies within one window.](/compaction-swcs.svg)
 
 ## Monitor and cancel compaction tasks
 

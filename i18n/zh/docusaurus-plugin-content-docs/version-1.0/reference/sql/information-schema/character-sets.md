@@ -8,7 +8,7 @@ description: 介绍了 GreptimeDB 中的字符集，包括字符集的定义、�
 `CHARACTER_SETS` 提供了 GreptimeDB 支持的可用字符集。
 
 ```sql
-USE INFORMATION_SCHEMA;
+USE information_schema;
 
 SELECT * FROM CHARACTER_SETS;
 ```

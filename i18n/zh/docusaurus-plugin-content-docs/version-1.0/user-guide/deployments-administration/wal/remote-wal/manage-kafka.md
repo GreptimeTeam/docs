@@ -73,7 +73,7 @@ helm upgrade --install kafka \
     --values kafka.yaml \
     --version 32.4.3 \
     --create-namespace \
-    -n kafka-cluster
+    -n kafka
 ```
 
 等待 Kafka 集群启动完成：
@@ -81,18 +81,18 @@ helm upgrade --install kafka \
 ```bash
 kubectl wait --for=condition=ready pod \
     -l app.kubernetes.io/instance=kafka \
-    -n kafka-cluster
+    -n kafka
 ```
 
 
 ```bash
-kubectl get pods -n kafka-cluster
+kubectl get pods -n kafka
 ```
 
 检查 Kafka 集群状态：
 
 ```bash
-kubectl get pods -n kafka-cluster
+kubectl get pods -n kafka
 ```
 
 

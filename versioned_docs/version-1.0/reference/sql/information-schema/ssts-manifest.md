@@ -7,7 +7,7 @@ description: Provides access to SST (Sorted String Table) file information from 
 
 The `SSTS_MANIFEST` table provides access to SST (Sorted String Table) file information collected from the manifest. This table surfaces detailed information about each SST file, including file paths, sizes, levels, time ranges, and row counts.
 ```sql
-USE INFORMATION_SCHEMA;
+USE information_schema;
 DESC SSTS_MANIFEST;
 ```
 

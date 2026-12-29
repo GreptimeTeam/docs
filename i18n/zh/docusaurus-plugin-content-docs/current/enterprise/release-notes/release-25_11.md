@@ -1,6 +1,6 @@
 ---
 keywords: [release notes, greptimedb enterprise]
-description: GreptimeDB 企业版 25.05 发布说明，新功能 Elasticsearch 兼容层，读副本，触发器等
+description: GreptimeDB 企业版 25.11 发布说明，包括 Prometheus remote write 批量写入和 Trigger 状态管理
 ---
 
 # GreptimeDB 企业版 25.11

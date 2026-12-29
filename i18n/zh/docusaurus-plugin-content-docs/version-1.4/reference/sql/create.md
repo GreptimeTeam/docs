@@ -13,7 +13,7 @@ description: CREATE 用于创建新的数据库或表，支持指定列、主键
 
 创建新数据库：
 
-```sql
+```sql no-run
 CREATE DATABASE [IF NOT EXISTS] db_name [WITH <options>]
 ```
 
@@ -31,7 +31,8 @@ CREATE DATABASE [IF NOT EXISTS] db_name [WITH <options>]
 - `merge_mode` - 合并重复行的策略（`last_row`、`last_non_null`）
 - `skip_wal` - 是否为数据库中的表禁用预写日志（`'true'`/`'false'`）
 - `sst_format` - 数据库中表的 SST（Sorted String Table）文件格式（`flat`、`primary_key`）
-- `compaction.*` - 压缩相关设置（如 `compaction.type`、`compaction.twcs.time_window`）
+- `storage` - 数据库中表使用的存储引擎提供商名称，参见[存储引擎提供商](/user-guide/deployments-administration/configuration/storage.md#存储引擎提供商)
+- `compaction.*` - compaction 相关设置（如 `compaction.type`、`compaction.twcs.time_window`）
 
 阅读更多关于[表选项](#表选项)的信息。
 
@@ -40,7 +41,7 @@ CREATE DATABASE [IF NOT EXISTS] db_name [WITH <options>]
 
 - **TTL 和 Compaction 选项**（`ttl`、`compaction.*`）：这些选项具有**持续影响**。没有指定这些值的表会持续继承数据库级别的值。更改数据库 TTL 或 compaction 选项会立即影响所有没有明确自行设置这些选项的表。
 
-- **其他选项**（`memtable.type`、`append_mode`、`merge_mode`、`skip_wal`、`sst_format`）：这些选项充当**模板变量**，仅在创建新表时应用。更改这些数据库级别的选项不会影响已存在的表——它们仅作为新创建表的默认值。
+- **其他选项**（`memtable.type`、`append_mode`、`merge_mode`、`skip_wal`、`sst_format`、`storage`）：这些选项是新建表的默认值，修改后不影响已有的表。
 :::
 
 创建表时，如果未指定对应的表选项，则会继承数据库中支持表级配置的选项。
@@ -53,7 +54,7 @@ CREATE DATABASE [IF NOT EXISTS] db_name [WITH <options>]
 CREATE DATABASE test;
 ```
 
-```sql
+```text
 Query OK, 1 row affected (0.05 sec)
 ```
 
@@ -117,7 +118,7 @@ CREATE DATABASE logs WITH ('ingest_rows_rate_limit' = '10000');
 
 在 `db` 或当前数据库中创建新表：
 
-```sql
+```sql no-run
 CREATE TABLE [IF NOT EXISTS] [db.]table_name
 (
     column1 type1 [NULL | NOT NULL] [DEFAULT expr1] [TIME INDEX] [PRIMARY KEY] [indexes] [COMPRESSION WITH (options)] [COMMENT comment1],
@@ -156,6 +157,8 @@ ENGINE = engine WITH([TTL | storage | ...] = expr, ...)
 
 如果表已经存在且创建表时指定了 `IF NOT EXISTS`，`CREATE` 语句不会返回错误；否则返回错误。
 
+使用 SQL 关键字作为列名时，需要加双引号，例如 `"id"`、`"name"` 或 `"region"`。使用 MySQL 协议时加反引号。
+
 #### 索引
 
 
@@ -170,24 +173,28 @@ GreptimeDB 提供了丰富的索引实现来加速查询，请在[索引](/user-
 | 选项                                        | 描述                                     | 值                                                                                                                                                                       |
 | ------------------------------------------- | ---------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
 | `ttl`                                       | 表数据的存储时间                         | 一个时间范围字符串，例如 `'60m'`, `'1h'` 代表 1 小时， `'14d'` 代表 14 天等。支持的时间单位有：`s` / `m` / `h` / `d`                                                     |
-| `storage`                                   | 自定义表的存储引擎，存储引擎提供商的名字 | 字符串，类似 `S3`、`Gcs` 等。必须在 `[[storage.providers]]` 列表里配置，参考 [configuration](/user-guide/deployments-administration/configuration.md#存储引擎提供商)。                 |
+| `storage`                                   | 自定义表的存储引擎，存储引擎提供商的名字 | 字符串，类似 `S3`、`Gcs` 等。必须在 `[[storage.providers]]` 列表里配置，参考 [configuration](/user-guide/deployments-administration/configuration/storage.md#存储引擎提供商)。                 |
 | `compaction.type`                           | Compaction 策略                          | 字符串值。只支持 `twcs`。你可以阅读这篇[文章](https://cassandra.apache.org/doc/latest/cassandra/managing/operating/compaction/twcs.html)来了解 `twcs` compaction 策略    |
 | `compaction.experimental_output_parallelism` | Compaction 生成每个输出文件时，输入解码和 SST 列编码的并行度。两个阶段分别受此并行度限制。 | 正整数，例如 `'4'`。覆盖 `region_engine.mito.experimental_compaction_output_parallelism`（默认 `1`）。 |
-| `compaction.twcs.active_window.trigger_file_num` | 活跃时间窗口内触发 compaction 的最小 L0 文件数量 | 字符串值，如 '8'，默认为 '4'。只在 `compaction.type` 为 `twcs` 时可用。活跃窗口和非活跃窗口的说明见 [Compaction](/user-guide/deployments-administration/manage-data/compaction.md#时间窗口压缩策略twcs)。 |
+| `compaction.twcs.active_window.trigger_file_num` | 活跃时间窗口内触发 compaction 的最小 L0 文件数量 | 字符串值，如 '8'，默认为 '4'。只在 `compaction.type` 为 `twcs` 时可用。活跃窗口和非活跃窗口的说明见 [Compaction](/user-guide/deployments-administration/manage-data/compaction.md#时间窗口-compaction-策略twcs)。 |
 | `compaction.twcs.trigger_file_num`   | `compaction.twcs.active_window.trigger_file_num` 的别名 | 字符串值，如 '8'。同时指定这两个选项且取值不同时会报错。`SHOW CREATE TABLE` 使用该键显示活跃窗口的触发文件数。 |
 | `compaction.twcs.active_window.l1_merge_trigger` | 活跃时间窗口内触发 L1 文件合并的最小 L1 文件数量 | 字符串值，如 '16'，默认为 '16'，取值不能小于 2。只在 `compaction.type` 为 `twcs` 时可用 |
 | `compaction.twcs.inactive_window.trigger_file_num` | 非活跃时间窗口内触发 compaction 的最小文件数量 | 字符串值，如 '2'，默认为 '2'。只在 `compaction.type` 为 `twcs` 时可用 |
 | `compaction.twcs.inactive_window.l1_merge_trigger` | 非活跃时间窗口内触发 compaction 的最小 L1 文件数量 | 字符串值，如 '8'，默认为 '8'，取值不能小于 2。只在 `compaction.type` 为 `twcs` 时可用 |
 | `compaction.twcs.time_window`               | Compaction 时间窗口                      | 字符串值，如 '1d' 表示 1 天。该表会根据时间戳将数据分区到不同的时间窗口中。只在 `compaction.type` 为 `twcs` 时可用                                                       |
 | `compaction.twcs.max_output_file_size`      | TWCS compaction 的最大输出文件大小          | 字符串值，如 '1GB'、'512MB'。设置 TWCS compaction 产生的文件的最大大小。只在 `compaction.type` 为 `twcs` 时可用                                                        |
-| `compaction.twcs.experimental_max_groups_per_window` | 实验性选项。一轮 compaction 中，单个时间窗口最多合并的独立文件组数 | 正整数，如 '2'。默认为 '1'。调大后，符合条件的时间窗口可以利用空闲的 compaction 容量合并更多文件组，每轮 compaction 的总预算不变。启用远程 compaction 时，每个文件组作为独立任务执行。对 `merge_mode` 为 `last_non_null` 的表和严格窗口压缩（SWCS）不生效。只在 `compaction.type` 为 `twcs` 时可用。 |
+| `compaction.twcs.experimental_max_groups_per_window` | 实验性选项。一轮 compaction 中，单个时间窗口最多合并的独立文件组数 | 正整数，如 '2'。默认为 '1'。调大后，符合条件的时间窗口可以利用空闲的 compaction 容量合并更多文件组，每轮 compaction 的总预算不变。启用远程 compaction 时，每个文件组作为独立任务执行。对 `merge_mode` 为 `last_non_null` 的表和严格窗口 compaction（SWCS）不生效。只在 `compaction.type` 为 `twcs` 时可用。 |
 | `memtable.type`                             | memtable 类型                            | 字符串值：`bulk` 或 `time_series`。未设置时，Mito 根据 SST format 选择实现；默认的 flat format 使用 `bulk`。设置 `bulk` 会强制使用 `sst_format=flat`；使用 flat SST 时，即使设置了 `time_series`，Mito 也会选择 bulk 实现。旧值 `partition_tree` 仅为兼容保留，并映射到 bulk 和 flat 路径。 |
 | `append_mode`                               | 该表是否时 append-only 的                | 字符串值。默认值为 'false'，根据 'merge_mode' 按主键和时间戳删除重复行。设置为 'true' 可以开启 append 模式和创建 append-only 表，保留所有重复的行                        |
-| `merge_mode`                                | 合并重复行的策略                         | 字符串值。只有当 `append_mode` 为 'false' 时可用。默认值为 `last_row`，保留相同主键和时间戳的最后一行。设置为 `last_non_null` 则保留相同主键和时间戳的最后一个非空字段。 |
+| `merge_mode`                                | 合并重复行的策略                         | 字符串值。只有当 `append_mode` 为 'false' 时可用。默认值为 `last_row`，保留相同主键和时间戳的最后一行。设置为 `last_non_null` 则保留相同主键和时间戳的每个 Field 列的最后一个非空值。 |
 | `sst_format`                                | SST 文件的格式                            | 字符串值，支持 `primary_key`，`flat`。默认为 `flat`。`flat` 格式建议用于具有高基数主键的表。   |
 | `experimental_sst_float_field_encoding` | 实验性浮点字段 SST 编码 | 字符串值，支持 `default` 和 `byte_stream_split`，默认值为 `default`。`byte_stream_split` 对表中所有 `FLOAT` 和 `DOUBLE` 字段列应用 Parquet 的 byte-stream-split 编码，并关闭这些列的字典编码；标签列、时间索引列以及其他类型的列不受影响。 |
 | `comment`                                   | 表级注释                                 | 字符串值。                                                                                                                                                               |
 | `index.type`                                | Index 类型                               | **仅用于 metric engine**  字符串值，支持 `inverted`、`skipping`。未设置时不创建索引。                                                                                    |
+| `index.granularity` | 跳数索引中每个索引块覆盖的行数 | **仅用于 metric engine** 字符串值，如 `'1024'`，默认为 `'102400'`。只在 `index.type` 为 `skipping` 时可用。 |
+| `index.false_positive_rate` | 跳数索引的误判率 | **仅用于 metric engine** 字符串值，如 `'0.05'`，默认为 `'0.01'`。只在 `index.type` 为 `skipping` 时可用。 |
+| `physical_metric_table` | 创建 Metric Engine 的物理表 | **仅用于 metric engine** 字符串值。设置该选项即表示创建物理表，值可以为空。参见[创建 metric engine 的物理表](#创建-metric-engine-的物理表)。 |
+| `on_physical_table` | 创建 Metric Engine 的逻辑表 | **仅用于 metric engine** 存储数据的物理表名称。参见[表引擎](/reference/about-greptimedb-engines.md)。 |
 | `skip_wal`                                | 是否关闭表的预写日志                               | 字符串类型。当设置为 `'true'` 时表的写入数据将不会持久化到预写日志，可以避免存储磨损同时提升写入吞吐。但是当进程重启时，尚未 flush 的数据会丢失。请仅在数据源本身可以确保可靠性的情况下使用此功能。 |
 | `write_buffer_size`                       | 该表的单 region 写缓冲区阻塞阈值                   | 字符串类型，例如 `'512MB'` 或 `'1GB'`。设置为正值后，mutable memtable 内存用量达到该值的一半时，GreptimeDB 会调度 flush；达到该值时会阻塞写入，达到该值的 2 倍时会拒绝写入。该表选项会覆盖 `region_engine.mito.default_region_write_buffer_size`。即使引擎默认值非零，显式设置为 `'0'` 也会禁用单 region 限制。取消设置会移除表级覆盖，并回退到引擎默认值。 |
 | `auto_flush_interval`                     | 该表的 region 最长多久没有 flush 就触发一次 flush | 字符串类型，是一个时间范围字符串，例如 `'5m'` 或 `'1h'`，必须大于 0。该表选项会覆盖引擎级的 `region_engine.mito.auto_flush_interval`。用 `ALTER TABLE` 将其设为 `NULL` 可以移除表级覆盖、回退到引擎级配置。 |
@@ -208,9 +215,9 @@ CREATE TABLE float_metrics (
 WITH ('experimental_sst_float_field_encoding' = 'byte_stream_split');
 ```
 
-省略该选项或设置为 `default` 时保持当前 Parquet 写入行为，该选项属于实验性功能。它只改变数据的存储编码，不改变存储的值和查询结果，两种编码写出的 SST 文件都可以读取。byte-stream-split 不使用字典编码，因此受影响的浮点字段列不会采用字典编码。
+该选项是实验性功能，用于设置 SST 文件中浮点值的编码方式。存储的值和查询结果不变，两种编码写出的 SST 文件都可以读取。默认值 `default` 使用标准的 Parquet 写入编码。设置为 `byte_stream_split` 时，对应的浮点字段列不使用字典编码。
 
-该编码能否减少存储占用和 I/O 取决于数据分布和压缩算法，读写延迟的表现也因工作负载而异；原本压缩效果已经很好的数据（例如字典编码更有效的场景）可能并不会受益。请先在自己的工作负载上进行基准测试，再决定是否在生产环境启用。metric engine 物理表的配置示例请参考 [Prometheus Remote Write 的 byte-stream-split 编码](/user-guide/ingest-data/for-observability/prometheus.md#byte-stream-split-encoding-for-float-fields)。该选项需要在建表时设置，`ALTER TABLE` 不支持修改。
+byte-stream-split 适合取值分散的浮点列。重复值较多的列请保留 `default`，使用字典编码。metric engine 物理表的配置示例请参考 [Prometheus Remote Write 的 byte-stream-split 编码](/user-guide/ingest-data/for-observability/prometheus.md#byte-stream-split-encoding-for-float-fields)。该选项需要在建表时设置，`ALTER TABLE` 不支持修改。
 
 #### 创建自定义 row group 大小的表
 
@@ -242,7 +249,7 @@ CREATE TABLE IF NOT EXISTS temperatures(
 如果一张表有自己的 TTL 策略，那么它将使用该 TTL 策略。否则，数据库的 TTL 策略将被应用到表上。
 
 比如说，如果表的 TTL 设置为 `forever`，那么无论数据库的 TTL 是什么，数据都不会被删除。但是如果你取消表的 TTL 设置：
-```sql
+```sql no-run
 ALTER TABLE <table-name> UNSET 'ttl';
 ```
 那么数据库的 TTL 将会被应用到表上。
@@ -256,7 +263,7 @@ ALTER TABLE <table-name> UNSET 'ttl';
 CREATE TABLE IF NOT EXISTS temperatures(
   ts TIMESTAMP TIME INDEX,
   temperature DOUBLE DEFAULT 10,
-) with(ttl='7d', storage="Gcs");
+) with(ttl='7d', storage='Gcs');
 ```
 
 #### 创建自定义 compaction 参数的表
@@ -311,7 +318,9 @@ INSERT INTO metrics VALUES ('host1', 0, 0, NULL), ('host2', 1, NULL, 1);
 INSERT INTO metrics VALUES ('host1', 0, NULL, 10), ('host2', 1, 11, NULL);
 
 SELECT * from metrics ORDER BY host, ts;
+```
 
+```text
 +-------+-------------------------+------+--------+
 | host  | ts                      | cpu  | memory |
 +-------+-------------------------+------+--------+
@@ -335,14 +344,16 @@ create table if not exists metrics(
 with('merge_mode'='last_non_null');
 ```
 
-在 `last_non_null` 模式下，表会通过保留每个字段的最新非 NULL 值来合并具有相同主键和时间戳的行。
+在 `last_non_null` 模式下，表会通过保留每个 Field 列最新的非 NULL 值来合并具有相同主键和时间戳的行。
 
 ```sql
 INSERT INTO metrics VALUES ('host1', 0, 0, NULL), ('host2', 1, NULL, 1);
 INSERT INTO metrics VALUES ('host1', 0, NULL, 10), ('host2', 1, 11, NULL);
 
 SELECT * from metrics ORDER BY host, ts;
+```
 
+```text
 +-------+-------------------------+------+--------+
 | host  | ts                      | cpu  | memory |
 +-------+-------------------------+------+--------+
@@ -393,8 +404,8 @@ CREATE TABLE greptime_physical_table (
 ) 
 engine = metric
 with (
-    "physical_metric_table" = "",
-    "index.type" = "skipping",
+    'physical_metric_table' = '',
+    'index.type' = 'skipping',
 );
 ```
 
@@ -434,7 +445,7 @@ GreptimeDB 支持以下列选项：
 
 表约束 `TIME INDEX` 和 `PRIMARY KEY` 也可以通过列选项设置，但是它们只能在列定义中指定一次，在多个列选项中指定 `PRIMARY KEY` 会报错：
 
-```sql
+```sql expect-error
 CREATE TABLE system_metrics (
     host STRING PRIMARY KEY,
     idc STRING PRIMARY KEY,
@@ -448,7 +459,7 @@ CREATE TABLE system_metrics (
 
 会得到报错：
 
-```sql
+```text
  Illegal primary keys definition: not allowed to inline multiple primary keys in columns options
 ```
 
@@ -466,7 +477,7 @@ CREATE TABLE system_metrics (
 );
 ```
 
-```sql
+```text
 Query OK, 0 rows affected (0.01 sec)
 ```
 
@@ -512,6 +523,20 @@ SHOW CREATE TABLE spans;
 
 请参考 [分区](/user-guide/deployments-administration/manage-data/table-sharding.md#分区) 章节。
 
+### CREATE TABLE LIKE
+
+`CREATE TABLE ... LIKE` 创建一张空表，其列、主键、时间索引、分区规则和表选项都与已有的表相同：
+
+```sql no-run
+CREATE TABLE [IF NOT EXISTS] [db.]table_name LIKE [db.]source_table
+```
+
+例如：
+
+```sql
+CREATE TABLE temperatures_copy LIKE temperatures;
+```
+
 ## CREATE EXTERNAL TABLE
 
 查询本地或对象存储中的文件时，使用默认的文件引擎。查询 MySQL 表时，使用[关系型引擎](#mysql-外部表)。
@@ -522,7 +547,7 @@ SHOW CREATE TABLE spans;
 
 在 `db` 或当前数据库中创建新的文件外部表：
 
-```sql
+```sql no-run
 CREATE EXTERNAL TABLE [IF NOT EXISTS] [db.]table_name
 [
  (
@@ -550,9 +575,9 @@ CREATE EXTERNAL TABLE [IF NOT EXISTS] [db.]table_name
 
 | 选项       | 描述                                                               | 是否必需 |
 | ---------- | ------------------------------------------------------------------ | -------- |
-| `LOCATION` | 外部表的位置，例如 `s3://<bucket>[<path>]`, `/<path>/[<filename>]` | **是**   |
+| `LOCATION` | 外部表的位置，例如 `s3://<bucket>[<path>]`、`[<path>/]<filename>`。单机部署可以使用本地文件，路径以 `storage.copy_root` 为基准，详情请参阅[迁移本地 SQL 文件访问](/user-guide/deployments-administration/migrate-local-sql-file-access.md)。 | **是**   |
 | `FORMAT`   | 目标文件的格式，例如 JSON，CSV，Parquet, ORC                       | **是**   |
-| `PATTERN`  | 使用正则来匹配文件，例如 `*_today.parquet`                         | 可选     |
+| `PATTERN`  | 按文件名筛选文件的正则表达式，例如 `.*_today\.parquet`                         | 可选     |
 
 #### S3
 
@@ -575,8 +600,8 @@ CREATE EXTERNAL TABLE [IF NOT EXISTS] [db.]table_name
 
 你可以在创建外部表时不带有列定义，列定义将会被自动推断：
 
-```sql
-CREATE EXTERNAL TABLE IF NOT EXISTS city WITH (location='/var/data/city.csv',format='csv');
+```sql no-run
+CREATE EXTERNAL TABLE IF NOT EXISTS city WITH (location='city.csv',format='csv');
 ```
 
 在这个例子中，我们没有明确定义表的列，为满足外边表必须指定**时间索引列**的要求，`CREATE EXTERNAL TABLE` 语句会依据下述规则推断出时间索引列：
@@ -587,7 +612,7 @@ CREATE EXTERNAL TABLE IF NOT EXISTS city WITH (location='/var/data/city.csv',for
 
 或者带有列定义：
 
-```sql
+```sql no-run
 CREATE EXTERNAL TABLE city (
             host string,
             ts timestamp,
@@ -595,7 +620,7 @@ CREATE EXTERNAL TABLE city (
             memory float64,
             TIME INDEX (ts),
             PRIMARY KEY(host)
-) WITH (location='/var/data/city.csv', format='csv');
+) WITH (location='city.csv', format='csv');
 ```
 
 在这个例子中，我们明确定义了 `ts` 列作为时间索引列。如果在文件中没有适合的时间索引列，你也可以创建一个占位符列，并添加 `DEFAULT expr` 约束。
@@ -604,7 +629,7 @@ CREATE EXTERNAL TABLE city (
 
 使用 `ENGINE=relational` 可以创建映射到 MySQL 表的只读外部表。GreptimeDB 在建表时读取远端表结构，查询时从 MySQL 读取数据。
 
-```sql
+```sql no-run
 CREATE EXTERNAL TABLE products_ext
 ENGINE=relational
 WITH (
@@ -622,7 +647,7 @@ WITH (
 
 ## 创建 Flow
 
-```sql
+```sql no-run
 CREATE [OR REPLACE] FLOW [ IF NOT EXISTS ] <flow-name>
 SINK TO <sink-table-name>
 [ EXPIRE AFTER <expr> ]
@@ -664,7 +689,7 @@ SELECT * FROM rate_data;
 
 ## 创建 View
 
-```sql
+```sql no-run
 CREATE [OR REPLACE] VIEW [ IF NOT EXISTS ] <view-name>
 AS select_statement
 ```

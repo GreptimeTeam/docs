@@ -16,7 +16,7 @@ For new tables, we recommend sketch mode. It uses a KLL index to find split poin
 :::warning WARNING
 Auto Repartition depends on GreptimeDB Repartition. It is only available in distributed clusters and requires:
 
-- [Shared object storage](/user-guide/deployments-administration/configuration.md#storage-options), such as AWS S3.
+- [Shared object storage](/user-guide/deployments-administration/configuration/storage.md), such as AWS S3.
 - [GC](/user-guide/deployments-administration/manage-data/gc.md) enabled on Metasrv and all Datanodes.
 
 Auto Repartition applies to the whole cluster. Do not configure `plugins.auto_repartition` on a production cluster that uses the [object store WAL](/enterprise/deployments-administration/object-store-wal.md#preview-limitations). Acknowledged writes can be lost or replaced by older values.

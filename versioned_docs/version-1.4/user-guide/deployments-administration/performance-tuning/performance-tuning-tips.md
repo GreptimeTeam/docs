@@ -47,7 +47,7 @@ Choose the index type based on the query and the column:
 
 Indexes have storage and memory costs and can increase flush and compaction latency, so avoid indexing every column. See [Index in the table design guide](/user-guide/deployments-administration/performance-tuning/design-table.md#index) for how indexes complement primary key ordering and how to select an index type. See [Data Index](/user-guide/manage-data/data-index.md) for index syntax and management.
 
-After adding an index, rerun the same query with `EXPLAIN ANALYZE VERBOSE` and compare `scan_cost` and `rows_precise_filtered`. Index pruning also appears in the `rg_*_filtered` and `rows_*_filtered` counters for the corresponding index type. Currently, a newly added index only takes effect for newly flushed data: the index is built for SST files produced by subsequent flushes, but is not added to existing SST files.
+After adding an index, rerun the same query with `EXPLAIN ANALYZE VERBOSE` and compare `scan_cost` and `rows_precise_filtered`. Index pruning also appears in the `rg_*_filtered` and `rows_*_filtered` counters for the corresponding index type. A newly added index applies to SST files produced by later flushes. To build the index for existing SST files, run `ADMIN build_index('<table_name>')`. See [Build Index](/reference/sql/admin.md#build-index).
 
 ### Metrics
 
@@ -56,7 +56,7 @@ The following metrics help diagnose query performance issues:
 | Metric | Type | Description |
 |---|---|---|
 | greptime_mito_read_stage_elapsed_bucket | histogram | The elapsed time of different phases of a query in the storage engine. |
-| greptime_mito_scan_max_concurrent_files | histogram | Planned maximum concurrent files (including memtable sources for queries) per region scan limit evaluation or compaction reader, labeled by `type` (`query` or `compaction`). Reflects planned scan concurrency rather than live open files. See [Scan memory accounting](/user-guide/deployments-administration/configuration.md#scan-memory-accounting). |
+| greptime_mito_scan_max_concurrent_files | histogram | Planned maximum concurrent files (including memtable sources for queries) per region scan limit evaluation or compaction reader, labeled by `type` (`query` or `compaction`). Reflects planned scan concurrency rather than live open files. See [Scan memory accounting](/user-guide/deployments-administration/configuration/region-engine.md#scan-memory-accounting). |
 | greptime_mito_cache_bytes | gauge | Size of cached contents. The `type` label indicates the cache type. |
 | greptime_mito_cache_hit | counter | Total count of cache hit. The `type` label indicates the cache type. |
 | greptime_mito_cache_miss | counter | Total count of cache miss. The `type` label indicates the cache type. |
@@ -69,7 +69,7 @@ If `greptime_mito_scan_max_concurrent_files` with `type="query"` shows many scan
 
 Use `greptime_mito_cache_bytes{type="..."}` as the primary signal for cache pressure. If the metric is often close to the configured capacity of the corresponding cache, consider increasing that cache size. If the metric stays far below capacity, consider reducing that cache size to free memory or disk space for other caches. Use `greptime_mito_cache_hit`, `greptime_mito_cache_miss`, and `greptime_mito_cache_eviction` as supporting signals to judge whether resizing a cache is useful.
 
-The following example lists the main cache size configurations. Some default cache sizes are adjusted according to system memory. See [Configuration](/user-guide/deployments-administration/configuration.md#region-engine-options) for the default values of these options.
+The following example lists the main cache size configurations. Some default cache sizes are adjusted according to system memory. See [Configuration](/user-guide/deployments-administration/configuration/region-engine.md) for the default values of these options.
 
 ```toml
 [[region_engine]]
@@ -138,7 +138,7 @@ Disable WAL by setting the table option `skip_wal='true'`:
 
 ```sql
 CREATE TABLE logs(
-  message STRING,
+  `message` STRING,
   ts TIMESTAMP TIME INDEX
 ) WITH (skip_wal = 'true');
 ```

@@ -57,7 +57,7 @@ SHOW REGION FROM foo;
 +-------+---------------+------+--------+
 ```
 
-This shows two write replicas (leader regions) on Datanodes `1` and `2`.
+This shows two write replicas (leader regions) on Datanodes `0` and `1`.
 
 Then to add read replicas (Follower regions):
 
@@ -155,10 +155,9 @@ This is the function in GreptimeDB for adding read replicas to a region. The par
 
 A read replica and a write replica cannot be placed on the same datanode. Additionally, each datanode can host only one read replica per region.
 
-Example:
+For example, add a read replica for region `4398046511104` on datanode `2`:
 
 ```sql
--- Add a read replica for region 4398046511104 on datanode 2
 ADMIN ADD_REGION_FOLLOWER(4398046511104, 2);
 ```
 
@@ -175,10 +174,9 @@ This is the function in GreptimeDB for removing read replicas from a region. The
 - `datanode_id`: The id of the datanode to remove read replica from.
 
 
-Example:
+For example, remove the read replica on datanode `2` for region `4398046511104`:
 
 ```sql
--- Remove the read replica on datanode 2 for region 4398046511104
 ADMIN REMOVE_REGION_FOLLOWER(4398046511104, 2);
 ```
 

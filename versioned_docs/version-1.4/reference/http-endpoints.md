@@ -28,7 +28,7 @@ enable_api_server = true
 api_server_addr = "0.0.0.0:4006"
 ```
 
-See the [configuration documentation](/user-guide/deployments-administration/configuration.md#protocol-options) for all `[http]` options.
+See the [configuration documentation](/user-guide/deployments-administration/configuration/protocols.md) for all `[http]` options.
 
 The following sections describe the commonly used HTTP paths:
 
@@ -37,16 +37,16 @@ The following sections describe the commonly used HTTP paths:
 Unversioned endpoints outside `/v1`, used for health checks, status, metrics, and other administrative operations.
 
 :::note
-Admin API endpoints are available **only** on the main HTTP server (default port `4000`). They are not exposed by the dedicated public API server even when `http.enable_api_server` is enabled.
+Admin API endpoints are available **only** on the main HTTP server (default port `4000`). They are not exposed by the dedicated public API server even when `http.enable_api_server` is enabled. The exceptions in this section are [`/v1/health`](#health-check), [`/v1/auth/config`](#authentication-configuration), and [`/dashboard`](#dashboard), which both servers expose.
 :::
 
 When `user_provider` is configured on Frontend or Standalone, send credentials with `/debug/*` requests. For example, add `--user USERNAME` to the profiling and tracing commands below.
 
 ### Health Check
 
-- **Path**: `/health`
+- **Paths**: `/health`, `/ready`, `/v1/health`
 - **Methods**: `GET`, `POST`
-- **Description**: Provides a health check endpoint to verify that the server is running.
+- **Description**: Verifies that the server is running. All three paths return `{}` with status code `200`. `/v1/health` is also served by the public API server.
 - **Usage**: Access this endpoint to check the health status of the server.
 
 Please refer to the [check GreptimeDB health documentation](/user-guide/deployments-administration/monitoring/check-db-status.md#check-if-greptimedb-is-running-normally) for an example.
@@ -175,6 +175,24 @@ curl --data "false" http://127.0.0.1:4000/debug/enable_trace
 ```
 
 For more information on tracing configuration, refer to the [tracing documentation](/user-guide/deployments-administration/monitoring/tracing.md).
+
+### Workload scheduler
+
+- **Paths**: `/debug/workload_scheduler`, `/debug/workload_scheduler/enabled`, `/debug/workload_scheduler/weights`
+- **Methods**: `GET` for the status, `POST` for `/enabled` and `/weights`
+- **Description**: Reads or changes the [experimental query and write scheduling](/user-guide/deployments-administration/configuration.md#experimental-query-and-write-scheduling) at runtime, on Datanode and Standalone.
+- **Usage**: Send `true` or `false` to `/enabled`, or both weights to `/weights`. The changes last until the process restarts.
+
+```bash
+curl http://127.0.0.1:4000/debug/workload_scheduler
+# Output: {"enabled":false,"query":{"weight":2},"write":{"weight":8}}
+
+curl --data '{"query":1,"write":4}' http://127.0.0.1:4000/debug/workload_scheduler/weights
+# Output: Workload scheduler weights query=1, write=4
+
+curl --data 'true' http://127.0.0.1:4000/debug/workload_scheduler/enabled
+# Output: Workload scheduler enabled=true
+```
 
 ### Profiling Tools
 
@@ -310,7 +328,7 @@ Events are delivered only to the current connection. The stream does not support
 
 ## Protocol Endpoints
 
-These endpoints implement selected APIs from InfluxDB, Prometheus, OpenTelemetry, Loki, Splunk HEC, and OpenTSDB.
+These endpoints implement selected APIs from InfluxDB, Prometheus, OpenTelemetry, Loki, Elasticsearch, Splunk HEC, OpenTSDB, and Jaeger.
 
 ### InfluxDB Compatibility
 
@@ -354,7 +372,7 @@ The detailed documentation for InfluxDB protocol can be found at [here](/user-gu
   - `/series`
   - `/parse_query`
   - `/label/{label_name}/values`
-- **Methods**: `GET`, `POST`
+- **Methods**: `GET`, `POST`. `/status/buildinfo`, `/metadata`, and `/label/{label_name}/values` accept only `GET`.
 - **Description**: Provides Prometheus HTTP API endpoints for querying and retrieving metric data.
 - **Usage**: Use these endpoints to interact with metrics using standard Prometheus HTTP API.
 
@@ -377,6 +395,13 @@ Refer to the original Prometheus documentation for more information on the [Prom
 - **Description**: Compatible with Loki's API for log ingestion.
 - **Usage**: Send log data in Loki's format to this endpoint.
 
+### Elasticsearch Compatibility
+
+- **Paths**: `/v1/elasticsearch/_bulk`, `/v1/elasticsearch/{index}/_bulk`
+- **Methods**: `POST`
+- **Description**: Compatible with the Elasticsearch `_bulk` API for log ingestion.
+- **Usage**: Send bulk requests from Logstash, Filebeat, or another Elasticsearch client. See [Elasticsearch](/user-guide/protocols/elasticsearch.md).
+
 ### Splunk HEC Compatibility
 
 - **Path**: `/v1/splunk/services/collector/event`, `/v1/splunk/services/collector/raw`, `/v1/splunk/services/collector/health`
@@ -391,6 +416,24 @@ Refer to the original Prometheus documentation for more information on the [Prom
 - **Description**: Supports data ingestion using the OpenTSDB protocol.
 - **Usage**: Ingest time series data using OpenTSDB's JSON format.
 
+### Jaeger Query API
+
+- **Base Path**: `/v1/jaeger`
+- **Endpoints**:
+  - `/api/services`
+  - `/api/services/{service_name}/operations`
+  - `/api/operations`
+  - `/api/traces`
+  - `/api/traces/{trace_id}`
+  - `/api/v3/services`
+  - `/api/v3/operations`
+  - `/api/v3/traces`
+  - `/api/v3/trace-summaries`
+  - `/api/v3/traces/{trace_id}`
+- **Methods**: `GET`
+- **Description**: Compatible with the Jaeger query APIs for reading traces.
+- **Usage**: Use this path as the data source URL in Grafana or Jaeger UI. See [Jaeger](/user-guide/query-data/jaeger.md).
+
 ## Log and Pipeline Endpoints
 
 | Path | Methods | Description |
@@ -404,3 +447,21 @@ Refer to the original Prometheus documentation for more information on the [Prom
 | `/v1/pipelines/_dryrun` | `POST` | Runs a Pipeline against sample input without ingesting the result. |
 
 See [Log overview](/user-guide/logs/overview.md), [Log query](/user-guide/query-data/log-query.md), and [Pipeline configuration](/reference/pipeline/pipeline-config.md).
+
+## Dashboard Definition Endpoints
+
+These endpoints store dashboard definitions as text in the `greptime_private.dashboard` table.
+
+| Path | Methods | Description |
+| --- | --- | --- |
+| `/v1/dashboards` | `GET` | Lists the saved dashboards. |
+| `/v1/dashboards/{name}` | `POST` | Creates or replaces a dashboard with the request body as its definition. |
+| `/v1/dashboards/{name}` | `DELETE` | Deletes a dashboard. |
+
+```bash
+curl -X POST --data '{"kind":"Dashboard"}' http://127.0.0.1:4000/v1/dashboards/d1
+# Output: {"dashboards":[{"name":"d1"}],"execution_time_ms":6}
+
+curl http://127.0.0.1:4000/v1/dashboards
+# Output: {"dashboards":[{"name":"d1","definition":"{\"kind\":\"Dashboard\"}"}],"execution_time_ms":1}
+```

@@ -33,28 +33,28 @@ GreptimeDB provides some administration functions to manage the database and dat
 For example:
 ```sql
 -- Flush the table test --
-admin flush_table("test");
+admin flush_table('test');
 
 -- Schedule a compaction for table test with default parallelism (1) --
-admin compact_table("test");
+admin compact_table('test');
 
 -- Schedule a regular compaction with parallelism set to 2 --
-admin compact_table("test", "regular", "parallelism=2");
+admin compact_table('test', 'regular', 'parallelism=2');
 
 -- Schedule an SWCS compaction with default time window and parallelism set to 2 --
-admin compact_table("test", "swcs", "parallelism=2");
+admin compact_table('test', 'swcs', 'parallelism=2');
 
 -- Schedule an SWCS compaction with custom time window and parallelism --
-admin compact_table("test", "swcs", "window=1800,parallelism=2");
+admin compact_table('test', 'swcs', 'window=1800,parallelism=2');
 
 -- Build missing indexes for existing SST files after adding or changing indexes --
-admin build_index("test");
+admin build_index('test');
 
 -- Garbage collect orphaned SST files for a dropped table --
-admin gc_table("test");
+admin gc_table('test');
 
 -- Garbage collect orphaned SST files for a dropped table with full file listing --
-admin gc_table("test", true);
+admin gc_table('test', true);
 
 -- Garbage collect orphaned SST files for specific regions --
 admin gc_regions(1, 2, 3);
@@ -68,7 +68,7 @@ admin gc_regions(1, 2, 3, true);
 Use `admin build_index` to manually build indexes for existing data files when the table metadata requires indexes that some SST files do not have yet. Typical use cases include adding an index to an existing column, migrating from data written before the index was available, or retrying after a previous index build failure.
 
 ```sql
-admin build_index("table_name");
+admin build_index('table_name');
 ```
 
 The function takes exactly one string argument. The table name can be unqualified or fully qualified. Unqualified names are resolved with the current query context.
@@ -78,20 +78,20 @@ For example, build a fulltext index for existing data:
 ```sql
 CREATE TABLE logs (
     ts TIMESTAMP TIME INDEX,
-    message TEXT
+    log_message TEXT
 );
 
 INSERT INTO logs VALUES
     (1, 'The quick brown fox jumps over the lazy dog'),
     (2, 'The quick brown fox jumps over the lazy cat');
 
-admin flush_table("logs");
+admin flush_table('logs');
 
-ALTER TABLE logs MODIFY COLUMN message SET FULLTEXT INDEX;
+ALTER TABLE logs MODIFY COLUMN log_message SET FULLTEXT INDEX;
 
-admin build_index("logs");
+admin build_index('logs');
 
-SELECT message FROM logs WHERE matches_term(message, 'fox');
+SELECT log_message FROM logs WHERE matches_term(log_message, 'fox');
 ```
 
 `admin build_index` sends build requests to all regions of the table. Each region only builds indexes for SST files whose recorded index metadata is inconsistent with the current table metadata. Files that already have the required index metadata are skipped, so rerunning the command is safe. The command currently returns an affected-row count.

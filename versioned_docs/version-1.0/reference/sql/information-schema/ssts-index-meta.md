@@ -7,7 +7,7 @@ description: Provides access to SST (Sorted String Table) index metadata, includ
 
 The `SSTS_INDEX_META` table provides access to SST (Sorted String Table) index metadata collected from the manifest. This table surfaces information about Puffin index metadata, including inverted indexes, fulltext indexes, and bloom filters.
 ```sql
-USE INFORMATION_SCHEMA;
+USE information_schema;
 DESC SSTS_INDEX_META;
 ```
 

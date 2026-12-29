@@ -13,15 +13,13 @@ All three signal types can be queried with SQL. Metrics also support PromQL, whi
 
 ## Does GreptimeDB support updates?
 
-Partially. For a table that uses deduplication, writing another row with the same primary key and time index updates Field values according to the table's `merge_mode`. The primary key and time index identify the row and are not updated in place.
+Yes, by upsert. Writing a row with the same primary key and time index as an existing row updates its Field values. The table's `merge_mode` controls the result: `last_row`, the default for tables created with SQL, keeps the latest row, and `last_non_null` updates only the Fields that have a value in the new row. To change the primary key or the timestamp, write a new row and delete the old one.
 
-For tables created with SQL, the default `last_row` mode keeps the latest row. The `last_non_null` mode keeps the latest non-null value for each Field. Auto-created tables can use protocol-specific defaults. Deduplication applies within a Region. A deduplicating table accepts only primary key columns and the time index column as partition columns, so rows with the same primary key and timestamp remain in one Region and can be merged correctly. Append-only tables accept any column as a partition column. See [Table Sharding](/user-guide/deployments-administration/manage-data/table-sharding.md#partition).
-
-Append-only tables disable deduplication, so repeated keys and timestamps create additional rows rather than updates. See [Update Data](/user-guide/manage-data/overview.md#update-data) and the [`merge_mode` reference](/reference/sql/create.md#create-a-table-with-merge-mode).
+Append-only tables keep every row, so a repeated key adds a row. See [Update Data](/user-guide/manage-data/overview.md#update-data), the [`merge_mode` reference](/reference/sql/create.md#create-a-table-with-merge-mode), and, for partitioned tables, [Table Sharding](/user-guide/deployments-administration/manage-data/table-sharding.md#partition).
 
 ## Does GreptimeDB support deletion?
 
-Yes, for tables that allow deletion. You can delete matching rows with SQL, truncate a table, or expire data with TTL. Append-only tables do not support row deletion. See [Delete Data](/user-guide/manage-data/overview.md#delete-data).
+Yes. You can delete matching rows with SQL, truncate a table, or expire data with TTL. Append-only tables use `TRUNCATE` and TTL instead of row deletion. See [Delete Data](/user-guide/manage-data/overview.md#delete-data).
 
 ## Can I set TTL or retention policy for different tables or measurements?
 
@@ -29,23 +27,26 @@ Yes. TTL can be set at database or table level, and a table-level setting takes 
 
 ## What are the compression rates of GreptimeDB?
 
-There is no single compression ratio. Results depend on schema width, value distribution, primary-key cardinality, repetition, SST format, indexes, and workload. Indexes can improve filtering while increasing storage and write cost. Measure with representative data and retention settings rather than applying a general ratio.
+Logs and metrics typically compress by more than 10x. The ratio depends on the data and the table schema. Published results:
 
-One published edge benchmark provides a concrete but workload-specific result: after writing 10 million TSBS rows on a Qualcomm SA8155P, GreptimeDB Edge used 87 MB and SQLite used 1,686 MB. This result applies to the tested Edge edition, schema, and configuration; it is not a general compression ratio for GreptimeDB deployments. See the [GreptimeDB Edge and SQLite report](https://greptime.com/blogs/2024-08-30-sqlite).
+- 83 GB of raw etcd logs take 3.03 GB, a ratio of 27x, against 6.59 GB in Loki ([report](https://greptime.com/blogs/2025-08-07-beyond-loki-greptimedb-log-scenario-performance-report)).
+- 10 GB of nginx logs take 1.3 GB as structured columns ([report](https://greptime.com/blogs/2025-03-10-log-benchmark-greptimedb)).
+- 103.6 million TSBS rows take 1.1 GB, against 20 GB in TimescaleDB ([report](https://greptime.com/blogs/2025-12-09-greptimedb-vs-timescaledb-benchmark)).
 
-For schema and index trade-offs, see the [Schema Design Guide](/user-guide/deployments-administration/performance-tuning/design-table.md) and [Data Indexes](/user-guide/manage-data/data-index.md).
+Parse log lines into columns with a [Pipeline](/user-guide/logs/use-custom-pipelines.md) for the best ratio. To measure the ratio on your data, load a sample, flush it, and divide the raw size by `sst_size`, as shown in [Evaluate with Your Own Data](/getting-started/evaluate-with-your-own-data.md).
 
 ## How does GreptimeDB address the high cardinality issue?
 
-High cardinality still has a cost: more distinct primary-key values can increase metadata, index, memory, and query work. GreptimeDB provides several controls:
+GreptimeDB is designed for unbounded cardinality, and Greptime has tested it at a cardinality of 1 billion. Identifiers such as `trace_id`, user IDs, and container IDs can be stored and queried as ordinary columns.
 
-- The `flat` SST format reduces per-series overhead and is the default for new tables. It is recommended for high-cardinality primary keys. The [Flat Format engineering article](https://greptime.com/blogs/2025-12-22-flat-format) explains its memtable and merge-path design and includes benchmark conditions.
-- Inverted, full-text, and skipping indexes can be added where their selectivity and storage cost fit the query workload. Indexing every column is usually unnecessary.
-- Append-only tables skip deduplication work when records are immutable and do not need updates or deletes.
-- Table partitioning distributes Regions across Datanodes in a cluster, but partition design and load distribution still matter.
-- Schema design should keep identifiers in the primary key only when they are used for grouping, deduplication, or filtering.
+[OpenAI](https://greptime.com/blogs/2026-11-04-openai-spark-observability) records metrics for every Spark task in GreptimeDB, which adds millions to tens of millions of time series a day.
 
-There is no universal cardinality limit that applies to every schema and deployment. Test expected series counts, write rates, query predicates, and retention together. See [`sst_format`](/reference/sql/create.md#create-a-table-with-sst-format), [Data Indexes](/user-guide/manage-data/data-index.md), and the [Schema Design Guide](/user-guide/deployments-administration/performance-tuning/design-table.md).
+- **Storage format built for high cardinality.** New tables keep primary key columns in columnar form, which reduces the memory and storage used per series. The [Flat Format article](https://greptime.com/blogs/2025-12-22-flat-format) describes the design.
+- **Index per column.** Use a skipping index for high-cardinality columns such as `trace_id`, an inverted index for low-cardinality filters, and a full-text index for text search. See [Data Indexes](/user-guide/manage-data/data-index.md).
+- **Append-only tables.** Logs, traces, and other immutable records skip deduplication.
+- **Partitioning.** Partition a table to distribute its Regions across the Datanodes of a cluster.
+
+For choosing primary keys, see the [Schema Design Guide](/user-guide/deployments-administration/performance-tuning/design-table.md).
 
 ## Does GreptimeDB support continuous aggregate or downsampling?
 
@@ -53,42 +54,65 @@ Yes. [Flow](/user-guide/flow-computation/overview.md) continuously computes over
 
 ## Can I store data in object storage in the cloud?
 
-Yes. Persistent data files can be stored in Amazon S3, Google Cloud Storage, Azure Blob Storage, Alibaba Cloud OSS, and supported S3-compatible services. Object storage is separate from WAL, metadata, and local cache; each has its own durability and recovery role. See [Storage Location](./storage-location.md) and [Storage Options](/user-guide/deployments-administration/configuration.md#storage-options).
+Yes. Persistent data files can be stored in Amazon S3, Google Cloud Storage, Azure Blob Storage, Alibaba Cloud OSS, and supported S3-compatible services. See [Storage Location](./storage-location.md) and [Storage Options](/user-guide/deployments-administration/configuration/storage.md).
 
 ## How is GreptimeDB's performance compared to other solutions?
 
-Performance depends on workload, schema, indexes, retention, hardware, object storage, cache, concurrency, and query shape. Use benchmark results only with their test conditions and compare them with your own expected workload.
+Published benchmarks cover InfluxDB, TimescaleDB, Mimir, ClickHouse, Elasticsearch, Loki, and SQLite. Each report describes the hardware, versions, and configuration:
 
-Published reports include:
+- [InfluxDB v2](https://greptime.com/blogs/2024-08-07-performance-benchmark): on TSBS with 103.68 million rows, GreptimeDB writes more than twice as fast, and queries over large data ranges run up to 11 times faster.
+- [TimescaleDB](https://greptime.com/blogs/2025-12-09-greptimedb-vs-timescaledb-benchmark): on TSBS with 103.6 million rows and 8 vCPUs, GreptimeDB writes 285,301 rows/s against 131,531 and uses 1.1 GB of storage against 20 GB. It is faster in 13 of 15 query types.
+- [Grafana Mimir](https://greptime.com/blogs/2024-08-02-datanode-benchmark): a cluster of 100 Datanodes on S3 sustains about 40 million points per second with 610 million active time series.
+- [ClickHouse and Elasticsearch](https://greptime.com/blogs/2025-03-10-log-benchmark-greptimedb): for structured nginx logs, GreptimeDB writes 185,535 rows/s, ClickHouse 166,667, and Elasticsearch 39,401. Stored size is 13%, 26%, and 102% of the raw logs.
+- [Loki](https://greptime.com/blogs/2025-08-07-beyond-loki-greptimedb-log-scenario-performance-report): GreptimeDB writes 121,000 rows/s against 78,000, stores 83 GB of raw logs in 3.03 GB against 6.59 GB, and runs keyword searches 40 to 80 times faster.
+- [JSONBench](https://greptime.com/blogs/2025-03-18-jsonbench-greptimedb-performance): GreptimeDB ranked first in the cold run over 1 billion JSON documents in March 2025.
+- [SQLite on Qualcomm SA8155P](https://greptime.com/blogs/2024-08-30-sqlite): 10 million TSBS rows take 87 MB in GreptimeDB Edge and 1,686 MB in SQLite.
 
-- [GreptimeDB vs. InfluxDB](https://greptime.com/blogs/2024-08-07-performance-benchmark)
-- [GreptimeDB vs. TimescaleDB](https://greptime.com/blogs/2025-12-09-greptimedb-vs-timescaledb-benchmark)
-- [GreptimeDB vs. Grafana Mimir](https://greptime.com/blogs/2024-08-02-datanode-benchmark)
-- [JSONBench: one billion JSON documents](https://greptime.com/blogs/2025-03-18-jsonbench-greptimedb-performance) — records the third-party benchmark result and reproduction steps
-- [Log workload: GreptimeDB, ClickHouse, and Elasticsearch](https://greptime.com/blogs/2025-03-10-log-benchmark-greptimedb)
-- [GreptimeDB vs. Loki](https://greptime.com/blogs/2025-08-07-beyond-loki-greptimedb-log-scenario-performance-report)
-- [GreptimeDB Edge vs. SQLite on Qualcomm SA8155P](https://greptime.com/blogs/2024-08-30-sqlite)
+To measure your own workload, see [Evaluate with Your Own Data](/getting-started/evaluate-with-your-own-data.md).
 
 ## Does GreptimeDB have disaster recovery solutions?
 
-GreptimeDB provides the components needed to build a recovery plan, but object storage alone is not a complete solution. Persistent data files, WAL, Metasrv metadata, Region placement and failover, and deployment configuration each affect recovery point and recovery time objectives.
+Yes. Choose by deployment mode and recovery target:
 
-Cluster failover also depends on a correctly configured topology and healthy replacement Datanodes. Back up and test metadata and WAL recovery alongside object-store policies. See [Disaster Recovery](/user-guide/deployments-administration/disaster-recovery/overview.md), [WAL Overview](/user-guide/deployments-administration/wal/overview.md), and [Storage Location](./storage-location.md).
+- A standalone instance recovers from Remote WAL and object storage.
+- A cluster recovers failed Datanodes with [Region Failover](/user-guide/deployments-administration/manage-data/region-failover.md) and can span regions.
+- Any deployment can use backup and restore.
+- [GreptimeDB Enterprise](/enterprise/overview.md#compare-open-source-and-enterprise) adds active-active failover: two nodes back each other up, for small and medium-sized or edge deployments that don't need a distributed cluster.
+
+Region Failover is off by default; enable it in the Metasrv configuration. Back up metadata separately, because object storage holds only the data files. The [Disaster Recovery](/user-guide/deployments-administration/disaster-recovery/overview.md) page compares the RPO and RTO of each solution.
 
 <AnchorAlias id="does-greptimedb-have-geospatial-index" />
 
 ## Does GreptimeDB support geospatial computation?
 
-Yes. GreptimeDB provides SQL functions for WKT values, Geohash, H3, S2, spatial relationships, distance, and area. These functions do not create or imply a separate database spatial index. See [Geospatial Functions](/reference/sql/functions/geo.md).
+Yes. GreptimeDB provides SQL functions for WKT values, Geohash, H3, S2, spatial relationships, distance, and area. To filter by area, store each point's H3, Geohash, or S2 cell in an ordinary column with a [skipping or inverted index](/user-guide/manage-data/data-index.md):
+
+```sql
+CREATE TABLE trips (
+  ts TIMESTAMP TIME INDEX,
+  lat DOUBLE,
+  lon DOUBLE,
+  h3_cell STRING SKIPPING INDEX
+) WITH ('append_mode' = 'true');
+
+INSERT INTO trips VALUES
+  ('2026-12-01 08:00:00', 30.25, 120.17, h3_cell_to_string(h3_latlng_to_cell(30.25, 120.17, 8)));
+
+SELECT ts, lat, lon
+FROM trips
+WHERE h3_cell = h3_cell_to_string(h3_latlng_to_cell(30.25, 120.17, 8));
+```
+
+See [Geospatial Functions](/reference/sql/functions/geo.md).
 
 ## Any JSON support?
 
 GreptimeDB provides two JSON column types:
 
+- [`JSON2`](/user-guide/logs/json2.md), available since v1.2 (Beta), stores subpaths in a structured columnar form for logs and other semi-structured data. It supports dot-path access, `json_get`, and optional type hints.
 - The experimental [`JSON`](/reference/sql/data-types.md#json-type-experimental) type stores general JSON values and works with [JSON functions](/reference/sql/functions/json.md).
-- [`JSON2`](/user-guide/logs/json2.md), available since v1.2 and currently Beta, stores subpaths in a structured columnar form for logs and other semi-structured data. It supports dot-path access, `json_get`, and optional type hints. Non-append-only tables support the `last_row` and `last_non_null` merge modes for JSON2 columns, which cannot be primary keys.
 
-JSON2 supports [inverted indexes](/user-guide/logs/json2.md#inverted-indexes-on-subpaths) on subpaths with explicit type hints to accelerate common filters. The `JSON` type still does not support subpath indexes. Store attributes in typed columns if they need full-text or skipping indexes. See [Data Indexes](/user-guide/manage-data/data-index.md).
+For JSON2 subpaths with type hints, you can add [inverted](/user-guide/logs/json2.md#inverted-indexes-on-subpaths), [skipping](/user-guide/logs/json2.md#skipping-indexes-on-subpaths), and [full-text](/user-guide/logs/json2.md#full-text-indexes-on-subpaths) indexes. Use JSON2 or typed columns for attributes that need an index.
 
 ## More Questions?
 

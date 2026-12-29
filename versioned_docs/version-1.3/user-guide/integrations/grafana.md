@@ -258,7 +258,7 @@ the fields to your own column names.
 
 | Field | Purpose | Example (OTel) |
 |-------|---------|----------------|
-| Default log table | Default log table | `genai_conversations` |
+| Default log table | Default log table | `opentelemetry_logs` |
 | Time Column | Timestamp column | `timestamp` |
 | Log Message Column | Log body column | `body` |
 | Log Level Column | Log severity/level column | `severity_text` |

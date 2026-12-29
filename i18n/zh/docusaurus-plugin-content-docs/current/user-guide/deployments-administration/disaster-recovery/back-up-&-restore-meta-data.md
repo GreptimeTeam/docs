@@ -14,8 +14,6 @@ description: 介绍 GreptimeDB 的元数据导出和导入工具，用于数据�
 - `--backend-tls-mode` 默认为 `disable`。如果元数据存储要求 TLS，需要设置 `--backend-tls-mode` 及相关的 `--backend-tls-*` 参数。
 :::
 
-## 概述
-
 ## 导出操作
 
 ### 导出到 S3 云存储
@@ -86,6 +84,8 @@ greptime cli meta snapshot save \
 **输出**: 在当前工作目录中创建 `metadata_snapshot.metadata.fb` 文件。
 
 ## 导入操作
+
+本节的命令只负责将快照写入元数据存储。从快照恢复整个集群时，按照[从元数据快照恢复集群](/user-guide/deployments-administration/manage-metadata/restore-cluster-from-metadata.md)操作。
 
 :::warning
 **重要**: 在导入元数据之前，请确保目标存储后端的对应表中没有**任何数据**，否则可能会导致元数据损坏。

@@ -180,8 +180,15 @@ VALUES ("127.0.0.1", "2024-07-11 20:00:01", NULL);
 在创建表时，GreptimeDB 支持 `append_mode` 选项，该选项始终将新数据插入表中。
 当你想要保留所有历史数据（例如日志）时十分有用。
 
-你只能使用 SQL 创建带有 `append_mode` 选项的表。
-成功创建表后，所有[写入数据的协议](/user-guide/ingest-data/overview.md)都将在表中始终插入新数据。
+可以用以下方式设置 `append_mode`：
+
+- 在 `CREATE TABLE` 语句中指定该选项。
+- 由写入协议自动建表时，在写入请求中携带 HTTP header `x-greptime-hints: append_mode=true`，参见 [Hints](/user-guide/protocols/http.md#hints)。
+- 用 `ALTER TABLE <table> SET 'append_mode'='true'` 修改已有的表。设置后不能改回 `false`。
+
+GreptimeDB 为 OpenTelemetry 日志和链路追踪自动创建的表默认为 append-only 表。
+
+设置该选项后，所有[写入数据的协议](/user-guide/ingest-data/overview.md)都将在表中始终插入新数据。
 
 例如，你可以创建一个带有 `append_mode` 选项的 `app_logs` 表，如下所示。
 `host` 和 `log_level` 列表示 tag，`ts` 列表示 time index。
@@ -255,7 +262,8 @@ SELECT * FROM app_logs;
 过多的删除可能会对查询性能产生负面影响。
 :::
 
-只能使用 SQL 删除数据。
+启用了 `append_mode` 的表不支持 `DELETE`，可以用 [TTL 策略](#使用-ttl-策略保留数据)清理过期数据。
+
 例如，要从 `monitor` 表中删除具有 tag `host` 和 time index `ts` 的行：
 
 ```sql

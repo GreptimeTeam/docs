@@ -19,7 +19,7 @@ On the Metasrv side, Remote WAL is primarily responsible for managing Kafka topi
 ```toml
 [wal]
 provider = "kafka"
-broker_endpoints = ["kafka.kafka-cluster.svc.cluster.local:9092"]
+broker_endpoints = ["kafka.kafka.svc.cluster.local:9092"]
 
 # WAL data pruning options
 auto_prune_interval = "30m"
@@ -45,14 +45,14 @@ timeout = "5s"
 | Configuration Option        | Description                                                                                                                                                                                                                                                                                                                                                                                                                                                                                      |
 |----------------------------|--------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------|
 | `provider`                 | The WAL provider to use. Set to `"kafka"` to enable Remote WAL with Kafka.                                                                                                                                                                                                                                                                                                                                                                                                                       |
-| `broker_endpoints`         | List of Kafka broker addresses to connect to. Example: `["kafka.kafka-cluster.svc:9092"]`.                                                                                                                                                                                                                                                                                                                                                                                                       |
+| `broker_endpoints`         | List of Kafka broker addresses to connect to. Example: `["kafka.kafka.svc:9092"]`.                                                                                                                                                                                                                                                                                                                                                                                                       |
 | `auto_prune_interval`      | How often to automatically prune (delete) stale WAL data. Specify as a duration string (e.g., `"30m"`). Set to `"0s"` to disable automatic pruning.                                                                                                                                                                                                                                                                                                                                             |
 | `auto_prune_logical_delete` | If `true`, automatic WAL pruning only advances GreptimeDB's metadata marker and skips Kafka `DeleteRecords`. Set this to `true` for Kafka deployments that do not support `DeleteRecords`. When enabled, actual data removal from Kafka topics relies on Kafka's own retention and cleanup policies.                                                                                                                                                                                           |
 | `auto_prune_parallelism`   | Maximum number of concurrent pruning tasks. Increasing this value may speed up pruning but will use more resources.                                                                                                                                                                                                                                                                                                                                                                              |
 | `auto_create_topics`       | If `true`, Metasrv will automatically create required Kafka topics. If `false`, you must manually create all topics before starting Metasrv.                                                                                                                                                                                                                                                                                                                                                    |
 | `num_topics`               | Number of Kafka topics to use for WAL storage. More topics can improve scalability and performance.                                                                                                                                                                                                                                                                                                                                                                                              |
 | `replication_factor`       | Replication factor for Kafka topics. Determines how many Kafka brokers will store copies of each topic's data. The example value `1` keeps no redundant copy and suits testing only; for production pick a value from your durability policy. It must not exceed the number of brokers.                                                                                                                                                                                                                                                                                                                                            |
-| `topic_name_prefix`        | Prefix for Kafka topic names. WAL topics will be named as `{topic_name_prefix}_{index}` (e.g., `greptimedb_wal_topic_0`). The prefix must match the regex `[a-zA-Z_:-][a-zA-Z0-9_:\-\.@#]*`.                                                                                                                                                                                                                                                               |
+| `topic_name_prefix`        | Prefix for Kafka topic names. WAL topics are named `{topic_name_prefix}_{index}` (e.g., `greptimedb_wal_topic_0`). Use only letters, digits, `_`, `-`, and `.`, which are the characters that Kafka allows in topic names.                                                                                                                                                                                                                                                               |
 | `flush_trigger_size`       | Estimated size threshold (e.g., `"512MB"`) for triggering a flush operation in a region. Calculated as `(latest_entry_id - flushed_entry_id) * avg_record_size`. When this value exceeds `flush_trigger_size`, MetaSrv initiates a flush. Set to `"0"` to let the system automatically determine the flush trigger size. This also controls the maximum replay size from a topic during region replay; using a smaller value can help reduce region replay time during Datanode startup.                |
 | `checkpoint_trigger_size`  | Estimated size threshold (e.g., `"128MB"`) for triggering a checkpoint operation in a region. Calculated as `(latest_entry_id - last_checkpoint_entry_id) * avg_record_size`. When this value exceeds `checkpoint_trigger_size`, MetaSrv initiates a checkpoint. Set to `"0"` to let the system automatically determine the checkpoint trigger size. Using a smaller value can help reduce region replay time during Datanode startup.                                                        |
 | `create_topic_timeout`     | The timeout for creating a Kafka topic. Default is `"30s"`.                                                                                                                                                                                                                                                                                                                                                                                                                                      |
@@ -80,9 +80,9 @@ The Datanode side is mainly used to write the data to the Kafka topics and read 
 ```toml
 [wal]
 provider = "kafka"
-broker_endpoints = ["kafka.kafka-cluster.svc:9092"]
+broker_endpoints = ["kafka.kafka.svc:9092"]
 max_batch_bytes = "1MB"
-overwrite_entry_start_id = true
+overwrite_entry_start_id = false
 connect_timeout = "3s"
 timeout = "5s"
 ```
@@ -94,7 +94,7 @@ timeout = "5s"
 | `provider`                 | Set to "kafka" to enable Remote WAL via Kafka.                                                                                |
 | `broker_endpoints`         | List of Kafka broker addresses.                                                                                               |
 | `max_batch_bytes`          | Maximum size for each Kafka producer batch.                                                                                   |
-| `overwrite_entry_start_id` | If true, the Datanode will skip over missing entries during WAL replay. Prevents out-of-range errors, but may hide data loss. |
+| `overwrite_entry_start_id` | How the Datanode replays a region when Kafka has already deleted entries that the region needs. With `false`, the default, the region fails to open, so the missing data is noticed. The Datanode then does not start, unless `init_regions_in_background = true`, in which case it starts without the region and logs the error. With `true`, replay starts from the earliest entry that is still in the topic, and the deleted entries are lost. Set it to `true` only to bring such a region back online. Before you set it back to `false`, write new rows to every affected Region and flush the table with [`ADMIN flush_table`](/reference/sql/admin.md). For a partitioned table, the new rows must cover the partition of each affected Region. Metric Engine tables also need a new logical table. Otherwise the region fails to open again. See [Kafka `OffsetOutOfRange`](/user-guide/deployments-administration/troubleshooting.md#kafka-offsetoutofrange) for the steps. |
 | `connect_timeout`          | The connect timeout for Kafka client. Default is `"3s"`.                                                                      |
 | `timeout`                  | The total timeout for a Kafka request, covering both sending the request and waiting for the response. Default is `"5s"`.   |
 
@@ -110,7 +110,7 @@ Please configure Kafka retention policy very carefully to avoid data loss. Grept
 Improper retention settings can lead to data loss if WAL data is deleted before GreptimeDB has processed it.
 :::
 
-- If you set `overwrite_entry_start_id = true`:
+- Keep WAL entries in Kafka until GreptimeDB has flushed them:
   - Ensure that `auto_prune_interval` is enabled in Metasrv to allow automatic WAL pruning.
   - Kafka topics **must not use size-based retention policies**.
   - If time-based retention is enabled, the retention period should be set to a value significantly greater than auto-flush-interval, preferably at least 2 times its value.
@@ -130,7 +130,8 @@ Kafka supports several SASL mechanisms: `PLAIN`, `SCRAM-SHA-256`, and `SCRAM-SHA
 
 ```toml
 [wal]
-broker_endpoints = ["kafka.kafka-cluster.svc.cluster.local:9092"]
+provider = "kafka"
+broker_endpoints = ["kafka.kafka.svc.cluster.local:9092"]
 
 [wal.sasl]
 type = "SCRAM-SHA-512"
@@ -148,7 +149,8 @@ To use system-wide trusted CAs, enable TLS without providing any certificate pat
 
 ```toml
 [wal]
-broker_endpoints = ["kafka.kafka-cluster.svc.cluster.local:9092"]
+provider = "kafka"
+broker_endpoints = ["kafka.kafka.svc.cluster.local:9092"]
 
 [wal.tls]
 ```
@@ -159,7 +161,8 @@ If your Kafka cluster uses a private CA, specify the server CA certificate expli
 
 ```toml
 [wal]
-broker_endpoints = ["kafka.kafka-cluster.svc.cluster.local:9092"]
+provider = "kafka"
+broker_endpoints = ["kafka.kafka.svc.cluster.local:9092"]
 
 [wal.tls]
 server_ca_cert_path = "/path/to/server.crt"
@@ -171,7 +174,8 @@ To enable mutual authentication, provide both the client certificate and private
 
 ```toml
 [wal]
-broker_endpoints = ["kafka.kafka-cluster.svc.cluster.local:9092"]
+provider = "kafka"
+broker_endpoints = ["kafka.kafka.svc.cluster.local:9092"]
 [wal.tls]
 server_ca_cert_path = "/path/to/server_cert"
 client_cert_path = "/path/to/client_cert"

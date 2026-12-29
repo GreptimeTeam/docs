@@ -335,7 +335,14 @@ SELECT geo_path(lat, lon, ts) FROM positions;
 返回一个字符串类型的 JSON 数组。请注意，结果坐标中的顺序为 [经度，纬度]，以符合 GeoJSON 规范。
 
 ```sql
-SELECT json_encode_path(lat, lon, ts);
+SELECT json_encode_path(lat, lon, ts)
+FROM (
+    VALUES
+        (37.77001, -122.3888, '2024-10-04 23:09:30'::TIMESTAMP),
+        (37.76928, -122.3839, '2024-10-04 23:09:31'::TIMESTAMP),
+        (37.76938, -122.3889, '2024-10-04 23:09:32'::TIMESTAMP),
+        (37.7693, -122.382, '2024-10-04 23:09:33'::TIMESTAMP)
+) AS trip (lat, lon, ts);
 ```
 
 示例输出：

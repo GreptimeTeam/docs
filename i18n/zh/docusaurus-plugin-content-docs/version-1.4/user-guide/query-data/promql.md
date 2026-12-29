@@ -32,16 +32,15 @@ GreptimeDB 实现了兼容 Prometheus 的一系列 API，通过 `/v1/prometheus`
 
 你可以通过设置 HTTP 请求的 `db` 参数来指定 GreptimeDB 中的数据库名。
 
-例如，以下查询将返回 `public` 数据库中 `process_cpu_seconds_total` 指标的 CPU 使用率：
+例如，以下查询返回[样例数据](/getting-started/sample-data.md)中支付失败请求的速率：
 
 ```shell
 curl -X POST \
-    -H 'Authorization: Basic <base64-encoded-credentials>' \
-    --data-urlencode 'query=irate(process_cpu_seconds_total[1h])' \
-    --data-urlencode 'start=2024-11-24T00:00:00Z' \
-    --data-urlencode 'end=2024-11-25T00:00:00Z' \
-    --data-urlencode 'step=1h' \
-    'http://localhost:4000/v1/prometheus/api/v1/query_range?db=public'
+    --data-urlencode 'query=sum by (job) (rate(http_requests_total{job="payment", code="504"}[5m]))' \
+    --data-urlencode 'start=2026-12-01T00:15:00Z' \
+    --data-urlencode 'end=2026-12-01T00:35:00Z' \
+    --data-urlencode 'step=5m' \
+    'http://localhost:4000/v1/prometheus/api/v1/query_range?db=sample'
 ```
 
 如果你使用启用了身份验证的 GreptimeDB，则需要 Authorization header，请参阅[鉴权](/user-guide/protocols/http.md#鉴权)。
@@ -57,28 +56,13 @@ curl -X POST \
     "resultType": "matrix",
     "result": [
       {
-        "metric": {
-          "job": "node",
-          "instance": "node_exporter:9100",
-          "__name__": "process_cpu_seconds_total"
-        },
+        "metric": { "job": "payment" },
         "values": [
-          [
-            1732618800,
-            "0.0022222222222222734"
-          ],
-          [
-            1732622400,
-            "0.0009999999999999788"
-          ],
-          [
-            1732626000,
-            "0.0029999999999997585"
-          ],
-          [
-            1732629600,
-            "0.002222222222222175"
-          ]
+          [1796084100.0, "0.0"],
+          [1796084400.0, "0.0"],
+          [1796084700.0, "0.5298245614035088"],
+          [1796085000.0, "0.575438596491228"],
+          [1796085300.0, "0.0"]
         ]
       }
     ]
@@ -97,7 +81,7 @@ curl -G 'http://localhost:4000/v1/prometheus/api/v1/query_exemplars' \
   --data-urlencode 'end=2026-12-10T01:00:00Z'
 ```
 
-要存储新的 exemplar，请开启 Prometheus Remote Write 或 OTLP 指标对应的[协议选项](/user-guide/deployments-administration/configuration.md#协议选项)。关闭存储后仍可查询已存储的 exemplar。
+要存储新的 exemplar，请开启 Prometheus Remote Write 或 OTLP 指标对应的[协议选项](/user-guide/deployments-administration/configuration/protocols.md)。关闭存储后仍可查询已存储的 exemplar。
 
 ## 原生 PromQL
 
@@ -118,9 +102,9 @@ curl -G 'http://localhost:4000/v1/prometheus/api/v1/query' \
 
 ## SQL
 
-GreptimeDB 还扩展了 SQL 语法以支持 PromQL。可以用 `TQL`（Time-series Query Language）为关键字开始写入参数和进行查询。该语法如下：
+GreptimeDB 还扩展了 SQL 语法以支持 PromQL。可以用 [`TQL`](/reference/sql/tql.md)（Telemetry Query Language）为关键字开始写入参数和进行查询。该语法如下：
 
-```sql
+```sql no-run
 TQL [EVAL|EVALUATE] (<START>, <END>, <STEP>) <QUERY>
 ```
 
@@ -129,7 +113,19 @@ TQL [EVAL|EVALUATE] (<START>, <END>, <STEP>) <QUERY>
 例如：
 
 ```sql
-TQL EVAL (1676738180, 1676738780, '10s') sum(some_metric)
+TQL EVAL ('2026-12-01 00:10:00Z', '2026-12-01 00:40:00Z', '10m')
+  sum(increase(http_requests_total{job="payment", code="504"}[10m])) AS timeouts;
+```
+
+```text
++-------------------+---------------------+
+| timeouts          | greptime_timestamp  |
++-------------------+---------------------+
+|                 0 | 2026-12-01 00:10:00 |
+|                 0 | 2026-12-01 00:20:00 |
+| 328.2051282051282 | 2026-12-01 00:30:00 |
+|                 0 | 2026-12-01 00:40:00 |
++-------------------+---------------------+
 ```
 
 你可以在所有支持 SQL 的地方编写上述命令，包括 GreptimeDB HTTP API、SDK、PostgreSQL 和 MySQL 客户端等。
@@ -182,6 +178,8 @@ PromQL 查询支持浮点样本和原生直方图样本。浮点指标使用时�
 百分比为测试用例通过率，排除项不计入分母；最后一列仅忽略 `__name__` 差异。测试方法见 [promql-compat README](https://github.com/GreptimeTeam/promql-compat/blob/1203cd8d1abec9934830d913a88fa0a9d014a5d1/README.md#report)。
 
 ### v1.3.0 已知差异
+
+下表中有两项在 v1.4 中已经解决：带参数的日期函数使用样本值；不带分组的聚合（例如 `sum(rate(x[1m]))`）不再保留 `__name__`。
 
 | 查询行为 | 示例 | 与 Prometheus 的差异 |
 | --- | --- | --- |

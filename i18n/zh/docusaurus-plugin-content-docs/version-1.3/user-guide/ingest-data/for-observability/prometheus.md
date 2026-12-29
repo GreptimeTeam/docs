@@ -89,10 +89,7 @@ Prometheus 只有在 global 或 scrape 配置中设置 `scrape_native_histograms
 ## 数据模型
 
 在 GreptimeDB 的[数据模型](/user-guide/concepts/data-model.md)中，数据被组织成具有 tag、time index 和 field 的表。
-GreptimeDB 可以被视为多值数据模型，自动将多个 Prometheus 指标分组到相应的表中。
-这样可以实现高效的数据管理和查询。
-
-![数据模型](/PromQL-multi-value-data-model.png)
+每个 Prometheus 指标写入一张与指标同名的表，可以用 PromQL 或 SQL 查询。
 
 当指标通过远程写入端点写入 GreptimeDB 时，它们将被转换为以下形式：
 
@@ -241,10 +238,6 @@ with (
 
 ## 特殊标签
 
-:::warning Experimental Feature
-该实验性功能可能存在非预期行为，未来功能也可能发生变化。
-:::
-
 一般来说，一次 Remote write 请求的全部数据会以同样的配置项被写入到数据库中，例如，开启 metric engine 后使用的同一个物理表配置。
 即使指标的数量在增长，所有的逻辑表（即指标们）都会保存到同一张物理表中。
 对于写入这可能是没问题的。但是对于需要查询一小部分指标的场景，这种设置可能会拖慢查询速度，因为所有的指标都聚集在一张物理表上，而数据库需要对全表的数据进行扫描。
@@ -383,7 +376,7 @@ WITH (
 
 如果物理表使用其他名称，需要在 Remote Write URL 的 `physical_table` 参数中指定该名称。该编码会在压缩前按字节位置重新排列每个浮点值的字节，可以减小存储指标数据的 SST 文件大小，并减少读取浮点列所需的 I/O。它作用于物理表中的所有 `FLOAT`/`DOUBLE` 字段列，而不只是 `greptime_value`，也不会作用于标签列和时间戳列。这是 Mito 的表选项，并不限于 metric engine。
 
-该选项默认关闭：`default` 保持当前写入行为，存储的值和查询结果都不变，两种编码写出的 SST 文件都可以读取。能否减少存储占用和 I/O 取决于数据分布和压缩配置，读写延迟的表现也因工作负载而异；原本压缩效果已经很好的数据可能不会受益，请先在自己的工作负载上进行基准测试，再在生产环境启用。这是实验性选项，只能在创建物理表时设置；`ALTER TABLE` 不支持将已有表改回 `default`。如果希望新创建的指标表使用默认编码，可以新建未设置该选项的物理表，并通过 Remote Write URL 将新指标写入该表。已有的逻辑指标表仍关联原物理表；修改 URL 不会迁移其已有数据，也不会切换其写入编码。两种编码写出的已有 SST 文件仍可读取。Remote Write 的 `x-greptime-hints` 请求头不能设置这个物理表选项。示例中使用的是默认物理表名称，因此无需修改 Remote Write URL。
+该选项默认关闭：`default` 保持当前写入行为，存储的值和查询结果都不变，两种编码写出的 SST 文件都可以读取。这是实验性选项，只能在创建物理表时设置；`ALTER TABLE` 不支持将已有表改回 `default`。如果希望新创建的指标表使用默认编码，可以新建未设置该选项的物理表，并通过 Remote Write URL 将新指标写入该表。已有的逻辑指标表仍关联原物理表；修改 URL 不会迁移其已有数据，也不会切换其写入编码。两种编码写出的已有 SST 文件仍可读取。Remote Write 的 `x-greptime-hints` 请求头不能设置这个物理表选项。示例中使用的是默认物理表名称，因此无需修改 Remote Write URL。
 
 ### 启用跳数索引
 
@@ -411,7 +404,7 @@ with (
 VictoriaMetrics 对 Prometheus 远程写入协议进行了轻微修改，以实现更好的压缩效果。
 当你使用 `vmagent` 将数据发送到兼容的后端时，该协议会被自动启用。
 
-GreptimeDB 也支持这个变种。只需将 GreptimeDB 的 Remote Write URL 配置为 `vmagent`。
+GreptimeDB 也支持这个变种。将 `vmagent` 的 `-remoteWrite.url` 设为 GreptimeDB 的 Remote Write 地址即可。
 例如，如果你在本地安装了 GreptimeDB：
 
 ```shell

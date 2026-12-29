@@ -1,0 +1,78 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="840" height="464" viewBox="0 0 840 464" role="img" aria-labelledby="title desc" font-family="-apple-system,BlinkMacSystemFont,'Segoe UI',Inter,'PingFang SC','Noto Sans CJK SC',sans-serif">
+<title id="title">用倒排索引查找数据段</title>
+<desc id="desc">三个过滤条件分别在 job、handler 和 status 的倒排索引中找到数据段集合 {0,1,2}、{1,2,3,5} 和 {2}，交集为 {2}，因此只需扫描数据段 2。</desc>
+<defs><marker id="a" markerWidth="7" markerHeight="7" refX="6" refY="3.5" orient="auto-start-reverse"><path d="M0.5,0.5 L6.5,3.5 L0.5,6.5 z" fill="#8B819C"/></marker><marker id="g" markerWidth="7" markerHeight="7" refX="6" refY="3.5" orient="auto-start-reverse"><path d="M0.5,0.5 L6.5,3.5 L0.5,6.5 z" fill="#2A8F57"/></marker></defs>
+<rect x="0.5" y="0.5" width="839" height="463" rx="10" fill="#fff" stroke="#E8E3EE"/>
+<text x="24" y="34" text-anchor="start" font-size="14" font-weight="600" fill="#2E1F47">① 查倒排索引</text>
+<text x="330" y="34" text-anchor="start" font-size="14" font-weight="600" fill="#2E1F47">② 求交集</text>
+<text x="500" y="34" text-anchor="start" font-size="14" font-weight="600" fill="#2E1F47">③ 只扫描匹配的数据段</text>
+<rect x="24" y="50" width="270" height="120" rx="8" fill="#fff" stroke="#CFC8DA" stroke-width="1.25"/>
+<text font-family="ui-monospace,SFMono-Regular,Menlo,Consolas,monospace" x="38" y="72" text-anchor="start" font-size="13" font-weight="600" fill="#7A2FF2">job = "apiserver"</text>
+<rect x="30" y="84" width="258" height="25" rx="4" fill="#F4EEFE"/>
+<text font-family="ui-monospace,SFMono-Regular,Menlo,Consolas,monospace" x="38" y="101" text-anchor="start" font-size="13" font-weight="600" fill="#2E1F47">apiserver</text>
+<text font-family="ui-monospace,SFMono-Regular,Menlo,Consolas,monospace" x="280" y="101" text-anchor="end" font-size="13" font-weight="600" fill="#2E1F47">0, 1, 2</text>
+<text font-family="ui-monospace,SFMono-Regular,Menlo,Consolas,monospace" x="38" y="128" text-anchor="start" font-size="13" font-weight="400" fill="#6B6280">gateway</text>
+<text font-family="ui-monospace,SFMono-Regular,Menlo,Consolas,monospace" x="280" y="128" text-anchor="end" font-size="13" font-weight="400" fill="#6B6280">3</text>
+<text font-family="ui-monospace,SFMono-Regular,Menlo,Consolas,monospace" x="38" y="155" text-anchor="start" font-size="13" font-weight="400" fill="#6B6280">nginx</text>
+<text font-family="ui-monospace,SFMono-Regular,Menlo,Consolas,monospace" x="280" y="155" text-anchor="end" font-size="13" font-weight="400" fill="#6B6280">4, 5</text>
+<rect x="330" y="90" width="120" height="40" rx="8" fill="#fff" stroke="#CFC8DA" stroke-width="1.25"/>
+<text font-family="ui-monospace,SFMono-Regular,Menlo,Consolas,monospace" x="390" y="115" text-anchor="middle" font-size="13" font-weight="600" fill="#2E1F47">{0, 1, 2}</text>
+<path d="M296 110 L324 110" fill="none" stroke="#8B819C" stroke-width="1.5" marker-end="url(#a)"/>
+<rect x="24" y="186" width="270" height="120" rx="8" fill="#fff" stroke="#CFC8DA" stroke-width="1.25"/>
+<text font-family="ui-monospace,SFMono-Regular,Menlo,Consolas,monospace" x="38" y="208" text-anchor="start" font-size="13" font-weight="600" fill="#7A2FF2">handler =~ ".*users"</text>
+<text font-family="ui-monospace,SFMono-Regular,Menlo,Consolas,monospace" x="38" y="237" text-anchor="start" font-size="13" font-weight="400" fill="#6B6280">/api/metrics</text>
+<text font-family="ui-monospace,SFMono-Regular,Menlo,Consolas,monospace" x="280" y="237" text-anchor="end" font-size="13" font-weight="400" fill="#6B6280">0</text>
+<text font-family="ui-monospace,SFMono-Regular,Menlo,Consolas,monospace" x="38" y="264" text-anchor="start" font-size="13" font-weight="400" fill="#6B6280">/api/projects</text>
+<text font-family="ui-monospace,SFMono-Regular,Menlo,Consolas,monospace" x="280" y="264" text-anchor="end" font-size="13" font-weight="400" fill="#6B6280">4</text>
+<rect x="30" y="274" width="258" height="25" rx="4" fill="#F4EEFE"/>
+<text font-family="ui-monospace,SFMono-Regular,Menlo,Consolas,monospace" x="38" y="291" text-anchor="start" font-size="13" font-weight="600" fill="#2E1F47">/api/users</text>
+<text font-family="ui-monospace,SFMono-Regular,Menlo,Consolas,monospace" x="280" y="291" text-anchor="end" font-size="13" font-weight="600" fill="#2E1F47">1, 2, 3, 5</text>
+<rect x="330" y="226" width="120" height="40" rx="8" fill="#fff" stroke="#CFC8DA" stroke-width="1.25"/>
+<text font-family="ui-monospace,SFMono-Regular,Menlo,Consolas,monospace" x="390" y="251" text-anchor="middle" font-size="13" font-weight="600" fill="#2E1F47">{1, 2, 3, 5}</text>
+<path d="M296 246 L324 246" fill="none" stroke="#8B819C" stroke-width="1.5" marker-end="url(#a)"/>
+<rect x="24" y="322" width="270" height="120" rx="8" fill="#fff" stroke="#CFC8DA" stroke-width="1.25"/>
+<text font-family="ui-monospace,SFMono-Regular,Menlo,Consolas,monospace" x="38" y="344" text-anchor="start" font-size="13" font-weight="600" fill="#7A2FF2">status =~ "4.."</text>
+<text font-family="ui-monospace,SFMono-Regular,Menlo,Consolas,monospace" x="38" y="373" text-anchor="start" font-size="13" font-weight="400" fill="#6B6280">200</text>
+<text font-family="ui-monospace,SFMono-Regular,Menlo,Consolas,monospace" x="280" y="373" text-anchor="end" font-size="13" font-weight="400" fill="#6B6280">0, 1, 3, 5</text>
+<rect x="30" y="383" width="258" height="25" rx="4" fill="#F4EEFE"/>
+<text font-family="ui-monospace,SFMono-Regular,Menlo,Consolas,monospace" x="38" y="400" text-anchor="start" font-size="13" font-weight="600" fill="#2E1F47">404</text>
+<text font-family="ui-monospace,SFMono-Regular,Menlo,Consolas,monospace" x="280" y="400" text-anchor="end" font-size="13" font-weight="600" fill="#2E1F47">2</text>
+<text font-family="ui-monospace,SFMono-Regular,Menlo,Consolas,monospace" x="38" y="427" text-anchor="start" font-size="13" font-weight="400" fill="#6B6280">500</text>
+<text font-family="ui-monospace,SFMono-Regular,Menlo,Consolas,monospace" x="280" y="427" text-anchor="end" font-size="13" font-weight="400" fill="#6B6280">4</text>
+<rect x="330" y="362" width="120" height="40" rx="8" fill="#fff" stroke="#CFC8DA" stroke-width="1.25"/>
+<text font-family="ui-monospace,SFMono-Regular,Menlo,Consolas,monospace" x="390" y="387" text-anchor="middle" font-size="13" font-weight="600" fill="#2E1F47">{2}</text>
+<path d="M296 382 L324 382" fill="none" stroke="#8B819C" stroke-width="1.5" marker-end="url(#a)"/>
+<path d="M452 110 L474 110 L474 246 L494 246" fill="none" stroke="#8B819C" stroke-width="1.5"/>
+<path d="M452 382 L474 382 L474 246" fill="none" stroke="#8B819C" stroke-width="1.5"/>
+<path d="M452 246 L494 246" fill="none" stroke="#8B819C" stroke-width="1.5" marker-end="url(#a)"/>
+<rect x="500" y="50" width="316" height="392" rx="8" fill="#fff" stroke="#CFC8DA" stroke-width="1.25"/>
+<text x="516" y="78" text-anchor="start" font-size="13" font-weight="600" fill="#6B6280">段</text>
+<text x="552" y="78" text-anchor="start" font-size="13" font-weight="600" fill="#6B6280">job</text>
+<text x="640" y="78" text-anchor="start" font-size="13" font-weight="600" fill="#6B6280">handler</text>
+<text x="764" y="78" text-anchor="start" font-size="13" font-weight="600" fill="#6B6280">status</text>
+<text font-family="ui-monospace,SFMono-Regular,Menlo,Consolas,monospace" x="520" y="121" text-anchor="start" font-size="12.5" font-weight="400" fill="#A79FB3">0</text>
+<text font-family="ui-monospace,SFMono-Regular,Menlo,Consolas,monospace" x="552" y="121" text-anchor="start" font-size="12.5" font-weight="400" fill="#A79FB3">apiserver</text>
+<text font-family="ui-monospace,SFMono-Regular,Menlo,Consolas,monospace" x="640" y="121" text-anchor="start" font-size="12.5" font-weight="400" fill="#A79FB3">/api/metrics</text>
+<text font-family="ui-monospace,SFMono-Regular,Menlo,Consolas,monospace" x="768" y="121" text-anchor="start" font-size="12.5" font-weight="400" fill="#A79FB3">200</text>
+<text font-family="ui-monospace,SFMono-Regular,Menlo,Consolas,monospace" x="520" y="177" text-anchor="start" font-size="12.5" font-weight="400" fill="#A79FB3">1</text>
+<text font-family="ui-monospace,SFMono-Regular,Menlo,Consolas,monospace" x="552" y="177" text-anchor="start" font-size="12.5" font-weight="400" fill="#A79FB3">apiserver</text>
+<text font-family="ui-monospace,SFMono-Regular,Menlo,Consolas,monospace" x="640" y="177" text-anchor="start" font-size="12.5" font-weight="400" fill="#A79FB3">/api/users</text>
+<text font-family="ui-monospace,SFMono-Regular,Menlo,Consolas,monospace" x="768" y="177" text-anchor="start" font-size="12.5" font-weight="400" fill="#A79FB3">200</text>
+<rect x="506" y="204" width="304" height="48" rx="6" fill="#F4EEFE" stroke="#7A2FF2" stroke-width="1.5"/>
+<text font-family="ui-monospace,SFMono-Regular,Menlo,Consolas,monospace" x="520" y="233" text-anchor="start" font-size="12.5" font-weight="600" fill="#2E1F47">2</text>
+<text font-family="ui-monospace,SFMono-Regular,Menlo,Consolas,monospace" x="552" y="233" text-anchor="start" font-size="12.5" font-weight="600" fill="#2E1F47">apiserver</text>
+<text font-family="ui-monospace,SFMono-Regular,Menlo,Consolas,monospace" x="640" y="233" text-anchor="start" font-size="12.5" font-weight="600" fill="#2E1F47">/api/users</text>
+<text font-family="ui-monospace,SFMono-Regular,Menlo,Consolas,monospace" x="768" y="233" text-anchor="start" font-size="12.5" font-weight="600" fill="#2E1F47">404</text>
+<text font-family="ui-monospace,SFMono-Regular,Menlo,Consolas,monospace" x="520" y="289" text-anchor="start" font-size="12.5" font-weight="400" fill="#A79FB3">3</text>
+<text font-family="ui-monospace,SFMono-Regular,Menlo,Consolas,monospace" x="552" y="289" text-anchor="start" font-size="12.5" font-weight="400" fill="#A79FB3">gateway</text>
+<text font-family="ui-monospace,SFMono-Regular,Menlo,Consolas,monospace" x="640" y="289" text-anchor="start" font-size="12.5" font-weight="400" fill="#A79FB3">/api/users</text>
+<text font-family="ui-monospace,SFMono-Regular,Menlo,Consolas,monospace" x="768" y="289" text-anchor="start" font-size="12.5" font-weight="400" fill="#A79FB3">200</text>
+<text font-family="ui-monospace,SFMono-Regular,Menlo,Consolas,monospace" x="520" y="345" text-anchor="start" font-size="12.5" font-weight="400" fill="#A79FB3">4</text>
+<text font-family="ui-monospace,SFMono-Regular,Menlo,Consolas,monospace" x="552" y="345" text-anchor="start" font-size="12.5" font-weight="400" fill="#A79FB3">nginx</text>
+<text font-family="ui-monospace,SFMono-Regular,Menlo,Consolas,monospace" x="640" y="345" text-anchor="start" font-size="12.5" font-weight="400" fill="#A79FB3">/api/projects</text>
+<text font-family="ui-monospace,SFMono-Regular,Menlo,Consolas,monospace" x="768" y="345" text-anchor="start" font-size="12.5" font-weight="400" fill="#A79FB3">500</text>
+<text font-family="ui-monospace,SFMono-Regular,Menlo,Consolas,monospace" x="520" y="401" text-anchor="start" font-size="12.5" font-weight="400" fill="#A79FB3">5</text>
+<text font-family="ui-monospace,SFMono-Regular,Menlo,Consolas,monospace" x="552" y="401" text-anchor="start" font-size="12.5" font-weight="400" fill="#A79FB3">nginx</text>
+<text font-family="ui-monospace,SFMono-Regular,Menlo,Consolas,monospace" x="640" y="401" text-anchor="start" font-size="12.5" font-weight="400" fill="#A79FB3">/api/users</text>
+<text font-family="ui-monospace,SFMono-Regular,Menlo,Consolas,monospace" x="768" y="401" text-anchor="start" font-size="12.5" font-weight="400" fill="#A79FB3">200</text>
+</svg>

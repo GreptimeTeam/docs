@@ -17,7 +17,7 @@ Review the current Loki deployment and decide how logs should be stored in Grept
 
 * Identify every writer that sends logs to Loki, such as Grafana Alloy, OpenTelemetry Collector, Promtail, Fluent Bit, Vector, or custom clients.
 * Plan the target GreptimeDB database and table name. If no table header is provided, GreptimeDB writes Loki logs to `loki_logs`.
-* Review Loki stream labels. GreptimeDB stores labels as tag columns, so avoid high-cardinality labels such as request IDs, user IDs, and trace IDs.
+* Review Loki stream labels. GreptimeDB stores labels as tag columns. Send identifiers such as request IDs, user IDs, and trace IDs as structured metadata, which GreptimeDB stores in a field column.
 * Decide whether raw log lines are enough or whether you need a GreptimeDB pipeline to parse log lines into structured columns.
 * Plan historical migration. GreptimeDB does not import Loki chunk or index files directly; migrate historical logs by replaying from the original log sources, archives, or exported records through GreptimeDB's log ingestion APIs.
 
@@ -127,7 +127,7 @@ loki.write "greptimedb" {
 If your collector already has a Loki output, keep its labels and processing stages unchanged at first.
 Only change the GreptimeDB sink URL, database header, table header, and authentication settings.
 This example follows the Loki component pattern in the [Grafana Alloy guide](/user-guide/ingest-data/for-observability/alloy.md): `loki.source.file` reads files, `loki.process` keeps label processing in the Loki pipeline, and `loki.write.endpoint` carries the GreptimeDB URL, custom headers, and optional Basic authentication.
-Because the example uses a glob pattern in `__path__`, `file_match` enables Alloy's built-in file discovery so the pattern is expanded to matching files. If you use an exact file path, you can omit `file_match`.
+Because the example uses a glob pattern in `__path__`, `file_match` enables Alloy's built-in file discovery so the pattern is expanded to matching files. If you use an exact file path, you can omit `file_match`. `file_match` requires Alloy 1.12 or later.
 
 ### Validate the direct ingestion data model
 

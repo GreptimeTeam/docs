@@ -11,7 +11,7 @@ The `SELECT` statement is the foundation of data retrieval in SQL and GreptimeDB
 
 The basic syntax for a `SELECT` statement is as follows:
 
-```sql
+```sql no-run
 SELECT column1, column2, ...
 FROM table_name
 [WHERE condition]
@@ -38,7 +38,7 @@ FROM table_name;
 The `WHERE` clause is used to filter the results of a `SELECT` statement based on a specified condition. The
 syntax for using WHERE clause is as follows:
 
-```sql
+```sql no-run
 SELECT column1, column2, ..., columnN
 FROM table_name
 WHERE condition;
@@ -94,7 +94,7 @@ Please refer to [ORDER](order_by.md) for more information.
 The `LIMIT` clause is used to limit the number of rows returned by a SELECT statement. The syntax for using
 `LIMIT` clause is as follows:
 
-```sql
+```sql no-run
 SELECT column1, column2, ...
 FROM table_name
 LIMIT number_of_rows;
@@ -133,7 +133,7 @@ The cost of `OFFSET` grows as later pages skip more rows. For keyset pagination 
 
 The `JOIN` clause is used to combine rows from two or more tables based on a related column between them. The syntax for using `JOIN` clause is as follows:
 
-```sql
+```sql no-run
 SELECT column1, column2, ...
 FROM table1
 JOIN table2
@@ -148,7 +148,7 @@ Please refer to [JOIN](join.md) for more information.
 
 Use `GROUP BY` to cluster data by one or more columns and perform calculations like counting or averaging within those groups. 
 
-```sql
+```sql no-run
 SELECT column1, column2, ..., aggregate_function(column)
 FROM table_name
 GROUP BY column1, column2, ...;
@@ -212,3 +212,18 @@ ALIGN '5s' BY (host) FILL PREV;
 ```
 
 Please refer to [RANGE QUERY](range.md) for more information.
+
+## Set operations (UNION, INTERSECT, and EXCEPT)
+
+Set operations combine the results of queries that return the same number of columns with compatible types:
+
+- `UNION` returns the distinct rows of both queries. `UNION ALL` keeps duplicates.
+- `INTERSECT` returns the distinct rows that appear in both queries.
+- `EXCEPT` returns the distinct rows of the first query that do not appear in the second query.
+
+```sql
+SELECT idc FROM system_metrics
+UNION
+SELECT idc_id FROM idc_info
+ORDER BY idc;
+```

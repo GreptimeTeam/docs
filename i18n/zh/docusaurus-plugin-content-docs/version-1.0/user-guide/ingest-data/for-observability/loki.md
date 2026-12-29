@@ -14,7 +14,7 @@ description: 介绍如何使用 Loki 将日志数据发送到 GreptimeDB，包�
 * **URL**: `http{s}://<host>/v1/loki/api/v1/push`
 * **Headers**:
   * `X-Greptime-DB-Name`: `<dbname>`
-  * `Authorization`: `Basic` 认证，这是一个 Base64 编码的 `<username>:<password>` 字符串。更多信息，请参考 [认证](https://docs.greptime.com/user-guide/deployments-administration/authentication/static/) 和 [HTTP API](https://docs.greptime.com/user-guide/protocols/http#authentication)。
+  * `Authorization`: `Basic` 认证，这是一个 Base64 编码的 `<username>:<password>` 字符串。更多信息，请参考 [认证](/user-guide/deployments-administration/authentication/static.md) 和 [HTTP API](/user-guide/protocols/http.md#鉴权)。
   * `X-Greptime-Log-Table-Name`: `<table_name>`（可选）- 存储日志的表名。如果未提供，默认表名为 `loki_logs`。
 
 请求使用二进制 protobuf 编码负载。定义的格式与 [logproto.proto](https://github.com/grafana/loki/blob/main/pkg/logproto/logproto.proto) 相同。
@@ -136,8 +136,8 @@ WITH(
 
 ## 在 Loki Push API 中使用 pipeline
 
-:::warning 实验性特性
-此实验性功能可能存在预期外的行为，其功能未来可能发生变化。
+:::info 实验性功能
+该功能处于实验阶段，语法和选项在后续版本中可能调整。
 :::
 
 从 `v0.15` 版本开始，GreptimeDB 支持使用 pipeline 来处理 Loki Push 请求。
@@ -252,9 +252,8 @@ mysql> show tables;
 | Tables    |
 +-----------+
 | loki_logs |
-| numbers   |
 +-----------+
-2 rows in set (0.00 sec)
+1 row in set (0.00 sec)
 
 mysql> select * from loki_logs limit 1 \G
 *************************** 1. row ***************************

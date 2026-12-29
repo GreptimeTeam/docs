@@ -1,11 +1,11 @@
 ---
-keywords: [deployment, configuration, authentication, Kubernetes, Android, capacity planning, GreptimeCloud]
-description: Overview of deploying GreptimeDB, including configuration, authentication, Kubernetes deployment, running on Android, capacity planning, and using GreptimeCloud.
+keywords: [deployment, configuration, authentication, Kubernetes, Android, capacity planning]
+description: Overview of deploying GreptimeDB, including configuration, authentication, Kubernetes deployment, running on Android, and capacity planning.
 ---
 
 # Deployments & Administration
 
-GreptimeDB can be deployed and managed either on your own infrastructure or through GreptimeCloud.
+GreptimeDB can be deployed and managed on your own infrastructure.
 This guide provides an overview of deployment strategies, configuration, monitoring, and administration.
 
 ## GreptimeDB Architecture

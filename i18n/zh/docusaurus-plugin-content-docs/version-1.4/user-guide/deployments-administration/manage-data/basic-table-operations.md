@@ -76,7 +76,7 @@ USE test;
 注意：GreptimeDB 提供了一种 schemaless 方法来写入数据，不需要使用额外的协议手动创建表。参见 [自动生成表结构](/user-guide/ingest-data/overview.md#自动生成表结构)\*\*。
 :::
 
-如果您有特殊需要，仍然可以通过 SQL 手动创建表。假设我们想要创建一个名为 `monitor` 的表，其数据模型如下：
+如果你有特殊需要，仍然可以通过 SQL 手动创建表。假设我们想要创建一个名为 `monitor` 的表，其数据模型如下：
 
 - `host` 是独立机器的主机名，是 `Tag` 列，用于在查询时过滤数据。
 - `ts` 是收集数据的时间，是 `Timestamp` 列。它也可以在查询数据时用作时间范围的过滤器。
@@ -127,35 +127,30 @@ GreptimeDB 目前不支持在创建表后将 TIME INDEX 约束更改为其他列
 GreptimeDB 支持在表名中使用有限的特殊字符，但必须遵守以下约束：
 - 有效的 GreptimeDB 表名必须以字母（小写或大写）或 `-` / `_` / `:` 开头。
 - 表名的其余部分可以是字母数字或以下特殊字符：`-` / `_` / `:` / `@` / `#`。
-- 任何包含特殊字符的表名都必须用反引号括起来。
-- 任何包含大写字母的表名都必须用反引号括起来。
+- 包含特殊字符的表名必须加引号：MySQL 协议使用反引号，PostgreSQL 协议使用双引号。
+- 包含大写字母的表名也需要加引号，未加引号的表名会转换为小写。
 
-以下是有效和无效表名的例子：
+以下语句使用有效的表名：
 
 ```sql
--- ✅ Ok
 create table a (ts timestamp time index);
-
--- ✅ Ok
 create table a0 (ts timestamp time index);
-
--- 🚫 Invalid table name
-create table 0a (ts timestamp time index);
-
--- 🚫 Invalid table name
-create table -a (ts timestamp time index);
-
--- ✅ Ok
 create table `-a` (ts timestamp time index);
-
--- ✅ Ok
 create table `a@b` (ts timestamp time index);
-
--- 🚫 Invalid table name
-create table memory_HugePages (ts timestamp time index);
-
--- ✅ Ok
 create table `memory_HugePages` (ts timestamp time index);
+```
+
+以下语句使用无效的表名，会被拒绝：
+
+```sql
+create table 0a (ts timestamp time index);
+create table -a (ts timestamp time index);
+```
+
+以下语句创建的表名为 `memory_hugepages`：
+
+```sql
+create table memory_HugePages (ts timestamp time index);
 ```
 
 [1]: https://docs.influxdata.com/influxdb/v1.8/concepts/glossary/#tag-key
@@ -293,7 +288,7 @@ ALTER TABLE monitor DROP COLUMN label;
 Query OK, 0 rows affected (0.03 sec)
 ```
 
-`ALTER TABLE` 语句还支持添加、删除、重命名列以及修改列的数据类型等更改。有关更多信息，请参阅[ALTER 参考指南](/reference/sql/alter.md)。
+`ALTER TABLE` 语句还支持添加和删除列、修改列的数据类型，以及重命名表。详见 [ALTER 参考](/reference/sql/alter.md)。
 
 ## 删除表
 

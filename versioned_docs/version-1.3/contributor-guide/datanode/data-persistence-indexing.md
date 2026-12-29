@@ -84,5 +84,5 @@ The number of rows in a data segment is controlled by the engine option `index.i
 GreptimeDB uses [OpenDAL][2] to provide a common access layer for local filesystems and object stores. Changing the configured storage backend does not migrate existing data.
 
 [1]: https://parquet.apache.org
-[2]: https://github.com/datafuselabs/opendal
+[2]: https://github.com/apache/opendal
 [3]: https://iceberg.apache.org/puffin-spec

@@ -16,8 +16,8 @@ description: 介绍如何在本地环境中从源代码编译和运行 GreptimeD
 ### 构建依赖项
 
 - [Git](https://git-scm.com/book/en/v2/Getting-Started-The-Command-Line)（可选；克隆仓库需要，构建本身不需要）
-- C/C++ 工具链：提供编译和链接的基本工具。在 Ubuntu 上，这可用作 `build-essential`。在其他平台上，也有类似的命令。
-- [Rustup][1]。仓库通过 `rust-toolchain.toml` 指定所需的 nightly 工具链。
+- C/C++ 工具链：提供编译和链接的基本工具。在 Ubuntu 上，这可用作 `build-essential`。在其他平台上，也有类似的命令。在 Linux 上还需要安装 `autoconf` 和 glibc 开发包（Ubuntu 上为 `libc6-dev`，Fedora 上为 `glibc-devel`）。
+- [Rustup][1]。GreptimeDB 使用 stable Rust 构建，工具链版本由仓库中的 `rust-toolchain.toml` 指定。
 - Protobuf（[指南][2]）
   - 编译 proto 文件
   - 请注意，版本需要 >= 3.15。你可以使用 `protoc --version` 检查它。

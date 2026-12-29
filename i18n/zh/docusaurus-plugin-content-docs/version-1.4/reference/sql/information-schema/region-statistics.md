@@ -13,26 +13,28 @@ DESC REGION_STATISTICS;
 
 输出如下：
 
-```sql
-+--------------------------+--------+------+------+---------+---------------+
-| Column                   | Type   | Key  | Null | Default | Semantic Type |
-+--------------------------+--------+------+------+---------+---------------+
-| region_id                | UInt64 |      | NO   |         | FIELD         |
-| table_id                 | UInt32 |      | NO   |         | FIELD         |
-| region_number            | UInt32 |      | NO   |         | FIELD         |
-| region_rows              | UInt64 |      | YES  |         | FIELD         |
-| written_bytes_since_open | UInt64 |      | YES  |         | FIELD         |
-| query_cpu_time_millis    | UInt64 |      | YES  |         | FIELD         |
-| query_scanned_bytes      | UInt64 |      | YES  |         | FIELD         |
-| disk_size                | UInt64 |      | YES  |         | FIELD         |
-| memtable_size            | UInt64 |      | YES  |         | FIELD         |
-| manifest_size            | UInt64 |      | YES  |         | FIELD         |
-| sst_size                 | UInt64 |      | YES  |         | FIELD         |
-| sst_num                  | UInt64 |      | YES  |         | FIELD         |
-| index_size               | UInt64 |      | YES  |         | FIELD         |
-| engine                   | String |      | YES  |         | FIELD         |
-| region_role              | String |      | YES  |         | FIELD         |
-+--------------------------+--------+------+------+---------+---------------+
+```text
++--------------------------+----------------------+------+------+---------+---------------+
+| Column                   | Type                 | Key  | Null | Default | Semantic Type |
++--------------------------+----------------------+------+------+---------+---------------+
+| region_id                | UInt64               |      | NO   |         | FIELD         |
+| table_id                 | UInt32               |      | NO   |         | FIELD         |
+| region_number            | UInt32               |      | NO   |         | FIELD         |
+| region_rows              | UInt64               |      | YES  |         | FIELD         |
+| written_bytes_since_open | UInt64               |      | YES  |         | FIELD         |
+| query_cpu_time_millis    | UInt64               |      | YES  |         | FIELD         |
+| query_scanned_bytes      | UInt64               |      | YES  |         | FIELD         |
+| disk_size                | UInt64               |      | YES  |         | FIELD         |
+| memtable_size            | UInt64               |      | YES  |         | FIELD         |
+| manifest_size            | UInt64               |      | YES  |         | FIELD         |
+| sst_size                 | UInt64               |      | YES  |         | FIELD         |
+| sst_num                  | UInt64               |      | YES  |         | FIELD         |
+| index_size               | UInt64               |      | YES  |         | FIELD         |
+| engine                   | String               |      | YES  |         | FIELD         |
+| region_role              | String               |      | YES  |         | FIELD         |
+| min_timestamp            | TimestampMillisecond |      | YES  |         | FIELD         |
+| max_timestamp            | TimestampMillisecond |      | YES  |         | FIELD         |
++--------------------------+----------------------+------+------+---------+---------------+
 ```
 
 `REGION_STATISTICS` 表中的字段描述如下：
@@ -52,19 +54,21 @@ DESC REGION_STATISTICS;
 - `index_size`: Region 自有索引文件的总大小，不包含引用其他 Region 的 SST 索引文件。
 - `engine`: Region 的引擎类型，可以是 `mito` 或 `metric`。
 - `region_role`: Region 的角色，可以是 `Leader` 或 `Follower`。
+- `min_timestamp`: Region 中数据的最早时间戳，精度为毫秒。
+- `max_timestamp`: Region 中数据的最晚时间戳，精度为毫秒。
 
 获取某张表的 Region 统计信息如下：
 
 ```sql
-SELECT r.* FROM REGION_STATISTICS r LEFT JOIN TABLES t on r.table_id = t.table_id \
+SELECT r.* FROM REGION_STATISTICS r LEFT JOIN TABLES t on r.table_id = t.table_id
 WHERE t.table_name = 'system_metrics';
 ```
 
 输出：
-```sql
-+---------------+----------+---------------+-------------+--------------------------+------------------------+---------------------+-----------+---------------+---------------+----------+---------+------------+--------+-------------+
-| region_id     | table_id | region_number | region_rows | written_bytes_since_open | query_cpu_time_millis | query_scanned_bytes | disk_size | memtable_size | manifest_size | sst_size | sst_num | index_size | engine | region_role |
-+---------------+----------+---------------+-------------+--------------------------+------------------------+---------------------+-----------+---------------+---------------+----------+---------+------------+--------+-------------+
-| 4398046511104 |     1024 |             0 |           8 |                        0 |                      0 |                   0 |      4922 |             0 |          1338 |     3249 |       1 |        335 | mito   | Leader      |
-+---------------+----------+---------------+-------------+--------------------------+------------------------+---------------------+-----------+---------------+---------------+----------+---------+------------+--------+-------------+
+```text
++---------------+----------+---------------+-------------+--------------------------+-----------------------+---------------------+-----------+---------------+---------------+----------+---------+------------+--------+-------------+-------------------------+-------------------------+
+| region_id     | table_id | region_number | region_rows | written_bytes_since_open | query_cpu_time_millis | query_scanned_bytes | disk_size | memtable_size | manifest_size | sst_size | sst_num | index_size | engine | region_role | min_timestamp           | max_timestamp           |
++---------------+----------+---------------+-------------+--------------------------+-----------------------+---------------------+-----------+---------------+---------------+----------+---------+------------+--------+-------------+-------------------------+-------------------------+
+| 4398046511104 |     1024 |             0 |           8 |                      515 |                     0 |                   0 |      7746 |             0 |          2180 |     5566 |       1 |          0 | mito   | Leader      | 2022-11-03 03:39:57.450 | 2022-11-03 03:39:58.150 |
++---------------+----------+---------------+-------------+--------------------------+-----------------------+---------------------+-----------+---------------+---------------+----------+---------+------------+--------+-------------+-------------------------+-------------------------+
 ```

@@ -7,6 +7,7 @@ description: Instructions for integrating OpenTelemetry Collector with GreptimeD
 
 [OpenTelemetry Collector](https://opentelemetry.io/docs/collector/) offers a vendor-agnostic implementation of how to receive, process and export telemetry data. It can act as an intermediate layer to send data from different sources to GreptimeDB.
 Below is a sample configuration for sending data to GreptimeDB using OpenTelemetry Collector.
+It requires OpenTelemetry Collector v0.144.0 or later. On earlier versions, replace `otlp_http` with `otlphttp`.
 
 ```yaml
 extensions:

@@ -30,7 +30,7 @@ CREATE TABLE my_metrics (
 `signal_type`、`source`、`pipeline`、`metadata_quality` 被提升为独立列，其余 key 合并到 `semantic_options` JSON 字符串中，并去掉各自的 `greptime.semantic.` 前缀。被提升的字段是普通列，可直接用于过滤。
 
 ```sql
-USE INFORMATION_SCHEMA;
+USE information_schema;
 DESC TABLE_SEMANTICS;
 ```
 

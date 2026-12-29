@@ -26,6 +26,7 @@ greptime cli meta snapshot save [OPTIONS]
 | --store-key-prefix | No       | ""                | Unified prefix for data in metasrv, refer to metasrv configuration                                                                                 |
 | --meta-table-name  | No       | greptime_metakv   | When backend is one of `postgres-store`, `mysql-store`, the table name storing metadata                                                            |
 | --meta-schema-name | No | - | PostgreSQL schema of the metadata table. Must match the Metasrv `meta_schema_name` setting. If not set, the `search_path` of the connection is used. Only used when backend is `postgres-store` |
+| --auto-create-schema | No | true | Create the PostgreSQL schema set by `--meta-schema-name` if it does not exist: `true` or `false`. Only used when backend is `postgres-store` |
 | --backend-tls-mode | No | disable | TLS mode for the metadata store connection (etcd, PostgreSQL, or MySQL). Set it to match the TLS requirement of the metadata store: `disable`, `prefer`, `require`, `verify-ca`, or `verify-full` |
 | --backend-tls-cert-path | No | "" | Path to the client certificate file for the metadata store connection |
 | --backend-tls-key-path | No | "" | Path to the client private key file for the metadata store connection |
@@ -55,6 +56,7 @@ To use object storage for storing exported metadata, enable one of the following
 | --s3-region                  | No       | -       | S3 region name                                                   |
 | --s3-endpoint                | No       | -       | S3 endpoint URL (optional, defaults based on bucket region)      |
 | --s3-enable-virtual-host-style | No       | false   | Enable virtual host style for S3 API requests                    |
+| --s3-disable-ec2-metadata | No | false | Do not load credentials from the EC2 metadata service |
 
 ##### OSS (Alibaba Cloud)
 
@@ -113,6 +115,7 @@ If the cluster uses the object store WAL, read [Restore a metadata snapshot](/en
 | --store-key-prefix | No       | ""              | Unified prefix for data in metasrv, refer to metasrv configuration                                                                                   |
 | --meta-table-name  | No       | greptime_metakv | When backend is `postgres-store`, `mysql-store`, the table name storing metadata                                                                     |
 | --meta-schema-name | No | - | PostgreSQL schema of the metadata table. Must match the Metasrv `meta_schema_name` setting. If not set, the `search_path` of the connection is used. Only used when backend is `postgres-store` |
+| --auto-create-schema | No | true | Create the PostgreSQL schema set by `--meta-schema-name` if it does not exist: `true` or `false`. Only used when backend is `postgres-store` |
 | --backend-tls-mode | No | disable | TLS mode for the metadata store connection (etcd, PostgreSQL, or MySQL). Set it to match the TLS requirement of the metadata store: `disable`, `prefer`, `require`, `verify-ca`, or `verify-full` |
 | --backend-tls-cert-path | No | "" | Path to the client certificate file for the metadata store connection |
 | --backend-tls-key-path | No | "" | Path to the client private key file for the metadata store connection |
@@ -143,6 +146,7 @@ To use object storage for importing metadata, enable one of the following provid
 | --s3-region                  | No       | -       | S3 region name                                                   |
 | --s3-endpoint                | No       | -       | S3 endpoint URL (optional, defaults based on bucket region)      |
 | --s3-enable-virtual-host-style | No       | false   | Enable virtual host style for S3 API requests                    |
+| --s3-disable-ec2-metadata | No | false | Do not load credentials from the EC2 metadata service |
 
 ##### OSS (Alibaba Cloud)
 
@@ -215,6 +219,7 @@ To inspect snapshots stored in object storage, enable one of the following provi
 | --s3-region                  | No       | -       | S3 region name                                                   |
 | --s3-endpoint                | No       | -       | S3 endpoint URL (optional, defaults based on bucket region)      |
 | --s3-enable-virtual-host-style | No       | false   | Enable virtual host style for S3 API requests                    |
+| --s3-disable-ec2-metadata | No | false | Do not load credentials from the EC2 metadata service |
 
 ##### OSS (Alibaba Cloud)
 

@@ -29,5 +29,4 @@ information.
   defaults, use you own settings.
 - Username and password are optional if you didn't enable
   [authentication](/user-guide/deployments-administration/authentication/overview.md).
-- Use `public` as default *Database name*. When using GreptimeCloud instance,
-  use the database name from your instance.
+- Use `public` as default *Database name*.

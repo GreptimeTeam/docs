@@ -10,6 +10,8 @@ Kafka 或兼容 Kafka 的消息队列中的数据可以通过两种方式写入 
 - [GreptimeDB Kafka Connect sink connector](/user-guide/integrations/kafka.md) 把 JSON、Avro、Protobuf 等结构化记录写入表，记录字段与 time index、tag、field 的对应关系在 connector 配置中指定。
 - Vector 在写入前对消息解码和加工，例如解析 InfluxDB 行协议格式的指标、用 VRL 改写或用 pipeline 解析日志。本文介绍 Vector 的配置。
 
+对于新的消费者组，Vector 从每个 topic 的末尾开始读取。如果要写入 topic 中已有的消息，在首次启动 Vector 前为 `kafka` source 设置 `auto_offset_reset = "earliest"`。
+
 ## 指标
 
 从 Kafka 写入指标到 GreptimeDB 时，消息应采用 InfluxDB 行协议格式。例如：
@@ -163,7 +165,7 @@ dbname = "<dbname>"
 username = "<username>"
 password = "<password>"
 # GreptimeDB 中的表名，如果不存在，将自动创建
-table = "demo_logs"
+table = "demo_text_logs"
 # 你创建的自定义管道名称
 pipeline_name = "your_custom_pipeline"
 ```

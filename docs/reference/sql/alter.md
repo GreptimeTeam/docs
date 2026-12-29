@@ -20,7 +20,7 @@ description: Describes the `ALTER` statement used to modify database options, ta
 
 ### Syntax
 
-```sql
+```sql no-run
 ALTER DATABASE db
    [SET <option_name>=<option_value> [, ...]
     | UNSET <option_name> [, ...]
@@ -40,6 +40,7 @@ Currently following options are supported:
 - `compaction.twcs.active_window.l1_merge_trigger`: the number of L1 files in the active time window to trigger a compaction of those L1 files. The value must be at least 2. Changes to this option will immediately affect all tables that don't have their own explicit compaction settings.
 - `compaction.twcs.inactive_window.trigger_file_num`: the number of files in an inactive time window to trigger a compaction. Changes to this option will immediately affect all tables that don't have their own explicit compaction settings.
 - `compaction.twcs.inactive_window.l1_merge_trigger`: the number of L1 files in an inactive time window to trigger a compaction. The value must be at least 2. Changes to this option will immediately affect all tables that don't have their own explicit compaction settings.
+- `compaction.twcs.experimental_max_groups_per_window`: experimental. The maximum number of independent file groups compacted from one time window in a compaction round. Changes to this option will immediately affect all tables that don't have their own explicit compaction settings.
 
 ### Examples
 
@@ -89,15 +90,15 @@ ALTER DATABASE db UNSET 'compaction.twcs.time_window';
 
 ### Syntax
 
-```sql
+```sql no-run
 ALTER TABLE [db.]table
-   [ADD COLUMN name1 type1 [options], ADD COLUMN name2 type2 [options], ...
+   [ADD COLUMN [IF NOT EXISTS] name1 type1 [options], ADD COLUMN [IF NOT EXISTS] name2 type2 [options], ...
     | DROP COLUMN name
     | MODIFY COLUMN name type
     | MODIFY COLUMN name SET DEFAULT value
     | MODIFY COLUMN name DROP DEFAULT
-    | MODIFY COLUMN name SET FULLTEXT INDEX [WITH <options>]
-    | MODIFY COLUMN name UNSET FULLTEXT INDEX
+    | MODIFY COLUMN name SET {FULLTEXT | INVERTED | SKIPPING} INDEX [WITH <options>]
+    | MODIFY COLUMN name UNSET {FULLTEXT | INVERTED | SKIPPING} INDEX
     | PARTITION ON COLUMNS (<column_list>) (<expr_list>)
     | SPLIT PARTITION (<expr>) [ON COLUMNS (<column_list>)] INTO (<expr_list>)
     | MERGE PARTITION (<expr_list>)
@@ -121,6 +122,12 @@ Also, we can add multiple columns to the table at the same time:
 
 ```sql
 ALTER TABLE monitor ADD COLUMN disk_usage double, ADD COLUMN disk_free double;
+```
+
+Use `IF NOT EXISTS` to skip a column that already exists instead of returning an error:
+
+```sql
+ALTER TABLE monitor ADD COLUMN IF NOT EXISTS load_15 double;
 ```
 
 We can set the new column's location. In first position for example:
@@ -182,7 +189,7 @@ Use `ALTER TABLE ... MODIFY COLUMN` to change the type hints and
 hints to the `attrs` column from the [JSON2 quick start](/user-guide/logs/json2.md#quick-start)
 and increase the automatic path expansion limit:
 
-```sql
+```sql only=http,mysql
 ALTER TABLE application_logs
     MODIFY COLUMN attrs JSON2 (
         max_auto_expanded_paths = 2000,
@@ -209,7 +216,7 @@ Omitting `max_auto_expanded_paths` resets it to its default of `100`.
 For example, the following statement keeps only the `trace_id` type hint and
 resets `max_auto_expanded_paths` to its default:
 
-```sql
+```sql only=http,mysql
 ALTER TABLE application_logs
     MODIFY COLUMN attrs JSON2 (
         trace_id STRING
@@ -229,7 +236,7 @@ ALTER TABLE monitor MODIFY COLUMN load_15 SET DEFAULT 0.0;
 
 Set a string default value:
 
-```sql
+```sql only=http,mysql
 ALTER TABLE monitor MODIFY COLUMN `status` SET DEFAULT 'active';
 ```
 
@@ -452,14 +459,14 @@ ALTER TABLE monitor MODIFY COLUMN host SET INVERTED INDEX;
 Enable fulltext index on a column:
 
 ```sql
-ALTER TABLE monitor MODIFY COLUMN load_15 SET FULLTEXT INDEX WITH (analyzer = 'Chinese', case_sensitive = 'false', backend = 'bloom', granularity = 1024, false_positive_rate = 0.01);
+ALTER TABLE monitor MODIFY COLUMN log_text SET FULLTEXT INDEX WITH (analyzer = 'Chinese', case_sensitive = 'false', backend = 'bloom', granularity = 1024, false_positive_rate = 0.01);
 ```
 
 You can specify the following options using `FULLTEXT INDEX WITH` when enabling fulltext options:
 
 - `analyzer`: Sets the language analyzer for the full-text index. Supported values are `English` and `Chinese`. Default is `English`.
 - `case_sensitive`: Determines whether the full-text index is case-sensitive. Supported values are `true` and `false`. Default is `false`.
-- `backend`: Sets the backend for the full-text index. Supported values are `bloom` and `tantivy`. Default is `bloom`.
+- `backend`: Sets the backend for the full-text index. Supported values are `bloom` and `inverted`. `tantivy` is accepted as another name for `inverted`. Default is `bloom`.
 - `granularity`: (For `bloom` backend) The size of data chunks covered by each filter. A smaller granularity improves filtering but increases index size. Default is `10240`.
 - `false_positive_rate`: (For `bloom` backend) The probability of misidentifying a block. A lower rate improves accuracy (better filtering) but increases index size. Value is a float between `0` and `1`. Default is `0.01`.
 
@@ -483,7 +490,7 @@ The valid options for the skipping index include:
 
 The syntax is:
 
-```sql
+```sql no-run
 ALTER TABLE [table] MODIFY COLUMN [column] UNSET [INVERTED | SKIPPING | FULLTEXT] INDEX;
 ```
 
@@ -502,12 +509,12 @@ ALTER TABLE monitor_pk MODIFY COLUMN host UNSET SKIPPING INDEX;
 Remove the fulltext index:
 
 ```sql
-ALTER TABLE monitor MODIFY COLUMN load_15 UNSET FULLTEXT INDEX;
+ALTER TABLE monitor MODIFY COLUMN log_text UNSET FULLTEXT INDEX;
 ```
 
 The column must be a string type to alter the fulltext index.
 
-If the fulltext index has never been enabled, you can enable it and specify the `analyzer` and `case_sensitive` options. When the fulltext index is already enabled on a column, you can disable it but **cannot modify the options, and so does the skipping index**.
+Choose `analyzer` and `case_sensitive` when you first enable the full-text index on a column. They stay fixed for that column. To change the other full-text options or the skipping index options, run `SET` again. To disable either index, use `UNSET`.
 
 ### Rename table
 

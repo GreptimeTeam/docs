@@ -5,26 +5,39 @@ description: GreptimeDB 企业版的部署指南，包括鉴权认证、Kubernet
 
 # 部署与管理
 
-在阅读本文档之前，
-推荐先阅读 GreptimeDB 开源数据库版本的[部署与管理文档](/user-guide/deployments-administration/overview.md)，
-其文档中涵盖了所有功能企业版同样支持。
+GreptimeDB 企业版支持开源版[部署与管理](/user-guide/deployments-administration/overview.md)文档中的全部功能。本章介绍企业版增加的能力。
 
-下面章节描述的是企业版专属功能：
+<AnchorAlias id="配置与部署" />
 
-## 配置与部署
+## 安装与升级
 
-- [在 Kubernetes 上部署 GreptimeDB 企业版](./deploy-on-kubernetes/overview.md): 了解如何获取专用的 GreptimeDB 企业版镜像。
-- [Standalone Leader-Follower 模式](./standalone-follower.md)：部署支持 Leader 选举、自动升主和可选 Follower 读取的 Standalone 节点。
-- [集群模式的对象存储 WAL](./object-store-wal.md)：把集群的 WAL 存放在对象存储中（预览）。
-- [LDAP 鉴权](authentication.md): 为 GreptimeDB 企业版提供增强的认证能力。
+- [在 Kubernetes 上部署 GreptimeDB 企业版](./deploy-on-kubernetes/overview.md)：获取镜像、配置许可证，并用 Helm 启动集群。
+- [升级 GreptimeDB 企业版](./deploy-on-kubernetes/upgrade.md)：检查兼容性，升级集群和企业版 Dashboard，以及回滚。
+- [Standalone Leader-Follower 模式](./standalone-follower.md)：部署支持 Leader 选举、自动升主和可选 Follower 读取的单机版节点。
+
+## 存储与负载分布
+
+- [Datanode 组](./deploy-on-kubernetes/configure-datanode-groups.md)：将不同负载分配到不同的 Datanode。
+- [基于环境亲和性的 Region 放置](./env-affinity-region-placement.md)：新建表的 Region 与发起建表的 Frontend 位于同一可用区。
+- [在 Kubernetes 上部署 Compactor](./deploy-on-kubernetes/remote-compaction.md)：在专用节点上执行 Region Compaction。
+- [定时 Compaction](./scheduled-compaction.md)：在固定的维护时段执行 Compaction。
+- [集群模式的对象存储 WAL](./object-store-wal.md)（预览）：将集群的 WAL 存放在对象存储中，另见其[告警与处理手册](./object-store-wal-runbooks.md)。
+
+## 安全
+
+- [LDAP 鉴权](./authentication.md)：使用 LDAP 目录验证数据库用户。
 - [SSO 身份验证](./sso.md)：配置 Okta 登录、数据库用户及访问权限。
-- [将 Okta 用户组映射到 GreptimeDB 角色](./okta-role-mapping.md)：根据 Okta 用户的组成员关系授予数据库权限。
+- [将 Okta 用户组映射到 GreptimeDB 角色](./okta-role-mapping.md)：根据 Okta 用户组授予数据库权限。
+- [Query Guard](./query-guard.md)：拦截 `DROP TABLE`、`TRUNCATE TABLE` 等破坏性语句。
+- [审计日志](./monitoring/audit-logging.md)：记录用户执行的语句。
 
 ## 监控
 
-[监控](./monitoring/overview.md) 章节描述了企业版中所支持的特定指标和日志。
+- [监控](./monitoring/overview.md)：检查数据库状态，监控企业版指标和日志。
 
-## 灾难恢复
+<AnchorAlias id="灾难恢复" />
 
-[灾难恢复](./disaster-recovery/overview.md)提供了确保 GreptimeDB 企业版数据持久性和可用性的策略和最佳实践。
+## 备份与灾难恢复
 
+- [备份](./backup.md)：备份元数据和数据库。
+- [灾难恢复](./disaster-recovery/overview.md)：选择灾难恢复方案，包括双活互备（适合中小规模或边缘端）。

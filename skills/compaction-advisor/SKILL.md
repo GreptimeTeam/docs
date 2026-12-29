@@ -179,10 +179,11 @@ Select the user's intended granularity explicitly:
 
 | Scope | Supported command on the verified version | Limitation |
 | --- | --- | --- |
-| One region, regular strategy | `ADMIN COMPACT_REGION(<region_id>);` | Only region ID is accepted on current verified builds; no time range, SWCS, or per-call parallelism. Assess the region's full potential work and follow-ups. |
+| One region, v1.3.3 and later (including v1.4) | `ADMIN COMPACT_REGION(<region_id>[, '<type>'[, '<options>']]);` | Accepts the same strategies and options as `COMPACT_TABLE`, including a time range. May trigger unrestricted follow-ups. |
+| One region, before v1.3.3 | `ADMIN COMPACT_REGION(<region_id>);` | Accepts only the region ID: regular strategy, no time range or parallelism. Assess the region's full potential work and follow-ups. |
 | Table, regular or SWCS | `ADMIN COMPACT_TABLE(...)` | Can select a time range where supported, but fans out to table regions and may trigger unrestricted follow-ups. |
 
-Resolve the region's referring table and current leader first. For a region-scoped request, emit COMPACT_REGION only when unrestricted regular work on that region fits the assessed budget. If the user also requires time-bounded/SWCS region execution and that signature is unavailable, report the unsupported combination and propose the table alternative for review; never silently widen scope. A single-region table can use the table time-range interface after confirming it really has one region. Reuse the same before/after region and interval reports for either interface.
+Resolve the region's referring table and current leader first. For a region-scoped request, prefer COMPACT_REGION with explicit options where the version accepts them. With only the region ID, emit it only when unrestricted regular work on that region fits the assessed budget. If the user requires time-bounded/SWCS region execution and that signature is unavailable, report the unsupported combination and propose the table alternative for review; never silently widen scope. A single-region table can use the table time-range interface after confirming it really has one region. Reuse the same before/after region and interval reports for either interface.
 
 Prefer existing effective settings and automatic recommendations over a questionnaire of tuning knobs. Explain any heuristic threshold; it is not a server default.
 
@@ -190,10 +191,10 @@ Prefer existing effective settings and automatic recommendations over a question
 2. Let `M` be the effective positive output-size threshold and `B` the candidate bytes. `ceil(B / M)` is an optimistic sizing reference, not a guaranteed output count. Compute per region/window; compression, deduplication, partitioning and partial picks change the result. If `M` is zero/unlimited or unknown, do not divide by it or assume 512 MiB. Small-file thresholds such as `M / 8` are starting heuristics to adjust after seeing the distribution.
 3. Bound **input bytes and file count**, not only elapsed calendar time. Choose a conservative pilot from the smaller useful historical windows and report its measured work estimate. A maximum output-file size is not a CPU, memory, or total rewrite budget. If no throughput/resource observations exist, do not claim a safe duration or hard resource cap.
 4. Start with `regular` and low parallelism, usually 1, and one user-submitted batch at a time. Regular retains TWCS eligibility rules, including the per-window trigger thresholds, and may do no work, for example on an active window below its L0 or L1 trigger; a single invocation need not drain a window. Repeated no-progress should lead to investigation, not blind resubmission.
-5. `COMPACT_TABLE` targets the table's regions. Account for other affected regions and their leaders before treating one region's estimate as the command's cost. `parallelism=1` is not a cluster-wide concurrency cap. On versions where `COMPACT_REGION` accepts only a region ID, do not invent strategy/time-range arguments. If table fan-out exceeds the budget, report the targeting limitation instead of presenting a region-only plan as executable.
+5. `COMPACT_TABLE` targets the table's regions. Account for other affected regions and their leaders before treating one region's estimate as the command's cost. `parallelism=1` is not a cluster-wide concurrency cap. Before v1.3.3, `COMPACT_REGION` accepts only a region ID; do not add strategy/time-range arguments. If table fan-out exceeds the budget, report the targeting limitation instead of presenting a region-only plan as executable.
 6. Consider SWCS for necessary layout reorganization or inadequate regular progress. `window` is the output time-window width; `start_time`/`end_time` select work. Smaller windows can increase output file count and read amplification. Cross-window SSTs cause transitive inclusion of dependent windows: repeated cuts of the requested range may not reduce the actual job. If expansion is unknown or too large, request more evidence and do not emit a supposedly bounded SWCS batch.
 
-Verify automatic follow-up semantics as well as the initial manual pick. In v1.3.0, when a compaction task produces output or reduces the file count, the region schedules another automatic `regular` pick with no time range, and keeps doing so until the picker returns no plan; ADMIN can return before those follow-ups finish. A long automatic-compaction interval does not prevent this. On affected versions, the requested time range and parallelism do not bound the entire resulting chain. State that limitation before offering execution, include possible region-wide work in the assessment, and withhold a claimed bounded batch if the user's resource budget requires strict isolation. Do not recommend undocumented settings as a workaround.
+Verify automatic follow-up semantics as well as the initial manual pick. In v1.3 and v1.4, when a compaction task produces output or reduces the file count, the region schedules another automatic `regular` pick with no time range, and keeps doing so until the picker returns no plan; ADMIN can return before those follow-ups finish. A long automatic-compaction interval does not prevent this. The requested time range and parallelism do not bound the entire resulting chain. State that limitation before offering execution, include possible region-wide work in the assessment, and withhold a claimed bounded batch if the user's resource budget requires strict isolation. Do not recommend undocumented settings as a workaround.
 
 For SWCS, inspect only the required file IDs, sizes, and time bounds for the candidate closure, not full manifest rows. Deduplicate input files when summing work; files crossing windows must not be charged as independent files or assumed to distribute their bytes uniformly in time. Use the effective output-size option supported by that version; do not invent a `max_output_file_size` ADMIN argument or silently alter table/database defaults.
 
@@ -219,7 +220,22 @@ ADMIN COMPACT_TABLE(
 
 Do not present these alternatives as two commands to execute sequentially. Return one recommended next action, its actual table/region scope, input estimate, expected benefit, uncertainty, and the corresponding verification SQL. Escape identifiers and string literals when rendering concrete commands.
 
-## 5. Connect self-monitoring evidence to the batch
+## 5. Track the batch
+
+### Live tasks (v1.4 and later)
+
+On the business cluster, query the live tasks from another connection while the ADMIN statement runs:
+
+```sql
+SELECT task_id, region_id, node_id, trigger_type, state, phase,
+       input_files, input_bytes, total_units, completed_units
+FROM information_schema.compaction_tasks
+WHERE table_id = <table_id>;
+```
+
+`trigger_type` separates the manual task from automatic follow-ups. Completed, failed, and cancelled tasks disappear from the table, so confirm the outcome with logs and region statistics. To stop a task, propose `ADMIN CANCEL_REGION_COMPACTION(<region_id>, '<task_id>');`. It returns `1` when the request is accepted, not when the task has exited, and committed work stays committed.
+
+### Self-monitoring evidence
 
 Request the self-monitoring endpoint if not already supplied; record its HTTP/SQL address and optional Prometheus address separately. Keep default user-executed mode. First give **self-monitoring-instance** discovery SQL:
 
@@ -252,7 +268,7 @@ LIMIT 200;
 
 This is evidence discovery, not a complete log export or proof of absence. Narrow to confirmed region/task/plan identifiers and relevant pods using structured fields where available. Otherwise match the deployed version's exact log format; a substring hit alone is not task identity. Split the observation range if the result reaches LIMIT, allow for ingest lag, and re-resolve leaders if ownership changes. Include INFO/WARN/ERROR; ERROR-only queries miss starts, success, deferral and no-op cases.
 
-Useful signals to verify against the deployed version include `Compacted SST files`, `Successfully compacted region`, failed compaction, pending DDL, staging, and rescheduling messages. Correlate input/output counts and apply/completion events. File-production logs alone do not prove that the manifest edit was applied. A region-success event can describe one task rather than the entire requested table batch; automatic compaction can produce similar logs.
+Useful signals to verify against the deployed version include `compaction inputs:` with its `outputs:` (one line per merge), `Compacted SST files` (v1.3 only), `Successfully compacted region`, failed compaction, pending DDL, staging, and rescheduling messages. Correlate input/output counts and apply/completion events. File-production logs alone do not prove that the manifest edit was applied. A region-success event can describe one task rather than the entire requested table batch; automatic compaction can produce similar logs.
 
 Attribute work using manual-request and scheduling events, matching task/region input/output evidence, and the surrounding flush/automatic timeline. For a controlled test, stop writes/flushes before the baseline, preserve a no-ADMIN control observation, and observe after the ADMIN returns. A long automatic-compaction interval does not disable completion-triggered follow-ups. Do not attribute all file reduction to the initial manual task.
 
@@ -304,6 +320,7 @@ Use documentation matching the user's release; current docs do not establish sup
 
 - [Compaction](https://docs.greptime.com/user-guide/deployments-administration/manage-data/compaction/) — regular/SWCS, time ranges, window behavior and options.
 - [ADMIN](https://docs.greptime.com/reference/sql/admin/) — table and region command signatures.
+- [COMPACTION_TASKS](https://docs.greptime.com/nightly/reference/sql/information-schema/compaction-tasks/) — live tasks and cancellation (v1.4 and later).
 - [SSTS_MANIFEST](https://docs.greptime.com/reference/sql/information-schema/ssts-manifest/) — file ownership, time bounds and visibility.
 - [REGION_STATISTICS](https://docs.greptime.com/reference/sql/information-schema/region-statistics/) — approximate owned SST counts/bytes and total manifest bytes.
 - [REGION_INFO](https://docs.greptime.com/reference/sql/information-schema/region-info/) — runtime state, manifest version and compaction window.

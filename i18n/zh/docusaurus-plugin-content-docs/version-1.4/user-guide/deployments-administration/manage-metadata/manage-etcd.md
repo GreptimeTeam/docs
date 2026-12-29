@@ -5,7 +5,7 @@ description: 管理 etcd 集群的综合指南，包括使用 kubernetes 和 hel
 
 # 管理 etcd
 
-GreptimeDB 集群默认需要一个 etcd 集群用于[元数据存储](https://docs.greptime.com/nightly/contributor-guide/metasrv/overview)。让我们使用 Bitnami 的 etcd Helm [chart](https://github.com/bitnami/charts/tree/main/bitnami/etcd) 安装一个 etcd 集群。
+GreptimeDB 集群默认需要一个 etcd 集群用于[元数据存储](/contributor-guide/metasrv/overview.md)。让我们使用 Bitnami 的 etcd Helm [chart](https://github.com/bitnami/charts/tree/main/bitnami/etcd) 安装一个 etcd 集群。
 
 ## 先决条件
 
@@ -72,6 +72,8 @@ helm upgrade \
   --values etcd.yaml
 ```
 
+后续章节的配置分别保存在单独的 values 文件中。每次执行 `helm upgrade` 时，都要同时传入 `etcd.yaml` 和所有已启用功能的配置文件。Helm 会把未传入文件中的配置重置为 chart 默认值。
+
 等待 etcd 集群运行：
 
 ```bash
@@ -100,13 +102,13 @@ kubectl -n etcd-cluster \
 <details>
   <summary>Expected Output</summary>
 ```bash
-+----------------------------------------+------------------+---------+---------+-----------+------------+-----------+------------+--------------------+--------+
-|                ENDPOINT                |        ID        | VERSION | DB SIZE | IS LEADER | IS LEARNER | RAFT TERM | RAFT INDEX | RAFT APPLIED INDEX | ERRORS |
-+----------------------------------------+------------------+---------+---------+-----------+------------+-----------+------------+--------------------+--------+
-| etcd-0.etcd-headless.etcd-cluster:2379 | 680910587385ae31 |  3.5.15 |   20 kB |     false |      false |         4 |      73991 |              73991 |        |
-| etcd-1.etcd-headless.etcd-cluster:2379 | d6980d56f5e3d817 |  3.5.15 |   20 kB |     false |      false |         4 |      73991 |              73991 |        |
-| etcd-2.etcd-headless.etcd-cluster:2379 | 12664fc67659db0a |  3.5.15 |   20 kB |      true |      false |         4 |      73991 |              73991 |        |
-+----------------------------------------+------------------+---------+---------+-----------+------------+-----------+------------+--------------------+--------+
++----------------------------------------+------------------+---------+-----------------+---------+--------+-----------------------+--------+-----------+------------+-----------+------------+--------------------+--------+--------------------------+-------------------+
+|                ENDPOINT                |        ID        | VERSION | STORAGE VERSION | DB SIZE | IN USE | PERCENTAGE NOT IN USE | QUOTA  | IS LEADER | IS LEARNER | RAFT TERM | RAFT INDEX | RAFT APPLIED INDEX | ERRORS | DOWNGRADE TARGET VERSION | DOWNGRADE ENABLED |
++----------------------------------------+------------------+---------+-----------------+---------+--------+-----------------------+--------+-----------+------------+-----------+------------+--------------------+--------+--------------------------+-------------------+
+| etcd-0.etcd-headless.etcd-cluster:2379 | 680910587385ae31 |   3.6.1 |           3.6.0 |  332 kB | 258 kB |                   23% | 8.6 GB |     false |      false |        25 |       2164 |               2164 |        |                          |             false |
+| etcd-1.etcd-headless.etcd-cluster:2379 | d6980d56f5e3d817 |   3.6.1 |           3.6.0 |  332 kB | 258 kB |                   23% | 8.6 GB |     false |      false |        25 |       2164 |               2164 |        |                          |             false |
+| etcd-2.etcd-headless.etcd-cluster:2379 | 12664fc67659db0a |   3.6.1 |           3.6.0 |  332 kB | 258 kB |                   23% | 8.6 GB |      true |      false |        25 |       2164 |               2164 |        |                          |             false |
++----------------------------------------+------------------+---------+-----------------+---------+--------+-----------------------+--------+-----------+------------+-----------+------------+--------------------+--------+--------------------------+-------------------+
 ```
 </details>
 
@@ -117,46 +119,6 @@ kubectl -n etcd-cluster \
 添加以下配置，并将其命名为 `etcd-backup.yaml` 文件，注意需要将 **existingClaim** 修改为你的 NFS PVC 名称：
 
 ```yaml
-global:
-  security:
-    allowInsecureImages: true
-
-image:
-  registry: greptime-registry.cn-hangzhou.cr.aliyuncs.com
-  repository: bitnami/etcd
-  tag: VAR::etcdImageVersion
-  
-replicaCount: 3
-
-auth:
-  rbac:
-    create: false
-  token:
-    enabled: false
-
-persistence:
-  storageClass: null
-  size: 8Gi
-
-resources:
-  limits:
-    cpu: '2'
-    memory: 8Gi
-  requests:
-    cpu: '2'
-    memory: 8Gi
-
-autoCompactionMode: "revision"
-autoCompactionRetention: "100"
-
-extraEnvVars:
-  - name: ETCD_QUOTA_BACKEND_BYTES
-    value: "8589934592"
-  - name: ETCD_ELECTION_TIMEOUT
-    value: "2000"
-  - name: ETCD_SNAPSHOT_COUNT
-    value: "10000"
-
 # Backup settings
 disasterRecovery:
   enabled: true
@@ -176,6 +138,7 @@ helm upgrade \
   --create-namespace \
   --version VAR::etcdChartVersion \
   -n etcd-cluster \
+  --values etcd.yaml \
   --values etcd-backup.yaml
 ```
 
@@ -242,53 +205,22 @@ db-2025-01-06_11-18  db-2025-01-06_11-20  db-2025-01-06_11-22
 
 ## 恢复
 
-当您遇到 etcd 数据丢失或损坏（例如，存储在 etcd 中的关键信息被意外删除，或者发生无法恢复的灾难性集群故障）时，您需要执行 etcd 恢复。此外，恢复 etcd 还可用于开发和测试目的。
+当你遇到 etcd 数据丢失或损坏（例如，存储在 etcd 中的关键信息被意外删除，或者发生无法恢复的灾难性集群故障）时，你需要执行 etcd 恢复。此外，恢复 etcd 还可用于开发和测试目的。
 
-恢复前需要停止向 etcd 集群写入数据（停止 GreptimeDB Metasrv 对 etcd 的写入），并创建最新的快照文件用于恢复。
+恢复前需要停止向 etcd 集群写入数据（停止 GreptimeDB Metasrv 对 etcd 的写入），然后根据源集群的状态选择快照：
+
+- **集群失去多数派，但仍有成员在运行**：对该成员执行 `etcdctl snapshot save`，并把文件复制到 `existingClaim` 指定的 PVC 中。如果该成员在故障前就已与其他成员失去连接，用 `etcdutl snapshot status` 比较该文件与最新定期快照的 revision，使用较大的那个。
+- **元数据被误删、已损坏，或没有可用的成员**：使用事故发生前的最新快照。先把它复制到备份目录之外，因为备份 CronJob 只保留 `snapshotHistoryLimit` 指定数量的快照，更早的会被删除。误删之后生成的快照不再包含已删除的元数据。
+- **源集群正常，例如计划内的迁移**：通过备份 CronJob 创建新快照，并等待 Job 完成：
+
+  ```bash
+  kubectl -n etcd-cluster create job --from=cronjob/etcd-snapshotter etcd-snapshot-manual
+  kubectl -n etcd-cluster wait --for=condition=complete job/etcd-snapshot-manual --timeout=300s
+  ```
 
 添加以下配置文件，命名为 `etcd-restore.yaml`。注意，**existingClaim** 是你的 NFS PVC 的名字，**snapshotFilename** 为 etcd 快照文件名：
 
 ```yaml
-global:
-  security:
-    allowInsecureImages: true
-
-image:
-  registry: greptime-registry.cn-hangzhou.cr.aliyuncs.com
-  repository: bitnami/etcd
-  tag: VAR::etcdImageVersion
-  
-replicaCount: 3
-
-auth:
-  rbac:
-    create: false
-  token:
-    enabled: false
-
-persistence:
-  storageClass: null
-  size: 8Gi
-
-resources:
-  limits:
-    cpu: '2'
-    memory: 8Gi
-  requests:
-    cpu: '2'
-    memory: 8Gi
-
-autoCompactionMode: "revision"
-autoCompactionRetention: "100"
-
-extraEnvVars:
-  - name: ETCD_QUOTA_BACKEND_BYTES
-    value: "8589934592"
-  - name: ETCD_ELECTION_TIMEOUT
-    value: "2000"
-  - name: ETCD_SNAPSHOT_COUNT
-    value: "10000"
-
 # Restore settings
 startFromSnapshot:
   enabled: true
@@ -304,6 +236,7 @@ helm upgrade \
   --create-namespace \
   --version VAR::etcdChartVersion \
   -n etcd-cluster \
+  --values etcd.yaml \
   --values etcd-restore.yaml
 ```
 
@@ -348,7 +281,9 @@ spec:
           - "etcd-recover.etcd-cluster.svc.cluster.local:2379"
 ```
 
-然后重启 GreptimeDB Metasrv 完成 etcd 恢复。
+然后完成[元数据恢复](/user-guide/deployments-administration/manage-metadata/restore-backup.md#恢复)中导入之后的步骤：重启 GreptimeDB 集群（快照之后可能删除过表时，需要开启恢复模式）、设置待分配表 ID，并修复表元数据。etcd 快照中的待分配表 ID 可能已经过期。
+
+`etcd` release 的备份 CronJob 仍会对旧集群做快照。移除旧集群之前，请为 `etcd-recover` 配置备份。
 
 ## Monitoring
 
@@ -358,46 +293,6 @@ spec:
 将以下配置保存为文件 `etcd-monitoring.yaml`:
 
 ```yaml
-global:
-  security:
-    allowInsecureImages: true
-
-image:
-  registry: greptime-registry.cn-hangzhou.cr.aliyuncs.com
-  repository: bitnami/etcd
-  tag: VAR::etcdImageVersion
-  
-replicaCount: 3
-
-auth:
-  rbac:
-    create: false
-  token:
-    enabled: false
-
-persistence:
-  storageClass: null
-  size: 8Gi
-
-resources:
-  limits:
-    cpu: '2'
-    memory: 8Gi
-  requests:
-    cpu: '2'
-    memory: 8Gi
-
-autoCompactionMode: "revision"
-autoCompactionRetention: "100"
-
-extraEnvVars:
-  - name: ETCD_QUOTA_BACKEND_BYTES
-    value: "8589934592"
-  - name: ETCD_ELECTION_TIMEOUT
-    value: "2000"
-  - name: ETCD_SNAPSHOT_COUNT
-    value: "10000"
-
 # Monitoring settings
 metrics:
   enabled: true
@@ -410,7 +305,7 @@ metrics:
       release: prometheus
 ```
 
-部署并监控 etcd:
+部署并监控 etcd。如果没有配置备份，请去掉 `etcd-backup.yaml`：
 
 ```bash
 helm upgrade \
@@ -418,6 +313,8 @@ helm upgrade \
   --create-namespace \
   --version VAR::etcdChartVersion \
   -n etcd-cluster \
+  --values etcd.yaml \
+  --values etcd-backup.yaml \
   --values etcd-monitoring.yaml
 ```
 
@@ -433,59 +330,18 @@ helm upgrade \
 
 ## ⚠️ Defrag - Critical Warning
 
-Defrag 是一项高风险操作，可能会严重影响您的 ETCD 集群及其依赖系统（例如 GreptimeDB）：
+Defrag 可能会影响你的 ETCD 集群及其依赖系统（例如 GreptimeDB）：
 
-1. 执行期间会阻止所有读/写操作（集群将不可用）。
+1. 正在整理的成员会阻塞读写，本节的 CronJob 会逐个处理各成员。
 2. 高 I/O 使用率可能导致客户端应用程序超时。
 3. 如果碎片整理耗时过长，可能会触发领导者选举。
 4. 如果资源分配不当，可能会导致 OOM 终止。
-5. 如果在过程中中断，可能会损坏数据。
 
 ETCD 使用多版本并发控制 (MVCC) 机制，用于存储多个版本的 KV。随着时间的推移，随着数据的更新和删除，后端数据库可能会变得碎片化，从而增加存储空间并降低性能。Defrag 是指压缩这些存储空间以回收空间并提高性能的过程。
 
 在 `etcd-defrag.yaml` 文件中添加以下与 defrag 相关的配置：
 
 ```yaml
-global:
-  security:
-    allowInsecureImages: true
-
-image:
-  registry: greptime-registry.cn-hangzhou.cr.aliyuncs.com
-  repository: bitnami/etcd
-  tag: VAR::etcdImageVersion
-  
-replicaCount: 3
-
-auth:
-  rbac:
-    create: false
-  token:
-    enabled: false
-
-persistence:
-  storageClass: null
-  size: 8Gi
-
-resources:
-  limits:
-    cpu: '2'
-    memory: 8Gi
-  requests:
-    cpu: '2'
-    memory: 8Gi
-
-autoCompactionMode: "revision"
-autoCompactionRetention: "100"
-
-extraEnvVars:
-  - name: ETCD_QUOTA_BACKEND_BYTES
-    value: "8589934592"
-  - name: ETCD_ELECTION_TIMEOUT
-    value: "2000"
-  - name: ETCD_SNAPSHOT_COUNT
-    value: "10000"
-
 # Defragmentation settings
 defrag:
   enabled: true
@@ -496,7 +352,7 @@ defrag:
     failedJobsHistoryLimit: 1
 ```
 
-部署 etcd 集群并开启 defrag 功能:
+部署 etcd 集群并开启 defrag 功能。如果没有配置备份或监控，请去掉对应的 `etcd-backup.yaml` 或 `etcd-monitoring.yaml`：
 
 ```bash
 helm upgrade \
@@ -504,6 +360,9 @@ helm upgrade \
   --create-namespace \
   --version VAR::etcdChartVersion \
   -n etcd-cluster \
+  --values etcd.yaml \
+  --values etcd-backup.yaml \
+  --values etcd-monitoring.yaml \
   --values etcd-defrag.yaml
 ```
 

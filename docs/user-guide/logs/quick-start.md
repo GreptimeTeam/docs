@@ -67,7 +67,7 @@ After successful ingestion,
 the corresponding table `demo_logs` is automatically created with columns based on the JSON fields.
 The schema is as follows:
 
-```sql
+```text
 +--------------------+---------------------+------+------+---------+---------------+
 | Column             | Type                | Key  | Null | Default | Semantic Type |
 +--------------------+---------------------+------+------+---------+---------------+

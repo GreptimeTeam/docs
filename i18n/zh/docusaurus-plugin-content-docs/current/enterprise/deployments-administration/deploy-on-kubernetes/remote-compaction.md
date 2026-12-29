@@ -63,6 +63,6 @@ CREATE TABLE remote_compaction_probe (
 );
 ```
 
-分批写入数据，每批写入后执行 `ADMIN FLUSH_TABLE('remote_compaction_probe')` 生成 SST。最后执行 `ADMIN COMPACT_TABLE('remote_compaction_probe')`。在 Metasrv 日志中找到 `Dispatched remote job <job-id> to <compactor>`，再到 Compactor 日志中查找带有同一任务 ID 的 `Execute the compaction job '<job-id>' for region '<region-id>' successfully`。
+分批写入数据，每批写入后执行 `ADMIN FLUSH_TABLE('remote_compaction_probe')` 生成 SST。最后执行 `ADMIN COMPACT_TABLE('remote_compaction_probe')`。如需确认任务由 Compactor 执行，请联系 Greptime 技术支持。
 
 **可选监控。** 如果集群已启用自监控，将 `compactor.monitoring.enabled` 设为 `true`，并将 `compactor.monitoring.existingVectorConfigMap` 设为 Datanode 的 Vector Sidecar 实际挂载的 ConfigMap 名称。

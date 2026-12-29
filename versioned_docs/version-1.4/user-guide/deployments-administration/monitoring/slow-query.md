@@ -7,33 +7,17 @@ description: Guide on configuring and using slow query logging in GreptimeDB for
 
 GreptimeDB provides a slow query log to help you find and fix slow queries. By default, the slow queries are output to the system table `greptime_private.slow_queries` with `30s` threshold and `1.0` sample ratio with `90d` TTL.
 
-The schema of the `greptime_private.slow_queries` table is as follows:
+The table is created when the first slow query is recorded. For its columns, see [slow_queries](/reference/sql/greptime-private/slow_queries.md).
+
+The following query lists the slowest queries of the last hour. `cost` is in milliseconds:
 
 ```sql
-+--------------+----------------------+------+------+---------+---------------+
-| Column       | Type                 | Key  | Null | Default | Semantic Type |
-+--------------+----------------------+------+------+---------+---------------+
-| cost         | UInt64               |      | NO   |         | FIELD         |
-| threshold    | UInt64               |      | NO   |         | FIELD         |
-| query        | String               |      | NO   |         | FIELD         |
-| is_promql    | Boolean              |      | NO   |         | FIELD         |
-| timestamp    | TimestampNanosecond  | PRI  | NO   |         | TIMESTAMP     |
-| promql_range | UInt64               |      | NO   |         | FIELD         |
-| promql_step  | UInt64               |      | NO   |         | FIELD         |
-| promql_start | TimestampMillisecond |      | NO   |         | FIELD         |
-| promql_end   | TimestampMillisecond |      | NO   |         | FIELD         |
-+--------------+----------------------+------+------+---------+---------------+
+SELECT timestamp, cost, query
+FROM greptime_private.slow_queries
+WHERE timestamp > now() - '1 hour'::INTERVAL
+ORDER BY cost DESC
+LIMIT 10;
 ```
-
-- `cost`: The cost of the query in milliseconds.
-- `threshold`: The threshold of the query in milliseconds.
-- `query`: The query string.
-- `is_promql`: Whether the query is a PromQL query.
-- `timestamp`: The timestamp of the query.
-- `promql_range`: The range of the query. Only used when `is_promql` is `true`.
-- `promql_step`: The step of the query. Only used when `is_promql` is `true`.
-- `promql_start`: The start time of the query. Only used when `is_promql` is `true`.
-- `promql_end`: The end time of the query. Only used when `is_promql` is `true`.
 
 In cluster mode, you can configure the slow query in frontend configs (same as in standalone mode), for example:
 

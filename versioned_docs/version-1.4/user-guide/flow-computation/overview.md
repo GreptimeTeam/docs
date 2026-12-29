@@ -20,14 +20,12 @@ Use cases include:
 Flow uses only the batching scheduler. Use persisted source tables. TQL and SQL queries without a usable time window require `EVAL INTERVAL`. See [Manage Flows](./manage-flow.md).
 :::
 
-Upon data insertion into the source table, the data is made available to the Flow engine.
-Flow then processes the specified computation and updates the sink table with the results.
-Both the source and sink tables are time-series tables within GreptimeDB.
-Before creating a Flow,
-it is crucial to define the schemas for these tables and design the Flow to specify the computation logic.
-This process is visually represented in the following image:
+Data is written to the source table as usual.
+Flow regularly runs the specified query over the time windows that received new data and writes the results to the sink table.
+Source and sink tables are ordinary GreptimeDB tables: you can query them with SQL and set TTL and indexes on each.
+The following image shows the process:
 
-![Continuous Aggregation](/flow-ani.svg)
+![Data is written to the source table. Flow regularly queries the changed time windows and writes the results to the sink table. Both tables can be queried with SQL.](/flow-process.svg)
 
 ## Quick Start Example
 
@@ -36,8 +34,7 @@ The source table is `ngx_http_log`,
 and the sink table is `user_agent_statistics`.
 
 First, create the source table `ngx_http_log`.
-To optimize performance for counting the `user_agent` field,
-specify it as a `TAG` column type using the `PRIMARY KEY` keyword.
+Access logs are not updated, so the table is append-only.
 
 ```sql
 CREATE TABLE ngx_http_log (
@@ -48,15 +45,14 @@ CREATE TABLE ngx_http_log (
   body_bytes_sent INT32,
   user_agent STRING,
   response_size INT32,
-  ts TIMESTAMP TIME INDEX,
-  PRIMARY KEY (ip_address, http_method, user_agent, status_code)
+  ts TIMESTAMP TIME INDEX
 ) WITH ('append_mode'='true');
 ```
 
 Next, create the sink table `user_agent_statistics`.
 The `update_at` column tracks the last update time of the record, which is automatically updated by the Flow engine.
-Although all tables in GreptimeDB are time-series tables, this computation does not require time windows.
-Therefore, the `__ts_placeholder` column is included as a time index placeholder.
+Every GreptimeDB table has a time index, and this computation has no time window,
+so the `__ts_placeholder` column serves as the time index.
 
 ```sql
 CREATE TABLE user_agent_statistics (
@@ -108,7 +104,7 @@ SELECT * FROM user_agent_statistics;
 
 The query results will display the total count of each user agent in the `user_agent_statistics` table.
 
-```sql
+```text
 +-------------+-------------+----------------------------+---------------------+
 | user_agent  | total_count | update_at                  | __ts_placeholder    |
 +-------------+-------------+----------------------------+---------------------+

@@ -22,7 +22,7 @@ Computes a Z-Score-based anomaly score for each row in a window.
 
 **Minimum valid samples:** 2 (uses population stddev, i.e. dividing by n)
 
-```sql
+```sql no-run
 anomaly_score_zscore(value) OVER (window_spec)
 ```
 
@@ -66,7 +66,7 @@ The constant 1.4826 is a consistency factor that makes the MAD-based score asymp
 
 **Minimum valid samples:** 3 (with ≤ 2 samples, MAD is almost always 0, which yields spurious `+inf` scores)
 
-```sql
+```sql no-run
 anomaly_score_mad(value) OVER (window_spec)
 ```
 
@@ -113,7 +113,7 @@ Values within the fences receive a score of `0.0`.
 
 **Minimum valid samples:** 3 (linear-interpolated Q1 ≠ Q3 is only possible at n ≥ 3)
 
-```sql
+```sql no-run
 anomaly_score_iqr(value, k) OVER (window_spec)
 ```
 

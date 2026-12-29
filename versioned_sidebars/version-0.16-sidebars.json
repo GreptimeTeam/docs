@@ -616,8 +616,7 @@
           ]
         },
         "reference/http-endpoints",
-        "reference/telemetry",
-        "reference/gtctl"
+        "reference/telemetry"
       ]
     },
     {

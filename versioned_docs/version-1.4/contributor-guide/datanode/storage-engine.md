@@ -7,39 +7,24 @@ description: Overview of the storage engine in GreptimeDB, its architecture, com
 
 ## Introduction
 
-Mito is GreptimeDB's default storage engine. It uses an [LSM tree][1] and is designed for time-series workloads rather than as a general-purpose embedded storage engine.
+Mito is GreptimeDB's default storage engine. It uses an [LSM tree][1] and is designed for time-indexed data: metrics, logs, traces, and events.
 
 ## Architecture
 
-The picture below shows the architecture and process procedure of the storage engine.
+Mito follows the usual structure of an LSM-tree engine:
 
-![Architecture](/storage-engine-arch.png)
+![A write goes to the WAL and then to the mutable memtable. Flush writes frozen memtables to SST files, compaction merges SST files, and a scan reads both memtables and SST files.](/mito-engine-architecture.svg)
 
-The architecture is the same as a traditional LSMT engine:
+- **[WAL](wal.md)**: makes writes recoverable before they are flushed. It is built on the `LogStore` interface, whose implementations keep log records on local disk or in a remote log service such as Kafka.
+- **[Memtables](memtable.md)**: receive writes in memory. A flush freezes the mutable memtables, installs a new set for later writes, and writes the frozen ones to SST files.
+- **SST files**: Sorted String Table files, which are immutable. Rows are sorted by primary key and time index, as described in [Data Layout in SST Files](#data-layout-in-sst-files).
+- **Compaction**: merges small SST files into larger ones. The default strategy is [TWCS][3], which groups files by time window. Together with TTL, compaction also removes expired data. See [Compaction](/user-guide/deployments-administration/manage-data/compaction.md).
+- **Manifest**: records the state of a Region, including its schema and its list of SST files. It is the source of truth when a Region is opened.
+- **Cache**: keeps data pages, file metadata, and index content that queries read often.
 
-- [WAL][2]
-  - Guarantees high durability for data that is not yet being flushed.
-  - Based on the `Log Store` API, thus it doesn't care about the underlying storage
-    media.
-  - Log records of the WAL can be stored on the local disk, or in a remote log service such as
-    Kafka (remote WAL) that implements the `Log Store` API.
-- [Memtables](memtable.md):
-  - Mito routes rows by time index into mutable memtables.
-  - A flush freezes the mutable memtables, installs a new mutable set for writes, and writes the frozen memtables to SST files.
-- SST
-  - The full name of SST, aka SSTable is `Sorted String Table`.
-  - `Immutable memtable` is flushed to persistent storage and produces an SST file.
-  - Rows in an SST are sorted by primary key and time index; see [Data Layout in SST Files](#data-layout-in-sst-files).
-- Compactor
-  - Small `SST` is merged into large `SST` by the compactor via compaction.
-  - The default compaction strategy is [TWCS][3]. Compaction groups SST files into time windows and, together with TTL, removes expired data. See [Compaction](/user-guide/deployments-administration/manage-data/compaction.md).
-- Manifest
-  - The manifest stores the metadata of the engine, such as the metadata of the `SST`.
-- Cache
-  - Speed up queries.
+The code is in [`src/mito2`](https://github.com/GreptimeTeam/greptimedb/tree/main/src/mito2).
 
 [1]: https://en.wikipedia.org/wiki/Log-structured_merge-tree
-[2]: https://en.wikipedia.org/wiki/Write-ahead_logging
 [3]: https://cassandra.apache.org/doc/latest/cassandra/operating/compaction/twcs.html
 
 ## Data Model
@@ -50,7 +35,8 @@ The data model provided by the storage engine is between the `key-value` model a
 tag-1, ..., tag-m, timestamp -> field-1, ..., field-n
 ```
 
-Each row of data contains multiple tag columns, one timestamp column, and multiple field columns.
+Each row of data contains multiple tag columns, one timestamp column, and multiple field columns:
+
 - `0 ~ m` tag columns
   - Tag columns can be nullable.
   - Specified during table creation using `PRIMARY KEY`.
@@ -76,17 +62,17 @@ For example, consider a table that stores host metrics:
 ```sql
 CREATE TABLE host_metrics (
   host STRING,
-  region STRING,
+  cloud_region STRING,
   ts TIMESTAMP TIME INDEX,
   cpu DOUBLE,
   memory DOUBLE,
-  PRIMARY KEY (host, region)
+  PRIMARY KEY (host, cloud_region)
 );
 ```
 
 Mito groups rows by primary key and orders them by time, so the data within an SST conceptually looks like:
 
-| host | region | ts | cpu | memory |
+| host | cloud_region | ts | cpu | memory |
 | --- | --- | --- | --- | --- |
 | host-a | us-east | 10:00 | 0.42 | 7.1 |
 | host-a | us-east | 10:01 | 0.47 | 7.4 |

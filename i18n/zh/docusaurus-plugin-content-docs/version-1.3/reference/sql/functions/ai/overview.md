@@ -70,7 +70,7 @@ SELECT ai_choose(NULL, 'Route the ticket', 'invalid JSON');
 ## 示例数据
 
 函数参考页面使用以下小规模合成数据集。`service` 和 `message` 被解析器视为关键字，
-因此在建表语句中为列名加引号：
+因此在建表语句中为列名加引号。使用 MySQL 协议时，请将双引号换成反引号：
 
 ```sql
 CREATE TABLE ai_events (

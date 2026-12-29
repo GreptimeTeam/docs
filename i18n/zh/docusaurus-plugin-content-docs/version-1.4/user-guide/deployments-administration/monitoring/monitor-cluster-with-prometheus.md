@@ -16,24 +16,24 @@ GreptimeDB 集群的监控指标，请按照本文档中的步骤操作。
 
 请先确保你已经部署 Prometheus Operator 并创建了 Prometheus 实例。例如，你可以使用 [kube-prometheus-stack](https://github.com/prometheus-community/helm-charts/tree/main/charts/kube-prometheus-stack) 来部署 Prometheus 技术栈。请参考其[官方文档](https://github.com/prometheus-community/helm-charts/tree/main/charts/kube-prometheus-stack)了解更多详情。
 
-在部署 Prometheus 实例时，确保你设置了用于抓取 GreptimeDB 集群指标的标签。
+`Prometheus` 资源通过 `spec.podMonitorSelector`，按标签选择要抓取的 `PodMonitor` 资源。
 例如，你现有的 Prometheus 实例包含下面的配置：
 
 ```yaml
 apiVersion: monitoring.coreos.com/v1
-kind: PodMonitor
+kind: Prometheus
 metadata:
-  name: greptime-podmonitor
-  namespace: default
+  name: prometheus
+  namespace: monitoring
 spec:
-  selector:
+  podMonitorSelector:
     matchLabels:
       release: prometheus
   # 其他配置...
 ```
 
-当 `PodMonitor` 被部署后，
-Prometheus Operator 会持续监视 `default` 命名空间中匹配 `spec.selector.matchLabels` 中定义的所有标签（在此示例中为 `release: prometheus`）的 Pod。
+该实例会抓取带有 `release: prometheus` 标签的 `PodMonitor` 资源所定义的 Pod。
+如果 GreptimeDB 集群与 Prometheus 实例不在同一命名空间，请设置 `spec.podMonitorNamespaceSelector`，使其匹配 GreptimeDB 集群所在的命名空间。未设置时，Prometheus 只发现自身命名空间中的 `PodMonitor` 资源。
 
 ## 为 GreptimeDB 集群启用 `prometheusMonitor`
 
@@ -52,7 +52,7 @@ prometheusMonitor:
 ```
 
 **重要：** `labels` 字段的值（`release: prometheus`）
-必须与创建 Prometheus 实例时使用的 `matchLabels` 的值匹配，
+会添加到 `PodMonitor` 资源上，必须与 Prometheus 实例的 `spec.podMonitorSelector` 匹配，
 否则指标收集将无法正常工作。
 
 配置 `prometheusMonitor` 后，

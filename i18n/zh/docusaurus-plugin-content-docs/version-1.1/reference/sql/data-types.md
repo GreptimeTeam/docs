@@ -364,7 +364,7 @@ GreptimeDB 还支持与 MySQL 和 PostgreSQL 兼容的 `Date` 和 `DateTime` 类
 | 类型名称   | 描述                                               | 大小   |
 | ---------- | -------------------------------------------------- | ------ |
 | `Date`     | 32 位日期值，表示自 UNIX Epoch 以来的天数          | 4 字节 |
-| `DateTime` | 64 位毫秒精度的间戳，等同于 `TimestampMicrosecond` | 8 字节 |
+| `DateTime` | 64 位微秒精度的时间戳，等同于 `TimestampMicrosecond` | 8 字节 |
 
 ## 示例
 
@@ -375,7 +375,7 @@ CREATE TABLE data_types (
   s STRING,
   vbi BINARY,
   b BOOLEAN,
-  tint INT8,
+  tint TINYINT,
   sint INT16,
   i INT32,
   bint INT64,

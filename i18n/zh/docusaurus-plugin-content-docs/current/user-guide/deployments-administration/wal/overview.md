@@ -24,19 +24,19 @@ description: 介绍 GreptimeDB 中的 WAL（预写日志），包括本地 WAL �
 
 - **无需额外组件**：WAL 与 Datanode 同进程，不需要再部署和运维其他组件。
 
-- **零 RPO**: 在云环境中部署 GreptimeDB 时，可以结合云存储服务（如 AWS EBS 或 GCP Persistent Disk）将 WAL 数据持久化存储，从而实现零[恢复点目标](https://en.wikipedia.org/wiki/Disaster_recovery#Recovery_Point_Objective) (RPO)，即使发生故障也不会丢失任何已写入的数据。
+- **云盘持久化**: 把 WAL 放在 AWS EBS、GCP Persistent Disk 等持久卷上，进程崩溃、Pod 重启或调度到其他节点后，数据都不会丢失。如果要求节点突然宕机时也达到零[恢复点目标](https://en.wikipedia.org/wiki/Disaster_recovery#Recovery_Point_Objective) (RPO)，可设置 `sync_write = true`，每次写入落盘后再返回成功。默认每 5 秒 fsync 一次。
 
 ### 缺点
 
 - **高 RTO**: 由于 WAL 与 Datanode 紧密耦合，[恢复时间目标](https://en.wikipedia.org/wiki/Disaster_recovery#Recovery_Time_Objective) (RTO) 相对较高。在 Datanode 重启后，必须重放 WAL 以恢复最新数据，在此期间节点保持不可用。
 
-- **单点访问限制**: 本地 WAL 与 Datanode 进程紧密耦合，仅支持单个消费者访问，限制了区域热备份和 [Region Migration](/user-guide/deployments-administration/manage-data/region-migration.md) 等功能的实现。
+- **单点访问限制**：只有写入本地 WAL 的 Datanode 能够读取它。源 Datanode 正常运行时可以执行 [Region Migration](/user-guide/deployments-administration/manage-data/region-migration.md)，Region 会在切换前 flush。Datanode 故障后，其他 Datanode 无法回放它尚未 flush 的写入，如需在 [Region Failover](/user-guide/deployments-administration/manage-data/region-failover.md) 时不丢数据，请使用 Remote WAL。
 
 ## Remote WAL
 
 ### 优点
 
-- **低 RTO**: 通过将 WAL 与 Datanode 解耦，[恢复时间目标](https://en.wikipedia.org/wiki/Disaster_recovery#Recovery_Time_Objective) (RTO) 得以最小化。当 Datanode 崩溃时，Metasrv 会发起 [Region Failover](/user-guide/deployments-administration/manage-data/region-failover.md) ，将受影响 Region 迁移至健康节点，无需本地重放 WAL。
+- **低 RTO**: 通过将 WAL 与 Datanode 解耦，[恢复时间目标](https://en.wikipedia.org/wiki/Disaster_recovery#Recovery_Time_Objective) (RTO) 得以最小化。当 Datanode 崩溃时，Metasrv 会发起 [Region Failover](/user-guide/deployments-administration/manage-data/region-failover.md) ，将受影响 Region 迁移至健康节点，由这些节点从 Kafka 重放尚未 flush 的数据。
 
 
 - **多消费者订阅**: Remote WAL 支持多个消费者同时订阅 WAL 日志，实现 Region 热备和 [Region Migration](/user-guide/deployments-administration/manage-data/region-migration.md) 等功能，提升系统的高可用性和灵活性。

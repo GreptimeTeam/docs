@@ -52,7 +52,7 @@ The [query overview](./query-data/overview.md) compares the interfaces.
 ## Deploy and Operate
 
 - [Deployments & Administration](./deployments-administration/overview.md) — Kubernetes and bare-metal deployment, capacity planning, WAL modes, monitoring, disaster recovery, and Region operations.
-- [Migrate to GreptimeDB](./migrate-to-greptimedb/overview.md) — protocol, query, dashboard, and historical-data changes when moving from Prometheus, InfluxDB, Loki, Elasticsearch, or MySQL.
+- [Migrate to GreptimeDB](./migrate-to-greptimedb/overview.md) — protocol, query, dashboard, and historical-data changes when moving from Prometheus, InfluxDB, Loki, ClickHouse, MySQL, or PostgreSQL.
 - [Time Zone](./timezone.md) — how the session time zone affects ingestion and query results.
 
 ## Connect Other Tools

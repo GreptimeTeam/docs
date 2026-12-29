@@ -11,13 +11,13 @@ You already read a CTE in the [quickstart](/getting-started/quick-start.md#corre
 
 ## What is a Common Table Expression (CTE)?
 
-A Common Table Expression (CTE) is a temporary result set that you can reference within a `SELECT`, `INSERT`, `UPDATE`, or `DELETE` statement. CTEs help to break down complex queries into more readable parts and can be referenced multiple times within the same query.
+A Common Table Expression (CTE) is a temporary result set that you can reference within a `SELECT`, `INSERT`, or `DELETE` statement. CTEs help to break down complex queries into more readable parts and can be referenced multiple times within the same query.
 
 ## Basic syntax of CTE
 
 CTEs are typically defined using the `WITH` keyword. The basic syntax is as follows:
 
-```sql
+```sql no-run
 WITH cte_name [(column1, column2, ...)] AS (
     QUERY
 )
@@ -33,23 +33,23 @@ Next, we'll go through a complete example that demonstrates how to use CTEs, inc
 
 Let's assume we have the following two tables:
 
-- `grpc_latencies`: Contains gRPC request latency data.
-- `app_logs`: Contains application log information.
+- `cte_latencies`: Contains gRPC request latency data.
+- `cte_logs`: Contains application log information.
 
-```sql
-CREATE TABLE grpc_latencies (
+```sql only=http,mysql
+CREATE TABLE cte_latencies (
     ts TIMESTAMP TIME INDEX,
     host VARCHAR(255),
     latency FLOAT,
     PRIMARY KEY(host),
 );
 
-INSERT INTO grpc_latencies VALUES
+INSERT INTO cte_latencies VALUES
 ('2023-10-01 10:00:00', 'host1', 120),
 ('2023-10-01 10:00:00', 'host2', 150),
 ('2023-10-01 10:00:05', 'host1', 130);
 
-CREATE TABLE app_logs (
+CREATE TABLE cte_logs (
     ts TIMESTAMP TIME INDEX,
     host VARCHAR(255),
     `log` TEXT,
@@ -57,7 +57,7 @@ CREATE TABLE app_logs (
     PRIMARY KEY(host, log_level),
 );
 
-INSERT INTO app_logs VALUES
+INSERT INTO cte_logs VALUES
 ('2023-10-01 10:00:00', 'host1', 'Error on service', 'ERROR'),
 ('2023-10-01 10:00:00', 'host2', 'All services OK', 'INFO'),
 ('2023-10-01 10:00:05', 'host1', 'Error connecting to DB', 'ERROR');
@@ -75,7 +75,7 @@ metrics AS (
         host,
         approx_percentile_cont(0.95) WITHIN GROUP (ORDER BY latency) RANGE '5s' AS p95_latency
     FROM
-        grpc_latencies
+        cte_latencies
     ALIGN '5s' FILL PREV
 ),
 logs AS (
@@ -84,7 +84,7 @@ logs AS (
         host,
         COUNT(*) RANGE '5s' AS num_errors
     FROM
-        app_logs
+        cte_logs
     WHERE
         log_level = 'ERROR'
     ALIGN '5s' BY (host)
@@ -103,7 +103,7 @@ ORDER BY
 
 Output:
 
-```sql
+```text
 +---------------------+-------+-------------+------------+
 | ts                  | host  | p95_latency | num_errors |
 +---------------------+-------+-------------+------------+
@@ -117,7 +117,7 @@ Output:
 
 1. **Define CTEs**:
   - `metrics`:
-      ```sql
+      ```sql no-run
       WITH
       metrics AS (
           SELECT
@@ -125,21 +125,21 @@ Output:
             host,
             approx_percentile_cont(0.95) WITHIN GROUP (ORDER BY latency) RANGE '5s' AS p95_latency
           FROM
-            grpc_latencies
+            cte_latencies
           ALIGN '5s' FILL PREV
       ),
       ```
      Here we use a [range query](/user-guide/query-data/sql.md#aggregate-data-by-time-window) to calculate the 95th percentile latency for each `host` within every 5-second window.
 
   - `logs`:
-      ```sql
+      ```sql no-run
       logs AS (
         SELECT
           ts,
           host,
           COUNT(*) RANGE '5s' AS num_errors
         FROM
-          app_logs
+          cte_logs
         WHERE
           log_level = 'ERROR'
         ALIGN '5s' BY (host)
@@ -169,7 +169,7 @@ GreptimeDB supports using [TQL](/reference/sql/tql.md) (Telemetry Query Language
 
 ### Basic syntax
 
-```sql
+```sql no-run
 WITH cte_name AS (
     TQL EVAL (start, end, step) promql_expression AS value_alias
 )
@@ -197,7 +197,7 @@ The following examples use Kubernetes monitoring metrics to demonstrate practica
 
 This example calculates CPU usage per pod using PromQL, then filters and sorts the results using SQL:
 
-```sql
+```sql no-run
 WITH cpu_usage AS (
     TQL EVAL (now() - interval '1' hour, now(), '5m')
     sum by (namespace, pod) (rate(container_cpu_usage_seconds_total{container!=""}[5m]))
@@ -217,7 +217,7 @@ ORDER BY cpu_cores DESC;
 
 This example demonstrates a capability that PromQL alone cannot achieve: joining different metrics for correlation analysis. It correlates CPU usage with request rates to analyze resource efficiency:
 
-```sql
+```sql no-run
 WITH
     cpu_data AS (
         TQL EVAL (now() - interval '1' hour, now(), '5m')

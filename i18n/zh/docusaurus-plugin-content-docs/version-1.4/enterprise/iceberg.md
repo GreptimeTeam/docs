@@ -5,48 +5,17 @@ description: 通过 Apache Iceberg REST catalog 使用 pyiceberg、Spark、Trino
 
 # Iceberg 导出
 
+:::note 早期预览
+Iceberg 导出是 GreptimeDB 企业版的早期预览功能。
+:::
+
 GreptimeDB Enterprise 可以通过 [Apache Iceberg](https://iceberg.apache.org/) REST catalog 暴露其表，使得外部查询引擎——pyiceberg、Spark、Trino、DuckDB 以及任何兼容 Iceberg 的客户端——都能使用标准的 Iceberg API 直接从对象存储读取 GreptimeDB 数据。
 
 这是一种**只读导出**，既不是数据拷贝，也不是双写。GreptimeDB 仍按原有方式写入数据；Iceberg 集成只是发布元数据，让其他引擎能够找到并解读这些相同的文件。
 
 ## 工作原理
 
-关键在于：GreptimeDB 本身就已将 SST（sorted string table）数据文件以 Parquet 格式存储在对象存储中。Iceberg 集成**不会**重新写入、复制或导出数据，而是发布指向现有 Parquet 文件的 Iceberg **元数据**——manifest、manifest-list 以及 table-metadata snapshot。任何支持 Iceberg 的引擎都能通过 REST catalog 读取这些文件。
-
-整体流程如下图所示：
-
-```mermaid
-flowchart LR
-    APP["客户端应用<br/>(MySQL / PostgreSQL 协议)"]
-
-    subgraph GT["GreptimeDB Enterprise"]
-        direction TB
-        FE["Frontend<br/>Iceberg REST catalog (/v1/iceberg)"]
-        DN["Datanode / standalone<br/>(写入端)"]
-    end
-
-    subgraph OS["对象存储<br/>(S3 / OSS / GCS / Azure Blob)"]
-        DATA["Parquet SST 数据文件"]
-        META["Iceberg 元数据<br/>(manifests、snapshots)<br/>位于 warehouse_root 下"]
-    end
-
-    ENG["pyiceberg / Spark / Trino / DuckDB<br/>(任何兼容 Iceberg 的引擎)"]
-
-    APP -->|"写入"| FE
-    FE --> DN
-    DN -->|"在 flush / compaction 时<br/>写入 SST 文件"| DATA
-    DN -->|"发布元数据、<br/>提交新的 snapshot"| META
-    ENG -->|"1. 加载表元数据"| FE
-    ENG -->|"2. 直接读取 Parquet 文件"| DATA
-    META -.->|"指向"| DATA
-```
-
-这项工作分布在 GreptimeDB 已有的进程之间：
-
-- **Datanode / standalone（写入端）。** 每当写入 SST 文件时——包括 flush、compaction、批量写入和 truncate——GreptimeDB 都会将当前存活的 Parquet 文件集合转换为 Iceberg manifest 条目，并提交一个新的 Iceberg snapshot。Iceberg 元数据写入到 datanode 已使用的同一对象存储 bucket 下的 `warehouse_root` 前缀中。
-- **Frontend（catalog 服务端）。** 它实现了 [Iceberg REST Catalog API](https://iceberg.apache.org/docs/1.6.0/api/#rest-catalog-specification)，挂载在 `/v1/iceberg`，通过**直接从对象存储读取**元数据向客户端提供每张表当前的元数据——因此 frontend 所需的对象存储配置见[配置](#配置)一节。
-
-由于数据文件从不被复制，因此没有额外的存储开销，也没有写入路径上的重复——导出纯粹是在 GreptimeDB 已写入的数据旁附加的元数据。
+GreptimeDB 的数据文件本身就以 Parquet 格式存放在对象存储中。Iceberg 集成在同一个 bucket 的 `warehouse_root` 前缀下，为这些文件发布标准的 Iceberg 元数据，不复制数据。Frontend 在 `/v1/iceberg` 提供 [Iceberg REST Catalog API](https://iceberg.apache.org/docs/1.6.0/api/#rest-catalog-specification)。外部引擎从 catalog 加载表元数据，再直接从对象存储读取 Parquet 文件。
 
 ### GreptimeDB 概念与 Iceberg 的对应关系
 
@@ -57,7 +26,7 @@ flowchart LR
 | Column（列） | Field（字段） |
 | 时间索引列 | 一个 `timestamp` 字段 |
 
-来自 `ALTER TABLE`（新增 / 重命名 / 删除列）的 schema 变更会反映到 Iceberg schema 中，无需重启。
+来自 `ALTER TABLE`（新增 / 删除列）的 schema 变更会反映到 Iceberg schema 中，无需重启。
 
 ### 类型映射
 
@@ -82,8 +51,8 @@ GreptimeDB 列类型到 Iceberg 类型的映射如下：
 
 Iceberg 集成是一个企业版插件。在**写入进程（datanode 或 standalone）**和**frontend**的 `[[plugins]]` 配置段中都添加一个 `iceberg_manifest` 条目即可启用：
 
-- **Datanode / standalone** 运行写入 hook，负责发布 Iceberg 元数据。
-- **Frontend** 运行 REST catalog，负责提供这些元数据。
+- **Datanode / standalone** 负责发布 Iceberg 元数据。
+- **Frontend** 提供 REST catalog。
 
 两者必须引用**相同的** `warehouse_root`，以便 catalog 读取到写入端发布的内容。
 
@@ -163,10 +132,9 @@ http://<frontend-http-host>:<port>/v1/iceberg
 
 ## 让表可被读取
 
-GreptimeDB 在 flush 时发布 Iceberg 元数据，因此新写入的数据会在下一次 flush（或 compaction）后才出现在导出中。若要立即暴露新写入的行，可手动 flush 表：
+GreptimeDB 在 flush 时发布 Iceberg 元数据，因此新写入的数据会在下一次 flush（或 compaction）后才出现在导出中。若要立即暴露新写入的行，可通过 MySQL 或 PostgreSQL 协议手动 flush 表：
 
 ```sql
--- 通过 MySQL 或 PostgreSQL 协议执行
 admin flush_table('your_table');
 ```
 
@@ -270,8 +238,11 @@ INSERT INTO demo VALUES
   ('2024-01-01 00:00:00', 'h1', 'us', 12.5, 4096.0, 200),
   ('2024-01-01 01:00:00', 'h1', 'us', 88.8, 7000.5, 200),
   ('2024-01-01 02:00:00', 'h2', 'eu', 55.0, 5500.0, 503);
+```
 
--- 为刚写入的行发布 Iceberg 元数据。
+Flush 该表，为这些行发布 Iceberg 元数据：
+
+```sql
 admin flush_table('demo');
 ```
 
@@ -309,7 +280,7 @@ ORDER BY host;
   已存在的表无需为此重新创建：以秒或毫秒精度声明的时间索引可以通过 `ALTER TABLE` 原地拓宽。该变更是无损的——现有数据会以新单位读取，无需重写，新写入也可以使用更细的精度：
 
   ```sql
-  ALTER TABLE demo MODIFY COLUMN ts TIMESTAMP_US;
+  ALTER TABLE my_table MODIFY COLUMN ts TIMESTAMP_US;
   ```
 
   不允许反向缩窄单位（例如从微秒回到毫秒），且 metric 引擎的表不支持拓宽。详见 [ALTER TABLE](/reference/sql/alter.md)。

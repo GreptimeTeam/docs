@@ -5,6 +5,10 @@ description: Read GreptimeDB tables through an Apache Iceberg REST catalog with 
 
 # Iceberg Export
 
+:::note Early preview
+Iceberg export is an early preview feature of GreptimeDB Enterprise.
+:::
+
 GreptimeDB Enterprise can expose its tables through an [Apache Iceberg](https://iceberg.apache.org/) REST catalog,
 so external query engines — pyiceberg, Spark, Trino, DuckDB, and any other Iceberg-compatible client — can read
 GreptimeDB data directly from object storage using standard Iceberg APIs.
@@ -14,51 +18,11 @@ the Iceberg integration simply publishes the metadata that lets other engines fi
 
 ## How it works
 
-The key idea is that GreptimeDB already stores its SST (sorted string table) data files as Parquet in object storage.
-The Iceberg integration does **not** re-write, duplicate, or export the data. Instead it publishes Iceberg
-**metadata** — manifests, manifest-lists, and table-metadata snapshots — that point at the existing Parquet files.
-Any engine that speaks Iceberg can then read those files through the REST catalog.
-
-The following diagram shows how the pieces fit together:
-
-```mermaid
-flowchart LR
-    APP["Client applications<br/>(MySQL / PostgreSQL protocol)"]
-
-    subgraph GT["GreptimeDB Enterprise"]
-        direction TB
-        FE["Frontend<br/>Iceberg REST catalog (/v1/iceberg)"]
-        DN["Datanode / standalone<br/>(the writer)"]
-    end
-
-    subgraph OS["Object storage<br/>(S3 / OSS / GCS / Azure Blob)"]
-        DATA["Parquet SST data files"]
-        META["Iceberg metadata<br/>(manifests, snapshots)<br/>under warehouse_root"]
-    end
-
-    ENG["pyiceberg / Spark / Trino / DuckDB<br/>(any Iceberg-compatible engine)"]
-
-    APP -->|"writes"| FE
-    FE --> DN
-    DN -->|"writes SST files on<br/>flush / compaction"| DATA
-    DN -->|"publishes metadata,<br/>commits a new snapshot"| META
-    ENG -->|"1. load table metadata"| FE
-    ENG -->|"2. read Parquet files directly"| DATA
-    META -.->|"points at"| DATA
-```
-
-This is split across the GreptimeDB processes you already run:
-
-- **Datanode / standalone (the writer).** Whenever SST files are written — on flush, compaction, bulk ingestion,
-  and truncate — GreptimeDB translates the live set of Parquet files into Iceberg manifest entries and commits a
-  new Iceberg snapshot. The Iceberg metadata is written under a `warehouse_root` prefix inside the same
-  object-storage bucket the datanode already uses.
-- **Frontend (the catalog server).** It implements the [Iceberg REST Catalog API](https://iceberg.apache.org/docs/1.6.0/api/#rest-catalog-specification),
-  mounted at `/v1/iceberg`, and serves each table's current metadata to clients by reading it **directly from object
-  storage** — see [Configuration](#configuration) for the object-storage settings the frontend therefore needs.
-
-Because the data files are never duplicated, there is no extra storage cost and no write-path duplication — the
-export is pure metadata laid down beside the data GreptimeDB already writes.
+GreptimeDB already stores its data files as Parquet in object storage. The Iceberg integration publishes standard Iceberg
+metadata for these files under a `warehouse_root` prefix in the same bucket, so the data is not duplicated. The Frontend
+serves the [Iceberg REST Catalog API](https://iceberg.apache.org/docs/1.6.0/api/#rest-catalog-specification) at
+`/v1/iceberg`. An engine loads the table metadata from the catalog, then reads the Parquet files directly from object
+storage.
 
 ### How GreptimeDB concepts map to Iceberg
 
@@ -96,8 +60,8 @@ GreptimeDB column types map to Iceberg types as follows:
 The Iceberg integration is an enterprise plugin. Enable it by adding an `iceberg_manifest` entry to the `[[plugins]]`
 section of **both** the data-writing process (datanode or standalone) **and** the frontend:
 
-- The **datanode / standalone** runs the writer hook that publishes Iceberg metadata.
-- The **frontend** runs the REST catalog that serves it.
+- The **datanode / standalone** publishes the Iceberg metadata.
+- The **frontend** serves the REST catalog.
 
 Both must reference the **same** `warehouse_root` so the catalog reads exactly the metadata the writer publishes.
 
@@ -190,10 +154,10 @@ For example, with a frontend listening on the default HTTP port `4000`, the cata
 ## Make a table readable
 
 GreptimeDB publishes Iceberg metadata on flush, so the export of recently written data appears after the next flush
-(or compaction). To expose freshly-ingested rows immediately, flush the table manually:
+(or compaction). To expose freshly-ingested rows immediately, flush the table manually
+over the MySQL or PostgreSQL protocol:
 
 ```sql
--- via the MySQL or PostgreSQL protocol
 admin flush_table('your_table');
 ```
 
@@ -202,7 +166,7 @@ flush returns.
 
 :::note Pre-existing tables are not exported automatically
 Automatic publication only covers manifest updates that happen **after** the plugin is enabled (flush, compaction,
-truncate) — there is no startup bootstrap that publishes SST files flushed earlier. A table whose data was already
+truncate). A table whose data was already
 flushed **before** the integration was enabled therefore remains absent from the catalog until its next flush or
 compaction. To export such pre-existing tables, run the rebuild endpoint once per table:
 
@@ -308,8 +272,11 @@ INSERT INTO demo VALUES
   ('2024-01-01 00:00:00', 'h1', 'us', 12.5, 4096.0, 200),
   ('2024-01-01 01:00:00', 'h1', 'us', 88.8, 7000.5, 200),
   ('2024-01-01 02:00:00', 'h2', 'eu', 55.0, 5500.0, 503);
+```
 
--- Publish Iceberg metadata for the rows just written.
+Flush the table to publish Iceberg metadata for these rows:
+
+```sql
 admin flush_table('demo');
 ```
 
@@ -360,7 +327,7 @@ date, timestamp). A few things to be aware of, especially in Spark:
   unit without rewriting, and new writes can use the finer precision:
 
   ```sql
-  ALTER TABLE demo MODIFY COLUMN ts TIMESTAMP_US;
+  ALTER TABLE my_table MODIFY COLUMN ts TIMESTAMP_US;
   ```
 
   Narrowing the unit back (for example, microseconds to milliseconds) is not allowed, and widening is not

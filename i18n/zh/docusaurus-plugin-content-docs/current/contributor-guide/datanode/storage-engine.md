@@ -7,47 +7,36 @@ description: 详细介绍了 GreptimeDB 的存储引擎架构、数据模型和 
 
 ## 概述
 
-Mito 是 GreptimeDB 的默认存储引擎，基于 [LSM tree][1]，面向时间序列负载设计，而不是通用的嵌入式存储引擎。
+Mito 是 GreptimeDB 的默认存储引擎，基于 [LSM tree][1]，面向带时间索引的数据设计，包括指标、日志、链路追踪和事件。
 
 ## 架构
-下图展示了存储引擎的架构和处理数据的流程。
 
-![Architecture](/storage-engine-arch.png)
+Mito 采用 LSM tree 引擎的常见结构：
 
-该架构与传统的 LSMT 引擎相同：
+![写入先进入 WAL，再进入可变 memtable。Flush 把冻结的 memtable 写成 SST 文件，compaction 合并 SST 文件，扫描同时读取 memtable 和 SST。](/mito-engine-architecture.zh.svg)
 
-- [WAL][2]
-  - 为尚未刷盘的数据提供高持久性保证。
-  - 基于 `LogStore` API 实现，不关心底层存储介质。
-  - WAL 的日志记录可以存储在本地磁盘上，也可以存储在实现了 `LogStore` API 的远程日志服务中，例如 Kafka（remote WAL）。
-- [Memtable](memtable.md)
-  - Mito 根据 time index 将数据行写入 mutable memtable。
-  - Flush 冻结 mutable memtable，安装一组新的 mutable memtable 以接收写入，再将冻结的 memtable 写为 SST 文件。
-- SST
-  - SST 的全名为有序字符串表（`Sorted String Table`）。
-  - `immutable memtable` 刷到持久存储后形成一个 SST 文件。
-  - SST 中的行按照主键和时间索引排序；详见 [SST 文件中的数据布局](#sst-文件中的数据布局)。
-- Compactor
-  - `Compactor` 通过 compaction 操作将小的 SST 合并为大的 SST。
-  - 默认使用 [TWCS][3] 策略进行合并。Compaction 会按照时间窗口组织 SST 文件，并结合 TTL 清理过期数据。详见 [Compaction](/user-guide/deployments-administration/manage-data/compaction.md)。
-- Manifest
-  - `Manifest` 存储引擎的元数据，例如 SST 的元数据。
-- Cache
-  - 加速查询操作。
+- **[WAL](wal.md)**：保证尚未 flush 的写入可以恢复。WAL 基于 `LogStore` 接口，日志可以保存在本地磁盘，也可以保存在 Kafka 等远程日志服务中。
+- **[Memtable](memtable.md)**：在内存中接收写入。Flush 冻结当前可变的 memtable，换上一组新的 memtable 接收后续写入，再把冻结的部分写成 SST 文件。
+- **SST 文件**：即 Sorted String Table，写入后不可变。行按主键和时间索引排序，参见 [SST 文件中的数据布局](#sst-文件中的数据布局)。
+- **Compaction**：把较小的 SST 文件合并为较大的文件。默认策略是 [TWCS][3]，按时间窗口组织文件，并结合 TTL 清理过期数据。参见 [Compaction](/user-guide/deployments-administration/manage-data/compaction.md)。
+- **Manifest**：记录 Region 的状态，包括 schema 和 SST 文件列表。打开 Region 时以 manifest 为准。
+- **缓存**：保存查询经常读取的数据页、文件元数据和索引内容。
+
+代码位于 [`src/mito2`](https://github.com/GreptimeTeam/greptimedb/tree/main/src/mito2)。
 
 [1]: https://en.wikipedia.org/wiki/Log-structured_merge-tree
-[2]: https://en.wikipedia.org/wiki/Write-ahead_logging
 [3]: https://cassandra.apache.org/doc/latest/cassandra/operating/compaction/twcs.html
 
 ## 数据模型
 
-存储引擎提供的数据模型介于 `key-value` 模型和表模型之间
+存储引擎提供的数据模型介于 `key-value` 模型和表模型之间：
 
 ```txt
 tag-1, ..., tag-m, timestamp -> field-1, ..., field-n
 ```
 
-每一行数据包含多个 tag 列，一个 timestamp 列和多个 field 列
+每一行数据包含多个 tag 列，一个 timestamp 列和多个 field 列：
+
 - `0 ~ m` 个 tag 列
   - tag 列是可空的
   - 在建表时通过 `PRIMARY KEY` 指定
@@ -73,17 +62,17 @@ tag-1, ..., tag-m, timestamp -> field-1, ..., field-n
 ```sql
 CREATE TABLE host_metrics (
   host STRING,
-  region STRING,
+  cloud_region STRING,
   ts TIMESTAMP TIME INDEX,
   cpu DOUBLE,
   memory DOUBLE,
-  PRIMARY KEY (host, region)
+  PRIMARY KEY (host, cloud_region)
 );
 ```
 
 Mito 会按 primary key 对行分组，并按时间排序，因此 SST 中的数据在概念上类似于：
 
-| host | region | ts | cpu | memory |
+| host | cloud_region | ts | cpu | memory |
 | --- | --- | --- | --- | --- |
 | host-a | us-east | 10:00 | 0.42 | 7.1 |
 | host-a | us-east | 10:01 | 0.47 | 7.4 |

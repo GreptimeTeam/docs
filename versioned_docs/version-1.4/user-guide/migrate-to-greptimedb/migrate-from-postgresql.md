@@ -12,7 +12,7 @@ This document will guide you through the migration process from PostgreSQL to Gr
 Please be aware that though GreptimeDB supports the wire protocol of PostgreSQL, it does not mean GreptimeDB implements
 all
 PostgreSQL's features. You may refer to:
-* The [ANSI Compatibility](/reference/sql/compatibility.md) to see the constraints regarding using SQL in GreptimeDB.
+* [SQL Compatibility](/reference/sql/compatibility.md) for the SQL that GreptimeDB supports and how to migrate statements.
 * The [Data Modeling Guide](/user-guide/deployments-administration/performance-tuning/design-table.md) to create proper table schemas.
 * The [Data Index Guide](/user-guide/manage-data/data-index.md) for index planning.
 
@@ -38,14 +38,44 @@ your create table SQL:
 2. In this migration process, it's not recommend to create another synthetic timestamp, such as a new column created
    with `DEFAULT current_timestamp()` as the time index column. It's not recommend to use the random timestamp as the
    time index either.
-3. It's vital to set the most fit timestamp precision for your time index column, too. Like the chosen of time index
-   column, the precision of it cannot be changed as well. Find the most fit timestamp type for your
+3. It's vital to set the most fit timestamp precision for your time index column, too. You can later
+   widen it to a finer unit with [`ALTER TABLE ... MODIFY COLUMN`](/reference/sql/alter.md#modify-column-type), but not
+   to a coarser one. Find the most fit timestamp type for your
    data set [here](/reference/sql/data-types.md#data-types-compatible-with-mysql-and-postgresql).
-4. Choose a primary key only when it is truly needed. The primary key in GreptimeDB is different from that in PostgreSQL. You should use a primary key only when:
-    * Most queries can benefit from the ordering.
-    * You need to deduplicate (including delete) rows by the primary key and time index.
-    
-    Otherwise, setting a primary key is optional and it may hurt performance. Read [Primary Key](/user-guide/deployments-administration/performance-tuning/design-table.md#primary-key) for details.
+4. Decide how the table identifies a row. The primary key in GreptimeDB is different from that in PostgreSQL: it is not a
+   uniqueness constraint. By default, GreptimeDB keeps one row for each combination of primary key and time index, and a
+   later write replaces the earlier one. A table without a primary key keeps one row for each timestamp. Before you
+   import data, choose one of the following:
+    * Set a primary key that, together with the time index, identifies a row. Rows can then be updated and deleted, and
+      importing the same row twice leaves one row.
+    * Create an append-only table with `WITH ('append_mode' = 'true')` for data such as logs and events. Every row is
+      kept, including duplicates from a repeated import, and `DELETE` is not supported.
+
+    The primary key also determines the sort order of the data. Start it with the columns that you filter by most often,
+    so that those filters read less data, and leave out columns that are not needed to identify a row. Read
+    [Primary Key](/user-guide/deployments-administration/performance-tuning/design-table.md#primary-key) for details.
+
+    The following table keeps one row per device and timestamp:
+
+    ```sql
+    CREATE TABLE device_readings (
+      ts TIMESTAMP(6) NOT NULL,
+      device_id STRING,
+      reading_id BIGINT,
+      temperature DOUBLE,
+      TIME INDEX (ts),
+      PRIMARY KEY (device_id)
+    );
+    ```
+
+    PostgreSQL timestamps have microsecond precision, so `ts` uses `TIMESTAMP(6)`. With a coarser precision, rows of a device
+    whose timestamps become equal overwrite each other, and widening the column later does not restore them.
+
+    If a device can report several readings with the same timestamp, use `PRIMARY KEY (device_id, reading_id)` or an
+    append-only table.
+
+    Quote column names that are reserved keywords in GreptimeDB, such as `id`, `timestamp`, `value`, and `status`, with
+    double quotes (`"timestamp"`).
     
     Finally please refer to "[CREATE](/reference/sql/create.md)" SQL document for more details for choosing the
 right data types and "ttl" or "compaction" options, etc.
@@ -54,7 +84,7 @@ right data types and "ttl" or "compaction" options, etc.
     * Skipping index: works well with sparse data.
     * Fulltext index: enables efficient keyword and pattern search in large text columns.
 
-    For details and best practices, refer to the [data index](user-guide/manage-data/data-index.md) documentation.
+    For details and best practices, refer to the [data index](/user-guide/manage-data/data-index.md) documentation.
 
 ### Write data to both GreptimeDB and PostgreSQL simultaneously
 
@@ -70,83 +100,57 @@ for a specific period to accumulate the required recent data. Subsequently, ceas
 exclusively with GreptimeDB. If a complete migration of all historical data is needed, please proceed with the following
 steps.
 
-### Export data from PostgreSQL
+<AnchorAlias id="export-data-from-postgresql" />
+<AnchorAlias id="import-data-into-greptimedb" />
 
-`pg_dump` takes a consistent snapshot, but that snapshot still contains the rows dual-write has already delivered to
-GreptimeDB. The command below exports them too. Use it as-is only when the destination table deduplicates on its primary
-key and time index. Otherwise export the historical window explicitly, for example with
-`COPY (SELECT ... WHERE ts < '<cutoff>') TO ...` per table.
+### Copy historical data
 
-[pg_dump](https://www.postgresql.org/docs/current/app-pgdump.html) is a commonly used tool to export data from
-PostgreSQL. Using it, we can export the data that can be later imported into GreptimeDB directly. For example, if we
-want to export schemas whose names start with `db` in the database `postgres` from PostgreSQL, we can use the following
-command:
+Set the cutoff to the time when dual write started, and copy the rows before it, one table at a time:
 
 ```bash
-pg_dump -h127.0.0.1 -p5432 -Upostgres -ax --column-inserts --no-comments -n 'db*' postgres | grep -v "^SE" > /path/to/output.sql
+set -o pipefail
+psql -h127.0.0.1 -p5432 -Upostgres -d postgres -v ON_ERROR_STOP=1 -c "COPY (
+  SELECT ts AT TIME ZONE 'UTC', device_id, reading_id, temperature
+  FROM device_readings
+  WHERE ts < '2026-12-01 10:00:00+08'
+) TO STDOUT WITH (FORMAT csv)" \
+| psql -h127.0.0.1 -p4003 -d public -v ON_ERROR_STOP=1 -c "COPY device_readings (ts, device_id, reading_id, temperature) FROM STDIN WITH (FORMAT csv)"
 ```
 
-Replace the `-h`, `-p` and `-U` flags with the appropriate values for your PostgreSQL server. The `-n` flag is used to
-specify the schemas to be exported. And the database `postgres` is at the end of the `pg_dump` command line. Note that we pipe the `pg_dump` output through a special
-`grep`, to remove some unnecessary `SET` or `SELECT` lines. The final output will be written to the
-`/path/to/output.sql` file.
+Replace the `-h`, `-p`, `-U`, and `-d` values with those of your PostgreSQL and GreptimeDB servers. The column list must follow the order of the `SELECT`.
 
-The content in the `/path/to/output.sql` file should be like this:
+GreptimeDB reads timestamps without an offset in the session time zone, which is UTC by default. `AT TIME ZONE 'UTC'` converts a `timestamptz` column to UTC.
 
-```plaintext
-~ ❯ cat /path/to/output.sql
+For a `timestamp` column, name the time zone of the stored values in both the `SELECT` list and the cutoff condition. PostgreSQL ignores the offset of a literal that it compares with a `timestamp` column:
 
---
--- PostgreSQL database dump
---
-
--- Dumped from database version 16.4 (Debian 16.4-1.pgdg120+1)
--- Dumped by pg_dump version 16.4
-
-
---
--- Data for Name: foo; Type: TABLE DATA; Schema: db1; Owner: postgres
---
-
-INSERT INTO db1.foo (ts, a) VALUES ('2024-10-31 00:00:00', 1);
-INSERT INTO db1.foo (ts, a) VALUES ('2024-10-31 00:00:01', 2);
-INSERT INTO db1.foo (ts, a) VALUES ('2024-10-31 00:00:01', 3);
-INSERT INTO ...
-
-
---
--- Data for Name: foo; Type: TABLE DATA; Schema: db2; Owner: postgres
---
-
-INSERT INTO db2.foo (ts, b) VALUES ('2024-10-31 00:00:00', '1');
-INSERT INTO db2.foo (ts, b) VALUES ('2024-10-31 00:00:01', '2');
-INSERT INTO db2.foo (ts, b) VALUES ('2024-10-31 00:00:01', '3');
-INSERT INTO ...
-
-
---
--- PostgreSQL database dump complete
---
+```sql
+SELECT ts AT TIME ZONE 'Asia/Shanghai' AT TIME ZONE 'UTC', device_id, reading_id, temperature
+FROM device_readings
+WHERE ts AT TIME ZONE 'Asia/Shanghai' < '2026-12-01 10:00:00+08'
 ```
 
-### Import data into GreptimeDB
+The command prints the number of rows written to GreptimeDB, and returns a non-zero exit code if either side fails. To get the expected number, run `SELECT count(*)` in PostgreSQL with the same `WHERE` condition.
 
-The [psql -- PostgreSQL interactive terminal](https://www.postgresql.org/docs/current/app-psql.html) can be used to
-import data into GreptimeDB. Continuing the above example, say the data is exported to file `/path/to/output.sql`, then
-we can use the following command to import the data into GreptimeDB:
+- **Deduplicating table**: if the copy fails, run the same command again.
+- **Append-only table**: copy into a staging table created with `CREATE TABLE events_import LIKE events`, compare its row count with PostgreSQL, and then run `INSERT INTO events SELECT * FROM events_import`. If the copy into the staging table fails, run `TRUNCATE TABLE events_import` and start again. Run the `INSERT` once: a second run writes every row again. If it fails or the connection is lost, confirm that the statement is no longer running, check which rows are already in `events`, and copy only the missing rows.
 
-```bash
-psql -h127.0.0.1 -p4003 -d public -f /path/to/output.sql
+For the options and limits of the CSV format, see [COPY FROM STDIN](/user-guide/protocols/postgresql-copy-in.md#csv).
+
+The following diagram shows the migration steps:
+
+![Clients first write to both databases, then the historical data is imported into GreptimeDB, and finally clients write to GreptimeDB only.](/migration-dual-write.svg)
+
+### Validate the data and switch over
+
+Before you stop writing to PostgreSQL, compare the row count, the non-null count, and the value range of each column per hour in both databases. Run `SET TIMEZONE TO 'UTC'` in both sessions first, so that the hours match. For a `timestamp` column in PostgreSQL, replace `ts` with `ts AT TIME ZONE 'Asia/Shanghai'`:
+
+```sql
+SELECT date_trunc('hour', ts) AS h, count(*), count(temperature), min(temperature), max(temperature)
+FROM device_readings
+GROUP BY h
+ORDER BY h;
 ```
 
-Replace the `-h` and `-p` flags with the appropriate values for your GreptimeDB server. The `-d` of the psql command is used to specify the database and cannot be omitted. The value `public` of `-d` is the default database used by GreptimeDB. You can also add `-a` to the end to see every
-executed line, or `-s` for entering the single-step mode.
-
-To summarize, data migration steps can be illustrate as follows:
-
-![migrate postgresql data steps](/migration-postgresql.jpg)
-
-After the data migration is completed, you can stop writing data to PostgreSQL and continue using GreptimeDB
-exclusively!
+Keep dual write on while you switch reads to GreptimeDB, so that you can return to PostgreSQL at any time. After all reads use GreptimeDB, stop writing to PostgreSQL.
 
 If you need a more detailed migration plan or example scripts, please provide the specific table structure and data volume. The [GreptimeDB official community](https://github.com/orgs/GreptimeTeam/discussions) will offer further support. Welcome to join the [Greptime Slack](http://greptime.com/slack).

@@ -14,12 +14,11 @@ provider-neutral; the current backend is [TypeSafe's Jev model](https://docs.typ
 | [`ai_choose(text, prompt, criteria)`](./functions.md#ai_choose) | Classify text into one of the supplied options | `STRING` containing the selected option name |
 | [`ai_score(text, prompt, criteria)`](./functions.md#ai_score) | Rate text against ordered levels | JSONB object with `score`, `confidence`, and `probabilities` |
 
-:::warning Experimental availability
-These functions are experimental and may change. They are available since
-GreptimeDB v1.3.0.
-They replace the unreleased `jev(text, statement, threshold)` API; `jev` is no
-longer registered. Use `ai_match(text, prompt) >= threshold` for Boolean filtering.
+:::info Experimental feature
+These functions are experimental and available since GreptimeDB v1.3.0.
 :::
+
+For Boolean filtering, use `ai_match(text, prompt) >= threshold`.
 
 ## Enable API evaluation
 
@@ -79,7 +78,8 @@ SELECT ai_choose(NULL, 'Route the ticket', 'invalid JSON');
 ## Example data
 
 The function reference uses this small synthetic dataset. Quote `service` and `message`
-in the table definition because the parser treats them as keywords:
+in the table definition because the parser treats them as keywords.
+Over the MySQL protocol, use backticks instead of double quotes:
 
 ```sql
 CREATE TABLE ai_events (

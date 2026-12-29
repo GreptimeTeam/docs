@@ -25,7 +25,7 @@ Parquet 按 row group、column chunk 和 page 组织数据。每个 row group �
 
 ## 数据持久化
 
-GreptimeDB 提供了 `region_engine.mito.global_write_buffer_size` 的配置项来设置全局的 Memtable 大小阈值。当数据库所有 MemTable 中的数据量之和达到阈值时将自动触发持久化操作，将 MemTable 的数据 flush 到 SST 文件中。
+配置项 `region_engine.mito.global_write_buffer_size` 设置所有 memtable 触发 flush 前可以使用的内存总量。缓冲的数据达到阈值后，Mito 会选择部分 memtable，将其 flush 为 SST 文件。
 
 
 ## SST 文件中的索引数据
@@ -41,28 +41,28 @@ Parquet 在每个 column chunk 的元数据中保存 row group 级列统计信�
 
 当一个 SST 存在已配置且适用的索引输出时，GreptimeDB 将这些索引写入与该 SST 关联的 Puffin 文件。没有适用索引的 SST 不需要生成 Puffin 文件。
 
-Puffin 是索引 Blob 及其元数据的容器，使不同索引结构可以共用一个文件。
+[Puffin][3] 是索引 Blob 及其元数据的容器，使不同索引结构可以共用一个文件。
 
-![Puffin](/puffin.png)
+![Puffin 文件以 Magic 开头，随后是保存各个索引的 Blob，最后是记录各 Blob 类型和偏移的 Footer。](/puffin-file-layout.zh.svg)
 
-GreptimeDB 会将多种索引结构作为 Blob 存储在 Puffin 文件中，包括倒排索引、跳数索引（基于 bloom filter）和全文索引。倒排索引是最早支持的索引结构，下面将详细介绍。
+Mito 可以为 SST 写入三种索引，分别适合不同的谓词：
+
+| 索引 | 结构 | 适合的谓词 |
+| --- | --- | --- |
+| [倒排索引](#倒排索引) | 每列一个 FST 和若干 bitmap | 不同值较少的列上的等值、范围、`IN` 和正则匹配 |
+| 跳数索引 | 每个行块一个 Bloom filter | 不同值很多的列（例如 trace ID）上的等值查询 |
+| 全文索引 | 分词后的词项，后端为 Bloom filter 或倒排索引 | 文本列中的词项搜索 |
+
+创建和选择索引参见[数据索引](/user-guide/manage-data/data-index.md)。
 
 
 ## 倒排索引
 
-在 v0.7 版本中，GreptimeDB 引入了倒排索引（Inverted Index）来加速查询。
+倒排索引记录列中每个值出现在哪些数据段。数据段是 SST 文件中连续的固定行数的数据。借助倒排索引，扫描可以跳过不可能匹配查询的数据段。
 
-倒排索引是全文搜索中常见的索引结构，它将文档中的每个单词映射到包含该单词的文档列表。GreptimeDB 将这项搜索引擎技术用于时序数据索引。
+![三个过滤条件在 job、handler 和 status 的索引中分别找到数据段集合 {0,1,2}、{1,2,3,5} 和 {2}，交集只有数据段 2，因此只扫描数据段 2。](/inverted-index-search.zh.svg)
 
-搜索引擎和时间序列数据库虽然运行在不同的领域，但是应用的倒排索引技术背后的原理是相似的。这种相似性需要一些概念上的调整：
-1. 单词：在 GreptimeDB 中，指时间线的列值。
-2. 文档：在 GreptimeDB 中，指包含多个时间线的数据段。
-
-倒排索引的引入，使得 GreptimeDB 可以跳过不符合查询条件的数据段，从而提高扫描效率。
-
-![Inverted index searching](/inverted-index-searching.png)
-
-上述查询使用倒排索引定位 `job` 等于 `apiserver`、`handler` 匹配 `.*users` 且 `status` 匹配 `4..` 的数据段。Mito 只扫描这些数据段，再应用剩余过滤条件。
+图中的查询查找 `job` 等于 `apiserver`、`handler` 匹配 `.*users` 且 `status` 匹配 `4..` 的行。Mito 对各条件找到的数据段取交集，只扫描剩下的数据段，再对其中的行应用过滤条件。
 
 ### 倒排索引格式
 
@@ -70,12 +70,12 @@ GreptimeDB 会将多种索引结构作为 Blob 存储在 Puffin 文件中，包�
 
 GreptimeDB 按列构建倒排索引。每个列索引包含一个 null bitmap、多个 posting bitmap 和一个 FST。Blob footer 记录定位和解码各列索引所需的 offset、size 和元数据。
 
-FST（Finite State Transducer）允许 GreptimeDB 以紧凑的格式存储列值到 Bitmap 位置的映射，并且提供了优秀的搜索性能和支持复杂搜索（例如正则表达式匹配）；Bitmap 则维护了数据段 ID 列表，每个位表示一个数据段。
+FST（Finite State Transducer）保存列值到 bitmap 位置的映射，结构紧凑，并支持正则匹配等搜索。Bitmap 中的每一位代表一个数据段。
 
 
 ### 索引数据段
 
-GreptimeDB 把一个 SST 文件分割成多个索引数据段，每个数据段包含相同行数的数据。这种分段的目的是通过只扫描符合查询条件的数据段来优化查询性能。
+GreptimeDB 把 SST 文件划分为行数相同的数据段，扫描时只读取符合查询条件的数据段。
 
 例如，当数据段的行数为 1024，如果查询条件应用倒排索引后，得到的数据段列表为 `[0, 2]`，那么只需扫描 SST 文件中的第 0 和第 2 个数据段（即第 0 行到第 1023 行和第 2048 行到第 3071 行）即可。
 
@@ -87,5 +87,5 @@ GreptimeDB 把一个 SST 文件分割成多个索引数据段，每个数据段�
 GreptimeDB 使用 [OpenDAL][2] 为本地文件系统和对象存储提供统一访问层。修改配置的存储 backend 不会迁移已有数据。
 
 [1]: https://parquet.apache.org
-[2]: https://github.com/datafuselabs/opendal
+[2]: https://github.com/apache/opendal
 [3]: https://iceberg.apache.org/puffin-spec

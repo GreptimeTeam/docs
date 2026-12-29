@@ -22,10 +22,10 @@ Use version-aware documentation lookup:
 
 Docs URL patterns:
 
-- Latest stable `1.0`: root paths, e.g. `https://docs.greptime.com/reference/sql/copy/`.
+- Latest stable release: root paths, e.g. `https://docs.greptime.com/reference/sql/copy/`.
 - Nightly: `/nightly/`, e.g. `https://docs.greptime.com/nightly/reference/sql/copy/`.
-- Historical releases: `/<version>/`, e.g. `https://docs.greptime.com/0.17/reference/sql/copy/`.
-- Do not assume `/1.0/...` is the latest stable path.
+- Other releases: `/<major>.<minor>/`, e.g. `https://docs.greptime.com/0.17/reference/sql/copy/`.
+- The latest stable release has no versioned path. If a `/<major>.<minor>/` URL returns 404, try the root path.
 
 Core docs:
 
@@ -47,7 +47,9 @@ GreptimeDB HTTP port export is preferred when the HTTP port is reachable, especi
 
 Critical location rule: `COPY TO '<path>'` writes on the self-monitoring GreptimeDB server-side or pod-local filesystem. It does not write to the agent/client local filesystem. The local artifact directory receives exported data files only when the confirmed mode includes `kubectl cp` retrieval. Otherwise, the local artifact directory contains scripts, manifest entries, expected remote paths, and user download instructions, but not the remote data files.
 
-Path rule for a v1.3 or later self-monitoring instance: standalone accepts local `COPY TO` paths only inside the copy root. The copy root is `storage.copy_root` when set; when it is unset, it is `<storage.data_home>/copy` if `data_home` is a local path, and local file access is disabled if `data_home` is not local. Relative paths resolve below the copy root; absolute paths outside it, including the `/tmp/...` examples in these references, fail with `Local filesystem path '...' is outside the configured copy root or is unsafe`. A distributed self-monitoring cluster rejects local paths entirely. Check the self-monitoring version first; on v1.3 or later, use a relative path such as `greptimedb-incident-export/<incident-id>/<file>.parquet`, build the absolute pod path for `kubectl cp` from the effective copy root, and use HTTP port export when local file access is unavailable.
+Path rule for a v1.2 or later self-monitoring instance: standalone accepts local `COPY TO` paths only inside the copy root. The copy root is `storage.copy_root` when set; when it is unset, it is `<storage.data_home>/copy` if `data_home` is a local path, and local file access is disabled if `data_home` is not local. Relative paths resolve below the copy root; absolute paths outside it, such as `/tmp/...`, fail with `Local filesystem path '...' is outside the configured copy root or is unsafe`. A distributed self-monitoring cluster rejects local paths entirely. The examples in these references use relative paths. To get the absolute path for `kubectl cp`, read `data_home` and `copy_root` under `[storage]` from `GET /config` on the self-monitoring instance. Use HTTP port export when local file access is unavailable.
+
+Check the self-monitoring version first. Versions earlier than v1.2 have no copy root: replace the relative path with an absolute one, such as `/tmp/greptimedb-incident-export/<incident-id>/<file>.parquet`.
 
 Use [`sql-cheatsheet.md`](sql-cheatsheet.md) for common `COPY TO` Parquet, row-count, and caution templates before searching docs or launching subagents for syntax.
 
@@ -71,7 +73,7 @@ If interactive controls are supported, present those modes as a single-select pr
 
 `COPY TO` requires a non-MCP SQL/HTTP execution path such as HTTP SQL endpoint, MySQL/PostgreSQL SQL client, `kubectl port-forward` to one of those endpoints, or a user-executed script. MCP must not be used to run the `COPY TO` statement. Regardless of which mode is selected, the final handoff must be represented in the local artifact directory.
 
-Do not assume the GreptimeDB server filesystem is the user's local machine. Treat server-side local paths, including pod-local paths like `/tmp/...`, as remote paths until retrieved.
+Do not assume the GreptimeDB server filesystem is the user's local machine. Treat server-side local paths, including pod-local paths, as remote paths until retrieved.
 
 Make retrieval explicit:
 
@@ -82,14 +84,14 @@ COPY writes the files on the self-monitoring filesystem, not this client. Choose
 If the user chooses agent-executed `COPY TO` without retrieval, state this explicitly:
 
 ```text
-I will run COPY TO and leave the files on the self-monitoring filesystem, for example under `/tmp/greptimedb-incident-export/`. The local artifact directory will record paths and download instructions, but it will not contain the data files until you download them.
+I will run COPY TO and leave the files on the self-monitoring filesystem, for example under `<copy-root>/greptimedb-incident-export/`. The local artifact directory will record paths and download instructions, but it will not contain the data files until you download them.
 ```
 
 When using the pod-local option:
 
-- choose a dedicated directory, for example `/tmp/greptimedb-incident-export/<incident-id>/`
+- choose a dedicated directory, for example `greptimedb-incident-export/<incident-id>/` under the copy root
 - record the pod name, namespace, container, absolute file path, and expected file list
-- warn that files may be lost if the pod restarts, is rescheduled, or `/tmp` is cleaned
+- warn that files may be lost if the pod restarts, is rescheduled, or the directory is on ephemeral storage
 - warn the user to download files promptly if pod lifecycle changes may delete pod-local data
 - include later-download commands if the user has `kubectl cp` access, but do not require immediate download
 
@@ -142,7 +144,7 @@ COPY (
   WHERE timestamp >= '<export_start_utc>'
     AND timestamp < '<export_end_utc>'
   ORDER BY timestamp
-) TO '/tmp/greptimedb-incident-export/<incident-id>/gt_logs_<export_start>_<export_end>.parquet'
+) TO 'greptimedb-incident-export/<incident-id>/gt_logs_<export_start>_<export_end>.parquet'
 WITH (FORMAT = 'parquet');
 ```
 
@@ -156,7 +158,7 @@ COPY (
   WHERE timestamp >= '<critical_start_utc>'
     AND timestamp < '<critical_end_utc>'
   ORDER BY timestamp
-) TO '/tmp/greptimedb-incident-export/<incident-id>/gt_logs_critical_<critical_start>_<critical_end>.parquet'
+) TO 'greptimedb-incident-export/<incident-id>/gt_logs_critical_<critical_start>_<critical_end>.parquet'
 WITH (FORMAT = 'parquet');
 
 -- Possibly useful context window: WARN ramp before peak.
@@ -166,7 +168,7 @@ COPY (
   WHERE timestamp >= '<context_start_utc>'
     AND timestamp < '<context_end_utc>'
   ORDER BY timestamp
-) TO '/tmp/greptimedb-incident-export/<incident-id>/gt_logs_context_<context_start>_<context_end>.parquet'
+) TO 'greptimedb-incident-export/<incident-id>/gt_logs_context_<context_start>_<context_end>.parquet'
 WITH (FORMAT = 'parquet');
 ```
 
@@ -193,7 +195,7 @@ COPY (
   WHERE timestamp >= '<export_start_utc>'
     AND timestamp < '<export_end_utc>'
   ORDER BY timestamp
-) TO '/tmp/gt_logs_incident.parquet'
+) TO 'greptimedb-incident-export/<incident-id>/gt_logs_incident.parquet'
 WITH (FORMAT = 'parquet');
 ```
 
@@ -206,7 +208,7 @@ COPY (
   WHERE timestamp >= '<export_start_utc>'
     AND timestamp < '<export_end_utc>'
   ORDER BY timestamp
-) TO '/tmp/gt_logs_incident.csv.gz'
+) TO 'greptimedb-incident-export/<incident-id>/gt_logs_incident.csv.gz'
 WITH (
   FORMAT = 'csv',
   compression_type = 'gzip',
@@ -223,7 +225,7 @@ COPY (
   WHERE timestamp >= '<export_start_utc>'
     AND timestamp < '<export_end_utc>'
   ORDER BY timestamp
-) TO '/tmp/gt_logs_incident.json.gz'
+) TO 'greptimedb-incident-export/<incident-id>/gt_logs_incident.json.gz'
 WITH (
   FORMAT = 'json',
   compression_type = 'gzip',
@@ -262,7 +264,7 @@ Copy file:
 ```bash
 kubectl cp \
   -n <namespace> \
-  <pod>:/tmp/gt_logs_incident.parquet \
+  <pod>:<copy-root>/greptimedb-incident-export/<incident-id>/gt_logs_incident.parquet \
   ./incident/logs/gt_logs_incident.parquet
 ```
 
@@ -272,7 +274,7 @@ With container:
 kubectl cp \
   -n <namespace> \
   -c <container> \
-  <pod>:/tmp/gt_logs_incident.parquet \
+  <pod>:<copy-root>/greptimedb-incident-export/<incident-id>/gt_logs_incident.parquet \
   ./incident/logs/gt_logs_incident.parquet
 ```
 

@@ -15,7 +15,7 @@ psql -h <host> -p 4003 -U <username> -d public
 ```
 
 - 请参考[鉴权认证](/user-guide/deployments-administration/authentication/overview.md) 来设置 GreptimeDB 的用户名和密码。
-- 如果你想使用其他端口连接 PostgreSQL，请参考配置文档中的[协议选项](/user-guide/deployments-administration/configuration.md#协议选项)。
+- 如果你想使用其他端口连接 PostgreSQL，请参考配置文档中的[协议选项](/user-guide/deployments-administration/configuration/protocols.md)。
 
 ## 管理表
 
@@ -117,7 +117,7 @@ CREATE TABLE app_logs (
   host STRING,
   api_path STRING FULLTEXT INDEX,
   log_level STRING,
-  log STRING FULLTEXT INDEX,
+  log_msg STRING FULLTEXT INDEX,
   PRIMARY KEY (host, log_level)
 ) with('append_mode'='true');
 ```
@@ -139,7 +139,7 @@ CREATE FOREIGN TABLE ft_app_logs (
   host VARCHAR,
   api_path VARCHAR,
   log_level VARCHAR,
-  log VARCHAR
+  log_msg VARCHAR
 )
 SERVER greptimedb
 OPTIONS (table_name 'app_logs');

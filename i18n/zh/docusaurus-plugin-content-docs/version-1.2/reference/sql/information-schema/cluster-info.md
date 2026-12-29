@@ -41,7 +41,7 @@ DESC TABLE CLUSTER_INFO;
 每个列的含义：
 
 * `peer_id`: 节点的服务器 ID。对于 standalone 来讲，该字段总是为 `0`，对于集群模式下的 frontend 该字段总为 `-1`。因为在这两种情况下，该字段没有实际含义。
-* `peer_type`: 节点类型，分布式集群里可能是 `METASRV`、`FRONTEND` 或者 `DATANODE`。单机模式显示为 `STANDALONE`。
+* `peer_type`: 节点类型，分布式集群里可能是 `METASRV`、`FRONTEND`、`DATANODE` 或者 `FLOWNODE`。单机模式显示为 `STANDALONE`。
 * `peer_addr`: 节点的 gRPC 服务地址。对于单机部署，该字段总为空。
 * `peer_hostname`: 节点的主机名。
 * `total_cpu_millicores`: 节点的总 CPU 毫核数。
@@ -53,7 +53,7 @@ DESC TABLE CLUSTER_INFO;
 * `start_time`: 节点的启动时间。
 * `uptime`: 节点的持续运行时间，形如 `24h 10m 59s 150ms` 的字符串。
 * `active_time`: 距离节点上一次活跃（也就是发送心跳请求）过去的时间，形如 `24h 10m 59s 150ms` 的字符串。单机模式下该字段总为空。
-* `node_status`: 节点的状态信息。
+* `node_status`: 节点的状态信息，格式为 JSON 字符串。Datanode 返回工作负载类型和 Region 数量，Metasrv leader 返回 `{"is_leader":true}`，其他节点为 `NULL`。
 
 尝试查询下这张表：
 

@@ -1,0 +1,23 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="840" height="270" viewBox="0 0 840 270" role="img" aria-labelledby="title desc" font-family="-apple-system,BlinkMacSystemFont,'Segoe UI',Inter,'PingFang SC','Noto Sans CJK SC',sans-serif">
+<title id="title">双写迁移的步骤</title>
+<desc id="desc">先让客户端同时写入原数据库和 GreptimeDB，再把历史数据从原数据库导入 GreptimeDB，核对数据后停止写入原数据库。</desc>
+<defs><marker id="a" markerWidth="7" markerHeight="7" refX="6" refY="3.5" orient="auto-start-reverse"><path d="M0.5,0.5 L6.5,3.5 L0.5,6.5 z" fill="#8B819C"/></marker><marker id="g" markerWidth="7" markerHeight="7" refX="6" refY="3.5" orient="auto-start-reverse"><path d="M0.5,0.5 L6.5,3.5 L0.5,6.5 z" fill="#2A8F57"/></marker></defs>
+<rect x="0.5" y="0.5" width="839" height="269" rx="10" fill="#fff" stroke="#E8E3EE"/>
+<rect x="24" y="20" width="256" height="230" rx="10" fill="none" stroke="#CFC8DA" stroke-width="1.25" stroke-dasharray="6 5"/><text x="38" y="42" text-anchor="start" font-size="13" font-weight="600" fill="#6B6280">① 双写</text>
+<rect x="92" y="58" width="120" height="42" rx="8" fill="#fff" stroke="#CFC8DA" stroke-width="1.25"/><text x="152.0" y="85.0" text-anchor="middle" font-size="15" font-weight="600" fill="#2E1F47">客户端</text>
+<rect x="36" y="160" width="108" height="48" rx="8" fill="#fff" stroke="#CFC8DA" stroke-width="1.25"/><text x="90.0" y="190.0" text-anchor="middle" font-size="15" font-weight="600" fill="#2E1F47">原数据库</text>
+<rect x="160" y="160" width="108" height="48" rx="8" fill="#F4EEFE" stroke="#7A2FF2" stroke-width="1.75"/><text x="214.0" y="190.0" text-anchor="middle" font-size="15" font-weight="600" fill="#2E1F47">GreptimeDB</text>
+<path d="M124 102 L124 130 L90 130 L90 154" fill="none" stroke="#8B819C" stroke-width="1.5" marker-end="url(#a)"/>
+<path d="M180 102 L180 130 L214 130 L214 154" fill="none" stroke="#8B819C" stroke-width="1.5" marker-end="url(#a)"/>
+<rect x="292" y="20" width="256" height="230" rx="10" fill="none" stroke="#CFC8DA" stroke-width="1.25" stroke-dasharray="6 5"/><text x="306" y="42" text-anchor="start" font-size="13" font-weight="600" fill="#6B6280">② 导入历史数据</text>
+<rect x="360" y="58" width="120" height="42" rx="8" fill="#fff" stroke="#CFC8DA" stroke-width="1.25"/><text x="420.0" y="85.0" text-anchor="middle" font-size="15" font-weight="600" fill="#2E1F47">客户端</text>
+<rect x="304" y="160" width="108" height="48" rx="8" fill="#fff" stroke="#CFC8DA" stroke-width="1.25"/><text x="358.0" y="190.0" text-anchor="middle" font-size="15" font-weight="600" fill="#2E1F47">原数据库</text>
+<rect x="428" y="160" width="108" height="48" rx="8" fill="#F4EEFE" stroke="#7A2FF2" stroke-width="1.75"/><text x="482.0" y="190.0" text-anchor="middle" font-size="15" font-weight="600" fill="#2E1F47">GreptimeDB</text>
+<path d="M392 102 L392 130 L358 130 L358 154" fill="none" stroke="#8B819C" stroke-width="1.5" marker-end="url(#a)"/>
+<path d="M448 102 L448 130 L482 130 L482 154" fill="none" stroke="#8B819C" stroke-width="1.5" marker-end="url(#a)"/>
+<path d="M358 210 L358 232 L482 232 L482 214" fill="none" stroke="#2A8F57" stroke-width="1.5" marker-end="url(#g)"/>
+<rect x="560" y="20" width="256" height="230" rx="10" fill="none" stroke="#CFC8DA" stroke-width="1.25" stroke-dasharray="6 5"/><text x="574" y="42" text-anchor="start" font-size="13" font-weight="600" fill="#6B6280">③ 切换</text>
+<rect x="628" y="58" width="120" height="42" rx="8" fill="#fff" stroke="#CFC8DA" stroke-width="1.25"/><text x="688.0" y="85.0" text-anchor="middle" font-size="15" font-weight="600" fill="#2E1F47">客户端</text>
+<rect x="628" y="160" width="120" height="48" rx="8" fill="#F4EEFE" stroke="#7A2FF2" stroke-width="1.75"/><text x="688.0" y="190.0" text-anchor="middle" font-size="15" font-weight="600" fill="#2E1F47">GreptimeDB</text>
+<path d="M688 102 L688 154" fill="none" stroke="#8B819C" stroke-width="1.5" marker-end="url(#a)"/>
+</svg>

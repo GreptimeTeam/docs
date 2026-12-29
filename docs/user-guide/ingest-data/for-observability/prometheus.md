@@ -31,7 +31,7 @@ remote_read:
 #    password: greptime_pwd
 ```
 
-- The host and port in the URL represent the GreptimeDB server. In this example, the server is running on `localhost:4000`. You can replace it with your own server address. For the HTTP protocol configuration in GreptimeDB, please refer to the [protocol options](/user-guide/deployments-administration/configuration.md#protocol-options).
+- The host and port in the URL represent the GreptimeDB server. In this example, the server is running on `localhost:4000`. You can replace it with your own server address. For the HTTP protocol configuration in GreptimeDB, please refer to the [protocol options](/user-guide/deployments-administration/configuration/protocols.md).
 - The `db` parameter in the URL represents the database to which we want to write data. It is optional. By default, the database is set to `public`.
 - `basic_auth` is the authentication configuration. Fill in the username and password if GreptimeDB authentication is enabled. Please refer to the [authentication document](/user-guide/deployments-administration/authentication/overview.md).
 
@@ -47,6 +47,25 @@ remote_write:
 This header applies to Remote Write 1.0 and 2.0, including writes batched by GreptimeDB.
 When WAL is disabled, unflushed data is lost if the process restarts.
 See [Disable WAL for a single write request](/user-guide/protocols/http.md#disable-wal-for-a-single-write-request) for details.
+
+### Check that data arrives
+
+Restart Prometheus or reload its configuration. GreptimeDB creates one table for each metric when the first samples arrive. Query `up`, which Prometheus writes for every scrape target, in the database set in the URL:
+
+```sql
+SELECT * FROM up ORDER BY greptime_timestamp DESC LIMIT 2;
+```
+
+```text varies
++-------------------------+----------------+----------------+------------+
+| greptime_timestamp      | greptime_value | instance       | job        |
++-------------------------+----------------+----------------+------------+
+| 2026-12-28 04:41:59.710 |              1 | localhost:9090 | prometheus |
+| 2026-12-28 04:41:57.706 |              1 | localhost:9090 | prometheus |
++-------------------------+----------------+----------------+------------+
+```
+
+If the table does not exist, look for `remote` in the Prometheus log. A failed request includes the URL and the error that GreptimeDB returned.
 
 ### Remote Read label matching
 
@@ -121,11 +140,7 @@ If you use Vector, configure Remote Write in Vector's configuration file (vector
 ## Data Model
 
 In the [data model](/user-guide/concepts/data-model.md) of GreptimeDB, data is organized into tables with columns for tags, time index, and fields.
-GreptimeDB can be thought of as a multi-value data model,
-automatically grouping multiple Prometheus metrics into corresponding tables.
-This allows for efficient data management and querying.
-
-![Data Model](/PromQL-multi-value-data-model.png)
+Each Prometheus metric is written to its own table, named after the metric. You can query the table with PromQL or SQL.
 
 When the metrics are written into GreptimeDB by remote write endpoint, they will be transformed as
 follows:
@@ -194,10 +209,6 @@ WITH (physical_metric_table = 'true');
 You only need to declare labels used in the partition rules. The Metric Engine adds other labels automatically.
 
 ## Special labels for ingestion options
-
-:::warning Experimental Feature
-This experimental feature may contain unexpected behavior, have its functionality change in the future.
-:::
 
 Use special labels to route individual metrics in the same Remote Write request to different databases or physical tables. You can combine both labels, as in the following example.
 
@@ -276,7 +287,7 @@ Configure Prometheus Remote Write through metric-engine logical-table batching. 
 
 ### Request timeout and retries
 
-When [`http.timeout`](/user-guide/deployments-administration/configuration.md#protocol-options) is set to a non-zero duration and a remote write request to `/v1/prometheus/write` exceeds it,
+When [`http.timeout`](/user-guide/deployments-administration/configuration/protocols.md) is set to a non-zero duration and a remote write request to `/v1/prometheus/write` exceeds it,
 GreptimeDB responds with `504 Gateway Timeout` instead of `408 Request Timeout`.
 Prometheus and other remote write senders retry on `5xx` responses,
 so a timed-out request is retried automatically instead of being dropped.
@@ -304,7 +315,7 @@ WITH (
 );
 ```
 
-This experimental option applies to all `FLOAT` and `DOUBLE` fields in the physical table. Benchmark it with your data before using it in production. You can set it only when you create the table. Neither `ALTER TABLE` nor the `x-greptime-hints` header can change it.
+This experimental option applies to all `FLOAT` and `DOUBLE` fields in the physical table. You can set it only when you create the table. Neither `ALTER TABLE` nor the `x-greptime-hints` header can change it.
 
 ### Enable skipping index
 
@@ -326,7 +337,7 @@ vmagent -remoteWrite.url=http://localhost:4000/v1/prometheus/write
 ## Metric table timestamp precision
 
 Metric physical-table time indexes support `TIMESTAMP(0)`, `TIMESTAMP(3)`, `TIMESTAMP(6)`, and `TIMESTAMP(9)` for seconds, milliseconds, microseconds, and nanoseconds.
-Automatically created physical tables use millisecond precision by default. To change the default for new tables, set [`auto_create_physical_table_timestamp_unit`](/user-guide/deployments-administration/configuration.md#protocol-options). To choose a precision for a single table, create it before ingestion and select it with `physical_table`.
+Automatically created physical tables use millisecond precision by default. To change the default for new tables, set [`auto_create_physical_table_timestamp_unit`](/user-guide/deployments-administration/configuration/protocols.md). To choose a precision for a single table, create it before ingestion and select it with `physical_table`.
 
 ```sql
 CREATE TABLE metrics_ns (

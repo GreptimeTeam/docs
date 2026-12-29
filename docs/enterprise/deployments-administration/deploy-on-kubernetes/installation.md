@@ -22,11 +22,11 @@ The GreptimeDB Enterprise Edition deployment includes the following components:
 - ETCD
 
 3. GreptimeDB Database Cluster, including the following components:
-- Meta：Database cluster metadata management component
-- Datanode：Data node
-- Frontend：Entry point and protocol parsing node
+- Meta: Database cluster metadata management component
+- Datanode: Data node
+- Frontend: Entry point and protocol parsing node
 - Flownode(optional): Flow computation node for continuous aggregation workloads
-- Vector Sidecar：Metrics collection agent
+- Vector Sidecar: Metrics collection agent
 - GreptimeDB Standalone: Cluster self-monitoring storage node
 
 4. GreptimeDB Enterprise Dashboard
@@ -67,7 +67,7 @@ Refer to [Deploy MinIO Cluster](/user-guide/deployments-administration/deploy-on
 
 ## Install GreptimeDB Infrastructure Test
 
-Refer to [Deploy GreptimeDB Infrastructure test](/user-guide/deployments-administration/deploy-on-kubernetes/deploy-greptimedb-infra-test.md) for detailed installation steps. Tell the test results to Greptimeteam.
+Refer to [Deploy GreptimeDB Infrastructure test](/user-guide/deployments-administration/deploy-on-kubernetes/deploy-greptimedb-infra-test.md) for detailed installation steps. Share the test results with your Greptime support contact.
 
 ## Install and Start GreptimeDB
 
@@ -99,8 +99,28 @@ In the above configuration:
 - `registry`, `repository`, and `tag` under `image` are used to specify the GreptimeDB Enterprise Edition image
 - Therefore, `customImageRegistry.secretName` and `image.pullSecrets` must match to ensure correct authentication when pulling the image
 
-Please contact Greptime staff to obtain the specific values for the above configuration items.
-When Greptime staff first deliver the GreptimeDB Enterprise Edition to you, they will inform you of the image registry address, username, and password via email or other means. Please keep this information safe and do not share it with external parties!
+Contact Greptime for the values of these options. Greptime sends the registry address, username, and password when it delivers GreptimeDB Enterprise. Keep the credentials confidential.
+
+### Configure the license
+
+Greptime provides a license file and its configuration when it delivers GreptimeDB Enterprise. Store the license in a Secret:
+
+```bash
+kubectl create namespace greptimedb
+kubectl -n greptimedb create secret generic greptimedb-license \
+  --from-file=current=./license.txt
+```
+
+Then merge the license configuration from Greptime into `greptimedb-cluster-values.yaml`. Contact Greptime about the license before you change the deployment.
+
+#### Renew the license
+
+Contact Greptime before the license expires, then update the Secret with the new file:
+
+```bash
+kubectl -n greptimedb create secret generic greptimedb-license \
+  --from-file=current=./license.txt --dry-run=client -o yaml | kubectl apply -f -
+```
 
 ### Configuration Management
 
@@ -125,6 +145,7 @@ image:
   tag: <tag>
   pullSecrets:
     - greptimedb-custom-image-pull-secret
+
 
 additionalLabels: {}
 
@@ -352,8 +373,9 @@ auth:
   users:
     # Default admin username, modify as needed
     - username: "superuser"
-      # Initial admin account password, modify as needed
-      password: "1fa44bbc-5ded-42bd-a3f1-c3621affce63"
+      # Initial admin account password. Replace the placeholder with a strong password.
+      # To keep credentials out of this file, store the user file in a Secret and set `auth.existingSecretName`.
+      password: "<strong-password>"
       permission: "admin"       
 
 # Audit logging configuration(Enterprise GreptimeDB only)
@@ -431,7 +453,6 @@ greptimedb-frontend-74999c79cc-rm2fb   2/2     Running   0          17s
 greptimedb-frontend-74999c79cc-zbtdg   2/2     Running   0          17s
 greptimedb-meta-56dc894867-jpt5c       2/2     Running   0          4m29s
 greptimedb-meta-56dc894867-tpw4c       2/2     Running   0          4m29s
-greptimedb-meta-56dc894867-wmh1t       2/2     Running   0          4m29s
 greptimedb-monitor-standalone-0        1/1     Running   0          4m42s
 ```
 </details>

@@ -15,6 +15,8 @@ DELETE FROM [db.]table WHERE expr
 
 上述命令从表 `[db.]table` 中删除满足 `expr` 的行。被删除的行会立刻被标记，后续的查询立刻不能获取到这些行数据。
 
+使用 `append_mode = 'true'` 创建的表会拒绝 `DELETE`。清理旧数据请设置 [TTL 策略](/user-guide/manage-data/overview.md#使用-ttl-策略保留数据)，清空整张表请使用 [`TRUNCATE TABLE`](/reference/sql/truncate.md)。
+
 ## 示例
 
 例如，有一个带有主键 `host` 的表：

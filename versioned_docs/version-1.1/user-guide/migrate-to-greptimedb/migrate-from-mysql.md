@@ -37,11 +37,41 @@ your create table SQL:
 3. It's vital to set the most fit timestamp precision for your time index column, too. Like the chosen of time index
    column, the precision of it cannot be changed as well. Find the most fit timestamp type for your
    data set [here](/reference/sql/data-types.md#data-types-compatible-with-mysql-and-postgresql).
-4. Choose a primary key only when it is truly needed. The primary key in GreptimeDB is different from that in MySQL. You should use a primary key only when:
-    * Most queries can benefit from the ordering.
-    * You need to deduplicate (including delete) rows by the primary key and time index.
+4. Decide how the table identifies a row. The primary key in GreptimeDB is different from that in MySQL: it is not a
+   uniqueness constraint. By default, GreptimeDB keeps one row for each combination of primary key and time index, and a
+   later write replaces the earlier one. A table without a primary key keeps one row for each timestamp. Before you
+   import data, choose one of the following:
+    * Set a primary key that, together with the time index, identifies a row. Rows can then be updated and deleted, and
+      importing the same row twice leaves one row.
+    * Create an append-only table with `WITH ('append_mode' = 'true')` for data such as logs and events. Every row is
+      kept, including duplicates from a repeated import, and `DELETE` is not supported.
 
-    Otherwise, setting a primary key is optional and it may hurt performance. Read [Primary Key](/user-guide/deployments-administration/performance-tuning/design-table.md#primary-key) for details.
+    The primary key also determines the sort order of the data. Start it with the columns that you filter by most often,
+    so that those filters read less data, and leave out columns that are not needed to identify a row. Read
+    [Primary Key](/user-guide/deployments-administration/performance-tuning/design-table.md#primary-key) for details.
+
+    The following table keeps one row per device and timestamp:
+
+    ```sql
+    CREATE TABLE device_readings (
+      ts TIMESTAMP(6) NOT NULL,
+      device_id STRING,
+      reading_id BIGINT,
+      temperature DOUBLE,
+      TIME INDEX (ts),
+      PRIMARY KEY (device_id)
+    );
+    ```
+
+    `TIMESTAMP(6)` covers every precision of a MySQL `DATETIME` or `TIMESTAMP` column. If the precision is coarser than
+    that of the source column, rows of a device whose timestamps become equal overwrite each other, and widening the column
+    later does not restore them.
+
+    If a device can report several readings with the same timestamp, use `PRIMARY KEY (device_id, reading_id)` or an
+    append-only table.
+
+    Quote column names that are reserved keywords in GreptimeDB, such as `id`, `timestamp`, `value`, and `status`, with
+    backticks (`` `timestamp` ``).
     
     Finally please refer to "[CREATE](/reference/sql/create.md)" SQL document for more details for choosing the
 right data types and "ttl" or "compaction" options, etc.
@@ -50,7 +80,7 @@ right data types and "ttl" or "compaction" options, etc.
     * Skipping index: works well with sparse data.
     * Fulltext index: enables efficient keyword and pattern search in large text columns.
 
-    For details and best practices, refer to the [data index](user-guide/manage-data/data-index.md) documentation.
+    For details and best practices, refer to the [data index](/user-guide/manage-data/data-index.md) documentation.
 ### Write data to both GreptimeDB and MySQL simultaneously
 
 Writing to both GreptimeDB and MySQL keeps the two systems in parallel so you can compare them before cutting over. It is
@@ -75,7 +105,7 @@ Using it, we can export the data that can be later imported into GreptimeDB dire
 two databases, `db1` and `db2` from MySQL, we can use the following command:
 
 ```bash
-mysqldump -h127.0.0.1 -P3306 -umysql_user -p --compact -cnt --skip-extended-insert --databases db1 db2 > /path/to/output.sql
+mysqldump -h127.0.0.1 -P3306 -umysql_user -p --compact -cnt --skip-extended-insert --no-tablespaces --skip-tz-utc --databases db1 db2 > /path/to/output.sql
 ```
 
 Replace the `-h`, `-P` and `-u` flags with the appropriate values for your MySQL server. The `--databases` flag is used
@@ -102,12 +132,19 @@ GreptimeDB. Continuing the above example, say the data is exported to file `/pat
 following command to import the data into GreptimeDB:
 
 ```bash
-mysql -h127.0.0.1 -P4002 -ugreptime_user -p -e "source /path/to/output.sql"
+mysql -h127.0.0.1 -P4002 -ugreptime_user -p --init-command="SET time_zone='+08:00'" -e "source /path/to/output.sql"
 ```
 
 Replace the `-h`, `-P` and `-u` flags with the appropriate values for your GreptimeDB server. The `source` command is
 used to execute the SQL commands in the `/path/to/output.sql` file. Add `-vvv` to see the detailed execution results for
 debugging purpose.
+
+`mysqldump` exports `DATETIME` values as they are stored, without a time zone. Choose the options by the time zone in which the application stores them:
+
+- **In the time zone of the MySQL server, or no `DATETIME` columns**: keep `--skip-tz-utc`, which exports `TIMESTAMP` values in the time zone of the server. Set `time_zone` in the import command to the same time zone, `+08:00` in this example.
+- **In UTC**: remove `--skip-tz-utc`, so that `TIMESTAMP` values are exported in UTC as well, and set `time_zone` to `+00:00`.
+
+If a `DATETIME` column uses another time zone, convert its values to one of these before the export.
 
 To summarize, data migration steps can be illustrate as follows:
 

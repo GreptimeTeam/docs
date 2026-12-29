@@ -72,13 +72,6 @@ GreptimeDB 分布式架构中的查询处理层，作为客户端连接的入口
 
 ---
 
-## G
-
-### GreptimeCloud
-GreptimeDB 的全托管数据库服务，提供托管的 GreptimeDB 实例，并负责部署、扩缩容、升级和监控。
-
----
-
 ## I
 
 ### IoT Cloud (物联网云平台)
@@ -164,7 +157,7 @@ Prometheus 用于查询时序数据的语言。GreptimeDB 提供接近 100% 的 
 ## R
 
 ### Read Replica (读副本)
-GreptimeDB Enterprise 为表增加只读 Follower Region 的功能，用于扩展读取负载并降低 Leader Region 的查询压力。Leader Region 和 Follower Region 共享对象存储中的 SST 文件；Leader 同步 SST metadata，Follower 在读取最新数据时从 Leader 获取尚未 flush 的数据。通过 Datanode group 可以把 Leader 和 Follower 部署到不同节点，隔离读写 workload、缩短查询响应时间、支持地理分布式访问并提高读取可用性。参见[读副本](/enterprise/read-replicas/overview.md)。
+GreptimeDB Enterprise 为表增加只读 Follower Region 的功能，用于扩展读取能力，降低 Leader Region 的查询压力。Leader 和 Follower 共享对象存储中的数据文件。通过 Datanode 分组可以把 Leader 和 Follower 部署到不同节点，隔离读写负载、缩短查询响应时间、支持跨地域访问并提高读取可用性。参见[读副本](/enterprise/read-replicas/overview.md)。
 
 ### Region (区域)
 GreptimeDB 架构中数据分布的基本单元。Region 包含表数据的子集，可分布在集群的不同节点上。每个 Region 管理自己的存储、索引和查询处理，实现水平扩展和容错能力。

@@ -16,6 +16,8 @@ GreptimeDB 可以运行在 Kubernetes 上，既可以部署在自有机房，也
 对于需要高可用和水平扩展的生产环境，
 使用 GreptimeDB Operator 在 Kubernetes 上[部署 GreptimeDB 集群](deploy-greptimedb-cluster.md)。
 
+完整的生产配置示例和上线检查清单参见[生产环境部署](/user-guide/deployments-administration/production-deployment.md)。
+
 ## 配置
 
 在部署 GreptimeDB 集群或单机实例时，你可以通过创建 `values.yaml` 文件

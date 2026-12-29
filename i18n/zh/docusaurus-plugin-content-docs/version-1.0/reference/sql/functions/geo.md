@@ -206,7 +206,7 @@ SELECT h3_grid_disk(h3_latlng_to_cell(37.76938, -122.3889, 8), 3);
 请注意，此函数返回一个 UInt64 数组，并且仅适用于我们的 HTTP 查询 API 和 Postgres 通道。
 
 ```sql
-SELECT h3_grid_disk_distance(h3_latlng_to_cell(37.76938, -122.3889, 8), 3);
+SELECT h3_grid_disk_distances(h3_latlng_to_cell(37.76938, -122.3889, 8), 3);
 ```
 
 ### `h3_grid_distance`
@@ -335,7 +335,14 @@ SELECT geo_path(lat, lon, ts) FROM positions;
 返回一个字符串类型的 JSON 数组。请注意，结果坐标中的顺序为 [经度，纬度]，以符合 GeoJSON 规范。
 
 ```sql
-SELECT json_encode_path(lat, lon, ts);
+SELECT json_encode_path(lat, lon, ts)
+FROM (
+    VALUES
+        (37.77001, -122.3888, '2024-10-04 23:09:30'::TIMESTAMP),
+        (37.76928, -122.3839, '2024-10-04 23:09:31'::TIMESTAMP),
+        (37.76938, -122.3889, '2024-10-04 23:09:32'::TIMESTAMP),
+        (37.7693, -122.382, '2024-10-04 23:09:33'::TIMESTAMP)
+) AS trip (lat, lon, ts);
 ```
 
 示例输出：

@@ -60,7 +60,6 @@ GreptimeDB的模块化架构允许不同的组件根据需要独立运行或协�
 
 GreptimeDB 通过以下工具简化了部署和维护：
 - [K8s Operator](https://github.com/GreptimeTeam/greptimedb-operator)
-- [命令行工具](https://github.com/GreptimeTeam/gtctl)
 - 内嵌[仪表盘](https://github.com/GreptimeTeam/dashboard)
 
 为了获得更简便的体验，请查看完全托管的 [GreptimeCloud](https://greptime.cn/product/cloud)。

@@ -191,7 +191,7 @@ printf 'line one\nline two\nline three\n' | curl -X POST \
 SHOW CREATE TABLE splunk_raw;
 ```
 
-```sql
+```sql only=http,mysql
 CREATE TABLE IF NOT EXISTS `splunk_raw` (
   `greptime_timestamp` TIMESTAMP(9) NOT NULL,
   `host` STRING NULL,

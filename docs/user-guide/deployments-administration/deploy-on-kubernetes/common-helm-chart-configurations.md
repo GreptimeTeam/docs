@@ -139,7 +139,7 @@ datanode:
   replicas: 3
 ```
 
-You can achieve horizontal scaling by configuring the number of replicas.
+You can achieve horizontal scaling by configuring the number of replicas. Before you remove Datanodes, move their Regions away as described in [Scale the cluster](/user-guide/deployments-administration/production-deployment.md#scale-the-cluster).
 
 ### Environment Variable Configuration
 
@@ -161,9 +161,11 @@ frontend:
           value: "frontend_value"
 ```
 
+The `env` list of a role replaces the global list. In this example, Frontend has only `FRONTEND_ENV`, and the other roles have `GLOBAL_ENV`. To set a global variable on such a role, repeat it in the list of the role. When `auth.enabled` is `true`, the chart sets an environment variable on Frontend, so the global list does not apply to Frontend either.
+
 ### Injecting Configuration Files
 
-For different Role services, youcan inject custom TOML configuration files through the `${role}.configData` field, as shown below:
+For different Role services, you can inject custom TOML configuration files through the `${role}.configData` field, as shown below:
 
 ```yaml
 datanode:
@@ -174,16 +176,20 @@ datanode:
     num_workers = 8
 ```
 
-You can learn about GreptimeDB configuration options through [config.md](https://github.com/GreptimeTeam/greptimedb/blob/main/config/config.md).
+For all GreptimeDB options, see [Configuration Options](/reference/configuration-options.md).
 
-In addition to using the `${role}.configData` field to inject configuration files, you can also specify corresponding files through `${role}.configFile`, as shown below:
+Each role has one `configData` string. If you use several of the `configData` examples on this page for the same role, put all settings in that string. Keep one `[[region_engine]]` entry for the Mito engine and add its tables, such as `[region_engine.mito.gc]`, below it.
 
-```yaml
-frontend:
-  configFile: "configs/frontend.toml"
+To keep the configuration in a separate TOML file, pass the file to `helm upgrade` with `--set-file`:
+
+```bash
+helm upgrade --install ${release-name} greptime/greptimedb-cluster \
+  --namespace ${namespace} \
+  -f values.yaml \
+  --set-file frontend.configData=configs/frontend.toml
 ```
 
-In this case, ensure that the configuration file path matches the directory where the `helm upgrade` command is executed.
+The path is relative to the directory where you run the command. If you deploy from a local copy of the chart, you can also store the file in the chart directory and set `${role}.configFile` to its path relative to that directory, for example `configs/frontend.toml`.
 
 :::note
 User-injected configuration files have lower priority by default than configuration items managed by GreptimeDB Operator. Some configuration items can only be configured through GreptimeDB Operator, and these items are exposed by default in `values.yaml`. 
@@ -223,6 +229,7 @@ GreptimeDB supports three permission modes:
 
 :::note
 Users without an explicit permission mode default to `readwrite`, maintaining backward compatibility.
+:::
 
 ### Logging Configuration
 
@@ -231,7 +238,7 @@ The top-level variable `logging` is used to configure global logging levels, as 
 ```yaml
 # -- Global logging configuration
 logging:
-  # -- The log level for greptimedb, only support "debug", "info", "warn", "debug"
+  # -- The log level for greptimedb, only support "debug", "info", "warn", "error"
   level: "info"
 
   # -- The log format for greptimedb, only support "json" and "text"
@@ -277,11 +284,11 @@ frontend:
 
 ### Enabling Flownode
 
-The Helm Chart does not enable Flownode by default. You can enable Flownode through the `flownode.enabled` field, as shown below:
+The Helm Chart deploys one Flownode by default. If you do not use Flow, disable it through the `flownode.enabled` field, as shown below:
 
 ```yaml
 flownode:
-  enabled: true
+  enabled: false
 ```
 
 Other fields of `flownode` are configured similarly to other Roles, for example:
@@ -592,11 +599,27 @@ meta:
 
 ### Enable Region Failover
 
-You can enable Region Failover through the `meta.enableRegionFailover` field. Before enabling Region Failover, ensure your deployment meets the prerequisites outlined in the [Region Failover](/user-guide/deployments-administration/manage-data/region-failover.md) documentation. If your configuration does not meet the prerequisites, the **Operator will fail to deploy the cluster components**.
+You can enable Region Failover through the `meta.enableRegionFailover` field. Before enabling Region Failover, ensure your deployment meets the prerequisites outlined in the [Region Failover](/user-guide/deployments-administration/manage-data/region-failover.md) documentation. With local WAL, Metasrv starts with Region Failover only if you also apply the setting in [Enable Region Failover on Local WAL](#enable-region-failover-on-local-wal).
+
+```yaml
+meta:
+  enableRegionFailover: true
+```
+
+#### Enable Region Failover on Local WAL
+
+To enable Region Failover on local WAL, you need to set both `meta.enableRegionFailover: true` and add `allow_region_failover_on_local_wal = true` in the `meta.configData` field.
+
+:::warning WARNING
+Enabling Region Failover on local WAL may lead to data loss during failover. Ensure your operator version is greater than or equal to v0.2.2.
+:::
 
 ```yaml
 meta: 
   enableRegionFailover: true
+  configData: |
+    allow_region_failover_on_local_wal = true
+
 ```
 
 ### Enable IPv6
@@ -630,22 +653,6 @@ datanode:
 
 Make sure the datanode `lingering_time` is longer than the metasrv `gc_cooldown_period` to avoid deleting files that may still be in use.
 
-#### Enable Region Failover on Local WAL
-
-To enable Region Failover on local WAL, you need to set both `meta.enableRegionFailover: true` and add `allow_region_failover_on_local_wal = true` in the `meta.configData` field.
-
-:::warning WARNING
-Enabling Region Failover on local WAL may lead to data loss during failover. Ensure your operator version is greater than or equal to v0.2.2.
-:::
-
-```yaml
-meta: 
-  enableRegionFailover: true
-  configData: |
-    allow_region_failover_on_local_wal = true
-
-```
-
 ### Dedicated WAL Volume
 
 Configuring a dedicated WAL volume allows you to use a separate disk with a custom `StorageClass` for the WAL directory when deploying a GreptimeDB Datanode.
@@ -669,16 +676,16 @@ To enable Remote WAL, both Metasrv and Datanode must be properly configured. Bef
 remoteWal:
   enabled: true
   kafka:
-    brokerEndpoints: ["kafka.kafka-cluster.svc:9092"]
+    brokerEndpoints: ["kafka.kafka.svc:9092"]
 meta:
   configData: |
     [wal]
     provider = "kafka"
-    replication_factor = 1
+    replication_factor = 3
     auto_prune_interval = "30m"
 datanode:
   configData: |
     [wal]
     provider = "kafka"
-    overwrite_entry_start_id = true
+    overwrite_entry_start_id = false
 ```

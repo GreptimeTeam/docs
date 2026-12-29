@@ -15,39 +15,7 @@ A partition is a logical row set described by an expression over one or more col
 
 Each partition maps to one Region. Region IDs remain the storage and routing identity used by Frontend, Datanode, and Metasrv. Multiple Regions from the same table may be placed on one Datanode.
 
-The relationship between partition and region can be viewed as the following diagram:
-
-```text
-                       ┌───────┐
-                       │       │
-                       │ Table │
-                       │       │
-                       └───┬───┘
-                           │
-        Range [Start, end) │ Horizontally Split Data
-        ┌──────────────────┼──────────────────┐
-        │                  │                  │
-        │                  │                  │
-  ┌─────▼─────┐      ┌─────▼─────┐      ┌─────▼─────┐
-  │           │      │           │      │           │
-  │ Partition │      │ Partition │      │ Partition │
-  │           │      │           │      │           │
-  │    P0     │      │    P1     │      │    Px     │
-  └─────┬─────┘      └─────┬─────┘      └─────┬─────┘
-        │                  │                  │
-        │                  │                  │  One-to-one mapping of
-┌───────┼──────────────────┼───────┐          │  Partition and Region
-│       │                  │       │          │
-│ ┌─────▼─────┐      ┌─────▼─────┐ │    ┌─────▼─────┐
-│ │           │      │           │ │    │           │
-│ │   Region  │      │   Region  │ │    │   Region  │
-│ │           │      │           │ │    │           │
-│ │     R0    │      │     R1    │ │    │     Ry    │
-│ └───────────┘      └───────────┘ │    └───────────┘
-│                                  │
-└──────────────────────────────────┘
-  Could be placed in one Datanode
-```
+![Partition expressions split the rows of a table into partitions, each partition maps to one Region, and one Datanode can host several Regions of the table.](/partition-region-mapping.svg)
 
 ## Routing and Pruning
 

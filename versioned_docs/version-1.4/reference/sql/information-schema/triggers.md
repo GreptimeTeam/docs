@@ -17,7 +17,7 @@ The `TRIGGERS` table provides metadata information about all triggers.
 DESC TABLE INFORMATION_SCHEMA.TRIGGERS;
 ```
 
-```sql
+```text
 +-----------------+--------+------+------+---------+---------------+
 | Column          | Type   | Key  | Null | Default | Semantic Type |
 +-----------------+--------+------+------+---------+---------------+

@@ -1,6 +1,6 @@
 ---
 keywords: [SQL data types, SQL column types, SQL syntax, SQL examples, SQL type compatibility, JSON2]
-description: Provides an overview of SQL data types supported by GreptimeDB, including string, binary, numeric, decimal, date and time, interval, JSON, JSON2, and boolean types, with examples and compatibility with MySQL and PostgreSQL.
+description: Provides an overview of SQL data types supported by GreptimeDB, including string, binary, numeric, decimal, date and time, interval, JSON, JSON2, boolean, and vector types, with examples and compatibility with MySQL and PostgreSQL.
 ---
 
 # Data Types
@@ -58,7 +58,7 @@ SELECT * FROM decimals;
 ```
 
 Output:
-```sql
+```text
 +------+---------------------+
 | d    | ts                  |
 +------+---------------------+
@@ -92,15 +92,15 @@ QUANTITY UNIT [QUANTITY UNIT...]
 * `QUANTITY`:  is a number (possibly signed),
 * `UNIT`:   is `microsecond`, `millisecond`, `second`, `minute`, `hour`, `day`, `week`, `month`, `year`, `decade`, `century`, or abbreviations or plurals of these units; 
 
-The amounts of the different units are combined, with each unit's sign determining if it adds or subtracts from the total interval. For example, '1 year -2 months' results in a net interval of ten months. Unfortunately, GreptimeDB doesn't support writing the interval in the format of [ISO 8601 time intervals](https://en.wikipedia.org/wiki/ISO_8601#Time_intervals) such as `P3Y3M700DT133H17M36.789S` etc. But it's output supports it.
+The amounts of the different units are combined, with each unit's sign determining if it adds or subtracts from the total interval. For example, '1 year -2 months' results in a net interval of ten months. Query results display intervals in the [ISO 8601 format](https://en.wikipedia.org/wiki/ISO_8601#Time_intervals), such as `P3Y3M700DT133H17M36.789S`.
 
 Let's take some examples:
 
-```sql
+```sql only=mysql,postgres
 SELECT '2 years 15 months 100 weeks 99 hours 123456789 milliseconds'::INTERVAL;
 ```
 
-```sql
+```text
 +---------------------------------------------------------------------+
 | Utf8("2 years 15 months 100 weeks 99 hours 123456789 milliseconds") |
 +---------------------------------------------------------------------+
@@ -114,7 +114,7 @@ SELECT '2 years 15 months 100 weeks 99 hours 123456789 milliseconds'::INTERVAL;
 SELECT '-1 hour 5 minute'::INTERVAL;
 ```
 
-```sql
+```text
 +--------------------------+
 | Utf8("-1 hour 5 minute") |
 +--------------------------+
@@ -128,7 +128,7 @@ SELECT '-1 hour 5 minute'::INTERVAL;
 SELECT '-1 hour -5 minute'::INTERVAL;
 ```
 
-```sql
+```text
 +---------------------------+
 | Utf8("-1 hour -5 minute") |
 +---------------------------+
@@ -137,13 +137,13 @@ SELECT '-1 hour -5 minute'::INTERVAL;
 ```
 
 And of course, you can manipulate time with intervals by arithmetics.
-Get the time of 5 minutes go:
+Get the time 5 minutes ago:
 
 ```sql
 SELECT now() - '5 minute'::INTERVAL;
 ```
 
-```sql
+```text
 +----------------------------------------------+
 | now() - IntervalMonthDayNano("300000000000") |
 +----------------------------------------------+
@@ -153,7 +153,7 @@ SELECT now() - '5 minute'::INTERVAL;
 
 GreptimeDB also supports shorthand forms without spaces, such as `3y2mon4h`:
 
-```sql
+```sql only=mysql,postgres
 SELECT '3y2mon4h'::INTERVAL;
 ```
 
@@ -200,7 +200,7 @@ Supported abbreviations include:
 In the examples above, we used the cast operation `'{quantity unit}'::INTERVAL` to demonstrate the interval type. In fact, the interval type can also be used with the syntax supported by the `INTERVAL` keyword, though the behavior varies between database dialects:
 
 1. In MySQL, the syntax is `INTERVAL {quantity} {unit}`, where `quantity` can be a number or a string depending on the context. For example:
-```sql
+```text
 mysql> SELECT INTERVAL 1 YEAR;
 +--------------------------------------------------------------------------------------+
 | IntervalMonthDayNano("IntervalMonthDayNano { months: 12, days: 0, nanoseconds: 0 }") |
@@ -219,7 +219,7 @@ mysql> SELECT INTERVAL '1 YEAR 2' MONTH;
 ```
 
 2. In PostgreSQL and the default GreptimeDB dialect, it is `INTERVAL '{quantity unit}'`, where the INTERVAL keyword is followed by the interval string:
-```sql
+```text
 public=> SELECT INTERVAL '1 year';
  IntervalMonthDayNano("IntervalMonthDayNano { months: 12, days: 0, nanoseconds: 0 }")
 --------------------------------------------------------------------------------------
@@ -329,6 +329,43 @@ CREATE TABLE bools(
 INSERT INTO bools(b, ts) VALUES (TRUE, '2024-01-01 00:00:00'), (FALSE, '2024-01-01 00:00:01');
 ```
 
+<AnchorAlias id="overview" />
+<AnchorAlias id="basic-introduction-to-vector-type" />
+<AnchorAlias id="defining-a-vector-type-column" />
+
+## Vector Type
+
+`VECTOR(<dim>)` stores a fixed-length array of `Float32` values. `<dim>` is the number of elements. It must be a positive integer and cannot be changed after the column is created.
+
+```sql
+CREATE TABLE vecs (
+  ts TIMESTAMP TIME INDEX,
+  vec_col VECTOR(3)
+);
+```
+
+<AnchorAlias id="inserting-vector-data" />
+
+Write a vector as a string in square brackets. GreptimeDB converts the string to the column type. You can also convert it explicitly with `parse_vec`:
+
+```sql
+INSERT INTO vecs (ts, vec_col) VALUES
+('2024-11-18 00:00:01', '[1.0, 2.0, 3.0]');
+
+INSERT INTO vecs (ts, vec_col) VALUES
+('2024-11-18 00:00:02', parse_vec('[4.0, 5.0, 6.0]'));
+```
+
+Use `vec_to_string` to display a vector:
+
+```sql
+SELECT ts, vec_to_string(vec_col) FROM vecs;
+```
+
+<AnchorAlias id="vector-calculations" />
+
+For arithmetic, aggregation, and distance functions, see [Vector Functions](/reference/sql/functions/vector.md).
+
 ## Data types compatible with MySQL and PostgreSQL
 
 ### Type aliases
@@ -387,7 +424,7 @@ In addition to the `Timestamp` types used as the default time type in GreptimeDB
 | Type name  | Description                                                                               | Size    |
 | ---------- | ----------------------------------------------------------------------------------------- | ------- |
 | `Date`     | 32-bit date values represent the days since UNIX Epoch                                    | 4 Bytes |
-| `DateTime` | 64-bit timestamp values with milliseconds precision, equivalent to `TimestampMicrosecond` | 8 Bytes |
+| `DateTime` | 64-bit timestamp values with microseconds precision, equivalent to `TimestampMicrosecond` | 8 Bytes |
 
 ## Examples
 
@@ -398,7 +435,7 @@ CREATE TABLE data_types (
   s STRING,
   vbi BINARY,
   b BOOLEAN,
-  tint INT8,
+  tint TINYINT,
   sint INT16,
   i INT32,
   bint INT64,
@@ -424,7 +461,7 @@ CREATE TABLE data_types (
 DESC TABLE data_types;
 ```
 
-```sql
+```text
 +--------+----------------------+------+------+---------------------+---------------+
 | Column | Type                 | Key  | Null | Default             | Semantic Type |
 +--------+----------------------+------+------+---------------------+---------------+

@@ -26,12 +26,13 @@ GreptimeDB 还提供以下 MySQL 兼容的字符串函数：
 * `insert(str, pos, len, newstr)` - 在指定位置插入子串
 * `space(N)` - 返回包含 N 个空格的字符串
 * `format(X, D)` - 使用千位分隔符格式化数字，并保留 D 位小数
+* `ucase(str)`、`lcase(str)` 和 `mid(str, pos, len)` - [`upper`](./df-functions.md#upper)、[`lower`](./df-functions.md#lower) 和 [`substr`](./df-functions.md#substr) 的别名
 
 ### regexp_extract
 
 提取字符串中与[正则表达式](https://docs.rs/regex/latest/regex/#syntax)匹配的第一个子串。如果没有找到匹配项则返回 `NULL`。
 
-```sql
+```sql no-run
 regexp_extract(str, regexp)
 ```
 
@@ -63,7 +64,7 @@ SELECT regexp_extract('no match here', '\d+\.\d+\.\d+');
 
 返回子串 `substr` 在字符串 `str` 中第一次出现的位置。可选参数 `pos` 指定搜索起始位置。如果未找到子串则返回 0。
 
-```sql
+```sql no-run
 locate(substr, str[, pos])
 ```
 
@@ -90,7 +91,7 @@ SELECT locate('xyz', 'hello world');
 
 从字符串列表中返回第 N 个字符串。如果 N 小于 1、大于字符串数量或为 `NULL`，则返回 `NULL`。
 
-```sql
+```sql no-run
 elt(N, str1, str2, str3, ...)
 ```
 
@@ -113,7 +114,7 @@ SELECT elt(0, 'apple', 'banana', 'cherry');
 
 返回 `str` 在列表中第一次出现的索引（从 1 开始）。如果未找到匹配项或 `str` 为 `NULL`，则返回 0。
 
-```sql
+```sql no-run
 field(str, str1, str2, str3, ...)
 ```
 
@@ -136,7 +137,7 @@ SELECT field('grape', 'apple', 'banana', 'cherry');
 
 在字符串的指定位置插入子串，替换指定数量的字符。
 
-```sql
+```sql no-run
 insert(str, pos, len, newstr)
 ```
 
@@ -161,7 +162,7 @@ SELECT insert('Quadratic', 3, 100, 'What');
 
 返回由 N 个空格字符组成的字符串。
 
-```sql
+```sql no-run
 space(N)
 ```
 
@@ -183,7 +184,7 @@ SELECT concat('hello', space(3), 'world');
 
 使用千位分隔符格式化数字，并保留指定的小数位数。
 
-```sql
+```sql no-run
 format(X, D)
 ```
 
@@ -212,7 +213,9 @@ DataFusion [数学函数](./df-functions.md#math-functions)。GreptimeDB 额外�
 
 ```sql
 SELECT CLAMP(10, 0, 1);
+```
 
+```text
 +------------------------------------+
 | clamp(Int64(10),Int64(0),Int64(1)) |
 +------------------------------------+
@@ -222,7 +225,9 @@ SELECT CLAMP(10, 0, 1);
 
 ```sql
 SELECT CLAMP(0.5, 0, 1)
+```
 
+```text
 +---------------------------------------+
 | clamp(Float64(0.5),Int64(0),Int64(1)) |
 +---------------------------------------+
@@ -230,18 +235,61 @@ SELECT CLAMP(0.5, 0, 1)
 +---------------------------------------+
 ```
 
+### clamp_min
+
+* `clamp_min(value, lower)` 将小于下限的值替换为下限：
+
+```sql
+SELECT clamp_min(5, 10);
+```
+
+```text
++-------------------------------+
+| clamp_min(Int64(5),Int64(10)) |
++-------------------------------+
+|                            10 |
++-------------------------------+
+```
+
+### clamp_max
+
+* `clamp_max(value, upper)` 将大于上限的值替换为上限：
+
+```sql
+SELECT clamp_max(5, 1);
+```
+
+```text
++------------------------------+
+| clamp_max(Int64(5),Int64(1)) |
++------------------------------+
+|                            1 |
++------------------------------+
+```
+
 ### mod
 
 * `mod(x, y)` 计算除法的余数：
 ```sql
 SELECT mod(18, 4);
+```
 
+```text
 +-------------------------+
 | mod(Int64(18),Int64(4)) |
 +-------------------------+
 |                       2 |
 +-------------------------+
 ```
+
+### MySQL 别名
+
+| 别名 | 函数 |
+| --- | --- |
+| `ceiling(x)` | [`ceil`](./df-functions.md#ceil) |
+| `rand()` | [`random`](./df-functions.md#random) |
+| `std(x)` | [`stddev_pop`](./df-functions.md#stddev_pop) |
+| `variance(x)` | [`var_pop`](./df-functions.md#var_pop) |
 
 ## 日期与时间函数
 
@@ -355,7 +403,9 @@ select timezone();
 * `isnull(expression)` 判断表达式是否为 `NULL`：
 ```sql
  SELECT isnull(1);
+```
 
+```text
  +------------------+
 | isnull(Int64(1)) |
 +------------------+
@@ -365,7 +415,9 @@ select timezone();
 
 ```sql
 SELECT isnull(NULL);
+```
 
+```text
 +--------------+
 | isnull(NULL) |
 +--------------+
@@ -380,13 +432,20 @@ SELECT isnull(NULL);
 
 ```sql
 select database();
+```
 
+```text
 +------------+
 | database() |
 +------------+
 | public     |
 +------------+
 ```
+
+* `schema()` 和 `current_schema()` 返回当前会话数据库，与 `database()` 相同。
+* `user()`、`current_user()` 和 `session_user()` 返回当前会话的用户名。
+* `connection_id()` 返回当前连接的 ID，PostgreSQL 中对应 `pg_backend_pid()`。该 ID 可在同一个 Frontend 上用于 [`KILL QUERY`](../session.md#kill)，不同 Frontend 的 ID 可能重复。
+* `read_preference()` 返回当前会话的[读优先策略](/enterprise/read-replicas/query-read-replicas.md)。
 
 ## 可合并的聚合状态
 
