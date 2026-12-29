@@ -176,8 +176,6 @@ curl --data "false" http://127.0.0.1:4000/debug/enable_trace
 
 有关链路追踪配置的更多信息，请参阅[链路追踪文档](/user-guide/deployments-administration/monitoring/tracing.md)。
 
-<AnchorAlias id="工作负载调度" />
-
 ### 负载调度
 
 - **路径**: `/debug/workload_scheduler`、`/debug/workload_scheduler/enabled`、`/debug/workload_scheduler/weights`
