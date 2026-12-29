@@ -7,52 +7,77 @@ date: 2026-12-29
 
 Release date: December 29, 2026 (reissue; originally released December 26, 2026)
 
-GreptimeDB v1.4.0-beta.3 reissues the beta with updates to experimental native PromQL, metric table partitioning, and query correctness. Try it on non-production data and share your feedback.
+GreptimeDB v1.4.0-beta.3 fixes lost writes during restarts and incorrect results after flushes and repartitioning. Try the reissued build on non-production data and share your feedback.
 
 ### 👍 Highlights
 
+#### Preventing lost writes and incorrect results
+
+* During rolling restarts, Prometheus Remote Write and OTLP clients could discard batches when a temporarily unavailable region returned HTTP 400. These failures now return HTTP 503 so clients can retry. HTTP and gRPC servers wait up to three seconds for in-flight requests before stopping ([#11606](https://github.com/GreptimeTeam/greptimedb/pull/11606)).
+* With Kafka WAL, a datanode crash before a flush could lose the first acknowledged write to an unprepared topic. GreptimeDB now prepares the topic pool before allocation, but cannot recover entries previously skipped at offset 0 ([#11622](https://github.com/GreptimeTeam/greptimedb/pull/11622)).
+* Deleted rows could reappear after a flush in tables using `last_non_null` ([#11561](https://github.com/GreptimeTeam/greptimedb/pull/11561)). Repartitioning could also hide a newer write behind an older imported row with the same primary key and timestamp; the fix prevents new overwrites but does not restore earlier ones ([#11678](https://github.com/GreptimeTeam/greptimedb/pull/11678)).
+
+#### Correctness for SQL and PromQL queries
+
+* In a subquery or common table expression, `ORDER BY ... LIMIT n` could return up to `n` rows **per partition**. The limit now applies once across all partitions ([#11683](https://github.com/GreptimeTeam/greptimedb/pull/11683)).
+* The default PromQL planner now applies `or` inside selectors such as `up{host="a" or host="b"}` instead of including unrelated series ([#11269](https://github.com/GreptimeTeam/greptimedb/pull/11269)). It also matches time columns in expressions such as `failed_tasks / total_tasks` when the two tables use different time-index names ([#11267](https://github.com/GreptimeTeam/greptimedb/pull/11267)).
+
 #### Native PromQL engine (experimental)
 
-To try native PromQL, use a new database and add `experimental_narthex=true` to both the Prometheus Remote Write and query URLs, for example `/v1/prometheus/write?db=narthex&experimental_narthex=true`. The `narthex` format adds bit-packed sample encodings and shared timestamps between series ([#11669](https://github.com/GreptimeTeam/greptimedb/pull/11669)). Prometheus Remote Write 2.0 and OTLP native histograms can now be routed to companion tables in a Narthex database ([#11605](https://github.com/GreptimeTeam/greptimedb/pull/11605)). Narthex metric data regions without an explicit compaction window now default to `12h` instead of `1d`; existing regions take the new default when reopened ([#11625](https://github.com/GreptimeTeam/greptimedb/pull/11625)).
+Beta.2 Narthex databases remain readable without re-ingestion. To opt in, add `experimental_narthex=true` to both Prometheus Remote Write and query URLs, for example `/v1/prometheus/write?db=narthex&experimental_narthex=true`.
+
+* With bit-packed samples and shared timestamps, median latency for a grouped sum of five-minute rates over 250,000 series and six hours fell from 516 ms to 263 ms, with 52% less CPU time per query. [The benchmark](https://github.com/GreptimeTeam/greptimedb/pull/11669) compared the encoding change with `main` at `7a13e48442` on an Apple M4 Max using 395 million fully cached samples.
+* Prometheus Remote Write 2.0 and OTLP can route native histograms to companion tables ([#11605](https://github.com/GreptimeTeam/greptimedb/pull/11605)).
 
 #### Default partitions for physical metric tables
 
-New physical metric tables, including automatically created ones, now use 16 hash partitions by logical table ID when no partition settings or `repartition.column.hint` are supplied. Existing tables keep their layouts, and the default distributes logical tables rather than splitting an individual logical table. To create an unpartitioned physical table, use `CREATE TABLE phy (ts TIMESTAMP TIME INDEX, val DOUBLE) ENGINE=metric WITH (physical_metric_table='true', metric_table_partitions='1')` ([#11451](https://github.com/GreptimeTeam/greptimedb/pull/11451), [#11611](https://github.com/GreptimeTeam/greptimedb/pull/11611)).
+New physical metric tables, including automatically created ones, now use 16 hash partitions by logical table ID when no partition settings or `repartition.column.hint` are supplied. Existing tables keep their layouts, and the default distributes logical tables rather than splitting an individual logical table. To choose a different count, set `metric_table_partitions` at creation. For example, to create 32 partitions, use `CREATE TABLE phy (ts TIMESTAMP TIME INDEX, val DOUBLE) ENGINE=metric WITH (physical_metric_table='true', metric_table_partitions='32')` ([#11451](https://github.com/GreptimeTeam/greptimedb/pull/11451), [#11611](https://github.com/GreptimeTeam/greptimedb/pull/11611)).
 
 #### Arrow export over PostgreSQL COPY
 
-PostgreSQL clients can stream query results as an uncompressed Arrow IPC stream with `COPY (SELECT 1) TO STDOUT WITH (FORMAT arrow)`. Use the query form of `COPY`; the `COPY n` command tag counts messages, not rows ([#10913](https://github.com/GreptimeTeam/greptimedb/pull/10913)).
+PostgreSQL clients can export query results as an Arrow IPC stream that `pyarrow.ipc.open_stream` reads directly. The `COPY n` command tag counts messages, not rows ([#10913](https://github.com/GreptimeTeam/greptimedb/pull/10913)).
+
+With `psql` configured to connect to GreptimeDB, run:
+
+```bash
+psql -X -c "COPY (SELECT 1) TO STDOUT WITH (FORMAT arrow)" > export.arrow
+```
 
 #### Prometheus lookback and query timeout
 
 The instant and range query endpoints accept Prometheus `lookback_delta` and enforce `timeout`, for example `/v1/prometheus/api/v1/query?query=up&lookback_delta=1h&timeout=5s`. If both lookback parameters are supplied, `lookback` takes precedence; if neither is supplied, the default remains `5m` ([#11437](https://github.com/GreptimeTeam/greptimedb/pull/11437)). The query timeout is bounded by the request timeout when that is shorter ([#11703](https://github.com/GreptimeTeam/greptimedb/pull/11703)).
 
-#### Correctness for nested limits and PromQL joins
-
-* An inner `ORDER BY ... LIMIT` now applies across all input partitions, so `SELECT ts, v FROM (SELECT ts, v FROM topn_repro ORDER BY ts DESC LIMIT 2) ORDER BY ts` returns at most two rows ([#11683](https://github.com/GreptimeTeam/greptimedb/pull/11683)).
-* The default PromQL planner now matches time columns correctly in binary expressions such as `failed_tasks / total_tasks` when the two tables use different time-index names ([#11267](https://github.com/GreptimeTeam/greptimedb/pull/11267)).
-
 #### Other new features
 
+* Query `information_schema.compaction_progress` to see how much data in each region and time window has reached level 1. It reports a fraction of bytes, not the completion percentage of a running task ([#11483](https://github.com/GreptimeTeam/greptimedb/pull/11483)).
 * HTTP error responses now include `x-greptime-err-retry-hint`, for example `retryable` or `non_retryable` ([#11529](https://github.com/GreptimeTeam/greptimedb/pull/11529)).
 * Set individual metadata cache entry limits with environment variables such as `GREPTIMEDB_TABLE_INFO_CACHE_MAX_ENTRIES=262144` ([#11532](https://github.com/GreptimeTeam/greptimedb/pull/11532)).
 * On Linux, jemalloc background purging is enabled by default unless explicitly disabled with `MALLOC_CONF=background_thread:false` ([#11582](https://github.com/GreptimeTeam/greptimedb/pull/11582)).
 
 ### Upgrade and compatibility notes
 
-**Review Narthex data and exemplar compatibility, Remote Write labels, table creation, protocol validation, and Kafka WAL availability before upgrading.**
+**If you installed the December 26 build, download the replacement.** The December 26 and December 29 builds both report `v1.4.0-beta.3`. Run `SELECT build()` and check that the `commit` field starts with `f22555f4` for the reissue.
 
-* **Breaking:** **Older datanodes cannot read new Narthex sample encodings or shared timestamps.** During a rolling upgrade, keep maintenance mode enabled and do not migrate regions until all datanodes are upgraded; do not downgrade data already written in the new format ([#11669](https://github.com/GreptimeTeam/greptimedb/pull/11669)).
-* **Breaking:** **Historical exemplars in the pre-release shared `greptime_metrics_exemplars` table are no longer returned by the exemplar query API.** They are not deleted or automatically migrated; retain the old table if you need the historical data ([#11605](https://github.com/GreptimeTeam/greptimedb/pull/11605)).
+* **Check the query memory limit when replacing configuration files.** The new example files comment out `memory_pool_size = "50%"` under `[query]`, leaving query memory unlimited by default. Set it explicitly to retain the previous limit ([#11705](https://github.com/GreptimeTeam/greptimedb/pull/11705)).
+* **Breaking:** **Update retry policies and alerts for HTTP 503.** Requests to a restarting or moving region can now return 503 instead of 400, 401, or 500. If a write succeeded before the connection failed, retrying it can duplicate rows in append-only tables ([#11606](https://github.com/GreptimeTeam/greptimedb/pull/11606)).
 * **Breaking:** **Prometheus Remote Write v1 and v2 now omit empty ordinary series labels.** Existing rows and their series keys are unchanged, so a sender that continues writing `zone=""` can start a new series, `rate` or `increase` can miss the increment across the boundary, and SQL `WHERE zone = ''` no longer matches the new rows; account for the split in queries and dashboards ([#11485](https://github.com/GreptimeTeam/greptimedb/pull/11485)).
-* **Breaking:** **Recreating physical metric tables from older DDL can change their partition layout.** Check exported DDL and workflows that set partition columns later ([#11611](https://github.com/GreptimeTeam/greptimedb/pull/11611)).
+* **Breaking:** **Recreating physical metric tables from older DDL can change their partition layout.** Add `metric_table_partitions = '1'` to `WITH` to keep a single partition or if you plan to run `ALTER TABLE ... PARTITION ON COLUMNS` later ([#11611](https://github.com/GreptimeTeam/greptimedb/pull/11611)).
 * **Breaking:** **Open-source builds no longer allow splitting physical metric tables by `__tsid`.** Use `__table_id` instead; merging partitions already split by `__tsid` remains allowed ([#11611](https://github.com/GreptimeTeam/greptimedb/pull/11611)).
-* **Companion tables have independent table-level retention.** Changing a physical metric table's `ttl` does not update its histogram or exemplar companion tables; review their retention separately ([#11605](https://github.com/GreptimeTeam/greptimedb/pull/11605)).
 * **Breaking:** **Previously ignored or lossy protocol input can now fail.** Fix fractional or out-of-range numeric parameters bound to integer types in PostgreSQL or MySQL, invalid HTTP `x-greptime-timezone` headers, malformed nonempty Arrow Flight `DoPut` metadata, and unsupported PostgreSQL `COPY TO STDOUT` options; invalid or zero Prometheus query timeouts are also rejected ([#11423](https://github.com/GreptimeTeam/greptimedb/pull/11423), [#11703](https://github.com/GreptimeTeam/greptimedb/pull/11703)).
 * **Breaking:** **Error responses have changed.** Jaeger error `code` now uses the HTTP status code, and internal error details are masked in Elasticsearch bulk, Splunk HEC, and Jaeger responses; update clients that inspect them ([#11703](https://github.com/GreptimeTeam/greptimedb/pull/11703)).
 * **Breaking:** **Compaction windows shorter than one second are rejected on CREATE and ALTER.** Existing regions with such a window still open but can panic on writes; change the table's `compaction.twcs.time_window` to at least `1s` ([#11702](https://github.com/GreptimeTeam/greptimedb/pull/11702)).
-* **Kafka WAL allocation now requires a prepared topic pool.** For nonempty allocations, one unavailable topic can block the whole pool, so check topic availability and leadership if table creation or repartitioning retries; this fix does not recover an earlier WAL entry already skipped at offset 0 ([#11622](https://github.com/GreptimeTeam/greptimedb/pull/11622)).
+* **Check Kafka WAL topic availability.** A single unavailable topic can block allocation across the pool until activation succeeds. If table creation or repartitioning stalls, check that every topic has a leader ([#11622](https://github.com/GreptimeTeam/greptimedb/pull/11622)).
+
+If you use the experimental native PromQL engine:
+
+* **Breaking:** **Older datanodes, including the December 26 build, cannot read the new Narthex sample encodings or shared timestamps.** Keep maintenance mode enabled and avoid region migrations until all datanodes are upgraded. Do not downgrade after writing the new format ([#11669](https://github.com/GreptimeTeam/greptimedb/pull/11669)).
+* **The default compaction window changes from `1d` to `12h`.** Existing regions without an explicit window use the new default when reopened. To keep the old window, run `ALTER TABLE <physical_table> SET 'compaction.twcs.time_window' = '1d'` ([#11625](https://github.com/GreptimeTeam/greptimedb/pull/11625)).
 * **Native Prometheus metadata time filtering is approximate.** For Narthex metadata requests, a time range can include a series without a sample inside that range; do not use the result as an exact sample-time filter ([#11276](https://github.com/GreptimeTeam/greptimedb/pull/11276)).
+
+If you store exemplars or native histograms:
+
+* **Breaking:** **Historical exemplars in the pre-release shared `greptime_metrics_exemplars` table are no longer returned by the exemplar query API.** They are not deleted or automatically migrated; retain the old table if you need the historical data ([#11605](https://github.com/GreptimeTeam/greptimedb/pull/11605)).
+* **Companion tables have independent table-level retention.** Changing a physical metric table's `ttl` does not update its histogram or exemplar companion tables; review their retention separately ([#11605](https://github.com/GreptimeTeam/greptimedb/pull/11605)).
 
 ### Try it
 
