@@ -1,0 +1,18 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="840" height="182" viewBox="0 0 840 182" role="img" aria-labelledby="title desc" font-family="-apple-system,BlinkMacSystemFont,'Segoe UI',Inter,'PingFang SC','Noto Sans CJK SC',sans-serif">
+<title id="title">RPO and RTO</title>
+<desc id="desc">On a timeline, the data written between the last recovery point and the disaster is lost, which RPO limits. The time between the disaster and the restored service is the downtime, which RTO limits.</desc>
+<defs><marker id="a" markerWidth="7" markerHeight="7" refX="6" refY="3.5" orient="auto-start-reverse"><path d="M0.5,0.5 L6.5,3.5 L0.5,6.5 z" fill="#8B819C"/></marker><marker id="g" markerWidth="7" markerHeight="7" refX="6" refY="3.5" orient="auto-start-reverse"><path d="M0.5,0.5 L6.5,3.5 L0.5,6.5 z" fill="#2A8F57"/></marker></defs>
+<rect x="0.5" y="0.5" width="839" height="181" rx="10" fill="#fff" stroke="#E8E3EE"/>
+<path d="M60 96 L780 96" fill="none" stroke="#8B819C" stroke-width="1.5" marker-end="url(#a)"/>
+<line x1="200" y1="56" x2="200" y2="136" stroke="#2E1F47" stroke-width="1.5"/>
+<text x="200" y="42" text-anchor="middle" font-size="15" font-weight="600" fill="#2E1F47">Last recovery point</text>
+<line x1="420" y1="56" x2="420" y2="136" stroke="#C2413B" stroke-width="1.5"/>
+<text x="420" y="42" text-anchor="middle" font-size="15" font-weight="600" fill="#C2413B">Disaster</text>
+<line x1="660" y1="56" x2="660" y2="136" stroke="#2E1F47" stroke-width="1.5"/>
+<text x="660" y="42" text-anchor="middle" font-size="15" font-weight="600" fill="#2E1F47">Service restored</text>
+<line x1="204" y1="124" x2="416" y2="124" stroke="#C2413B" stroke-width="4"/>
+<line x1="424" y1="124" x2="656" y2="124" stroke="#7A2FF2" stroke-width="4"/>
+<text x="310" y="156" text-anchor="middle" font-size="14" font-weight="600" fill="#C2413B">Lost data (RPO)</text>
+<text x="540" y="156" text-anchor="middle" font-size="14" font-weight="600" fill="#7A2FF2">Downtime (RTO)</text>
+<text x="780" y="82" text-anchor="middle" font-size="13" font-weight="400" fill="#6B6280">Time</text>
+</svg>

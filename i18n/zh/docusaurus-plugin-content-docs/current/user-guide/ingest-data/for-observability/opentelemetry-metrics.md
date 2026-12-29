@@ -44,10 +44,10 @@ GreptimeDB 保存原始区间值，并添加 `otlp_aggregation_temporality="delt
 参考[这里](https://grafana.com/blog/2023/09/26/opentelemetry-metrics-a-guide-to-delta-vs.-cumulative-temporality-trade-offs/)获取更多背景信息。
 
 你可以通过设置 HTTP 请求头来调整预处理的行为。以下是选项列表：
-1. `x-greptime-otlp-metric-promote-all-resource-attrs`: 保存所有 resource 资源。默认是 `false`。
-2. `x-greptime-otlp-metric-promote-resource-attrs`: 如果不保存所有 resource 资源，需要保存的资源名称列表，用 `;` 连接。
-3. `x-greptime-otlp-metric-ignore-resource-attrs`: 如果保存所有的 resource 资源，需要丢弃的资源名称列表，用 `;` 连接。
-4. `x-greptime-otlp-metric-promote-scope-attrs`: 是否需要保存 scope 资源。默认是 `false`。
+1. `x-greptime-otlp-metric-promote-all-resource-attrs`: 保存所有 resource 属性。默认是 `false`。
+2. `x-greptime-otlp-metric-promote-resource-attrs`: 不保存所有 resource 属性时，除默认列表外还要保存的属性名称列表，用 `;` 连接。
+3. `x-greptime-otlp-metric-ignore-resource-attrs`: 保存所有 resource 属性时，需要丢弃的属性名称列表，用 `;` 连接。
+4. `x-greptime-otlp-metric-promote-scope-attrs`: 是否保存 scope 属性。默认是 `false`。
 5. `x-greptime-otlp-metric-translation-strategy`: 在保存前如何转换 OTLP 指标名（表名）和标签名（tag 列）。默认是 `UnderscoreEscapingWithSuffixes`。
 
 `x-greptime-otlp-metric-translation-strategy` 请求头支持以下取值：

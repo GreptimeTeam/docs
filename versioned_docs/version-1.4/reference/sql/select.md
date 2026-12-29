@@ -212,3 +212,18 @@ ALIGN '5s' BY (host) FILL PREV;
 ```
 
 Please refer to [RANGE QUERY](range.md) for more information.
+
+## Set operations (UNION, INTERSECT, and EXCEPT)
+
+Set operations combine the results of queries that return the same number of columns with compatible types:
+
+- `UNION` returns the distinct rows of both queries. `UNION ALL` keeps duplicates.
+- `INTERSECT` returns the distinct rows that appear in both queries.
+- `EXCEPT` returns the distinct rows of the first query that do not appear in the second query.
+
+```sql
+SELECT idc FROM system_metrics
+UNION
+SELECT idc_id FROM idc_info
+ORDER BY idc;
+```

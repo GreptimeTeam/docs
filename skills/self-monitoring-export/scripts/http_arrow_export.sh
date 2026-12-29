@@ -159,6 +159,7 @@ if [[ -n "${AUTH_HEADER:-}" ]]; then
 fi
 
 last_status=1
+exported=false
 final_output=""
 final_headers=""
 for encoding in zstd lz4; do
@@ -180,13 +181,21 @@ for encoding in zstd lz4; do
     echo "export_path=${final_output}"
     echo "headers_path=${final_headers}"
     echo "requested_encoding=${encoding}"
+    exported=true
     break
+  else
+    last_status=$?
   fi
-  last_status=$?
+  # Exit code 22 is an HTTP error; after other failures the file can hold partial results.
+  if [[ "$last_status" -eq 22 && -s "$tmp_output" ]]; then
+    echo "${encoding} request failed:" >&2
+    cat -- "$tmp_output" >&2
+    echo >&2
+  fi
+  rm -f -- "$tmp_output" "$tmp_headers"
 done
 
-if [[ -z "$final_output" || ! -s "$final_output" ]]; then
-  rm -f -- "$tmp_output" "$tmp_headers"
+if [[ "$exported" != true ]]; then
   echo "HTTP port export failed for zstd and lz4 encodings" >&2
   exit "$last_status"
 fi

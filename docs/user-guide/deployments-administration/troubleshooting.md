@@ -259,8 +259,34 @@ ServerError { protocol_error: OffsetOutOfRange, ... }
 **Fix**:
 
 1. If the records still exist in a Kafka backup or a mirror, restore the topic and restart the Datanode.
-2. Otherwise, set `overwrite_entry_start_id = true` in the `[wal]` section of the Datanode, and restart it. The Datanode then replays from the earliest record that is still available. The unflushed writes in the deleted records are lost, so load them again from the source if you need them. After the Regions are open, set the option back to `false`, so that the Datanode reports any later gap in the WAL.
-3. Correct the retention of the WAL topics as described in [Remote WAL configuration](/user-guide/deployments-administration/wal/remote-wal/configuration.md#required-settings-and-limitations).
+2. Otherwise, set `overwrite_entry_start_id = true` in the `[wal]` section of the Datanode, and restart it. The Datanode then replays from the earliest record that is still available. The unflushed writes in the deleted records are lost, so load them again from the source if you need them.
+3. After the Regions are open, write new rows to each affected Region and flush its table with [`ADMIN flush_table`](/reference/sql/admin.md). For a partitioned table, the new rows must cover the partition of each affected Region.
+
+   For Metric Engine, writing to an existing logical table is not enough, because each physical Region also has metadata in the WAL. Create a temporary logical table on the affected physical table, write rows to it that cover the affected partitions, and flush the physical table. If the physical table is partitioned, include its partition columns in the logical table:
+
+   ```sql no-run
+   CREATE TABLE wal_reset (
+     ts TIMESTAMP TIME INDEX,
+     val DOUBLE,
+     host STRING PRIMARY KEY
+   ) ENGINE = metric WITH ('on_physical_table' = 'greptime_physical_table');
+
+   INSERT INTO wal_reset (ts, val, host) VALUES (now(), 0, 'host1');
+
+   ADMIN flush_table('greptime_physical_table');
+
+   DROP TABLE wal_reset;
+   ```
+
+4. Set `overwrite_entry_start_id` back to `false` and restart the Datanode, so that it reports any later gap in the WAL. If it still reports `OffsetOutOfRange`, a Region was missed: set the option to `true` again and repeat step 3 for that Region.
+5. For Metric Engine, query the logical tables that were created or altered shortly before the failure. Their definitions may have been in the deleted records. If a query returns `RegionId ... not found` or `No field named ...`, [reconcile](/user-guide/deployments-administration/maintenance/table-reconciliation.md) the database:
+
+   ```sql no-run
+   ADMIN reconcile_database('public');
+   ```
+
+   Wait until `ADMIN procedure_state('<procedure_id>')` returns `Done`. The missing logical tables are then available again in the physical table. A column whose definition was lost is removed from the table, so add it again with `ALTER TABLE`. Then load the lost rows.
+6. Correct the retention of the WAL topics as described in [Remote WAL configuration](/user-guide/deployments-administration/wal/remote-wal/configuration.md#required-settings-and-limitations).
 
 ### Kafka is unavailable
 

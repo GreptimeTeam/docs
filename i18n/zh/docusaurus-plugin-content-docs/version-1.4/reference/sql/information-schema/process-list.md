@@ -51,7 +51,7 @@ DESC PROCESS_LIST;
 
 # 终止一个查询
 
-当从 `PROCESS_LIST` 表中识别到正在运行的查询时，你可以使用 `KILL <PROCESS_ID>` 语句终止该查询，其中 `<PROCESS_ID>` 是 `PROCESS_LIST` 表中的 `id` 字段。
+要终止正在运行的查询，执行 `KILL '<PROCESS_ID>'`，其中 `<PROCESS_ID>` 是 `PROCESS_LIST` 表中的 `id` 字段。
 
 ```text
 mysql> select * from process_list;

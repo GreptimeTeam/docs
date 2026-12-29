@@ -7,7 +7,7 @@ description: How logs reach GreptimeDB, how pipelines parse and transform them o
 
 Logs are stored in the same engine as metrics and traces, so a log table can be queried with SQL and joined against the other signals. What is specific to logs is the stage before storage: a pipeline parses a raw line into columns and decides which of them get indexed.
 
-![log-collection-flow](/log-collection-flow.drawio.svg)
+![A collector sends logs from applications, systems, and devices to GreptimeDB, where a pipeline parses and transforms them into a log table.](/log-ingestion-flow.svg)
 
 A log collector sends raw lines to GreptimeDB, a pipeline turns them into rows, and the result is a table you can search with SQL and full-text indexes.
 

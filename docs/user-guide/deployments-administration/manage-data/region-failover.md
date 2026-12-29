@@ -47,7 +47,7 @@ The amount of data read depends on two factors:
 
 For example, configure 128 topics for [metasrv](/user-guide/deployments-administration/configuration/metasrv.md), and if the whole cluster holds 1024 regions (physical regions), every 8 regions will share one topic. A Datanode that recovers all 8 regions of a topic in one batch reads the topic once. A Datanode that recovers only Region 3, as shown in Figure 1, also reads the entries of the other 7 regions.
 
-![Read Amplification](/remote-wal-read-amplification.png)
+![To recover Region 3, the Datanode reads the shared topic from the earliest position that Region 3 needs to the latest entry. Of the 21 entries read, 3 belong to Region 3.](/remote-wal-region-replay.svg)
 
 <p style={{"textAlign": "center"}}><b>(Figure 1: recovering only Region 3 also reads the entries of the other regions in the topic)</b></p>
 

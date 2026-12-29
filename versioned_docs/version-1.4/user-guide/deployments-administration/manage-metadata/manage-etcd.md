@@ -102,13 +102,13 @@ kubectl -n etcd-cluster \
 <details>
   <summary>Expected Output</summary>
 ```bash
-+----------------------------------------+------------------+---------+---------+-----------+------------+-----------+------------+--------------------+--------+
-|                ENDPOINT                |        ID        | VERSION | DB SIZE | IS LEADER | IS LEARNER | RAFT TERM | RAFT INDEX | RAFT APPLIED INDEX | ERRORS |
-+----------------------------------------+------------------+---------+---------+-----------+------------+-----------+------------+--------------------+--------+
-| etcd-0.etcd-headless.etcd-cluster:2379 | 680910587385ae31 |  3.5.15 |   20 kB |     false |      false |         4 |      73991 |              73991 |        |
-| etcd-1.etcd-headless.etcd-cluster:2379 | d6980d56f5e3d817 |  3.5.15 |   20 kB |     false |      false |         4 |      73991 |              73991 |        |
-| etcd-2.etcd-headless.etcd-cluster:2379 | 12664fc67659db0a |  3.5.15 |   20 kB |      true |      false |         4 |      73991 |              73991 |        |
-+----------------------------------------+------------------+---------+---------+-----------+------------+-----------+------------+--------------------+--------+
++----------------------------------------+------------------+---------+-----------------+---------+--------+-----------------------+--------+-----------+------------+-----------+------------+--------------------+--------+--------------------------+-------------------+
+|                ENDPOINT                |        ID        | VERSION | STORAGE VERSION | DB SIZE | IN USE | PERCENTAGE NOT IN USE | QUOTA  | IS LEADER | IS LEARNER | RAFT TERM | RAFT INDEX | RAFT APPLIED INDEX | ERRORS | DOWNGRADE TARGET VERSION | DOWNGRADE ENABLED |
++----------------------------------------+------------------+---------+-----------------+---------+--------+-----------------------+--------+-----------+------------+-----------+------------+--------------------+--------+--------------------------+-------------------+
+| etcd-0.etcd-headless.etcd-cluster:2379 | 680910587385ae31 |   3.6.1 |           3.6.0 |  332 kB | 258 kB |                   23% | 8.6 GB |     false |      false |        25 |       2164 |               2164 |        |                          |             false |
+| etcd-1.etcd-headless.etcd-cluster:2379 | d6980d56f5e3d817 |   3.6.1 |           3.6.0 |  332 kB | 258 kB |                   23% | 8.6 GB |     false |      false |        25 |       2164 |               2164 |        |                          |             false |
+| etcd-2.etcd-headless.etcd-cluster:2379 | 12664fc67659db0a |   3.6.1 |           3.6.0 |  332 kB | 258 kB |                   23% | 8.6 GB |      true |      false |        25 |       2164 |               2164 |        |                          |             false |
++----------------------------------------+------------------+---------+-----------------+---------+--------+-----------------------+--------+-----------+------------+-----------+------------+--------------------+--------+--------------------------+-------------------+
 ```
 </details>
 
@@ -207,7 +207,16 @@ db-2025-01-06_11-18  db-2025-01-06_11-20  db-2025-01-06_11-22
 
 When you encounter etcd data loss or corruption, such as critical information stored in etcd being accidentally deleted, or catastrophic cluster failure that prevents recovery, you need to perform an etcd restore. Additionally, restoring etcd can also be useful for development and testing purposes.
 
-Before recovery, you need to stop writing data to the etcd cluster (stop GreptimeDB Metasrv writing) and create the latest snapshot file use for recovery.
+Before recovery, stop writing data to the etcd cluster (stop GreptimeDB Metasrv writing). Then choose the snapshot according to the state of the source cluster:
+
+- **The cluster lost its majority, but a member is still running**: Run `etcdctl snapshot save` against that member and copy the file to the PVC that `existingClaim` names. If the member had lost contact with the others before the failure, compare the revision of the file with that of the latest scheduled snapshot by using `etcdutl snapshot status`, and use the higher one.
+- **Metadata was deleted or corrupted, or no member is available**: Use the latest snapshot taken before the incident. Copy it outside the backup directory first, because the backup CronJob keeps only the number of snapshots set by `snapshotHistoryLimit` and deletes older ones. A snapshot taken after a deletion no longer contains the deleted metadata.
+- **The source cluster is healthy, for example in a planned move**: Create a new snapshot with the backup CronJob, and wait for the Job to complete:
+
+  ```bash
+  kubectl -n etcd-cluster create job --from=cronjob/etcd-snapshotter etcd-snapshot-manual
+  kubectl -n etcd-cluster wait --for=condition=complete job/etcd-snapshot-manual --timeout=300s
+  ```
 
 Add the following configuration file and name it `etcd-restore.yaml`. Note that **existingClaim** is the name of your NFS PVC, and **snapshotFilename** is change to the etcd snapshot file name:
 

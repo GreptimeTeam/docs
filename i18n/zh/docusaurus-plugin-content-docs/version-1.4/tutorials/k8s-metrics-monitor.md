@@ -32,7 +32,7 @@ Kubernetes 主要监控以下信息：
 
 监控架构由以下组件组成：
 
-![Kubernetes 监控架构](/k8s-metrics-monitor-architecture.drawio.svg)
+![Prometheus 抓取 kube-state-metrics 和 Node Exporter 的指标，通过 Remote Write 写入 GreptimeDB，Grafana 从 GreptimeDB 查询。](/k8s-metrics-monitoring.zh.svg)
 
 **组件：**
 

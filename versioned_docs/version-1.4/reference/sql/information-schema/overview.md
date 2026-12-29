@@ -21,7 +21,7 @@ The tables below distinguish implemented metadata tables from compatibility tabl
 | [`COLLATION_CHARACTER_SET_APPLICABILITY`](./collation-character-set-applicability.md) | Explains which collations apply to which character sets. |
 | [`COLUMNS`](./columns.md) | Provides a list of columns for all tables. |
 | `COLUMN_PRIVILEGES` | Not implemented. Returns zero rows. |
-| `COLUMN_STATISTICS` | Not supported. |
+| `COLUMN_STATISTICS` | Not implemented. Returns zero rows. |
 | [`ENGINES`](./engines.md) | Provides a list of supported storage engines. |
 | `EVENTS` | Not implemented. Returns zero rows. |
 | `FILES` | Not implemented. Returns zero rows. |
@@ -65,10 +65,10 @@ The tables below distinguish implemented metadata tables from compatibility tabl
 | [`FLOW_STATISTICS`](./flow-statistics.md) | Provides runtime statistics for flows.|
 | [`PROCEDURE_INFO`](./procedure-info.md) | Procedure information.|
 | [`PROCESS_LIST`](./process-list.md) | Running queries information.|
-| [`RECYCLE_BIN`](./recycle-bin.md) | Provides soft-dropped tables that are still eligible for restore. |
+| [`RECYCLE_BIN`](./recycle-bin.md) | Available in GreptimeDB Enterprise. Provides soft-dropped tables that are still eligible for restore. |
 | [`TABLE_SEMANTICS`](./table-semantics.md) | Provides an experimental view over table semantic metadata. |
 | [`SSTS_INDEX_META`](./ssts-index-meta.md) | Provides SST index metadata including inverted indexes, fulltext indexes, and bloom filters.|
 | [`SSTS_MANIFEST`](./ssts-manifest.md) | Provides SST file information from the manifest including file paths, sizes, time ranges, row counts, and encoded primary key ranges.|
 | [`SSTS_STORAGE`](./ssts-storage.md) | Provides SST file information from the storage layer for verification and debugging.|
-| [`TRIGGERS`](./triggers.md) | Provides the trigger information. |
-| [`ALERTS`](./alerts.md) | Provides the alert information. |
+| [`TRIGGERS`](./triggers.md) | Available in GreptimeDB Enterprise. Provides the trigger information. |
+| [`ALERTS`](./alerts.md) | Available in GreptimeDB Enterprise. Provides the alert information. |

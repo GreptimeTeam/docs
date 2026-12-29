@@ -414,15 +414,12 @@ For example, with the origin alignment time `2023-12-01T00:00:00` and `ALIGN '5s
 These time windows are left-closed and right-open intervals
 that satisfy the condition `[alignment timestamp, alignment timestamp + range)`.
 
-The following images can help you understand the time range window more visually:
+The `ALIGN` step and the `RANGE` length together decide how the windows cover the data:
 
-When the query resolution is greater than the time range window, the metrics data will be calculated for only one time range window.
+- When `ALIGN` is larger than `RANGE`, there are gaps between windows, and rows in the gaps are not used.
+- When `ALIGN` is smaller than `RANGE`, windows overlap, and a row can count toward several windows.
 
-![align > range](/align_greater_than_range.png)
-
-When the query resolution is less than the time range window, the metrics data will be calculated for multiple time range windows.
-
-![align < range](/align_less_than_range.png)
+![With ALIGN '10s' and RANGE '5s', each window covers the first half of a step. With ALIGN '5s' and RANGE '10s', each window overlaps the next one by half.](/range-query-windows.svg)
 
 ### Align to specific timestamp
 

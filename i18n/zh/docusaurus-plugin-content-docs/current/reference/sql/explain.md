@@ -10,12 +10,22 @@ description: EXPLAIN 用于提供语句的执行计划，ANALYZE 子句将执行
 ## Syntax
 
 ```sql no-run
-EXPLAIN [ANALYZE] [VERBOSE] SELECT ...
+EXPLAIN [ANALYZE] [VERBOSE] [FORMAT format] SELECT ...
 ```
 
 `ANALYZE` 子句将执行语句并测量每个计划节点花费的时间以及输出的总行数等。
 
 `VERBOSE` 子句可以进一步提供执行计划时详细的信息。
+
+`FORMAT` 子句用于指定输出格式，不能与 `VERBOSE` 同时使用：
+
+- `EXPLAIN` 支持 `TREE`（以树形展示物理计划）和 `GRAPHVIZ`（以 DOT 语言返回计划）。
+- `EXPLAIN ANALYZE` 支持 `TEXT`（默认）和 `JSON`。
+
+```sql
+EXPLAIN FORMAT TREE SELECT * FROM monitor;
+EXPLAIN ANALYZE FORMAT JSON SELECT * FROM monitor;
+```
 
 ## 示例
 

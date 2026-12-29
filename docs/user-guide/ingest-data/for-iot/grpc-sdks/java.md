@@ -290,6 +290,11 @@ Bulk Write uses Arrow Flight `DoPut`. To disable WAL with the `insert_skip_wal` 
    - Insert API (which supports auto table creation), or
    - SQL DDL statements (CREATE TABLE)
 2. **Schema Matching**: Columns in the table template must match the target table's column types, time index, and nullability constraints. By default, the server adds template columns that do not exist in the table as field columns. See [Bulk Write schema updates](/user-guide/protocols/grpc.md#bulk-write-schema-updates).
+3. **JVM Option on Java 9 or Later**: Start the application with `--add-opens=java.base/java.nio=ALL-UNNAMED`. Bulk Write stores data in [Apache Arrow](https://arrow.apache.org/java/current/install.html) buffers, which need access to this JDK package. Without the option, Java 17 fails with `Failed to initialize MemoryUtil`:
+
+   ```shell
+   java --add-opens=java.base/java.nio=ALL-UNNAMED -jar <your-application>.jar
+   ```
 
 This API supports writing to one table per stream and handles large data volumes (up to 200MB per write) with adaptive flow control. Performance advantages include:
 - Off-heap memory management with Arrow buffers
@@ -344,7 +349,7 @@ The Bulk Write API can be configured with several options to optimize performanc
 BulkWrite.Config cfg = BulkWrite.Config.newBuilder()
         .allocatorInitReservation(64 * 1024 * 1024L) // Customize memory allocation: 64MB initial reservation
         .allocatorMaxAllocation(4 * 1024 * 1024 * 1024L) // Customize memory allocation: 4GB max allocation
-        .timeoutMsPerMessage(60 * 1000) // 60 seconds timeout per request
+        .timeoutMsPerMessage(60 * 1000) // 60 seconds timeout for each wait
         .maxRequestsInFlight(8) // Concurrency Control: Configure with 8 maximum in-flight requests
         .build();
 // Enable Zstd compression
@@ -352,6 +357,8 @@ Context ctx = Context.newDefault().withCompression(Compression.Zstd);
 
 BulkStreamWriter writer = client.bulkStreamWriter(schema, cfg, ctx);
 ```
+
+`timeoutMsPerMessage` limits each wait separately: for an in-flight slot, for the stream to become ready, for the response to a batch, and for the stream to complete. A writer cannot be reused after a timeout. Close it, create a new one, and send the batch again. If the server had already written the batch, an append-only table keeps the rows twice. See the [retry example](https://github.com/GreptimeTeam/greptimedb-ingester-java/blob/vVAR::javaSdkVersion/ingester-example/src/main/java/io/greptime/quickstart/write/BulkWriteWithRetryQuickStart.java).
 
 ### Resource Management
 

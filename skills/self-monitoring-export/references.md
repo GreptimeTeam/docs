@@ -15,7 +15,7 @@ Suggested source lookup flow:
 5. Search only inside that temporary source checkout.
 6. Remove the temporary source checkout after the lookup.
 
-Do not confuse this temporary source checkout with server-side `/tmp/...` paths used by `COPY TO` export examples.
+Do not confuse this temporary source checkout with server-side paths used by `COPY TO` export examples.
 
 GreptimeDB documentation:
 

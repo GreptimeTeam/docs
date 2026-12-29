@@ -20,12 +20,12 @@ Use cases include:
 Flow uses only the batching scheduler. Use persisted source tables. TQL and SQL queries without a usable time window require `EVAL INTERVAL`. See [Manage Flows](./manage-flow.md).
 :::
 
-Upon data insertion into the source table, the data is made available to the Flow engine.
-Flow then processes the specified computation and updates the sink table with the results.
+Data is written to the source table as usual.
+Flow regularly runs the specified query over the time windows that received new data and writes the results to the sink table.
 Source and sink tables are ordinary GreptimeDB tables: you can query them with SQL and set TTL and indexes on each.
 The following image shows the process:
 
-![Continuous Aggregation](/flow-ani.svg)
+![Data is written to the source table. Flow regularly queries the changed time windows and writes the results to the sink table. Both tables can be queried with SQL.](/flow-process.svg)
 
 ## Quick Start Example
 

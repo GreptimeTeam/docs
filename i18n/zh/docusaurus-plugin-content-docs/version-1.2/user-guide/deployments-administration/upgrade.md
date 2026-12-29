@@ -243,6 +243,8 @@ user.age = 30
 
 存储为独立的列。
 
+对于升级前创建的表，已有数据仍保留在 `user` 列，新数据写入 `user.name` 和 `user.age` 列。查询范围跨越升级时间点时，需要同时读取新旧两组列。
+
 #### Metric Engine TSID 生成算法变更
 
 **影响：** 时间序列 ID 生成优化，对查询有影响
@@ -296,7 +298,7 @@ TSID（时间序列 ID）生成算法已通过将 `mur3::Hasher128` 替换为高
 
 **影响：** SQL 语法变更
 
-有序集聚合函数现在需要 `WITHIN GROUP (ORDER BY …)` 子句。
+v0.17 的有序集聚合函数必须使用 `WITHIN GROUP (ORDER BY …)` 子句。v1.0 及更高版本同时支持新旧两种写法。
 
 **之前：**
 
@@ -310,7 +312,7 @@ SELECT approx_percentile_cont(latency, 0.95) FROM metrics;
 SELECT approx_percentile_cont(0.95) WITHIN GROUP (ORDER BY latency) FROM metrics;
 ```
 
-**需要的操作：** 更新所有使用有序集聚合函数（`approx_percentile_cont`、`approx_percentile_cont_weight` 等）的查询，包含 `WITHIN GROUP (ORDER BY …)` 子句。
+**需要的操作：** 如果查询需要在 v0.17 上运行，并且使用了 `approx_percentile_cont`、`approx_percentile_cont_with_weight` 等有序集聚合函数，请加上 `WITHIN GROUP (ORDER BY …)` 子句。从 v0.16 直接升级到 v1.0 时，这些查询无需修改。
 
 #### MySQL 协议注释样式
 
@@ -398,7 +400,6 @@ SELECT * FROM metrics;
 - [ ] 如果升级到 v1.2，搜索 PromQL 资产中的 `holt_winters(`、`fill(`、`fill_left(` 和 `fill_right(`
 - [ ] 如果升级到 v1.2，识别引用本地文件路径的 `COPY` 工作流和外部表
 - [ ] 如果升级到 v1.2，检查会把值缩窄到 `int8`/`int16`/`int32`/`uint8`/`uint16`/`uint32` 的 pipeline，以及会把负值写入无符号类型的 pipeline
-- [ ] 识别使用有序集聚合函数的查询（如果从 v0.16 或更早版本升级）
 - [ ] 识别使用 `greptime_identity` 处理 JSON 数据的 pipeline
 - [ ] 检查是否使用了已废弃的 Jaeger HTTP header（如果从 v0.17 或更早版本升级）
 - [ ] 如果使用 Metric Engine，检查指标表
@@ -418,7 +419,7 @@ SELECT * FROM metrics;
 - [ ] 如果升级到 v1.2，把 PromQL 中的 `holt_winters(...)` 调用改名为 `double_exponential_smoothing(...)`
 - [ ] 如果升级到 v1.2，重写使用 `fill`、`fill_left` 或 `fill_right` 的 PromQL 查询
 - [ ] 如果升级到 v1.2，更新依赖整数回绕的 pipeline，并在需要时显式设置 `on_failure` 策略
-- [ ] 更新使用有序集聚合的 SQL 查询以使用 `WITHIN GROUP (ORDER BY ...)`
+- [ ] 如果查询还需要在 v0.17 上运行，有序集聚合使用 `WITHIN GROUP (ORDER BY ...)` 写法
 - [ ] 更新使用 `---` 注释的 SQL 脚本改用 `--`
 - [ ] 更新访问嵌套 JSON 字段的查询以使用点号表示法
 - [ ] 如存在，移除 Jaeger header 配置

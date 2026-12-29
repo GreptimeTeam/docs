@@ -30,6 +30,7 @@
     "reference/sql/information-schema/table-constraints.md",
     "reference/sql/information-schema/table-semantics.md",
     "reference/sql/information-schema/views.md",
+    "reference/sql/session.md",
     "tutorials/k8s-metrics-monitor.md",
     "user-guide/concepts/data-model.md",
     "user-guide/flow-computation/overview.md",

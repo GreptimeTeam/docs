@@ -122,6 +122,8 @@ Processor 由一个 name 和多个配置组成，不同类型的 Processor 配�
 - <AnchorAlias id="csv" />[`csv`](/reference/pipeline/processors.md#csv): 对 log 数据字段进行 CSV 解析。
 - <AnchorAlias id="logfmt" />[`logfmt`](/reference/pipeline/processors.md#logfmt) 将空格分隔的键值对解析为对象。
 - <AnchorAlias id="json_parse" /><AnchorAlias id="json_parse-example" />[`json_parse`](/reference/pipeline/processors.md#json_parse): 将一个字段解析成 JSON 对象。
+- [`json_path`](/reference/pipeline/processors.md#json_path): 使用 JSONPath 表达式从 JSON 字段中提取值。
+- [`cmcd`](/reference/pipeline/processors.md#cmcd): 将 CMCD（Common Media Client Data）字符串解析为多个字段。
 - <AnchorAlias id="simple_extract" /><AnchorAlias id="simple_extract-示例" />[`simple_extract`](/reference/pipeline/processors.md#simple_extract): 使用简单的 key 从 JSON 数据中提取字段。
 - <AnchorAlias id="digest" /><AnchorAlias id="digest-示例" />[`digest`](/reference/pipeline/processors.md#digest): 提取日志消息模板。
 - <AnchorAlias id="select" />[`select`](/reference/pipeline/processors.md#select): 从 pipeline 执行上下文中保留或移除字段。
@@ -222,19 +224,16 @@ mysql> desc auto_trans;
 | Column        | Type                | Key  | Null | Default | Semantic Type |
 +---------------+---------------------+------+------+---------+---------------+
 | timestamp     | TimestampNanosecond | PRI  | NO   |         | TIMESTAMP     |
-| host          | String              |      | YES  |         | FIELD         |
 | http_method   | String              |      | YES  |         | FIELD         |
 | ip_address    | String              |      | YES  |         | FIELD         |
 | message       | String              |      | YES  |         | FIELD         |
 | protocol      | String              |      | YES  |         | FIELD         |
 | request_line  | String              |      | YES  |         | FIELD         |
 | response_size | String              |      | YES  |         | FIELD         |
-| service       | String              |      | YES  |         | FIELD         |
-| source_type   | String              |      | YES  |         | FIELD         |
 | status_code   | String              |      | YES  |         | FIELD         |
 | username      | String              |      | YES  |         | FIELD         |
 +---------------+---------------------+------+------+---------+---------------+
-12 rows in set (0.03 sec)
+9 rows in set (0.03 sec)
 ```
 
 可以看到所有的字段都被保存下来了，包括原始的 `message` 字段。注意所有的字段都被保存成 `String` 类型，`timestamp` 字段自动被设置成时间索引列。
@@ -254,7 +253,7 @@ GreptimeDB 目前内置了以下几种转换类型：
 - `float32`, `float64`: 浮点数类型。
 - `boolean`: 布尔类型。
 - `string`: 字符串类型。
-- `time`: 时间类型。将被转换为 GreptimeDB `timestamp(9)` 类型。
+- `time`: 时间类型。将被转换为 GreptimeDB `timestamp(9)` 类型。如需使用其他精度，在后面指定精度，例如 `time, ms` 对应 `timestamp(3)`。`timestamp` 是 `time` 的别名。
 - `epoch`: 时间戳类型。将被转换为 GreptimeDB `timestamp(n)` 类型。n 为时间戳精度，n 的值视 epoch 精度而定。当精度为 `s` 时，n 为 0；当精度为 `ms` 时，n 为 3；当精度为 `us` 时，n 为 6；当精度为 `ns` 时，n 为 9。
 - `json`: JSON 类型。字段值必须是 JSON 对象或数组（例如由 [`json_parse`](/reference/pipeline/processors.md#json_parse) 处理器生成），将被存储为表中的 JSON 列。标量值（例如字符串、数字）无法转换为 `json` 类型。
 - `json2`: [JSON2](/user-guide/logs/json2.md) 类型。字段可以不存在或为 `null`；存在且非 `null` 时，字段值必须是 JSON 对象，包括空对象（例如由 [`json_parse`](/reference/pipeline/processors.md#json_parse) 处理器生成）。以数组为 root 的 JSON 和标量值无法转换为 `json2`。

@@ -78,6 +78,8 @@ curl -X GET 'http://localhost:4000/admin/procedure/status?procedure_id=a3b9f746-
 
 If the drain failed, remove the cause and submit the drain again. The new procedure rescans the node's remaining Leader Regions and skips the Regions that already moved, so a drain that fails on a few Regions does not start over.
 
+If the Metasrv leader changes during the drain, query the procedure status on the new leader.
+
 ## Verify that no Leader Region remains
 
 Scheduling status and procedure status do not report placement. Query the Regions the node still leads in the current catalog:
@@ -127,5 +129,6 @@ To read a response as plain text, add `-H 'Accept: text/plain'` to the same curl
 
 - `1012` (`NotLeader`, HTTP `503`): the request reached a follower. Send it to the leader's HTTP listener.
 - `1006` (`IllegalState`, HTTP `500`): another drain of the node is running, a drain is in progress when you restore scheduling, or Metasrv has not completed procedure recovery.
-- `1004` (`InvalidArguments`, HTTP `400`): the drain target equals the source node, `parallelism` is outside 1–32, `timeout` is zero or too large to schedule, or the `procedure_id` is malformed or unknown.
+- `1004` (`InvalidArguments`, HTTP `400`): the drain target equals the source node, `parallelism` is outside 1–32, `timeout` is zero or too large to schedule, or the `procedure_id` is malformed.
+- `1013` (`ResourceNotFound`, HTTP `404`): the `procedure_id` is a valid UUID, but no procedure was found for it.
 - HTTP `422` (code `1004`): the body is valid JSON but does not match the request, for example because `node_id` is missing, `strategy` is unknown, or `timeout` is not a duration. Malformed JSON returns HTTP `400`; a non-JSON content type returns HTTP `415`.

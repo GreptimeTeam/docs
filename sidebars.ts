@@ -471,6 +471,7 @@ const sidebars: SidebarsConfig = {
           items: [
             'user-guide/deployments-administration/upgrade-procedure',
             'user-guide/deployments-administration/upgrade',
+            'user-guide/deployments-administration/upgrade/v1-4',
             'user-guide/deployments-administration/upgrade/v1-3',
             'user-guide/deployments-administration/upgrade/v1-2',
             'user-guide/deployments-administration/upgrade/v1-0',
@@ -554,6 +555,7 @@ const sidebars: SidebarsConfig = {
               label: 'Inspection and Administration',
               items: [
                 'reference/sql/show',
+                'reference/sql/session',
                 'reference/sql/describe_table',
                 'reference/sql/admin',
               ],
@@ -715,7 +717,6 @@ const sidebars: SidebarsConfig = {
         },
         'reference/configuration-options',
         'reference/sql-tools',
-        'reference/gtctl',
         'reference/time-durations',
         'reference/about-greptimedb-engines',
         'reference/telemetry',
@@ -923,7 +924,6 @@ const sidebars: SidebarsConfig = {
                   label: 'Overview',
                 },
                 'contributor-guide/flownode/batching_mode',
-                'contributor-guide/flownode/dataflow',
               ],
             },
             {

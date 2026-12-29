@@ -3,7 +3,7 @@ export const variables = {
   prometheusVersion: 'v2.52.0',
   nodeExporterVersion: 'v1.8.0',
   goSdkVersion: 'v0.7.2',
-  javaSdkVersion: '0.15.0',
+  javaSdkVersion: '0.16.0',
   flinkConnectorVersion: '0.1.0',
   sparkConnectorVersion: '0.1.0',
   kafkaConnectVersion: '0.1.0',

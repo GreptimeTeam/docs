@@ -62,7 +62,7 @@ Selected export mode: Agent-executed COPY TO + kubectl cp retrieval.
 Local artifact directory: ./greptimedb-incident-<YYYYMMDD-HHMMSS>-<timezone>/
 Reason: selected because kubectl cp can retrieve files after server-side export. HTTP port export is also available if local client-side export is preferred.
 Alternatives: HTTP port export; user-executed COPY TO; agent-executed COPY TO with no retrieval.
-Planned destination: /tmp/greptimedb-incident-export/<incident-id>/gt_logs_<start>_<end>.parquet
+Planned destination: <copy-root>/greptimedb-incident-export/<incident-id>/gt_logs_<start>_<end>.parquet
 COPY output location: self-monitoring filesystem first, not local client path.
 Local retrieval target: ./greptimedb-incident-<YYYYMMDD-HHMMSS>-<timezone>/logs/
 Format: Parquet.

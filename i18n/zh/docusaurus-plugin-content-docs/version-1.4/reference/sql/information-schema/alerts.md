@@ -17,7 +17,7 @@ description: 提供由 Trigger 生成的告警实例信息，包括标签、时�
 DESC TABLE INFORMATION_SCHEMA.ALERTS;
 ```
 
-```sql
+```text
 +--------------+---------------------+------+------+---------+---------------+
 | Column       | Type                | Key  | Null | Default | Semantic Type |
 +--------------+---------------------+------+------+---------+---------------+

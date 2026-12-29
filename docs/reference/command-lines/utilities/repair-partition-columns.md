@@ -24,11 +24,12 @@ greptime cli meta repair partition-column [OPTIONS]
 | Option | Description | Default | Value |
 | - | - | - | - |
 | `--store-addrs <STORE_ADDRS>` | The endpoint of store. One of etcd, postgres or mysql. <br/>For postgres store, the format is: `"password=password dbname=postgres user=postgres host=localhost port=5432"`. <br/>For etcd store, the format is: `"127.0.0.1:2379"`. <br/>For mysql store, the format is: `"mysql://user:password@ip:port/dbname"` | | string |
-| `--backend <BACKEND>` | The metadata store backend | `etcd-store` | one of:<br/>`etcd-store`<br/>`memory-store`<br/>`postgres-store`<br/>`mysql-store` |
+| `--backend <BACKEND>` | The metadata store backend | `etcd-store` | one of:<br/>`etcd-store`<br/>`memory-store`<br/>`postgres-store`<br/>`mysql-store`<br/>`raft-engine-store` |
 | `--max-txn-ops <MAX_TXN_OPS>` | The maximum number of operations in a transaction. Only used when using the `etcd-store`. | `128` | number |
 | `--store-key-prefix <STORE_KEY_PREFIX>` | The key prefix of the metadata store | "" | string |
 | `--meta-table-name <META_TABLE_NAME>` | The table name in RDS to store metadata. Only used when using `postgres-store` or `mysql-store` | `greptime_metakv` | string |
 | `--meta-schema-name <META_SCHEMA_NAME>` | PostgreSQL schema of the metadata table. Must match the Metasrv `meta_schema_name` setting. If not set, the `search_path` of the connection is used. Only used when backend is `postgres-store`. |  | string |
+| `--auto-create-schema <AUTO_CREATE_SCHEMA>` | Create the PostgreSQL schema set by `--meta-schema-name` if it does not exist. Only used when backend is `postgres-store`. | `true` | one of:<br/>`true`<br/>`false` |
 | `--backend-tls-mode <BACKEND_TLS_MODE>` | TLS mode for the metadata store connection (etcd, PostgreSQL, or MySQL). Set it to match the TLS requirement of the metadata store. | `disable` | one of:<br/>`disable`<br/>`prefer`<br/>`require`<br/>`verify-ca`<br/>`verify-full` |
 | `--backend-tls-cert-path <BACKEND_TLS_CERT_PATH>` | Path to the client certificate file for the metadata store connection. | "" | string |
 | `--backend-tls-key-path <BACKEND_TLS_KEY_PATH>` | Path to the client private key file for the metadata store connection. | "" | string |

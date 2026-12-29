@@ -78,6 +78,8 @@ curl -X GET 'http://localhost:4000/admin/procedure/status?procedure_id=a3b9f746-
 
 If the drain failed, remove the cause and submit the drain again. The new procedure rescans the node's remaining Leader Regions and skips the Regions that already moved, so a drain that fails on a few Regions does not start over.
 
+If the Metasrv leader changes during the drain, query the procedure status on the new leader.
+
 ## Verify that no Leader Region remains
 
 Scheduling status and procedure status do not report placement. Query the Regions the node still leads in the current catalog:

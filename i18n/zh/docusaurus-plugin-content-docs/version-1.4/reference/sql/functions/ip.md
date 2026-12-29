@@ -84,7 +84,7 @@ SELECT ipv6_to_cidr('fe80::1', 10::UINT8);
 
 **描述：**
 
-将 UInt32 类型的数字转换为标准的 A.B.C.D 格式的 IPv4 地址字符串。该数字被视为大端字节序（Big-Endian）的 IPv4 地址。
+将 UInt32 类型的数字转换为标准的 A.B.C.D 格式的 IPv4 地址字符串。该数字被视为大端字节序（Big-Endian）的 IPv4 地址。别名为 `inet_ntoa`。
 
 **参数：**
 

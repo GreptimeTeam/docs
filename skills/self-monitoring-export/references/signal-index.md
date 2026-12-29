@@ -57,7 +57,7 @@ Log keywords:
 - `Failed to catchup region`
 - `Region not found`
 - `Failed to set region to ready`
-- `Failed to insert data into flownode`
+- `Failed to insert data into flownode` (v1.3), `Failed to mark flow windows dirty on flownode` (v1.4)
 - `Failed to create table`
 - `Failed to freeze the mutable memtable`
 - `Failed to schedule flush job`
@@ -91,7 +91,7 @@ Source modules:
 - `src/operator/src/insert.rs`
 - `src/operator/src/bulk_insert.rs`
 - `src/servers/src/grpc/`
-- `src/servers/src/batcher/`
+- `src/servers/src/batcher/` (v1.3), `src/servers-api/src/batcher/` (v1.4)
 - `src/datanode/`
 - `src/datanode/src/region_server.rs`
 - `src/mito2/`
@@ -433,7 +433,7 @@ Log keywords:
 - `manifest`
 - `does not permit manifest updates`
 - `Successfully flush memtables`
-- `Compacted SST files`
+- `Compacted SST files` (v1.3), `compaction inputs:` (v1.4)
 - `Closing staled region`
 - `gc`
 - `cleanup region repartition`
@@ -587,14 +587,13 @@ Source modules:
 - `src/frontend/src/instance/otlp.rs`
 - `src/servers/`
 - `src/servers/src/http/otlp.rs`
-- `src/servers/src/otel_arrow.rs`
+- `src/servers/src/otel_arrow.rs` (v1.3), `src/servers-api/src/otel_arrow.rs` (v1.4)
 - `src/servers/src/http/event.rs`
 - `src/servers/src/http/loki.rs`
 - `src/servers/src/http/prometheus.rs`
 - `src/servers/src/http/influxdb.rs`
 - `src/servers/src/http/jaeger.rs`
-- `src/servers/src/prom_remote_write/`
-- `src/servers/src/prom_remote_write/decode.rs`
+- `src/servers/src/prom_remote_write/` (v1.3), `src/servers-api/src/prom_remote_write/` (v1.4)
 - `src/pipeline/`
 - `src/operator/`
 

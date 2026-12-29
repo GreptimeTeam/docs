@@ -30,7 +30,7 @@ Effective monitoring helps you:
 
 The monitoring architecture consists of the following components:
 
-![Kubernetes Monitoring Architecture](/k8s-metrics-monitor-architecture.drawio.svg)
+![Prometheus scrapes kube-state-metrics and Node Exporter and sends the metrics to GreptimeDB through Remote Write. Grafana queries GreptimeDB.](/k8s-metrics-monitoring.svg)
 
 **Components:**
 

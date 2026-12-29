@@ -51,7 +51,7 @@ Datanode 在同一批次中恢复同一 Topic 的多个 Region 时，只读取�
 
 例如，为 [metasrv](/user-guide/deployments-administration/configuration/metasrv.md) 配置 128 个 Topic，如果整个集群包含 1024 个 Region（物理 Region），那么每 8 个 Region 将共享一个 Topic。如果一个 Datanode 在同一批次中恢复某个 Topic 的全部 8 个 Region，只需读取一次该 Topic。如果只恢复图 1 中的 Region 3，则还会读到其他 7 个 Region 的数据。
 
-![Read Amplification](/remote-wal-read-amplification.png)
+![恢复 Region 3 时，Datanode 从它需要的最早位置读到共用 topic 的最新位置，读取的 21 条日志中有 3 条属于 Region 3。](/remote-wal-region-replay.zh.svg)
 
 <p style={{"textAlign": "center"}}><b>(图 1：只恢复 Region 3 时，也会读取同一 Topic 中其他 Region 的数据)</b></p>
 

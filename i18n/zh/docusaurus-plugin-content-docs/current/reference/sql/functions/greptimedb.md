@@ -26,6 +26,7 @@ GreptimeDB 还提供以下 MySQL 兼容的字符串函数：
 * `insert(str, pos, len, newstr)` - 在指定位置插入子串
 * `space(N)` - 返回包含 N 个空格的字符串
 * `format(X, D)` - 使用千位分隔符格式化数字，并保留 D 位小数
+* `ucase(str)`、`lcase(str)` 和 `mid(str, pos, len)` - [`upper`](./df-functions.md#upper)、[`lower`](./df-functions.md#lower) 和 [`substr`](./df-functions.md#substr) 的别名
 
 ### regexp_extract
 
@@ -234,6 +235,38 @@ SELECT CLAMP(0.5, 0, 1)
 +---------------------------------------+
 ```
 
+### clamp_min
+
+* `clamp_min(value, lower)` 将小于下限的值替换为下限：
+
+```sql
+SELECT clamp_min(5, 10);
+```
+
+```text
++-------------------------------+
+| clamp_min(Int64(5),Int64(10)) |
++-------------------------------+
+|                            10 |
++-------------------------------+
+```
+
+### clamp_max
+
+* `clamp_max(value, upper)` 将大于上限的值替换为上限：
+
+```sql
+SELECT clamp_max(5, 1);
+```
+
+```text
++------------------------------+
+| clamp_max(Int64(5),Int64(1)) |
++------------------------------+
+|                            1 |
++------------------------------+
+```
+
 ### mod
 
 * `mod(x, y)` 计算除法的余数：
@@ -248,6 +281,15 @@ SELECT mod(18, 4);
 |                       2 |
 +-------------------------+
 ```
+
+### MySQL 别名
+
+| 别名 | 函数 |
+| --- | --- |
+| `ceiling(x)` | [`ceil`](./df-functions.md#ceil) |
+| `rand()` | [`random`](./df-functions.md#random) |
+| `std(x)` | [`stddev_pop`](./df-functions.md#stddev_pop) |
+| `variance(x)` | [`var_pop`](./df-functions.md#var_pop) |
 
 ## 日期与时间函数
 
@@ -399,6 +441,11 @@ select database();
 | public     |
 +------------+
 ```
+
+* `schema()` 和 `current_schema()` 返回当前会话数据库，与 `database()` 相同。
+* `user()`、`current_user()` 和 `session_user()` 返回当前会话的用户名。
+* `connection_id()` 返回当前连接的 ID，PostgreSQL 中对应 `pg_backend_pid()`。该 ID 可在同一个 Frontend 上用于 [`KILL QUERY`](../session.md#kill)，不同 Frontend 的 ID 可能重复。
+* `read_preference()` 返回当前会话的[读优先策略](/enterprise/read-replicas/query-read-replicas.md)。
 
 ## 可合并的聚合状态
 

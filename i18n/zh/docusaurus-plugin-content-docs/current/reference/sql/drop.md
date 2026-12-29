@@ -51,7 +51,7 @@ DROP DATABASE test;
 ### 语法
 
 ```sql no-run
-DROP TABLE [ IF EXISTS ] table_name
+DROP TABLE [ IF EXISTS ] table_name [, table_name2, ...]
 ```
 
 - `IF EXISTS`: 如果表不存在，则不抛出错误。
@@ -63,6 +63,12 @@ DROP TABLE [ IF EXISTS ] table_name
   
 ```sql
 DROP TABLE monitor;
+```
+
+在一条语句中删除多张表：
+
+```sql
+DROP TABLE IF EXISTS cpu_metrics, memory_metrics;
 ```
 
 ## UNDROP TABLE

@@ -98,9 +98,10 @@ processors:
         - message
 ```
 
-The `decolorize` processor supports the following field:
+The `decolorize` processor supports the following fields:
 
 - `fields`: A list of field names whose color codes are removed.
+- `ignore_missing`: Ignores the case when the field is missing. Defaults to `false`. If the field is missing and this configuration is set to `false`, an exception will be thrown.
 
 ## `dissect`
 
@@ -409,6 +410,64 @@ After the `json_parse` processor runs, the `product_object` field in the context
 ```
 
 The `transform` section then maps the parsed object to the `json` type, so it is stored as a JSON column named `product_object` in the table.
+
+## `json_path`
+
+The `json_path` processor extracts values from a JSON field with a [JSONPath](https://www.rfc-editor.org/rfc/rfc9535) expression. The input must be a JSON object or array. Use [`json_parse`](#json_parse) first if the field is a string. Example configuration:
+
+```yaml
+processors:
+  - json_path:
+      fields:
+        - payload, item_id
+      json_path: "$.items[*].id"
+      result_index: 0
+      ignore_missing: true
+```
+
+In the above example, the configuration of the `json_path` processor includes the following fields:
+
+- `fields`: A list of field names. Use `input, output` to write the result to another field. Without an output name, the result replaces the input field.
+- `json_path`: The JSONPath expression. Required.
+- `result_index`: The zero-based index of the matched value to return. If not set, the processor returns all matched values as an array.
+- `ignore_missing`: Ignores the case when the field is missing. Defaults to `false`. If the field is missing and this configuration is set to `false`, an exception will be thrown.
+
+For the input `{"payload": {"items": [{"id": 1}, {"id": 2}]}}`, `item_id` is `1`. Without `result_index`, it is `[1, 2]`.
+
+## `cmcd`
+
+The `cmcd` processor parses a [CMCD](https://cta-wave.github.io/Resources/common-media-client-data--cta-5004.html) (Common Media Client Data, CTA-5004) string and writes each key to its own field. Example configuration:
+
+```yaml
+processors:
+  - cmcd:
+      fields:
+        - cmcd_raw, cmcd
+      ignore_missing: true
+```
+
+In the above example, the configuration of the `cmcd` processor includes the following fields:
+
+- `fields`: A list of field names that contain CMCD strings. Use `input, prefix` to set the prefix of the output fields. Without a prefix, the input field name is used. An output field is named `<prefix>_<key>`.
+- `ignore_missing`: Ignores the case when the field is missing. Defaults to `false`. If the field is missing and this configuration is set to `false`, an exception will be thrown.
+
+For example, given the following input:
+
+```json
+{
+  "cmcd_raw": "bl=213200,br=1200,bs,ot=v,pr=1.08"
+}
+```
+
+The processor adds these fields:
+
+| Field | Type | Value |
+| --- | --- | --- |
+| `cmcd_bl` | `INT64` | `213200` |
+| `cmcd_br` | `INT64` | `1200` |
+| `cmcd_bs` | `BOOLEAN` | `true` |
+| `cmcd_ot` | `STRING` | `v` |
+| `cmcd_pr` | `FLOAT64` | `1.08` |
 
 ## `simple_extract`
 

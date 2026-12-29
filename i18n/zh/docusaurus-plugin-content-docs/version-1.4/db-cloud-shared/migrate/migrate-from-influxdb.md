@@ -155,7 +155,7 @@ max_over_time(monitor{__field__="cpu"}[1h])
 
 你可以通过以下步骤实现从 InfluxDB 到 GreptimeDB 的数据无缝迁移：
 
-![Double write to GreptimeDB and InfluxDB](/migrate-influxdb-to-greptimedb.drawio.svg)
+![客户端先同时写入两个数据库，再把历史数据导入 GreptimeDB，最后只写入 GreptimeDB。](/migration-dual-write.zh.svg)
 
 1. 同时将数据写入 GreptimeDB 和 InfluxDB，让两套系统在迁移期间并行运行。
 2. 从 InfluxDB 导出所有历史数据，并将数据导入 GreptimeDB。

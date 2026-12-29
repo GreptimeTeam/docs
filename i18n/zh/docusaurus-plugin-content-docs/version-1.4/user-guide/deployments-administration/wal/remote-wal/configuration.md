@@ -49,7 +49,7 @@ timeout = "5s"
 | `auto_create_topics`       | 是否自动创建 Kafka topic，设为 `false` 时需手动预创建。                                                                                                                                                                                                                                                           |
 | `num_topics`               | 用于存储 WAL 的 Kafka topic 数量。                                                                                                                                                                                                                                                                                |
 | `replication_factor`       | 每个 topic 的副本数量。示例中的 `1` 不保留冗余副本，仅适用于测试；生产环境应根据持久性要求设置，且不得超过 broker 数量。                                                                                                                                                                                                                                                                                           |
-| `topic_name_prefix`        | Kafka topic 名称前缀，必须匹配正则 `[a-zA-Z_:-][a-zA-Z0-9_:\-\.@#]*`。                                                                                                                                                                                                                                            |
+| `topic_name_prefix`        | Kafka topic 名称前缀。只使用字母、数字、`_`、`-` 和 `.`，即 Kafka 允许在 topic 名称中使用的字符。                                                                                                                                                                                                                                            |
 | `flush_trigger_size`       | 触发 region flush 操作的预估大小阈值（如 `"512MB"`）。计算公式为 `(latest_entry_id - flushed_entry_id) * avg_record_size`。当此值超过 `flush_trigger_size` 时，MetaSrv 会触发 region flush 操作。设为 `"0"` 时由系统自动控制。该配置还可控制 region 重放期间从 topic 重放的最大数据量，较小的值有助于缩短 Datanode 启动时的重放时间。 |
 | `checkpoint_trigger_size`  | 触发 region checkpoint 操作的预估大小阈值（如 `"128MB"`）。计算公式为 `(latest_entry_id - last_checkpoint_entry_id) * avg_record_size`。当此值超过 `checkpoint_trigger_size` 时，MetaSrv 会启动检查点操作。设为 `"0"` 时由系统自动控制。较小的值有助于缩短 Datanode 启动时的重放时间。                                 |
 | `create_topic_timeout`     | 创建 Kafka topic 的超时时间，默认值为 `"30s"`。                                                                                                                                                                                                                                                      |
@@ -91,7 +91,7 @@ timeout = "5s"
 | `provider`                 | 设置为 `"kafka"` 以启用 Remote WAL。                                                         |
 | `broker_endpoints`         | Kafka broker 的地址列表。                                                                    |
 | `max_batch_bytes`          | 每个写入批次的最大大小，默认不能超过 Kafka 配置的单条消息上限（通常为 1MB）。                |
-| `overwrite_entry_start_id` | Region 所需的 entry 已被 Kafka 删除时，Datanode 如何回放。默认值 `false` 表示 Region 打开失败，便于及时发现数据缺失。设为 `true` 时，从 topic 中现存最早的 entry 开始回放，已删除的 entry 会丢失。仅在需要让这类 Region 恢复服务时设为 `true`。 |
+| `overwrite_entry_start_id` | Region 所需的 entry 已被 Kafka 删除时，Datanode 如何回放。默认值为 `false`，此时 Region 打开失败，便于及时发现数据缺失；默认情况下，Datanode 也会因此无法启动。如果设置了 `init_regions_in_background = true`，Datanode 仍会启动，但不包含该 Region，并在日志中记录错误。设为 `true` 时，从 topic 中现存最早的 entry 开始回放，已删除的 entry 会丢失。仅在需要让这类 Region 恢复服务时设为 `true`。改回 `false` 之前，先向每个受影响的 Region 写入新数据，并用 [`ADMIN flush_table`](/reference/sql/admin.md) flush 所属的表；对于分区表，新数据要覆盖每个受影响 Region 对应的分区；Metric Engine 表还需要新建一张逻辑表。否则 Region 仍无法打开。步骤见 [Kafka `OffsetOutOfRange`](/user-guide/deployments-administration/troubleshooting.md#kafka-offsetoutofrange)。 |
 | `connect_timeout`          | Kafka 客户端的连接超时时间，默认值为 `"3s"`。                                                 |
 | `timeout`                  | Kafka 客户端单次请求的总超时时间，覆盖发送请求和等待响应两个阶段，默认值为 `"5s"`。           |
 
@@ -127,6 +127,7 @@ Kafka 的认证参数在 Metasrv 和 Datanode 的 `[wal]` 段中配置。
 
 ```toml
 [wal]
+provider = "kafka"
 broker_endpoints = ["kafka.kafka.svc.cluster.local:9092"]
 
 [wal.sasl]
@@ -145,6 +146,7 @@ password = "secret"
 
 ```toml
 [wal]
+provider = "kafka"
 broker_endpoints = ["kafka.kafka.svc.cluster.local:9092"]
 
 [wal.tls]
@@ -156,6 +158,7 @@ broker_endpoints = ["kafka.kafka.svc.cluster.local:9092"]
 
 ```toml
 [wal]
+provider = "kafka"
 broker_endpoints = ["kafka.kafka.svc.cluster.local:9092"]
 
 [wal.tls]
@@ -168,6 +171,7 @@ server_ca_cert_path = "/path/to/server.crt"
 
 ```toml
 [wal]
+provider = "kafka"
 broker_endpoints = ["kafka.kafka.svc.cluster.local:9092"]
 [wal.tls]
 server_ca_cert_path = "/path/to/server_cert"

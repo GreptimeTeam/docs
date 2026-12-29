@@ -7,7 +7,7 @@ description: 日志如何写入 GreptimeDB、Pipeline 在入库前如何解析�
 
 日志和指标、链路共用同一个引擎，所以日志表可以用 SQL 查询，也能和其他信号做 JOIN。和指标相比，日志多一个环节，发生在入库之前：Pipeline 把一行原始日志拆成列，并决定哪些列需要索引。
 
-![log-collection-flow](/log-collection-flow.drawio.svg)
+![采集器把应用、系统和设备的日志发送到 GreptimeDB，由 Pipeline 解析和转换后写入日志表。](/log-ingestion-flow.zh.svg)
 
 <AnchorAlias id="日志收集流程" />
 <AnchorAlias id="pipeline-处理" />

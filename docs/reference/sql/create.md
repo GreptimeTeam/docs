@@ -31,6 +31,7 @@ The database can also carry options similar to the `CREATE TABLE` statement by u
 - `merge_mode` - Strategy for merging duplicate rows (`last_row`, `last_non_null`)
 - `skip_wal` - Whether to disable Write-Ahead-Log for tables in the database (`'true'`/`'false'`)
 - `sst_format` - SST (Sorted String Table) file format for tables in the database (`flat`, `primary_key`)
+- `storage` - Name of the storage provider for tables in the database, see [storage engine provider](/user-guide/deployments-administration/configuration/storage.md#storage-engine-provider)
 - `compaction.*` - Compaction-related settings (e.g., `compaction.type`, `compaction.twcs.time_window`)
 
 Read more about [table options](#table-options).
@@ -40,7 +41,7 @@ Database options behave differently:
 
 - **TTL and Compaction options** (`ttl`, `compaction.*`): These options have ongoing effect. Tables without specified values will continuously inherit database-level values. Changing the database TTL or compaction options will immediately impact all tables that don't have their own settings.
 
-- **Other options** (`memtable.type`, `append_mode`, `merge_mode`, `skip_wal`, `sst_format`): These act as template variables that are only applied when creating new tables. Changing these database-level options will NOT affect existing tables - they only serve as defaults for newly created tables.
+- **Other options** (`memtable.type`, `append_mode`, `merge_mode`, `skip_wal`, `sst_format`, `storage`): These are defaults for new tables. Changing them does not affect existing tables.
 :::
 
 When creating a table, options that support table-level settings are inherited from the database if the corresponding table options are not provided.
@@ -157,6 +158,8 @@ Every column in `PARTITION ON COLUMNS` must be a `PRIMARY KEY` column or the `TI
 
 The statement won't do anything if the table already exists and `IF NOT EXISTS` is presented; otherwise returns an error.
 
+Enclose SQL keywords in double quotes when you use them as column names, for example `"id"`, `"name"`, or `"region"`. In the MySQL protocol, use backticks.
+
 #### Indexes
 
 GreptimeDB provides various type of indexes to accelerate query. Please refer to [Data Index](/user-guide/manage-data/data-index.md) for more details.
@@ -190,6 +193,10 @@ Users can add table options by using `WITH`. The valid options contain the follo
 | `auto_flush_interval`                     | How long a region of this table may go without a flush before one is triggered | String type, a time duration such as `'5m'` or `'1h'`. Must be greater than zero. The table option overrides the engine-wide `region_engine.mito.auto_flush_interval`. Set it to `NULL` with `ALTER TABLE` to drop the override and fall back to the engine setting. |
 | `max_row_group_row_count`                 | Maximum number of rows in a Parquet row group                                  | String type representing an integer from `1` through `10485760` (`10 * 1024 * 1024`). The default is `102400` (`100 * 1024`) when this option is not set. |
 | `index.type`                                | Index type                                                      | **Only for metric engine** String value, supports `inverted`, `skipping`. If not set, no index is created.                                                                                                                                                   |
+| `index.granularity` | Number of rows covered by each block of a skipping index | **Only for metric engine** String value, such as `'1024'`. Default is `'102400'`. Only available when `index.type` is `skipping`. |
+| `index.false_positive_rate` | False positive rate of a skipping index | **Only for metric engine** String value, such as `'0.05'`. Default is `'0.01'`. Only available when `index.type` is `skipping`. |
+| `physical_metric_table` | Creates a physical table of the metric engine | **Only for metric engine** String value. The key marks the table as physical; the value can be empty. See [Create a physical table with metric engine](#create-a-physical-table-with-metric-engine). |
+| `on_physical_table` | Creates a logical table of the metric engine | **Only for metric engine** Name of the physical table that stores the data. See [Metric Engine](/user-guide/deployments-administration/manage-data/metric-engine.md#create-and-query-metric-tables-with-sql). |
 
 #### Create a table with byte-stream-split float encoding
 
@@ -522,6 +529,20 @@ Restrictions:
 ### Region partition rules
 
 Please refer to [Partition](/user-guide/deployments-administration/manage-data/table-sharding.md#partition) for more details.
+
+### CREATE TABLE LIKE
+
+`CREATE TABLE ... LIKE` creates an empty table with the same columns, primary key, time index, partition rules, and table options as an existing table:
+
+```sql no-run
+CREATE TABLE [IF NOT EXISTS] [db.]table_name LIKE [db.]source_table
+```
+
+For example:
+
+```sql
+CREATE TABLE temperatures_copy LIKE temperatures;
+```
 
 ## CREATE EXTERNAL TABLE
 

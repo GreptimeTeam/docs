@@ -21,6 +21,8 @@ Noop WAL **仅在集群模式下可用**，单机模式不支持。
 
 **使用 Noop WAL 时，Datanode 关闭或重启会导致所有未刷新的数据丢失。** 仅应在 WAL 提供者不可用时临时使用，不建议用于生产环境，除非是紧急情况。
 
+Datanode 切换到 Noop WAL 后，Region 打开时不会回放已有的 WAL。切换前已确认但尚未 flush 的写入，在 Datanode 切换回原来的 WAL 提供者之前查询不到。在此之前请保留原 WAL 的数据。
+
 ## 配置
 
 在不使用对象存储 WAL 的集群中，为 Datanode 配置 Noop WAL：

@@ -52,7 +52,7 @@ Without soft-drop, `DROP TABLE` cannot be undone. Use it with care!
 ### Syntax
 
 ```sql no-run
-DROP TABLE [ IF EXISTS ] table_name
+DROP TABLE [ IF EXISTS ] table_name [, table_name2, ...]
 ```
 
 - `IF EXISTS`: Do not throw an error if the table does not exist.
@@ -65,6 +65,12 @@ Drop the table `monitor` in the current database:
   
 ```sql
 DROP TABLE monitor;
+```
+
+Drop several tables with one statement:
+
+```sql
+DROP TABLE IF EXISTS cpu_metrics, memory_metrics;
 ```
 
 ## UNDROP TABLE

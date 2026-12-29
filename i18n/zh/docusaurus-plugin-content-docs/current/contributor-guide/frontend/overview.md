@@ -49,11 +49,13 @@ Statement executor 将 DDL 转换为 task。分布式模式下，Metasrv 以持�
 
 ### 部署
 
-下图展示了 GreptimeDB 的一种云上部署。多个 Frontend 实例共同处理客户端请求：
+Frontend 实例没有状态，集群可以在负载均衡后面运行多个实例，任意实例都可以处理任意请求。
 
-![frontend](/frontend.png)
+![客户端连接 Frontend，Frontend 从 Metasrv 获取元数据和路由，把 Region 请求发送到 Datanode，并与 Flownode 通信。](/frontend-architecture.zh.svg)
 
 ## 详细信息
+
+代码位于 [`src/frontend`](https://github.com/GreptimeTeam/greptimedb/tree/main/src/frontend)、[`src/operator`](https://github.com/GreptimeTeam/greptimedb/tree/main/src/operator) 和 [`src/servers`](https://github.com/GreptimeTeam/greptimedb/tree/main/src/servers)。
 
 - [表分片][2]
 - [分布式查询][3]

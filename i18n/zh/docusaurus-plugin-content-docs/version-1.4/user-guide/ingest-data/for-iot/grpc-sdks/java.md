@@ -285,6 +285,11 @@ Bulk 写入使用 Arrow Flight `DoPut`。有关通过 `insert_skip_wal` hint 禁
    - 常规写入 API（支持自动创建表），或
    - SQL DDL 语句（CREATE TABLE）
 2. **Schema 匹配**：表模板中的列必须符合目标表的列类型、时间索引和非空约束。服务端默认将表中不存在的模板列添加为字段列，详见 [Bulk Write schema 更新](/user-guide/protocols/grpc.md#bulk-write-schema-更新)。
+3. **Java 9 及以上版本的 JVM 参数**：启动应用时加上 `--add-opens=java.base/java.nio=ALL-UNNAMED`。Bulk Write 使用 [Apache Arrow](https://arrow.apache.org/java/current/install.html) 缓冲区存放数据，需要访问这个 JDK 包。缺少该参数时，Java 17 会报错 `Failed to initialize MemoryUtil`：
+
+   ```shell
+   java --add-opens=java.base/java.nio=ALL-UNNAMED -jar <your-application>.jar
+   ```
 
 此 API 仅支持每个流写入一个表，并处理大数据量（每次写入可高达 200MB+），具有自适应流量控制。性能优势包括：
 - 使用 Arrow 缓冲区的堆外内存管理减少不必要的内置拷贝
@@ -339,7 +344,7 @@ try (BulkStreamWriter writer = client.bulkStreamWriter(schema)) {
 BulkWrite.Config cfg = BulkWrite.Config.newBuilder()
         .allocatorInitReservation(64 * 1024 * 1024L) // 自定义内存分配：64MB 初始保留
         .allocatorMaxAllocation(4 * 1024 * 1024 * 1024L) // 自定义内存分配：4GB 最大分配
-        .timeoutMsPerMessage(60 * 1000) // 每个请求 60 秒超时
+        .timeoutMsPerMessage(60 * 1000) // 每次等待的超时时间为 60 秒
         .maxRequestsInFlight(8) // 并发控制：配置 8 个最大并发请求
         .build();
 // 启用 Zstd 压缩
@@ -347,6 +352,8 @@ Context ctx = Context.newDefault().withCompression(Compression.Zstd);
 
 BulkStreamWriter writer = client.bulkStreamWriter(schema, cfg, ctx);
 ```
+
+`timeoutMsPerMessage` 分别限制每一次等待的时间：等待并发请求名额、等待流就绪、等待批次响应，以及等待流结束。超时后，该 writer 不能继续使用，需要关闭它，创建新的 writer，再重新发送这个批次。如果服务端已经写入该批次，重试会使 append-only 表中出现重复行。参见[重试示例](https://github.com/GreptimeTeam/greptimedb-ingester-java/blob/vVAR::javaSdkVersion/ingester-example/src/main/java/io/greptime/quickstart/write/BulkWriteWithRetryQuickStart.java)。
 
 ### 资源管理
 

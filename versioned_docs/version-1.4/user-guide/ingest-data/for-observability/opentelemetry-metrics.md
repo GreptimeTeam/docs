@@ -49,7 +49,7 @@ See [here](https://grafana.com/blog/2023/09/26/opentelemetry-metrics-a-guide-to-
 
 You can set the HTTP headers to configure the pre-processing behaviors. Here are the options:
 1. `x-greptime-otlp-metric-promote-all-resource-attrs`: Persist all resource attributes. Default to `false`.
-2. `x-greptime-otlp-metric-promote-resource-attrs`: If not persisting all resource attributes, the attribute name list to be kept. Use `;` to join the name list.
+2. `x-greptime-otlp-metric-promote-resource-attrs`: Names of the resource attributes to keep in addition to the default list, joined with `;`. Applies when not all resource attributes are persisted.
 3. `x-greptime-otlp-metric-ignore-resource-attrs`: If persisting all resource attributes, the attribute name list to be ignored. Use `;` to join the name list.
 4. `x-greptime-otlp-metric-promote-scope-attrs`: Whether to persist the scope attributes. Default to `false`.
 5. `x-greptime-otlp-metric-translation-strategy`: How to translate OTLP metric names(table names) and label names(tag columns) before persisting them. Default to `UnderscoreEscapingWithSuffixes`.

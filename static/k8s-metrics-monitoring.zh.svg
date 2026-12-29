@@ -1,0 +1,20 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="840" height="216" viewBox="0 0 840 216" role="img" aria-labelledby="title desc" font-family="-apple-system,BlinkMacSystemFont,'Segoe UI',Inter,'PingFang SC','Noto Sans CJK SC',sans-serif">
+<title id="title">Kubernetes 指标监控架构</title>
+<desc id="desc">Prometheus 抓取 kube-state-metrics 和 Node Exporter 的指标，通过 Remote Write 写入 GreptimeDB，Grafana 从 GreptimeDB 查询。</desc>
+<defs><marker id="a" markerWidth="7" markerHeight="7" refX="6" refY="3.5" orient="auto-start-reverse"><path d="M0.5,0.5 L6.5,3.5 L0.5,6.5 z" fill="#8B819C"/></marker><marker id="g" markerWidth="7" markerHeight="7" refX="6" refY="3.5" orient="auto-start-reverse"><path d="M0.5,0.5 L6.5,3.5 L0.5,6.5 z" fill="#2A8F57"/></marker></defs>
+<rect x="0.5" y="0.5" width="839" height="215" rx="10" fill="#fff" stroke="#E8E3EE"/>
+<rect x="24" y="20" width="792" height="176" rx="10" fill="none" stroke="#CFC8DA" stroke-width="1.25" stroke-dasharray="6 5"/><text x="38" y="42" text-anchor="start" font-size="13" font-weight="600" fill="#6B6280">Kubernetes 集群</text>
+<rect x="40" y="54" width="190" height="50" rx="8" fill="#fff" stroke="#CFC8DA" stroke-width="1.25"/><text x="135.0" y="85.0" text-anchor="middle" font-size="15" font-weight="600" fill="#2E1F47">kube-state-metrics</text>
+<rect x="40" y="128" width="190" height="50" rx="8" fill="#fff" stroke="#CFC8DA" stroke-width="1.25"/><text x="135.0" y="159.0" text-anchor="middle" font-size="15" font-weight="600" fill="#2E1F47">Node Exporter</text>
+<rect x="300" y="91" width="140" height="50" rx="8" fill="#fff" stroke="#CFC8DA" stroke-width="1.25"/><text x="370.0" y="122.0" text-anchor="middle" font-size="15" font-weight="600" fill="#2E1F47">Prometheus</text>
+<rect x="504" y="91" width="140" height="50" rx="8" fill="#F4EEFE" stroke="#7A2FF2" stroke-width="1.75"/><text x="574.0" y="122.0" text-anchor="middle" font-size="15" font-weight="600" fill="#2E1F47">GreptimeDB</text>
+<rect x="700" y="91" width="100" height="50" rx="8" fill="#fff" stroke="#CFC8DA" stroke-width="1.25"/><text x="750.0" y="122.0" text-anchor="middle" font-size="15" font-weight="600" fill="#2E1F47">Grafana</text>
+<path d="M294 108 L266 108 L266 79 L234 79" fill="none" stroke="#8B819C" stroke-width="1.5" marker-end="url(#a)"/>
+<path d="M294 124 L266 124 L266 153 L234 153" fill="none" stroke="#8B819C" stroke-width="1.5" marker-end="url(#a)"/>
+
+<path d="M442 116 L498 116" fill="none" stroke="#8B819C" stroke-width="1.5" marker-end="url(#a)"/>
+<path d="M698 116 L648 116" fill="none" stroke="#8B819C" stroke-width="1.5" marker-end="url(#a)"/>
+<text x="470" y="80" text-anchor="middle" font-size="12" font-weight="400" fill="#6B6280">Remote Write</text>
+<text x="674" y="80" text-anchor="middle" font-size="12" font-weight="400" fill="#6B6280">查询</text>
+<text x="258" y="72" text-anchor="start" font-size="12" font-weight="400" fill="#6B6280">抓取</text>
+</svg>

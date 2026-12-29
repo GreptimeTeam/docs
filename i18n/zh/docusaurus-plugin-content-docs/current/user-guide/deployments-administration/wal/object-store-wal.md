@@ -28,7 +28,7 @@ description: 介绍如何在 GreptimeDB 单机模式下使用实验性的对象�
 
 GreptimeDB 在启动时、读取 WAL 之前检查这一点：在 `<prefix>/datanodes/<node_id>/epochs/<generation>/probes/` 下创建一个名字唯一的对象，然后再创建一次，对象存储必须拒绝第二次创建；之后删除这个对象。如果对象存储接受了第二次创建，GreptimeDB 拒绝启动，报 `Invalid WAL object store` 错误，说明对象存储在条件创建时覆盖了已有对象。每次启动时这项检查需要两次写入和一次删除。如果删除失败，GreptimeDB 会记录一条警告，对象会保留下来；GreptimeDB 不会读取它，可以手动删除。这项检查能发现忽略条件的存储，但发现不了只在部分情况下遵守条件的存储，所以还请核对下面的版本要求。
 
-凭证和 bucket 策略必须允许访问整个 `<prefix>/`，而不只是 `objects/`；否则第一次创建就会失败，GreptimeDB 拒绝启动，报错 `Failed to write WAL object, path: .../probes/<uuid>`。
+凭证和 bucket 策略必须允许访问整个 `<prefix>/`，而不只是 `objects/`；否则第一次创建就会失败，GreptimeDB 拒绝启动，报错 `Failed to write WAL object, path: .../probes/<uuid>`。如果 WAL 使用单独的存储提供方，还必须允许访问该存储提供方根目录下的 `.greptime_probe/`。[存储启动探测](/user-guide/deployments-administration/configuration/storage.md)会使用这个目录，探测失败时 GreptimeDB 拒绝启动。
 
 已知支持条件创建的对象存储：
 

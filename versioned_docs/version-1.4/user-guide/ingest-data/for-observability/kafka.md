@@ -10,6 +10,8 @@ Data in Kafka or a Kafka-compatible message queue reaches GreptimeDB through one
 - The [GreptimeDB sink connector for Kafka Connect](/user-guide/integrations/kafka.md) writes structured records, such as JSON, Avro, or Protobuf, to tables. The connector configuration maps record fields to the time index, tags, and fields.
 - Vector decodes and transforms messages before writing them, for example InfluxDB line protocol metrics, and logs reshaped with VRL or parsed by a pipeline. This page covers the Vector configuration.
 
+For a new consumer group, Vector starts reading at the end of each topic. To ingest messages that are already in a topic, set `auto_offset_reset = "earliest"` in the `kafka` source before you start Vector for the first time.
+
 ## Metrics
 
 When ingesting metrics from Kafka into GreptimeDB, messages should be formatted in InfluxDB line protocol. For example:

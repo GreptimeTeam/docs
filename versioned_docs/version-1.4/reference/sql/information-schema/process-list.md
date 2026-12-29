@@ -50,7 +50,7 @@ You can also use `SHOW [FULL] PROCESSLIST` statement as an alternative to queryi
 
 
 # Terminating a query
-When identified a running query from `PROCESS_LIST` table, you can terminate the query using `KILL <PROCESS_ID>` statement, where the `<PROCESS_ID>` is the `id` field in `PROCESS_LIST` table.
+To terminate a running query, use `KILL '<PROCESS_ID>'`, where `<PROCESS_ID>` is the `id` field in the `PROCESS_LIST` table.
 
 ```text
 mysql> select * from process_list;

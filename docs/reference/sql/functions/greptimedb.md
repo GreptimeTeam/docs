@@ -26,6 +26,7 @@ GreptimeDB also provides the following MySQL-compatible string functions:
 * `insert(str, pos, len, newstr)` - Inserts a substring at a specified position
 * `space(N)` - Returns a string of N space characters
 * `format(X, D)` - Formats a number with thousand separators and D decimal places
+* `ucase(str)`, `lcase(str)`, and `mid(str, pos, len)` - Aliases of [`upper`](./df-functions.md#upper), [`lower`](./df-functions.md#lower), and [`substr`](./df-functions.md#substr)
 
 ### regexp_extract
 
@@ -236,6 +237,38 @@ SELECT CLAMP(0.5, 0, 1)
 +---------------------------------------+
 ```
 
+### clamp_min
+
+* `clamp_min(value, lower)` to raise values below the lower bound to the bound:
+
+```sql
+SELECT clamp_min(5, 10);
+```
+
+```text
++-------------------------------+
+| clamp_min(Int64(5),Int64(10)) |
++-------------------------------+
+|                            10 |
++-------------------------------+
+```
+
+### clamp_max
+
+* `clamp_max(value, upper)` to reduce values above the upper bound to the bound:
+
+```sql
+SELECT clamp_max(5, 1);
+```
+
+```text
++------------------------------+
+| clamp_max(Int64(5),Int64(1)) |
++------------------------------+
+|                            1 |
++------------------------------+
+```
+
 ### mod
 
 * `mod(x, y)` to get the remainder of a number divided by another number:
@@ -250,6 +283,15 @@ SELECT mod(18, 4);
 |                       2 |
 +-------------------------+
 ```
+
+### MySQL aliases
+
+| Alias | Function |
+| --- | --- |
+| `ceiling(x)` | [`ceil`](./df-functions.md#ceil) |
+| `rand()` | [`random`](./df-functions.md#random) |
+| `std(x)` | [`stddev_pop`](./df-functions.md#stddev_pop) |
+| `variance(x)` | [`var_pop`](./df-functions.md#var_pop) |
 
 ## Date and Time Functions
 
@@ -401,6 +443,11 @@ select database();
 | public     |
 +------------+
 ```
+
+* `schema()` and `current_schema()` retrieve the current session database, like `database()`.
+* `user()`, `current_user()`, and `session_user()` retrieve the user name of the current session.
+* `connection_id()` retrieves the ID of the current connection. `pg_backend_pid()` is the PostgreSQL equivalent. Use the ID with [`KILL QUERY`](../session.md#kill) on the same Frontend. IDs are not unique across Frontends.
+* `read_preference()` retrieves the [read preference](/enterprise/read-replicas/query-read-replicas.md) of the current session.
 
 ## Mergeable aggregate states
 

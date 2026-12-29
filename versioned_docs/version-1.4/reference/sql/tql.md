@@ -183,3 +183,9 @@ Using `TQL ANALYZE VERBOSE` will get a verbose result of the execution.
 ```
 TQL ANALYZE VERBOSE (0, 10, '5s') test;
 ```
+
+`FORMAT` accepts `TEXT` (default) and `JSON`. The following statement returns the plan and its metrics as JSON:
+
+```
+TQL ANALYZE FORMAT JSON (0, 10, '5s') test;
+```

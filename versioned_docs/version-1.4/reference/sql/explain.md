@@ -10,12 +10,22 @@ description: Provides information on the SQL EXPLAIN statement to obtain the exe
 ## Syntax
 
 ```sql no-run
-EXPLAIN [ANALYZE] [VERBOSE] SELECT ...
+EXPLAIN [ANALYZE] [VERBOSE] [FORMAT format] SELECT ...
 ```
 
 The `ANALYZE` clause will execute the statement and measure time spent at each plan node and the total rows of the output etc.
 
 The `VERBOSE` clause will provide more detailed information about the execution plan.
+
+The `FORMAT` clause sets the output format. It cannot be combined with `VERBOSE`:
+
+- `EXPLAIN` supports `TREE`, which draws the physical plan as a tree, and `GRAPHVIZ`, which returns the plan in the DOT language.
+- `EXPLAIN ANALYZE` supports `TEXT` (default) and `JSON`.
+
+```sql
+EXPLAIN FORMAT TREE SELECT * FROM monitor;
+EXPLAIN ANALYZE FORMAT JSON SELECT * FROM monitor;
+```
 
 ## Examples
 

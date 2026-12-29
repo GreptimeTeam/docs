@@ -21,7 +21,7 @@ GreptimeDB 提供了一些管理函数来管理数据库和数据：
 * `flush_region(region_id)` 根据 Region ID 将 Region 的 Memtable 刷新到 SST 文件中。通过 [PARTITIONS](./information-schema/partitions.md) 表查找 Region ID。
 * `discard_unflushed(table_name_or_region_id)` 永久丢弃表中所有物理 Region 或指定 Region 的未刷盘数据。
 * `compact_table(table_name, [type], [options])` 为表启动一个 compaction 任务，详细信息请阅读 [compaction](/user-guide/deployments-administration/manage-data/compaction.md#严格窗口压缩策略swcs和手动压缩)。
-* `compact_region(region_id)` 为 Region 启动一个 compaction 任务。
+* `compact_region(region_id, [type], [options])` 根据 Region ID 为 Region 启动一个 compaction 任务。`type` 和 `options` 与 `compact_table` 相同。`compact_region` 从 v1.3.3 开始支持 `type` 和 `options`。
 * `build_index(table_name)` 在新增或修改索引定义后，为表已有的 SST 文件补建缺失的物理索引。
 * `migrate_region(region_id, from_peer, to_peer, [timeout])` 在 Datanode 之间迁移 Region，请阅读 [Region Migration](/user-guide/deployments-administration/manage-data/region-migration.md)。
 * `procedure_state(procedure_id)` 根据 ID 查询 Procedure 状态。
@@ -61,6 +61,9 @@ admin compact_table('test', 'regular', 'start_time=2026-01-01T00:00:00Z,end_time
 
 -- 对指定时间范围启动 SWCS compaction --
 admin compact_table('test', 'strict_window', 'window=3600,start_time=2026-01-01T00:00:00Z,end_time=2026-02-01T00:00:00Z');
+
+-- 为指定 Region 启动 SWCS compaction --
+admin compact_region(4398046511104, 'swcs', 'window=3600,parallelism=2');
 
 -- 在新增或修改索引后，为已有 SST 文件补建索引 --
 admin build_index('test');

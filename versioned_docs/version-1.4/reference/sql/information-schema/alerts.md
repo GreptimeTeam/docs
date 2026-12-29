@@ -18,7 +18,7 @@ by triggers.
 DESC TABLE INFORMATION_SCHEMA.ALERTS;
 ```
 
-```sql
+```text
 +--------------+---------------------+------+------+---------+---------------+
 | Column       | Type                | Key  | Null | Default | Semantic Type |
 +--------------+---------------------+------+------+---------+---------------+

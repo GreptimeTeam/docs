@@ -363,12 +363,21 @@ const config: Config = {
         // The vector type page became a section of the data types page in v1.4.
         const dataTypes = '/reference/sql/data-types/';
         const version = existingPath.match(/^\/(\d+\.\d+)\//)?.[1] ?? (existingPath.startsWith('/nightly/') ? undefined : lastVersion);
-        const hasVectorPage = version !== undefined && (version.startsWith('0.') || ['1.0', '1.1', '1.2', '1.3'].includes(version));
-        if (existingPath.endsWith(dataTypes) && !hasVectorPage) {
+        const isBefore14 = version !== undefined && (version.startsWith('0.') || ['1.0', '1.1', '1.2', '1.3'].includes(version));
+        if (existingPath.endsWith(dataTypes) && !isBefore14) {
           const vectorType = (p: string) => p.replace(dataTypes, '/user-guide/vectors/vector-type/');
           redirects.push(vectorType(existingPath));
           if (alias) {
             redirects.push(vectorType(alias));
+          }
+        }
+        // The Flownode dataflow page was merged into the batching mode page in v1.4.
+        const batchingMode = '/contributor-guide/flownode/batching_mode/';
+        if (existingPath.endsWith(batchingMode) && !isBefore14) {
+          const dataflow = (p: string) => p.replace(batchingMode, '/contributor-guide/flownode/dataflow/');
+          redirects.push(dataflow(existingPath));
+          if (alias) {
+            redirects.push(dataflow(alias));
           }
         }
         // Standalone disaster recovery is a section of the overview; its former page was empty.
@@ -378,6 +387,15 @@ const config: Config = {
           redirects.push(standalone(existingPath));
           if (alias) {
             redirects.push(standalone(alias));
+          }
+        }
+        // gtctl is no longer maintained; its page redirects to the Kubernetes deployment guide.
+        const gtctlTarget = /\/user-guide\/deployments(-administration)?\/deploy-on-kubernetes\/overview\/$/;
+        if (gtctlTarget.test(existingPath) && !existingPath.includes('/enterprise/')) {
+          const gtctl = (p: string) => p.replace(gtctlTarget, '/reference/gtctl/');
+          redirects.push(gtctl(existingPath));
+          if (alias) {
+            redirects.push(gtctl(alias));
           }
         }
         return redirects.length > 0 ? redirects : undefined;

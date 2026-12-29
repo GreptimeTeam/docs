@@ -207,6 +207,29 @@ ENGINE=mito
 当表没有明确设置 `ttl` 或 `compaction.*` 选项时，`SHOW CREATE TABLE` 会在 `WITH(...)` 子句中显示数据库级别的设置。这反映了表的实际有效设置，因为这些选项在运行时动态解析，优先级为：表级别 > 数据库级别 > 默认值。
 :::
 
+添加 `FOR POSTGRES_FOREIGN_TABLE` 可生成在 PostgreSQL 中创建对应外部表的语句。参见[外部数据](/user-guide/protocols/postgresql.md#外部数据)。
+
+```sql
+SHOW CREATE TABLE system_metrics FOR POSTGRES_FOREIGN_TABLE;
+```
+
+```text
++----------------+--------------------------------------------------+
+| Table          | Create Table                                     |
++----------------+--------------------------------------------------+
+| system_metrics | CREATE FOREIGN TABLE ft_system_metrics (
+  "host" VARCHAR,
+  "idc" VARCHAR,
+  "cpu_util" FLOAT8,
+  "memory_util" FLOAT8,
+  "disk_util" FLOAT8,
+  "ts" TIMESTAMP
+)
+SERVER greptimedb
+OPTIONS (table_name 'system_metrics') |
++----------------+--------------------------------------------------+
+```
+
 ## SHOW CREATE FLOW
 
 展示创建指定 Flow 任务的 `CREATE FLOW` 语句。
@@ -391,6 +414,24 @@ SHOW VARIABLES query.parallelism;
 - `query.experimental_enable_factorized_join_agg`
 - `query.experimental_native_promql`
 - `query.experimental_slice_agg_cache`
+
+其他会话变量参见[会话语句](./session.md#set)。
+
+## SHOW SEARCH_PATH
+
+显示会话当前使用的数据库：
+
+```sql
+SHOW SEARCH_PATH;
+```
+
+```text
++-------------+
+| search_path |
++-------------+
+| public      |
++-------------+
+```
 
 ## SHOW TRIGGERS
 
