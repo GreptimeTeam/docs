@@ -250,12 +250,12 @@ GreptimeDB 使用基于 LSM-Tree 的存储引擎，
 
 在 `last_row` 合并模式下，
 对于相同主键和时间值，只返回最新的行，
-所以更新一行时需要提供所有 field 的值。
+所以更新一行时需要提供所有 Field 列的值。
 
-对于只需要更新特定 field 值而其他 field 保持不变的场景，
+对于只需要更新特定 Field 列而其他 Field 列保持不变的场景，
 可以将 `merge_mode` 选项设为 `last_non_null`。
 该模式在查询时会选取每个 Field 列最新的非空值，
-这样可以在更新时只提供需要更改的 field 的值。
+这样可以在更新时只提供需要更改的 Field 列的值。
 
 使用 `last_non_null` 时，同样的两次写入会返回新的 `cpu_util`，并保留其他 Field 列的值：
 

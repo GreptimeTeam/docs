@@ -61,7 +61,7 @@ ALTER DATABASE db UNSET 'ttl';
 
 #### 修改数据库的 compaction 选项
 
-数据库级别的 compaction 选项在 compaction 调度时动态解析。当您修改这些选项时，更改会立即影响数据库中所有没有明确设置 compaction 选项的表，类似于 TTL 的工作方式。
+数据库级别的 compaction 选项在 compaction 调度时动态解析。修改这些选项时，更改会立即影响数据库中所有没有明确设置 compaction 选项的表，类似于 TTL 的工作方式。
 
 修改数据库的 compaction 时间窗口：
 
