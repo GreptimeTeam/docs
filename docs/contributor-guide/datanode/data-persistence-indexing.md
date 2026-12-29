@@ -49,7 +49,7 @@ Mito can write three kinds of index for an SST. Each one narrows the rows to sca
 | --- | --- | --- |
 | [Inverted](#inverted-index) | FST and bitmaps per column | Equality, ranges, `IN`, and regular expressions on columns with few distinct values |
 | Skipping | Bloom filter per block of rows | Equality on columns with many distinct values, such as a trace ID |
-| Full-text | Tokenized terms, with a Bloom filter or Tantivy backend | Term searches in text columns |
+| Full-text | Tokenized terms, with a Bloom filter or inverted index backend | Term searches in text columns |
 
 See [Data Index](/user-guide/manage-data/data-index.md) for how to create and choose them.
 

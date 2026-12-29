@@ -51,7 +51,7 @@ Mito 可以为 SST 写入三种索引，分别适合不同的谓词：
 | --- | --- | --- |
 | [倒排索引](#倒排索引) | 每列一个 FST 和若干 bitmap | 不同值较少的列上的等值、范围、`IN` 和正则匹配 |
 | 跳数索引 | 每个行块一个 Bloom filter | 不同值很多的列（例如 trace ID）上的等值查询 |
-| 全文索引 | 分词后的词项，后端为 Bloom filter 或 Tantivy | 文本列中的词项搜索 |
+| 全文索引 | 分词后的词项，后端为 Bloom filter 或倒排索引 | 文本列中的词项搜索 |
 
 创建和选择索引参见[数据索引](/user-guide/manage-data/data-index.md)。
 

@@ -54,7 +54,9 @@ DC 1 和 DC 2 提供读写服务。DC 3 保存第五个元数据成员和 Kafka 
 
 1. 恢复 Kafka controller 的多数派，并让每个 topic 至少有两个同步副本，其中要包含各 Region 仍然需要的 WAL。只在区域 A 内完成复制的写入会丢失，除非它们已经 flush，且数据文件在区域 B 可用。
 2. 确认区域 B 可以访问数据文件。
-3. [用元数据快照恢复集群](/user-guide/deployments-administration/manage-metadata/restore-cluster-from-metadata.md)。该流程会复用现有的 WAL 和数据文件。
+3. [用元数据快照恢复集群](/user-guide/deployments-administration/manage-metadata/restore-cluster-from-metadata.md)。该流程会复用现有的 WAL 和数据文件。请选择可用的最新元数据：
+   - **区域 B 的 etcd 成员**：对它执行 `etcdctl snapshot save`，没有多数派时也能完成。上次定期快照之后，已经同步到该成员的元数据变更都在这个文件里。执行到恢复流程的第 3 步时，[把该文件恢复到新的 etcd 集群](/user-guide/deployments-administration/manage-metadata/manage-etcd.md#恢复)，不再使用元数据快照。
+   - **最新的定期元数据快照**：etcd 成员不可用时使用。定期快照要保存在区域 A 之外。快照之后创建的表不会出现在恢复后的集群中。
 
 如果 WAL 无法恢复，请改用[数据备份](./export-import-v2.md)恢复。
 

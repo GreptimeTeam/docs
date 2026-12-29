@@ -33,6 +33,7 @@ GreptimeDB supports the following variables:
 | `datestyle` | PostgreSQL | Output format of dates and timestamps, such as `'ISO, DMY'`. |
 | `intervalstyle` | PostgreSQL | Output format of intervals, such as `'iso_8601'`. |
 | `read_preference` | MySQL, PostgreSQL | Replica that serves the queries of the session. See [Query Read Replicas](/enterprise/read-replicas/query-read-replicas.md). |
+| `skip_wal` | MySQL, PostgreSQL | Whether the `INSERT` statements of the session skip the WAL: `true` or `false`. Unflushed data written without the WAL is lost if the process restarts. See [Disable WAL for the current session](/user-guide/ingest-data/for-iot/sql.md#disable-wal-for-the-current-session). |
 | `query.*` | MySQL, PostgreSQL | Query options. See [SHOW VARIABLES](./show.md#show-variables). |
 
 Setting an unsupported variable has no effect and returns a warning. In the MySQL protocol, run `SHOW WARNINGS` on the same connection to read it.
