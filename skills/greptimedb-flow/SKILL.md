@@ -62,7 +62,8 @@ Create the flow and sink table DDL. Check these rules first:
 - Before an upgrade to v1.4, recreate every flow that
   `SELECT flow_name, options FROM information_schema.flows` lists with
   `"flow_type":"streaming"`. These flows stop updating their sink tables after
-  the upgrade. See https://docs.greptime.com/user-guide/deployments-administration/upgrade/.
+  the upgrade. See
+  https://docs.greptime.com/nightly/user-guide/deployments-administration/upgrade/v1-4/#migrate-streaming-flows.
 
 **Strongly recommend providing an explicit `CREATE TABLE` for the sink
 table** alongside `CREATE FLOW`. Flow will auto-create the sink table if it
