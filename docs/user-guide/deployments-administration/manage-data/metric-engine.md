@@ -76,10 +76,14 @@ The Narthex format may change between releases. You may need to export and reing
 
 ## Partition a physical table
 
-In a cluster, partition the physical table to distribute writes across Datanodes. The partition rules apply to all logical tables that share it.
+In a cluster, partitions distribute the writes to a physical table across Datanodes. The partition rules apply to all logical tables that share the physical table.
 
-- To distribute many metrics across a fixed number of initial partitions, set [`metric_table_partitions`](/reference/sql/create.md#create-a-physical-table-with-metric-engine) when you create the physical table. All time series of a single metric initially go to the same partition.
-- To split hot Regions automatically in GreptimeDB Enterprise, start with an unpartitioned table and configure [Auto Repartition](/enterprise/autopilot/auto-repartition.md). Auto Repartition cannot split hash partitions created with `metric_table_partitions`.
-- To define your own ranges, you can [partition a Parquet physical table by label](/user-guide/ingest-data/for-observability/prometheus.md#greptimedb-cluster-with-metric-engine). For [Narthex physical tables](/user-guide/deployments-administration/manage-data/table-sharding.md#partition-a-narthex-physical-table), use logical table IDs or a combination of logical table IDs and time series IDs.
+By default, GreptimeDB creates a physical table with 16 hash partitions based on the logical table ID. All time series of a metric go to the same partition. The default also applies to physical tables that GreptimeDB creates automatically.
+
+To use a different layout, create the physical table before writing data:
+
+- To change the number of hash partitions, set [`metric_table_partitions`](/reference/sql/create.md#create-a-physical-table-with-metric-engine).
+- To split hot Regions automatically in GreptimeDB Enterprise, set `metric_table_partitions = '1'` to create an unpartitioned table, and then configure [Auto Repartition](/enterprise/autopilot/auto-repartition.md). Auto Repartition cannot split hash partitions.
+- To define your own ranges, you can [partition a Parquet physical table by label](/user-guide/ingest-data/for-observability/prometheus.md#greptimedb-cluster-with-metric-engine). For [Narthex physical tables](/user-guide/deployments-administration/manage-data/table-sharding.md#partition-a-narthex-physical-table), partition by logical table ID. GreptimeDB Enterprise also supports partitioning by logical table ID and time series ID.
 
 If you plan to add Datanodes and use shared storage, consider starting with two to three partitions per Datanode when you partition the table manually. As the cluster grows, you can [migrate Regions](/user-guide/deployments-administration/manage-data/region-migration.md) to the new Datanodes.

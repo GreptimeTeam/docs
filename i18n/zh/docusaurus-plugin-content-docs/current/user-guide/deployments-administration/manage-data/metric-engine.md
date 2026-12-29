@@ -76,10 +76,14 @@ GreptimeDB 默认使用 Parquet 格式。如果需要在同一张物理表中存
 
 ## 为物理表分区
 
-在集群中，可以通过为物理表分区，将写入负载分散到多个 Datanode。共用这张物理表的所有逻辑表都遵循相同的分区规则。
+在集群中，分区可以将物理表的写入负载分散到多个 Datanode。共用这张物理表的所有逻辑表都遵循相同的分区规则。
 
-- 如果指标数量多，希望在建表时指定初始分区数，可以设置 [`metric_table_partitions`](/reference/sql/create.md#创建-metric-engine-的物理表)。同一指标的所有时间序列最初都会写入同一个分区。
-- 如果希望 GreptimeDB Enterprise 自动拆分热点 Region，请先创建未分区表，再配置 [Auto Repartition](/enterprise/autopilot/auto-repartition.md)。Auto Repartition 无法拆分通过 `metric_table_partitions` 创建的哈希分区。
-- 如果需要自定义分区范围，可以[按标签为 Parquet 物理表分区](/user-guide/ingest-data/for-observability/prometheus.md#在-greptimedb-集群上使用-metric-engine)。[Narthex 物理表](/user-guide/deployments-administration/manage-data/table-sharding.md#为-narthex-物理表分区)支持按逻辑表 ID 分区，也支持按逻辑表 ID 和时间序列 ID 的组合分区。
+创建物理表时，GreptimeDB 默认按逻辑表 ID 划分 16 个哈希分区，同一指标的所有时间序列都写入同一个分区。自动创建的物理表也使用该默认值。
+
+如需使用其他分区方式，请在写入数据前创建物理表：
+
+- 如需调整哈希分区数，请设置 [`metric_table_partitions`](/reference/sql/create.md#创建-metric-engine-的物理表)。
+- 如需由 GreptimeDB Enterprise 自动拆分热点 Region，请设置 `metric_table_partitions = '1'` 创建未分区表，再配置 [Auto Repartition](/enterprise/autopilot/auto-repartition.md)。Auto Repartition 无法拆分哈希分区。
+- 如需自定义分区范围，可以[按标签为 Parquet 物理表分区](/user-guide/ingest-data/for-observability/prometheus.md#在-greptimedb-集群上使用-metric-engine)。[Narthex 物理表](/user-guide/deployments-administration/manage-data/table-sharding.md#为-narthex-物理表分区)支持按逻辑表 ID 分区，GreptimeDB Enterprise 还支持按逻辑表 ID 和时间序列 ID 的组合分区。
 
 如果集群使用共享存储，并且计划增加 Datanode，手动分区时可以将初始分区数设为当前 Datanode 数量的 2 到 3 倍。扩容时，可以将部分 [Region 迁移](/user-guide/deployments-administration/manage-data/region-migration.md)到新增的 Datanode。
