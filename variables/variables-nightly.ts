@@ -1,5 +1,5 @@
 export const variables = {
-  greptimedbVersion: 'v1.4.0-nightly-20261223',
+  greptimedbVersion: 'v1.4.0-nightly-20261229',
   prometheusVersion: 'v2.52.0',
   nodeExporterVersion: 'v1.8.0',
   goSdkVersion: 'v0.7.2',
