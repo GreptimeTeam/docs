@@ -189,7 +189,7 @@ sum by (job, instance, stage) (rate(greptime_mito_write_stage_elapsed_sum{job="<
 
 与告警规则一样，在 `by (...)` 中保留用于区分集群的标签。
 
-然后查看 `greptime_mito_request_wait_time`，即请求在被 Region worker 取走之前等待的时间，按 `worker` 区分。它很高说明请求在 worker 忙碌时排队，例如上传跟不上时 WAL 会暂缓写入，参见第 3 步。这段等待在 worker 取走请求时结束，因此 `durable` 模式下，写入在等待较慢的 WAL 时，它仍可能正常。
+然后查看 `greptime_mito_request_wait_time`，即请求在被 Region worker 取走之前等待的时间，按 `worker` 区分。它很高说明请求在 worker 忙碌时排队，例如上传跟不上时 WAL 会暂缓写入（参见第 3 步）。`durable` 模式下，WAL 变慢时这个值仍可能正常，因为正在等待 WAL 的写入已经被 worker 取走。
 
 这两个指标都只在某件事结束时记录样本：
 
@@ -198,7 +198,7 @@ sum by (job, instance, stage) (rate(greptime_mito_write_stage_elapsed_sum{job="<
 
 如果现在有写入在等待，请检查上传是否在完成，参见第 3 步和[告警规则](#告警规则)。
 
-`durable` 模式下，`write_wal` 还可能包含 WAL 确认请求批次之后的时间。如果 `write_wal` 很高，请把 `greptime_logstore_object_store_wal_append_ack_seconds` 与它在正常时段的值对比，这个指标到 WAL 确认时结束。如果它也升高了，说明 WAL 变慢，请继续第 2 步。如果它保持正常，上传也在完成，多出的时间很可能不是花在 WAL 上。
+`durable` 模式下，`write_wal` 还可能包含 WAL 确认请求批次之后的时间。如果 `write_wal` 很高，请用上面的方法计算 `greptime_logstore_object_store_wal_append_ack_seconds` 的平均值，并与正常时段对比，这个指标到 WAL 确认时结束。如果它也升高了，说明 WAL 变慢，请继续第 2 步。如果它保持正常，上传也在完成，多出的时间很可能不是花在 WAL 上。
 
 这种情况下，或者测得的时间主要花在其他阶段时，请检查其他原因，例如 memtable、flush 和写入阻塞。`greptime_mito_write_stall_total` 统计被阻塞的写入请求数。本文不涉及这些原因。
 

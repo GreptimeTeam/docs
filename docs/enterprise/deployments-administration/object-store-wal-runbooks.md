@@ -189,7 +189,7 @@ sum by (job, instance, stage) (rate(greptime_mito_write_stage_elapsed_sum{job="<
 
 As in the alert rules, keep the labels that identify the cluster in `by (...)`.
 
-Then check `greptime_mito_request_wait_time`, the time a request waits before its region worker takes it, by `worker`. A high value means that requests queue while the worker is busy, for example while the WAL holds writes back because uploads do not keep up, see step 3. This wait ends when the worker takes the request, so in `durable` mode it can stay normal while writes wait for a slow WAL.
+Then check `greptime_mito_request_wait_time`, the time a request waits before its region worker takes it, by `worker`. A high value means that requests queue while the worker is busy, for example while the WAL holds writes back because uploads do not keep up (see step 3). In `durable` mode, the value can stay normal while the WAL is slow, because the worker has already taken the writes that wait for the WAL.
 
 Both metrics record a sample only when something ends:
 
@@ -198,7 +198,7 @@ Both metrics record a sample only when something ends:
 
 If writes wait now, check whether uploads complete, as described in step 3 and in [Alert rules](#alert-rules).
 
-In `durable` mode, `write_wal` can also include time after the WAL acknowledged the request batch. If `write_wal` is high, compare `greptime_logstore_object_store_wal_append_ack_seconds`, which ends at the acknowledgment, with its value in a normal period. If it is higher too, the WAL is slow, so continue with step 2. If it stays normal and uploads complete, the extra time is probably not spent on the WAL.
+In `durable` mode, `write_wal` can also include time after the WAL acknowledged the request batch. If `write_wal` is high, calculate the average of `greptime_logstore_object_store_wal_append_ack_seconds`, which ends at the acknowledgment, in the same way as above, and compare it with a normal period. If it is higher too, the WAL is slow, so continue with step 2. If it stays normal and uploads complete, the extra time is probably not spent on the WAL.
 
 In that case, or if the other stages take most of the measured time, check other causes, such as memtables, flushes and write stalls. `greptime_mito_write_stall_total` counts stalled write requests. This page does not cover those causes.
 
