@@ -381,6 +381,10 @@ with (
 );
 ```
 
+Starting in v1.4.0-beta.3, new physical tables, including automatically created ones, default to 16 hash partitions by logical table ID (`__table_id`). Existing tables are unchanged. The default does not apply if you specify `PARTITION ON COLUMNS` or `repartition.column.hint`.
+
+Set `metric_table_partitions` in `WITH` to choose a count from 1 to 1024. You cannot combine it with `PARTITION ON COLUMNS`. Use `metric_table_partitions = '1'` to keep one partition or to set partition columns later.
+
 #### Create a physical table with enable skipping index for columns
 
 By default, the metric engine won't create indexes for columns. You can enable it by setting the `index.type` to `skipping`.

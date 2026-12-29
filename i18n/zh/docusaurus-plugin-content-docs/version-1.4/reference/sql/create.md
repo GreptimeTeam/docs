@@ -390,6 +390,10 @@ with (
 );
 ```
 
+从 v1.4.0-beta.3 起，新建物理表（包括自动创建的表）默认按逻辑表 ID（`__table_id`）划分为 16 个哈希分区。已有表不变。显式指定 `PARTITION ON COLUMNS` 或 `repartition.column.hint` 时，不应用这一默认值。
+
+在 `WITH` 中设置 `metric_table_partitions` 可指定分区数（1 到 1024），不能与 `PARTITION ON COLUMNS` 同时使用。如需保留单分区或稍后设置分区列，请使用 `metric_table_partitions = '1'`。
+
 #### 创建一个带有跳数索引的物理表
 
 默认情况下，metric engine 不会为列创建索引。你可以通过设置 `index.type` 为 `skipping` 来设置索引类型。

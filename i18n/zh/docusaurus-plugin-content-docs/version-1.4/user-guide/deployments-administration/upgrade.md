@@ -50,11 +50,17 @@ v0.16 和 v0.17 可以直接升级到 v1.0。更早的版本须先升级到 v0.1
 
 ## 各版本的破坏性变更
 
+### 升级到 v1.4.0-beta.3
+
+请查看 [beta.3 兼容性变更](/user-guide/deployments-administration/upgrade/v1-4.md#升级到-v140-beta3)，包括默认分区、协议变更、重试和空标签。
+
 <AnchorAlias id="指标-exemplar-存储" />
 
-### 从 v1.4.0-beta.1 升级
+<AnchorAlias id="从-v140-beta1-升级" />
 
-如果使用过 v1.4 预发布版，请参见[从 v1.4 预发布版升级](/user-guide/deployments-administration/upgrade/v1-4.md#从-v14-预发布版升级)。
+### 从 v1.4 预发布版升级
+
+如果使用过 v1.4 预发布版，请查看[预发布版升级说明](/user-guide/deployments-administration/upgrade/v1-4.md#从-v14-预发布版升级)，包括 Narthex 和 exemplar 的兼容性。
 
 ### 从 v1.3 升级到 v1.4
 

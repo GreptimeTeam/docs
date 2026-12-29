@@ -19,10 +19,12 @@ import PreKindHelm from './_pre_kind_helm.mdx';
 
 ### 基础安装
 
-使用默认配置快速安装:
+显式指定 `image.tag` 来安装本页对应的 GreptimeDB 版本。Helm 安装提示中的 `GreptimeDB Standalone version` 显示的是 Chart 的默认应用版本，不会随镜像标签改变。
 
 ```bash
-helm upgrade --install greptimedb-standalone greptime/greptimedb-standalone -n default
+helm upgrade --install greptimedb-standalone greptime/greptimedb-standalone \
+  --set-string image.tag=VAR::greptimedbVersion \
+  --namespace default
 ```
 
 <details>
@@ -66,6 +68,8 @@ greptimedb-standalone-0   1/1     Running   0          40s
 创建自定义配置文件 `values.yaml`:
 
 ```yaml
+image:
+  tag: "VAR::greptimedbVersion"
 resources:
   requests:
     cpu: "2"

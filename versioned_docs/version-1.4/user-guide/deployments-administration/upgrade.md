@@ -51,11 +51,17 @@ v0.16 and v0.17 can upgrade directly to v1.0. Upgrade earlier versions to v0.16 
 
 ## Breaking Changes by Version
 
+### Upgrading to v1.4.0-beta.3
+
+Review the [beta.3 compatibility changes](/user-guide/deployments-administration/upgrade/v1-4.md#upgrading-to-v140-beta3), including partition defaults, protocol changes, retries, and empty labels.
+
 <AnchorAlias id="metric-exemplar-storage" />
 
-### Upgrading from v1.4.0-beta.1
+<AnchorAlias id="upgrading-from-v140-beta1" />
 
-If you used a v1.4 pre-release, see [Upgrading from a v1.4 pre-release](/user-guide/deployments-administration/upgrade/v1-4.md#upgrading-from-a-v14-pre-release).
+### Upgrading from a v1.4 pre-release
+
+If you used a v1.4 pre-release, see [Upgrading from a v1.4 pre-release](/user-guide/deployments-administration/upgrade/v1-4.md#upgrading-from-a-v14-pre-release), including Narthex and exemplar compatibility.
 
 ### Upgrading from v1.3 to v1.4
 
