@@ -209,7 +209,8 @@ When you encounter etcd data loss or corruption, such as critical information st
 
 Before recovery, stop writing data to the etcd cluster (stop GreptimeDB Metasrv writing). Then choose the snapshot according to the state of the source cluster:
 
-- **Metadata was deleted or corrupted, or the cluster is unavailable**: Use the latest snapshot taken before the incident. Copy it outside the backup directory first, because the backup CronJob keeps only the number of snapshots set by `snapshotHistoryLimit` and deletes older ones. A snapshot taken after a deletion no longer contains the deleted metadata.
+- **The cluster lost its majority, but a member is still running**: Run `etcdctl snapshot save` against that member and copy the file to the PVC that `existingClaim` names. If the member had lost contact with the others before the failure, compare the revision of the file with that of the latest scheduled snapshot by using `etcdutl snapshot status`, and use the higher one.
+- **Metadata was deleted or corrupted, or no member is available**: Use the latest snapshot taken before the incident. Copy it outside the backup directory first, because the backup CronJob keeps only the number of snapshots set by `snapshotHistoryLimit` and deletes older ones. A snapshot taken after a deletion no longer contains the deleted metadata.
 - **The source cluster is healthy, for example in a planned move**: Create a new snapshot with the backup CronJob, and wait for the Job to complete:
 
   ```bash

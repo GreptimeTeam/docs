@@ -55,8 +55,8 @@ This layout covers the loss of one DC, not of region A, which holds four of the 
 1. Restore a majority of the Kafka controllers and at least two in-sync replicas of each topic, with the WAL that the Regions still need. Writes that Kafka had replicated only within region A are lost, unless they were already flushed to data files that region B has.
 2. Check that the data files are available in region B.
 3. [Recover the cluster from a metadata snapshot](/user-guide/deployments-administration/manage-metadata/restore-cluster-from-metadata.md). The procedure reuses the existing WAL and data files. Choose the most recent metadata that is available:
-   - **The etcd member in region B**: run `etcdctl snapshot save` against it, which works without a majority. The file includes the metadata changes that reached this member after the last scheduled snapshot. In step 3 of the procedure, [restore the file to a new etcd cluster](/user-guide/deployments-administration/manage-metadata/manage-etcd.md#restore) instead of the metadata snapshot.
-   - **The latest scheduled metadata snapshot**: use it if the etcd member is unavailable. Store scheduled snapshots outside region A. Tables created after the snapshot are not in the recovered cluster.
+   - **The etcd member in region B**: run `etcdctl snapshot save` against it, which works without a majority. The file includes the metadata changes that reached this member after the last scheduled snapshot. In step 3 of the procedure, [restore the file to a new etcd cluster](/user-guide/deployments-administration/manage-metadata/manage-etcd.md#restore) instead of importing a metadata snapshot.
+   - **The latest scheduled metadata snapshot**: use it if the etcd member is unavailable, or if the member had lost contact with region A before the failure and the scheduled snapshot contains newer tables. Store scheduled snapshots outside region A. Tables created after the snapshot are not in the recovered cluster.
 
 If the WAL cannot be recovered, restore from a [data backup](./export-import-v2.md) instead.
 
