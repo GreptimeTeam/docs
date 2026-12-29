@@ -151,7 +151,7 @@ GreptimeDB 存储引擎采用的数据结构。写入先进入 WAL 和内存表�
 保存 Region 最近写入数据的内存缓冲区，数据有序以便读取。flush 时，其内容写入 SST 文件。
 
 ### Merge Mode (合并模式)
-去重表处理主键和时间戳都相同的多行数据时采用的规则。`last_row` 保留最新的一行，`last_non_null` 保留每个字段最新的非空值。参见[创建带有 merge 模式的表](/reference/sql/create.md#创建带有-merge-模式的表)。
+去重表处理主键和时间戳都相同的多行数据时采用的规则。`last_row` 保留最新的一行，`last_non_null` 保留每个 Field 列最新的非空值。参见[创建带有 merge 模式的表](/reference/sql/create.md#创建带有-merge-模式的表)。
 
 ### Metasrv (元数据服务)
 集群中管理元数据的组件，保存数据库、表结构、Region 路由和节点信息。Metasrv 为 Datanode 分配 Region，协调 DDL、Region 迁移和故障转移，并把自身状态存储在 PostgreSQL、MySQL 或 etcd 中。

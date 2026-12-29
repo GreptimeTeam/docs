@@ -254,10 +254,10 @@ GreptimeDB 使用基于 LSM-Tree 的存储引擎，
 
 对于只需要更新特定 field 值而其他 field 保持不变的场景，
 可以将 `merge_mode` 选项设为 `last_non_null`。
-该模式在查询时会选取每个字段的最新的非空值，
+该模式在查询时会选取每个 Field 列最新的非空值，
 这样可以在更新时只提供需要更改的 field 的值。
 
-使用 `last_non_null` 时，同样的两次写入会返回新的 `cpu_util`，并保留其他字段的值：
+使用 `last_non_null` 时，同样的两次写入会返回新的 `cpu_util`，并保留其他 Field 列的值：
 
 |  | `host` | `cpu_util` | `memory_util` | `disk_util` | `ts` |
 | --- | --- | --- | --- | --- | --- |
@@ -267,7 +267,7 @@ GreptimeDB 使用基于 LSM-Tree 的存储引擎，
 
 通过 InfluxDB line protocol 自动创建的表默认使用 `last_non_null`，以便与 InfluxDB 的更新行为保持一致；你可以通过 [`influxdb.default_merge_mode`](/user-guide/deployments-administration/configuration.md) 选项配置该行为。
 
-`last_row` 合并模式不需要检查每个单独的字段值，因此通常比 `last_non_null` 模式更快。
+`last_row` 合并模式不需要逐个检查 Field 列的值，因此通常比 `last_non_null` 模式更快。
 
 :::warning 去重和分区
 去重和合并只发生在**单个分区内**。

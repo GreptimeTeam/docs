@@ -117,7 +117,7 @@ WITH (
 
 #### 数据库级别压缩设置
 
-你也可以为数据库中的所有表设置默认压缩参数。这些设置将被没有明确设置压缩选项的表继承。参见 [ALTER DATABASE](/reference/sql/alter.md#修改数据库的压缩选项) 获取示例。
+你也可以为数据库中的所有表设置默认 compaction 参数。这些设置将被没有明确设置 compaction 选项的表继承。参见 [ALTER DATABASE](/reference/sql/alter.md#修改数据库的-compaction-选项) 获取示例。
 
 :::note
 与存储在表元数据中的表级别设置不同，数据库级别的压缩设置在运行时动态解析。更改数据库级别的压缩选项会立即影响数据库中所有没有明确设置压缩选项的表。此行为类似于[数据库级别的 TTL](/reference/sql/create.md#create-database) 的工作方式。

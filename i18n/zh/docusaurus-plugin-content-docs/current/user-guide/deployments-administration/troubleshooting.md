@@ -89,8 +89,6 @@ Local filesystem path '/tmp/x.parquet' is outside the configured copy root or is
 
 **解决**：将文件移动到 copy root 下并使用相对路径，或设置 `storage.copy_root`，或使用对象存储。参见[迁移本地 SQL 文件访问](/user-guide/deployments-administration/migrate-local-sql-file-access.md)。
 
-<AnchorAlias id="创建-flow-失败" />
-
 ### 创建 Flow 失败
 
 **检查**：集群中的 Flow 运行在 Flownode 上，确认至少有一个 Flownode 已注册：

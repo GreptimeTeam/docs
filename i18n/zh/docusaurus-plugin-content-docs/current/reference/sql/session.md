@@ -62,7 +62,7 @@ KILL '192.168.50.24:4001/5';
 KILL QUERY 9;
 ```
 
-查询被取消后，客户端会收到错误 `Stream has been cancelled`。
+查询被取消后，客户端会收到错误。如果取消发生在返回结果流之前（例如执行 `INSERT ... SELECT` 时），错误为 `Query has been cancelled`；如果发生在读取结果流的过程中，错误为 `Stream has been cancelled`。
 
 ## 游标
 
