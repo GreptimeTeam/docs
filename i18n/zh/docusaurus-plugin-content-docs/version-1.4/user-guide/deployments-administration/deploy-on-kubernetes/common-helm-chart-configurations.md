@@ -602,7 +602,7 @@ meta:
 
 ### 启用 Region Failover
 
-你可以通过 `meta.enableRegionFailover` 字段启用 Region Failover。在启用 Region Failover 之前，请确保你的部署满足 [Region Failover](/user-guide/deployments-administration/manage-data/region-failover.md) 文档中的先决条件。使用本地 WAL 时，还需要加上[启用 Region Failover 在本地 WAL](#enable-region-failover-on-local-wal) 一节的配置，Metasrv 才能启动。
+你可以通过 `meta.enableRegionFailover` 字段启用 Region Failover。在启用 Region Failover 之前，请确保你的部署满足 [Region Failover](/user-guide/deployments-administration/manage-data/region-failover.md) 文档中的先决条件。使用本地 WAL 时，还需要加上[在本地 WAL 上启用 Region Failover](#enable-region-failover-on-local-wal) 一节的配置，Metasrv 才能启动。
 
 ```yaml
 meta: 
@@ -611,9 +611,11 @@ meta:
 
 <AnchorAlias id="enable-region-failover-on-local-wal" />
 
-#### 启用 Region Failover 在本地 WAL
+<AnchorAlias id="启用-region-failover-在本地-wal" />
 
-在本地 WAL 上启用 Region Failover，你需要设置 `meta.enableRegionFailover: true` 和在 `meta.configData` 字段中添加 `allow_region_failover_on_local_wal = true`。
+#### 在本地 WAL 上启用 Region Failover
+
+设置 `meta.enableRegionFailover: true`，并在 `meta.configData` 字段中添加 `allow_region_failover_on_local_wal = true`。
 
 :::warning WARNING
 在本地 WAL 启用 Region Failover 可能会导致数据丢失。另外，确保你的 Operator 版本大于或等于 v0.2.2。

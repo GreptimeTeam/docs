@@ -69,10 +69,10 @@ description: 本文档解释 GreptimeDB 在可观测数据、存储、查询和�
 用于保存测量值、日志内容、链路追踪属性和其他值的列语义。Field 列不属于主键。
 
 ### Flow
-用 `CREATE FLOW` 定义的持续计算任务。它从源表读取新数据，把结果（例如每分钟的聚合值）写入结果表。参见[流计算](/user-guide/flow-computation/overview.md)。
+用 `CREATE FLOW` 定义的持续计算任务。它从源表读取新数据，把结果（例如每分钟的聚合值）写入 sink 表。参见[流计算](/user-guide/flow-computation/overview.md)。
 
 ### Flow Engine (Flow 引擎)
-GreptimeDB 的持续计算引擎。它按批次查询源表，把计算结果写入结果表（sink table）。
+GreptimeDB 的持续计算引擎。它按批次查询源表，把计算结果写入 sink 表。
 
 ### Flownode
 集群中运行 Flow 的组件。单机模式自带这一功能。参见[流计算](/user-guide/flow-computation/overview.md)。
@@ -208,7 +208,7 @@ Prometheus 用于查询时序数据的语言。GreptimeDB 提供 PromQL 查询�
 ## R
 
 ### Read Replica (读副本)
-GreptimeDB 企业版 为表增加只读 Follower Region 的功能，用于扩展读取能力，降低 Leader Region 的查询压力。Leader 和 Follower 共享对象存储中的数据文件。通过 Datanode 分组可以把 Leader 和 Follower 部署到不同节点，隔离读写负载、缩短查询响应时间、支持跨地域访问并提高读取可用性。参见[读副本](/enterprise/read-replicas/overview.md)。
+GreptimeDB 企业版为表增加只读 Follower Region 的功能，用于扩展读取能力，降低 Leader Region 的查询压力。Leader 和 Follower 共享对象存储中的数据文件。通过 Datanode 分组可以把 Leader 和 Follower 部署到不同节点，隔离读写负载、缩短查询响应时间、支持跨地域访问并提高读取可用性。参见[读副本](/enterprise/read-replicas/overview.md)。
 
 <AnchorAlias id="region-区域" />
 
@@ -256,7 +256,7 @@ GreptimeDB 企业版在集群模式下提供的实验性功能，表被删除后
 Memtable flush 时生成的有序、不可变的数据文件。SST 默认采用 Apache Parquet 格式，可以附带索引。
 
 ### Stream Processing (流式处理)
-对持续到达的数据进行处理的技术。GreptimeDB 的 Flow 引擎按批次处理新数据，并持续更新结果表中的聚合结果。
+对持续到达的数据进行处理的技术。GreptimeDB 的 Flow 引擎按批次处理新数据，并持续更新 sink 表中的聚合结果。
 
 ---
 
@@ -283,7 +283,7 @@ Memtable flush 时生成的有序、不可变的数据文件。SST 默认采用 
 在 SQL 语句中执行 PromQL 的 SQL 扩展，例如 `TQL EVAL`。查询结果可以通过 CTE 与其他 SQL 组合。参见 [TQL](/reference/sql/tql.md)。
 
 ### Trigger (触发器)
-GreptimeDB 企业版 的告警功能，按配置的周期执行 SQL 规则，条件匹配时通过 webhook 发送通知。Trigger 支持与 Alertmanager 兼容的 label 和 annotation。
+GreptimeDB 企业版的告警功能，按配置的周期执行 SQL 规则，条件匹配时通过 webhook 发送通知。Trigger 支持与 Alertmanager 兼容的 label 和 annotation。
 
 ### TTL (数据保留时间)
 数据的保留时间，可以在数据库或表上设置，过期数据会自动删除。参见[使用 TTL 策略保留数据](/user-guide/manage-data/overview.md#使用-ttl-策略保留数据)。

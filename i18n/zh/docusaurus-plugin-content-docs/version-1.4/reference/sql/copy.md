@@ -315,7 +315,7 @@ oss://my-bucket/data.parquet
 | `ENDPOINT` | OSS 地域对应的 Endpoint，例如 `https://oss-cn-hangzhou.aliyuncs.com` | **是** |
 | `ACCESS_KEY_ID` | AccessKey ID，须与 `ACCESS_KEY_SECRET` 同时设置 | 可选 |
 | `ACCESS_KEY_SECRET` | AccessKey Secret | 可选 |
-| `SKIP_SIGNATURE` | 设为 `'true'` 时不使用凭据访问公共读写的 bucket，别名为 `ALLOW_ANONYMOUS` | 可选 |
+| `SKIP_SIGNATURE` | 设为 `'true'` 时不使用凭据访问公开的 bucket，别名为 `ALLOW_ANONYMOUS` | 可选 |
 
 ## COPY 查询结果
 

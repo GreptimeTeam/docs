@@ -197,10 +197,10 @@ remoteWal:
 
 # Monitoring
 
-- Install Prometheus Operator (eg: [kube-prometheus-stack](https://github.com/prometheus-community/helm-charts/tree/main/charts/kube-prometheus-stack)).
+- Install Prometheus Operator (for example, [kube-prometheus-stack](https://github.com/prometheus-community/helm-charts/tree/main/charts/kube-prometheus-stack)).
 - Install the ServiceMonitor CRD.
 
-To monitor the Kafka cluster, you need to have a monitoring system (such as Prometheus and Grafana) deployed in advance. Then add the following content to `kafka-values.yaml` and re-run the command to update the Kafka configuration.
+To monitor the Kafka cluster, deploy a monitoring system (such as Prometheus and Grafana) first. Then add the following content to `kafka-values.yaml` and re-run the command to update the Kafka configuration.
 
 `labels` must match the `serviceMonitorSelector` of your Prometheus instance. By default, kube-prometheus-stack selects the label `release: <release-name>`, where `<release-name>` is its Helm release name. This example uses a release named `prometheus`.
 

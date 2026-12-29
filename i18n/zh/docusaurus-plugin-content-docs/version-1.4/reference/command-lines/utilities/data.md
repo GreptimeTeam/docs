@@ -28,9 +28,9 @@ greptime cli data export [OPTIONS]
 | `--start-time`            | 否       | -          | 数据导出的开始时间范围                                                                                                                                                                                                                                                     |
 | `--end-time`              | 否       | -          | 数据导出的结束时间范围                                                                                                                                                                                                                                                     |
 | `--auth-basic`            | 否       | -          | 使用 `<username>:<password>` 格式                                                                                                                                                                                                                                          |
-| `--timeout`               | 否       | 0          | 对 DB 进行一次调用的超时时间，默认为 0 代表永不超时（例如 `30s`, `10min 20s`）                                                                                                                                                                                             |
-| `--proxy <PROXY>`         | 否       | -          | 代理服务器地址，如设置该参数，将覆盖系统代理。如果未设置 `--proxy` 和 `--no-proxy`，则默认使用系统代理                                                                                                                                                                     |
-| `--no-proxy`              | 否       | -          | 禁用代理服务器，如设置该参数，将完全不使用代理                                                                                                                                                                                                                             |
+| `--timeout`               | 否       | 0          | 单次数据库调用的超时时间，例如 `30s`、`10min 20s`。`0` 表示不超时                                                                                                                                                                                             |
+| `--proxy <PROXY>`         | 否       | -          | 代理服务器地址，优先于系统代理。`--proxy` 和 `--no-proxy` 都未设置时，使用系统代理                                                                                                                                                                     |
+| `--no-proxy`              | 否       | -          | 不使用任何代理，直接连接                                                                                                                                                                                                                             |
 | `--s3`                    | 否       | -          | 是否导出数据到 Amazon S3                                                                                                                                                                                                                                                   |
 | `--ddl-local-dir`         | 否       | -          | 当同时设置了 `ddl_local_dir` 和远程存储（如 S3/OSS/GCS/Azure Blob）时，SQL 文件将导出至本地目录，而数据将导出到远程存储。注意：`ddl_local_dir` 只导出 SQL 文件至**本地文件系统**，适用于导出客户端无法直接访问远程存储的情况。如果未设置 `ddl_local_dir`，则 SQL 和数据都将导出至远程存储 |
 | `--s3-bucket`             | 是\*     | -          | 当设置了 `--s3` 时，必须指定 S3 的 bucket 名称                                                                                                                                                                                                                             |
@@ -79,9 +79,9 @@ greptime cli data import [OPTIONS]
 | `--db-parallelism`, `-j` | 否       | 1          | 并行导入的数据库数量。例如，有 20 个数据库且 `db-parallelism` 设置为 4 时，将同时导入 4 个数据库。（别名：`--import-jobs`）             |
 | `--target`, `-t`         | 否       | all        | 导入目标（schema/data/all）                                                                                                             |
 | `--auth-basic`           | 否       | -          | 使用 `<username>:<password>` 格式                                                                                                       |
-| `--timeout` | 否 | 0 | 对 DB 进行一次调用的超时时间，默认为 0 代表永不超时（例如 `30s`, `10min 20s`） |
-| `--proxy <PROXY>` | 否 | - | 代理服务器地址，如设置该参数，将覆盖系统代理。如果未设置 `--proxy` 和 `--no-proxy`，则默认使用系统代理 |
-| `--no-proxy` | 否 | - | 禁用代理服务器，如设置该参数，将完全不使用代理 |
+| `--timeout` | 否 | 0 | 单次数据库调用的超时时间，例如 `30s`、`10min 20s`。`0` 表示不超时 |
+| `--proxy <PROXY>` | 否 | - | 代理服务器地址，优先于系统代理。`--proxy` 和 `--no-proxy` 都未设置时，使用系统代理 |
+| `--no-proxy` | 否 | - | 不使用任何代理，直接连接 |
 
 ### 导入目标
 - `schema`: 仅导入表结构

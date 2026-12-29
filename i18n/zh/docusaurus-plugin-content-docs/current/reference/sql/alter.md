@@ -39,7 +39,7 @@ ALTER DATABASE db
 - `compaction.twcs.active_window.l1_merge_trigger`: 活跃时间窗口中触发 L1 文件合并的 L1 文件数，取值不能小于 2。对此选项的修改会立即影响所有没有明确设置压缩选项的表。
 - `compaction.twcs.inactive_window.trigger_file_num`: 非活跃时间窗口中触发压缩的文件数。对此选项的修改会立即影响所有没有明确设置压缩选项的表。
 - `compaction.twcs.inactive_window.l1_merge_trigger`: 非活跃时间窗口中触发压缩的 L1 文件数，取值不能小于 2。对此选项的修改会立即影响所有没有明确设置压缩选项的表。
-- `compaction.twcs.experimental_max_groups_per_window`: 实验性选项。一轮压缩中，单个时间窗口最多合并的独立文件组数。对此选项的修改会立即影响所有没有明确设置压缩选项的表。
+- `compaction.twcs.experimental_max_groups_per_window`: 实验性选项。一轮 compaction 中，单个时间窗口最多合并的独立文件组数。对此选项的修改会立即影响所有没有明确设置压缩选项的表。
 
 ### 示例
 

@@ -7,11 +7,11 @@ description: 介绍 Flownode 在 GreptimeDB 集群中的作用、组成部分和
 
 <AnchorAlias id="简介" />
 
-Flownode 负责[持续聚合](/user-guide/flow-computation/overview.md)。每个 Flow 是一条针对源表的查询，结果写入目标表。Flownode 不保存表数据，查询和写入都交给 Frontend 执行。
+Flownode 负责[持续聚合](/user-guide/flow-computation/overview.md)。每个 Flow 是一条针对源表的查询，结果写入 sink 表。Flownode 不保存表数据，查询和写入都交给 Frontend 执行。
 
 单机模式下，Flownode 与其他组件运行在同一进程中。集群模式下，它是独立的进程，通过 gRPC 通信。
 
-所有 Flow 都以[批处理模式](./batching_mode.md)运行：Flownode 定期查询源表，再把结果写入目标表。
+所有 Flow 都以[批处理模式](./batching_mode.md)运行：Flownode 定期查询源表，再把结果写入 sink 表。
 
 ## 组件
 

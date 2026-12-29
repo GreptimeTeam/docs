@@ -41,7 +41,7 @@ CREATE DATABASE [IF NOT EXISTS] db_name [WITH <options>]
 
 - **TTL 和 Compaction 选项**（`ttl`、`compaction.*`）：这些选项具有**持续影响**。没有指定这些值的表会持续继承数据库级别的值。更改数据库 TTL 或 compaction 选项会立即影响所有没有明确自行设置这些选项的表。
 
-- **其他选项**（`memtable.type`、`append_mode`、`merge_mode`、`skip_wal`、`sst_format`、`storage`）：这些选项充当**模板变量**，仅在创建新表时应用。更改这些数据库级别的选项不会影响已存在的表——它们仅作为新创建表的默认值。
+- **其他选项**（`memtable.type`、`append_mode`、`merge_mode`、`skip_wal`、`sst_format`、`storage`）：这些选项是新建表的默认值，修改后不影响已有的表。
 :::
 
 创建表时，如果未指定对应的表选项，则会继承数据库中支持表级配置的选项。

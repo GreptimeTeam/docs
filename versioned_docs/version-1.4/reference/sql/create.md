@@ -41,7 +41,7 @@ Database options behave differently:
 
 - **TTL and Compaction options** (`ttl`, `compaction.*`): These options have ongoing effect. Tables without specified values will continuously inherit database-level values. Changing the database TTL or compaction options will immediately impact all tables that don't have their own settings.
 
-- **Other options** (`memtable.type`, `append_mode`, `merge_mode`, `skip_wal`, `sst_format`, `storage`): These act as template variables that are only applied when creating new tables. Changing these database-level options will NOT affect existing tables - they only serve as defaults for newly created tables.
+- **Other options** (`memtable.type`, `append_mode`, `merge_mode`, `skip_wal`, `sst_format`, `storage`): These are defaults for new tables. Changing them does not affect existing tables.
 :::
 
 When creating a table, options that support table-level settings are inherited from the database if the corresponding table options are not provided.
