@@ -343,15 +343,25 @@ COPY (<QUERY>) TO '<PATH>' [ WITH (FORMAT = { 'CSV' | 'JSON' | 'PARQUET' }) ];
 COPY (SELECT * FROM tbl WHERE host = 'host1') TO STDOUT;
 COPY (SELECT * FROM tbl WHERE host = 'host1') TO STDOUT WITH (FORMAT csv);
 COPY (SELECT * FROM tbl WHERE host = 'host1') TO STDOUT (FORMAT binary);
+COPY (SELECT * FROM tbl WHERE host = 'host1') TO STDOUT WITH (FORMAT csv, HEADER, DELIMITER ';');
 ```
 
-- `FORMAT` 支持 PostgreSQL 文本格式（省略时默认使用）、`csv` 和 `binary`。
+- `FORMAT` 支持 PostgreSQL 文本格式（省略时默认使用）、`csv`、`binary` 和 `arrow`。
+- `HEADER` 在首行输出列名。`DELIMITER` 设置列分隔符，文本格式默认为制表符，CSV 默认为逗号。这两个选项只适用于文本和 CSV 输出。
+- 使用其他选项会报错。
 - `COPY ... TO STDOUT` 仅在 PostgreSQL 协议下支持导出查询结果，也就是 `COPY (<QUERY>)`。
 
 例如，在 `psql` 中可以使用 `\copy` 将流式结果保存到客户端本地文件：
 
 ```sql no-run
 \copy (SELECT * FROM tbl WHERE host = 'host1') TO '/tmp/file.csv' WITH (FORMAT csv)
+```
+
+使用 `FORMAT arrow` 时，输出为 Arrow IPC 流，可以用 `pyarrow.ipc.open_stream` 读取。`COPY` 命令标签中的数字是消息数，不是行数。将 `psql` 的输出重定向到文件：
+
+```bash
+psql -X -h 127.0.0.1 -p 4003 -d public \
+  -c "COPY (SELECT * FROM tbl WHERE host = 'host1') TO STDOUT WITH (FORMAT arrow)" > export.arrow
 ```
 
 例如，以下语句将查询结果导出到 CSV 文件中：

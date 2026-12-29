@@ -196,6 +196,16 @@ The response is a JSON object containing the following fields:
 - `output`: The SQL executed result. Please refer to the examples below to see the details.
 - `execution_time_ms`: The execution time of the statement in milliseconds.
 
+If a request fails, the `x-greptime-err-retry-hint` response header shows whether a retry can help:
+
+| Value | Meaning |
+| --- | --- |
+| `retryable` | The request may succeed if you retry it later. |
+| `retry_after_route_refresh` | The request may succeed after the Region routes are refreshed. Retry it after a short delay. |
+| `non_retryable` | The same request is expected to fail again. |
+
+A failed write may have been partly applied. Retrying it on an append-only table can write the same rows twice.
+
 ### Examples
 
 #### `INSERT` statement
@@ -283,7 +293,7 @@ The response contains the following fields:
 #### Time zone
 
 GreptimeDB supports the `X-Greptime-Timezone` header in HTTP requests.
-It is used to specify the timezone for the current SQL query.
+It is used to specify the timezone for the current SQL query. An invalid value returns HTTP `400`.
 
 For example, the following request uses the time zone `+1:00` for the query:
 

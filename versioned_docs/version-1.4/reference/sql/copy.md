@@ -348,15 +348,25 @@ When you connect through the PostgreSQL protocol, you can stream query results t
 COPY (SELECT * FROM tbl WHERE host = 'host1') TO STDOUT;
 COPY (SELECT * FROM tbl WHERE host = 'host1') TO STDOUT WITH (FORMAT csv);
 COPY (SELECT * FROM tbl WHERE host = 'host1') TO STDOUT (FORMAT binary);
+COPY (SELECT * FROM tbl WHERE host = 'host1') TO STDOUT WITH (FORMAT csv, HEADER, DELIMITER ';');
 ```
 
-- `FORMAT` supports PostgreSQL text output (default when omitted), `csv`, and `binary`.
+- `FORMAT` supports PostgreSQL text output (default when omitted), `csv`, `binary`, and `arrow`.
+- `HEADER` writes the column names as the first line. `DELIMITER` sets the column separator, a tab for text and a comma for CSV by default. Both apply only to text and CSV output.
+- Any other option returns an error.
 - `COPY ... TO STDOUT` is only supported for query results, that is, `COPY (<QUERY>)`, on the PostgreSQL protocol.
 
 For example, in `psql` you can use `\copy` to save the streamed result to a local file on the client machine:
 
 ```sql no-run
 \copy (SELECT * FROM tbl WHERE host = 'host1') TO '/tmp/file.csv' WITH (FORMAT csv)
+```
+
+With `FORMAT arrow`, the output is an Arrow IPC stream that `pyarrow.ipc.open_stream` can read. The number in the `COPY` command tag counts messages, not rows. Redirect the output of `psql` to a file:
+
+```bash
+psql -X -h 127.0.0.1 -p 4003 -d public \
+  -c "COPY (SELECT * FROM tbl WHERE host = 'host1') TO STDOUT WITH (FORMAT arrow)" > export.arrow
 ```
 
 For example, the following statement exports query results to a CSV file:

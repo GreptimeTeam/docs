@@ -33,7 +33,7 @@ Currently following options are supported:
   - If `ttl` was not previously set, defining a new `ttl` using `ALTER` will result in the deletion of data that exceeds the specified retention time.
   - If `ttl` was already set, modifying it via `ALTER` will enforce the updated retention time immediately, removing data that exceeds the new retention threshold.
   - If `ttl` was previously set and is unset using `ALTER`, new data will no longer be deleted. However, data that was previously deleted due to the retention policy cannot be restored.
-- `compaction.twcs.time_window`: the time window parameter of TWCS compaction strategy. The value should be a [time duration string](/reference/time-durations.md). Changes to this option will immediately affect all tables that don't have their own explicit compaction settings.
+- `compaction.twcs.time_window`: the time window parameter of TWCS compaction strategy. The value should be a [time duration string](/reference/time-durations.md) of at least `1s`. Changes to this option will immediately affect all tables that don't have their own explicit compaction settings.
 - `compaction.twcs.max_output_file_size`: the maximum allowed output file size of TWCS compaction strategy. Changes to this option will immediately affect all tables that don't have their own explicit compaction settings.
 - `compaction.twcs.active_window.trigger_file_num`: the number of L0 files in the active time window to trigger a compaction. Changes to this option will immediately affect all tables that don't have their own explicit compaction settings.
 - `compaction.twcs.trigger_file_num`: alias of `compaction.twcs.active_window.trigger_file_num`. Specifying both options with different values returns an error. Changes to this option will immediately affect all tables that don't have their own explicit compaction settings.
@@ -258,7 +258,7 @@ Currently following options are supported:
 
 - `ttl`: the retention time of data in table.
 - `append_mode`: whether the table is append-only. You can change it from `false` to `true`, but not from `true` to `false`.
-- `compaction.twcs.time_window`: the time window parameter of TWCS compaction strategy. The value should be a [time duration string](/reference/time-durations.md).
+- `compaction.twcs.time_window`: the time window parameter of TWCS compaction strategy. The value should be a [time duration string](/reference/time-durations.md) of at least `1s`.
 - `compaction.twcs.max_output_file_size`: the maximum allowed output file size of TWCS compaction strategy.
 - `compaction.twcs.active_window.trigger_file_num`: the number of L0 files in the active time window to trigger a compaction.
 - `compaction.twcs.trigger_file_num`: alias of `compaction.twcs.active_window.trigger_file_num`. Specifying both options with different values returns an error.

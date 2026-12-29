@@ -43,7 +43,9 @@ curl -X POST \
 If authentication is enabled in GreptimeDB, the authentication header is required. Refer to the [authentication documentation](/user-guide/protocols/http.md#authentication) for more details.
 You need to either set it in the HTTP URL query param `db` like the example above, or set it using `--header 'x-greptime-db-name: <database name>'` as HTTP header.
 
-For standard range parameters, see the [Prometheus API](https://prometheus.io/docs/prometheus/latest/querying/api/#range-queries). `/query` and `/query_range` accept `lookback` as seconds or a duration. An omitted value, zero or a negative number of seconds selects the default `5m`. Invalid or overflowing values fail the request.
+For standard range parameters, see the [Prometheus API](https://prometheus.io/docs/prometheus/latest/querying/api/#range-queries). `/query` and `/query_range` accept `lookback` as seconds or a duration. An omitted value, zero or a negative number of seconds selects the default `5m`. Invalid or overflowing values fail the request. The Prometheus parameter `lookback_delta` is also accepted; if both are set, `lookback` takes precedence.
+
+`timeout` cancels a query that runs longer than the given duration, for example `timeout=5s`. The value must be positive. The [request timeout](/user-guide/protocols/http.md#timeout) still applies if it is shorter.
 
 The output format is compatible with the Prometheus API:
 

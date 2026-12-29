@@ -111,7 +111,7 @@ Supported hints:
 | `ttl` | Duration string | None | Sets the [time-to-live](/user-guide/manage-data/overview.md#manage-data-retention-with-ttl-policies) for the table, e.g. `7d`, `24h`. Expired data will be automatically purged. |
 | `append_mode` | Boolean | `false` | Enables [append-only mode](/reference/sql/create.md#create-an-append-only-table) for the table, which disables deduplication by primary key and supports duplicate rows. For InfluxDB line protocol writes, an explicit `append_mode=true` hint creates the table with `append_mode = 'true'` and `merge_mode = 'last_row'`. |
 | `merge_mode` | String | None | Sets the [merge mode](/reference/sql/create.md#create-a-table-with-merge-mode) for the table, e.g. `last_non_null`, `last_row`. For auto-created InfluxDB line protocol tables, this hint takes precedence over [`influxdb.default_merge_mode`](/user-guide/deployments-administration/configuration.md), which defaults to `last_non_null`. When `append_mode` is enabled, only `last_row` is allowed. |
-| `physical_table` | String | None | Specifies the physical table name for the [metric engine](/contributor-guide/datanode/metric-engine.md). |
+| `physical_table` | String | None | Specifies the physical table name for the [Metric Engine](/user-guide/deployments-administration/manage-data/metric-engine.md). |
 | `query.enable_remote_dynamic_filter_pushdown` | Boolean | `true` | Enables remote dynamic filter pushdown for SQL queries. Set it to `false` to disable Frontend-to-Datanode dynamic filter propagation for the current request. See [Remote dynamic filter pushdown](/user-guide/query-data/sql.md#remote-dynamic-filter-pushdown). |
 | `compaction.twcs.time_window` | Duration | Table default | Set the compaction window at table creation, for example `x-greptime-hints: compaction.twcs.time_window=1h`. |
 | `compaction.type`, other `compaction.twcs.*` options | String | Table default | Set other [compaction table options](/reference/sql/create.md#table-options) at table creation, for example `compaction.twcs.trigger_file_num=8`. A `compaction.twcs.*` hint without `compaction.type` sets `compaction.type` to `twcs`. |
@@ -195,6 +195,16 @@ The response is a JSON object containing the following fields:
 
 - `output`: The SQL executed result. Please refer to the examples below to see the details.
 - `execution_time_ms`: The execution time of the statement in milliseconds.
+
+If a request fails, the `x-greptime-err-retry-hint` response header shows whether a retry can help:
+
+| Value | Meaning |
+| --- | --- |
+| `retryable` | The request may succeed if you retry it later. |
+| `retry_after_route_refresh` | The request may succeed after the Region routes are refreshed. Retry it after a short delay. |
+| `non_retryable` | The same request is expected to fail again. |
+
+A failed write may have been partly applied. Retrying it on an append-only table can write the same rows twice.
 
 ### Examples
 
@@ -283,7 +293,7 @@ The response contains the following fields:
 #### Time zone
 
 GreptimeDB supports the `X-Greptime-Timezone` header in HTTP requests.
-It is used to specify the timezone for the current SQL query.
+It is used to specify the timezone for the current SQL query. An invalid value returns HTTP `400`.
 
 For example, the following request uses the time zone `+1:00` for the query:
 

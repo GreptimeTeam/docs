@@ -23,7 +23,7 @@ The Metric Engine is optimized for metrics workloads that create many small logi
 
 Multiple logical tables share wide physical tables, which lets the engine reuse columns and metadata instead of creating separate physical storage for every logical table. This reduces storage and metadata overhead, improves columnar compression, and improves query efficiency for metrics workloads. The physical tables are stored by Mito.
 
-Applications continue to create and query logical tables independently. Sharing a physical table is an internal storage optimization; it does not merge the logical schemas or query interfaces of those tables.
+You can create and query each logical table independently. For SQL examples and storage options, see the [Metric Engine guide](/user-guide/deployments-administration/manage-data/metric-engine.md).
 
 ### File Engine
 

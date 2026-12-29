@@ -191,6 +191,16 @@ curl -X POST \
 - `output`: SQL 执行结果，请参阅下面的示例以了解详细信息。
 - `execution_time_ms`: 语句的执行时间（毫秒）。
 
+请求失败时，响应头 `x-greptime-err-retry-hint` 说明是否适合重试：
+
+| 值 | 含义 |
+| --- | --- |
+| `retryable` | 稍后重试可能成功。 |
+| `retry_after_route_refresh` | Region 路由刷新后重试可能成功，请稍等片刻再重试。 |
+| `non_retryable` | 重试同一请求预计仍会失败。 |
+
+失败的写入可能已部分生效。在 append-only 表上重试，可能会重复写入相同的行。
+
 ### 示例
 
 #### `INSERT` 语句
@@ -277,7 +287,7 @@ Response 包含以下字段：
 #### 时区
 
 GreptimeDB 支持 HTTP 请求中的 `X-Greptime-Timezone` header。
-它用于为当前 SQL 查询指定时区。
+它用于为当前 SQL 查询指定时区。值无效时返回 HTTP `400`。
 
 例如，以下请求使用时区 `+1:00` 进行查询：
 

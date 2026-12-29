@@ -53,13 +53,17 @@ v0.16 and v0.17 can upgrade directly to v1.0. Upgrade earlier versions to v0.16 
 
 <AnchorAlias id="unreleased-changes-after-v140-beta1" />
 
-### Unreleased changes after v1.4.0-beta.2
+<AnchorAlias id="unreleased-changes-after-v140-beta2" />
 
-See [Unreleased changes after v1.4.0-beta.2](/user-guide/deployments-administration/upgrade/v1-4.md#unreleased-changes-after-v140-beta2).
+### Unreleased changes after v1.4.0-beta.3
+
+See [Unreleased changes after v1.4.0-beta.3](/user-guide/deployments-administration/upgrade/v1-4.md#unreleased-changes-after-v140-beta3).
 
 <AnchorAlias id="metric-exemplar-storage" />
 
-### Upgrading from v1.4.0-beta.1
+<AnchorAlias id="upgrading-from-v140-beta1" />
+
+### Upgrading from a v1.4 pre-release
 
 If you used a v1.4 pre-release, see [Upgrading from a v1.4 pre-release](/user-guide/deployments-administration/upgrade/v1-4.md#upgrading-from-a-v14-pre-release).
 

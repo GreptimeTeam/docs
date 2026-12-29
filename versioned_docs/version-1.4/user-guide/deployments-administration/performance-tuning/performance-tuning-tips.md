@@ -116,6 +116,18 @@ Some tips:
 - Double the cache size if the cache hit ratio is less than 50%
 - Tune `index.staging_size` only for index search workloads where `greptime_mito_cache_bytes{type="index_staging"}` approaches capacity, or staging misses and evictions show pressure. It is not necessary to enlarge this setting for every deployment.
 
+#### Metadata caches
+
+Each metadata cache holds up to 65,536 entries by default. If a cluster has more tables than that, raise the limits of the table caches with environment variables named `GREPTIMEDB_<CACHE_NAME>_MAX_ENTRIES`, and restart the process. For example:
+
+```bash
+GREPTIMEDB_TABLE_INFO_CACHE_MAX_ENTRIES=262144
+GREPTIMEDB_TABLE_NAME_CACHE_MAX_ENTRIES=262144
+GREPTIMEDB_TABLE_ROUTE_CACHE_MAX_ENTRIES=262144
+```
+
+A zero or invalid value keeps the default. Larger caches use more memory.
+
 ### SST format
 
 GreptimeDB stores data in SST files using the `flat` format by default. It works well across all primary key cardinalities, including high cardinality ones such as `trace_id` or `uuid`, so you are not expected to set the `sst_format` option manually. For tables with high cardinality primary keys, also consider using an [append-only table](/reference/sql/create.md#create-an-append-only-table) to further improve performance.

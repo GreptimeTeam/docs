@@ -44,7 +44,9 @@ curl -X POST \
 ```
 
 如果你使用启用了身份验证的 GreptimeDB，则需要 Authorization header，请参阅[鉴权](/user-guide/protocols/http.md#鉴权)。
-范围查询的通用参数见 [Prometheus API](https://prometheus.io/docs/prometheus/latest/querying/api/#range-queries)。`/query` 和 `/query_range` 的 `lookback` 参数可传入秒数或时长。省略该参数、传入零或负数秒时使用默认值 `5m`。格式错误或溢出会导致请求失败。
+范围查询的通用参数见 [Prometheus API](https://prometheus.io/docs/prometheus/latest/querying/api/#range-queries)。`/query` 和 `/query_range` 的 `lookback` 参数可传入秒数或时长。省略该参数、传入零或负数秒时使用默认值 `5m`。格式错误或溢出会导致请求失败。也可以使用 Prometheus 的 `lookback_delta` 参数，同时设置时以 `lookback` 为准。
+
+`timeout` 用于取消超过指定时长的查询，例如 `timeout=5s`，取值必须大于零。如果[请求超时](/user-guide/protocols/http.md#请求超时设置)更短，则以请求超时为准。
 你需要在 HTTP 的 query param 设置 `db` 参数，或者通过 `--header 'x-greptime-db-name: <database name>'` 设置在 HTTP 请求头中。
 
 输出格式与 Prometheus API 完全兼容：
