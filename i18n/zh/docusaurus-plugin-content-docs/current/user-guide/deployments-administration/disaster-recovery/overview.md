@@ -46,7 +46,7 @@ Frontend、Datanode 和 Metasrv 节点都可以替换。恢复所依赖的状态
 | 预写日志（WAL） | 已确认但尚未 flush 的写入 | 使用 [Remote WAL](/user-guide/deployments-administration/wal/remote-wal/configuration.md) 时，由 Kafka 保存多个副本。使用本地 WAL 时，只在单个节点的磁盘上 |
 | 元数据 | 数据库、表结构，以及每个 [Region](/user-guide/concepts/key-concepts.md) 的位置 | 集群：高可用部署的 etcd、MySQL 或 PostgreSQL，并定期做[元数据快照](/user-guide/deployments-administration/disaster-recovery/back-up-&-restore-meta-data.md)。Standalone：备份元数据目录 |
 
-要实现 RPO 为 0，三者都必须在故障后仍然可用。使用 `skip_wal` 写入的数据，flush 之后才受保护。
+要实现 RPO 为 0，三者在故障后都必须可用，并且包含全部已确认的写入。如果要在区域故障时做到这一点，请使用同步写入多个区域的对象存储。S3 跨区域复制是异步的，刚 flush 的文件可能还没有到达另一个区域，而 Kafka 可能已经不再保留对应的 WAL。使用 `skip_wal` 写入的数据，flush 之后才受保护。
 
 <AnchorAlias id="解决方案介绍" />
 

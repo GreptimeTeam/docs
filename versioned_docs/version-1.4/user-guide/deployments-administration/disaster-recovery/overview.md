@@ -46,7 +46,7 @@ Frontend, Datanode, and Metasrv nodes can be replaced. The state that a recovery
 | Write-ahead log (WAL) | Acknowledged writes that are not flushed yet | With [Remote WAL](/user-guide/deployments-administration/wal/remote-wal/configuration.md), Kafka keeps them in several replicas. With local WAL, they are on the disk of one node |
 | Metadata | Databases, table schemas, and the location of each [Region](/user-guide/concepts/key-concepts.md) | Cluster: etcd, MySQL, or PostgreSQL with high availability, plus [snapshots](/user-guide/deployments-administration/disaster-recovery/back-up-&-restore-meta-data.md). Standalone: a backup of the metadata directory |
 
-An RPO of 0 requires all three to survive the failure. Rows written with `skip_wal` are protected only after they are flushed.
+An RPO of 0 requires all three to survive the failure with every acknowledged write. To reach it when a region is lost, use object storage that writes to more than one region synchronously. S3 cross-region replication is asynchronous, so recently flushed files may not have reached the other region, and Kafka may no longer keep their WAL. Rows written with `skip_wal` are protected only after they are flushed.
 
 <AnchorAlias id="solutions-introduction" />
 

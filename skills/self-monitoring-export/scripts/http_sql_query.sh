@@ -189,7 +189,8 @@ else
 fi
 
 echo "HTTP SQL query failed" >&2
-if [[ -s "$tmp_output" ]]; then
+# Exit code 22 is an HTTP error; after other failures the file can hold partial results.
+if [[ "$status" -eq 22 && -s "$tmp_output" ]]; then
   cat -- "$tmp_output" >&2
   echo >&2
 fi

@@ -29,7 +29,7 @@ As a reference for planning, a round trip often takes about 2 ms between DCs in 
 Losing a DC must leave three kinds of state available, and the Datanodes in the other DCs must be able to reach them:
 
 - **WAL**: use [Remote WAL](/user-guide/deployments-administration/wal/remote-wal/configuration.md). Place three replicas of each topic in three sites, and set `min.insync.replicas = 2`. A site is a DC, or a region for the layouts that survive the loss of a region. Every acknowledged write is then in at least two sites, and writes continue when one site is lost. With replicas in only two sites, losing one of them can stop writes or lose the latest ones. The Kafka controllers also need a majority after the loss. A write is acknowledged after all in-sync replicas have it, so the round trip to the farthest one is part of the write latency.
-- **Data files**: use object storage that remains available after the loss, with its data in more than one DC or region.
+- **Data files**: use object storage that remains available after the loss, with its data written synchronously to more than one DC, or to more than one region for the layouts that survive the loss of a region. Asynchronous bucket replication can lose recently flushed files.
 - **Metadata**: the metadata backend must keep serving. etcd needs a majority of its members, so the layouts distribute five members as 2-2-1 over DCs or regions. For MySQL or PostgreSQL, set up replication and automatic failover across the same sites. Run Metasrv nodes in at least two sites.
 
 Then enable [Region Failover](/user-guide/deployments-administration/manage-data/region-failover.md), which is off by default. When Datanodes are lost, it reopens their Regions on the remaining Datanodes. The entry point for clients, such as a load balancer or DNS, must also route around the lost site.
@@ -52,7 +52,7 @@ All three DCs serve reads and writes, and data is replicated to region B. The cl
 
 This layout covers the loss of one DC, not of region A, which holds four of the five metadata members and two of the three Kafka replicas. To keep serving after the loss of a region, use the next layout. If region A is lost in this layout, recover the service in region B in this order:
 
-1. Restore a majority of the Kafka controllers and at least two in-sync replicas of each topic, with the WAL that the Regions still need. Writes that Kafka had replicated only within region A are lost.
+1. Restore a majority of the Kafka controllers and at least two in-sync replicas of each topic, with the WAL that the Regions still need. Writes that Kafka had replicated only within region A are lost, unless they were already flushed to data files that region B has.
 2. Check that the data files are available in region B.
 3. [Restore a metadata snapshot](/user-guide/deployments-administration/manage-metadata/restore-cluster-from-metadata.md). The procedure reuses the existing WAL and data files.
 

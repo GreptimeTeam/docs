@@ -25,11 +25,12 @@ sequenceDiagram
     FE-)FN: DirtyWindowRequests (table_id, timestamps / time ranges, no rows)
     Note over FN: BatchingEngine maps timestamps to windows<br/>with TimeWindowExpr and adds them to DirtyTimeWindows
     loop each evaluation (EVAL INTERVAL or adaptive polling)
+        Note over FN: take windows out of DirtyTimeWindows
         FN->>FE: INSERT INTO sink SELECT ... WHERE <dirty windows>
         FE->>DN: scan source regions
         FE->>DN: write results to sink regions
         FE-->>FN: done
-        Note over FN: clear processed windows, failed windows stay dirty
+        Note over FN: if the query failed, put the windows back
     end
 ```
 
@@ -51,9 +52,11 @@ sequenceDiagram
 1. After Frontend writes rows to the source Regions, it sends `DirtyWindowRequests` to Flownode. The requests carry table IDs with timestamps or time ranges, not rows.
 2. `BatchingEngine` maps the timestamps to windows and adds them to the dirty set of each affected task. This does not wake the task.
 3. The task runs at its next evaluation: a scheduled time if the Flow has `EVAL INTERVAL`, or else after a polling interval derived from the window size and the minimum refresh duration.
-4. The task adds the dirty windows to the query as time predicates, such as `(ts >= 't1' AND ts < 't2') OR (ts >= 't3' AND ts < 't4')`, and sends it to Frontend as an `INSERT INTO ... SELECT`.
+4. The task takes windows out of the dirty set and adds them to the query as time predicates, such as `(ts >= 't1' AND ts < 't2') OR (ts >= 't3' AND ts < 't4')`, and sends it to Frontend as an `INSERT INTO ... SELECT`.
 5. New results replace the old ones in the sink table, whose key includes the time window.
-6. The task clears the windows that it processed. Windows of a failed query stay dirty for a later evaluation.
+6. If the query fails, the task puts the windows back for a later evaluation.
+
+Windows must leave the dirty set before the query runs, not after it succeeds. A write that arrives during the query then marks its window dirty again, and the next evaluation covers it.
 
 TQL flows, and scheduled SQL flows whose plans cannot be pruned safely by dirty windows, run the complete query. For them, the dirty set only signals that work is pending.
 

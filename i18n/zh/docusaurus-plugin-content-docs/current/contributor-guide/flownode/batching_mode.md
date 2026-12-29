@@ -25,11 +25,12 @@ sequenceDiagram
     FE-)FN: DirtyWindowRequests（仅含 table_id、时间戳或时间范围，不含数据行）
     Note over FN: BatchingEngine 通过 TimeWindowExpr<br/>将时间戳映射到窗口并加入 DirtyTimeWindows
     loop 每次求值（EVAL INTERVAL 或自适应轮询）
+        Note over FN: 从 DirtyTimeWindows 中取出窗口
         FN->>FE: INSERT INTO sink SELECT ... WHERE <dirty windows>
         FE->>DN: 扫描源表 Region
         FE->>DN: 将结果写入目标表 Region
         FE-->>FN: 完成
-        Note over FN: 清除已处理窗口，失败的窗口保留为 dirty
+        Note over FN: 如果查询失败，把窗口放回集合
     end
 ```
 
@@ -51,9 +52,11 @@ sequenceDiagram
 1. Frontend 把数据写入源表的 Region 后，向 Flownode 发送 `DirtyWindowRequests`。请求中包含表 ID、时间戳或时间范围，不包含数据行。
 2. `BatchingEngine` 把时间戳映射到窗口，并加入各个受影响任务的脏窗口集合。这一步不会唤醒任务。
 3. 任务在下一次求值时运行：设置了 `EVAL INTERVAL` 的 Flow 按调度时间求值，其他 Flow 按轮询间隔求值，间隔由窗口大小和最小刷新间隔决定。
-4. 任务把脏窗口转换为时间谓词，例如 `(ts >= 't1' AND ts < 't2') OR (ts >= 't3' AND ts < 't4')`，加入查询后以 `INSERT INTO ... SELECT` 的形式发送给 Frontend。
+4. 任务从脏窗口集合中取出窗口，转换为时间谓词，例如 `(ts >= 't1' AND ts < 't2') OR (ts >= 't3' AND ts < 't4')`，加入查询后以 `INSERT INTO ... SELECT` 的形式发送给 Frontend。
 5. 目标表的键包含时间窗口，因此新结果会覆盖旧结果。
-6. 任务清除已处理的窗口。查询失败时，相关窗口保留在集合中，等待后续求值。
+6. 如果查询失败，任务把窗口放回集合，等待后续求值。
+
+窗口必须在查询执行之前移出集合，而不是等查询成功之后。这样，查询期间到达的写入会再次把窗口标记为脏窗口，由下一次求值处理。
 
 TQL Flow，以及执行计划无法按脏窗口安全裁剪的定时 SQL Flow，会执行完整查询。对于这些 Flow，脏窗口集合只用来表示有待处理的数据。
 

@@ -29,7 +29,7 @@ GreptimeDB 集群可以跨越多个机房（DC）和区域，在某个机房或�
 失去一个 DC 后，以下三类状态必须仍然可用，并且其他 DC 的 Datanode 能够访问：
 
 - **WAL**：使用 [Remote WAL](/user-guide/deployments-administration/wal/remote-wal/configuration.md)。每个 topic 设置三个副本，分别放在三个站点，并设置 `min.insync.replicas = 2`。站点指 DC；如果布局需要应对区域故障，则指区域。这样，每条已确认的写入至少保存在两个站点，失去一个站点后仍可继续写入。如果副本只分布在两个站点，失去其中一个可能导致写入中断，或丢失最新的写入。Kafka controller 在故障后也需要保有多数派。所有同步副本都收到数据后写入才会被确认，因此到最远副本的往返时间会计入写入延迟。
-- **数据文件**：使用在故障后仍然可用的对象存储，数据保存在多个 DC 或区域。
+- **数据文件**：使用在故障后仍然可用的对象存储，数据同步写入多个 DC；如果布局需要应对区域故障，则同步写入多个区域。异步的存储桶复制可能丢失刚 flush 的文件。
 - **元数据**：元数据后端必须能够继续服务。etcd 需要多数成员可用，因此各布局将五个成员按 2-2-1 分布在 DC 或区域之间。使用 MySQL 或 PostgreSQL 时，请在相同的站点之间配置复制和自动故障切换。Metasrv 节点至少部署在两个站点。
 
 然后启用 [Region Failover](/user-guide/deployments-administration/manage-data/region-failover.md)（默认关闭）。Datanode 不可用后，它会在其余 Datanode 上重新打开这些节点的 Region。负载均衡或 DNS 等客户端入口也要能够绕开故障站点。
@@ -52,7 +52,7 @@ DC 1 和 DC 2 提供读写服务。DC 3 保存第五个元数据成员和 Kafka 
 
 该布局应对的是单个 DC 的故障，不包括整个区域 A：五个元数据成员中的四个、三份 Kafka 副本中的两份都在区域 A。如果需要在失去一个区域后继续服务，请使用下一种布局。采用本布局时如果区域 A 不可用，请按以下顺序在区域 B 恢复服务：
 
-1. 恢复 Kafka controller 的多数派，并让每个 topic 至少有两个同步副本，其中要包含各 Region 仍然需要的 WAL。只在区域 A 内完成复制的写入会丢失。
+1. 恢复 Kafka controller 的多数派，并让每个 topic 至少有两个同步副本，其中要包含各 Region 仍然需要的 WAL。只在区域 A 内完成复制的写入会丢失，除非它们已经 flush，且数据文件在区域 B 可用。
 2. 确认区域 B 可以访问数据文件。
 3. [用元数据快照恢复集群](/user-guide/deployments-administration/manage-metadata/restore-cluster-from-metadata.md)。该流程会复用现有的 WAL 和数据文件。
 

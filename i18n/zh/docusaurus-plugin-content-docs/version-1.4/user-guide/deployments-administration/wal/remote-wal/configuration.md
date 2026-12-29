@@ -91,7 +91,7 @@ timeout = "5s"
 | `provider`                 | 设置为 `"kafka"` 以启用 Remote WAL。                                                         |
 | `broker_endpoints`         | Kafka broker 的地址列表。                                                                    |
 | `max_batch_bytes`          | 每个写入批次的最大大小，默认不能超过 Kafka 配置的单条消息上限（通常为 1MB）。                |
-| `overwrite_entry_start_id` | Region 所需的 entry 已被 Kafka 删除时，Datanode 如何回放。默认值为 `false`，此时 Region 打开失败，Datanode 无法启动，便于及时发现数据缺失。设为 `true` 时，从 topic 中现存最早的 entry 开始回放，已删除的 entry 会丢失。仅在需要让这类 Region 恢复服务时设为 `true`。改回 `false` 之前，先向每个受影响的 Region 写入新数据，并用 [`ADMIN flush_table`](/reference/sql/admin.md) flush 所属的表；对于分区表，新数据要覆盖每个受影响 Region 对应的分区。否则 Datanode 仍无法启动。 |
+| `overwrite_entry_start_id` | Region 所需的 entry 已被 Kafka 删除时，Datanode 如何回放。默认值为 `false`，此时 Region 打开失败，便于及时发现数据缺失；默认情况下，Datanode 也会因此无法启动。如果设置了 `init_regions_in_background = true`，Datanode 仍会启动，但不包含该 Region，并在日志中记录错误。设为 `true` 时，从 topic 中现存最早的 entry 开始回放，已删除的 entry 会丢失。仅在需要让这类 Region 恢复服务时设为 `true`。改回 `false` 之前，先向每个受影响的 Region 写入新数据，并用 [`ADMIN flush_table`](/reference/sql/admin.md) flush 所属的表；对于分区表，新数据要覆盖每个受影响 Region 对应的分区。否则 Region 仍无法打开。 |
 | `connect_timeout`          | Kafka 客户端的连接超时时间，默认值为 `"3s"`。                                                 |
 | `timeout`                  | Kafka 客户端单次请求的总超时时间，覆盖发送请求和等待响应两个阶段，默认值为 `"5s"`。           |
 

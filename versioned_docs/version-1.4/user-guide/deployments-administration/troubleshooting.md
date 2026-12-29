@@ -259,7 +259,7 @@ ServerError { protocol_error: OffsetOutOfRange, ... }
 **Fix**:
 
 1. If the records still exist in a Kafka backup or a mirror, restore the topic and restart the Datanode.
-2. Otherwise, set `overwrite_entry_start_id = true` in the `[wal]` section of the Datanode, and restart it. The Datanode then replays from the earliest record that is still available. The unflushed writes in the deleted records are lost, so load them again from the source if you need them. After the Regions are open, set the option back to `false`, so that the Datanode reports any later gap in the WAL.
+2. Otherwise, set `overwrite_entry_start_id = true` in the `[wal]` section of the Datanode, and restart it. The Datanode then replays from the earliest record that is still available. The unflushed writes in the deleted records are lost, so load them again from the source if you need them. After the Regions are open, write new rows to each affected Region and flush its table, then set the option back to `false`, so that the Datanode reports any later gap in the WAL.
 3. Correct the retention of the WAL topics as described in [Remote WAL configuration](/user-guide/deployments-administration/wal/remote-wal/configuration.md#required-settings-and-limitations).
 
 ### Kafka is unavailable

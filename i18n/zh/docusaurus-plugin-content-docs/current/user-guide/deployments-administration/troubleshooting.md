@@ -259,7 +259,7 @@ ServerError { protocol_error: OffsetOutOfRange, ... }
 **解决**：
 
 1. 如果 Kafka 的备份或镜像中仍有这些记录，恢复 topic 并重启 Datanode。
-2. 否则，在 Datanode 的 `[wal]` 中设置 `overwrite_entry_start_id = true` 并重启，Datanode 会从现存最早的记录开始回放。被删除记录中未 flush 的写入会丢失，如有需要，从数据源重新写入。Region 打开后，将该项改回 `false`，这样以后 WAL 再出现缺失时，Datanode 会报错。
+2. 否则，在 Datanode 的 `[wal]` 中设置 `overwrite_entry_start_id = true` 并重启，Datanode 会从现存最早的记录开始回放。被删除记录中未 flush 的写入会丢失，如有需要，从数据源重新写入。Region 打开后，先向每个受影响的 Region 写入新数据并 flush 所属的表，再将该项改回 `false`，这样以后 WAL 再出现缺失时，Datanode 会报错。
 3. 按照 [Remote WAL 配置](/user-guide/deployments-administration/wal/remote-wal/configuration.md#注意事项与限制)修正 WAL topic 的保留策略。
 
 ### Kafka 不可用

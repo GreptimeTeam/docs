@@ -186,7 +186,8 @@ for encoding in zstd lz4; do
   else
     last_status=$?
   fi
-  if [[ -s "$tmp_output" ]]; then
+  # Exit code 22 is an HTTP error; after other failures the file can hold partial results.
+  if [[ "$last_status" -eq 22 && -s "$tmp_output" ]]; then
     echo "${encoding} request failed:" >&2
     cat -- "$tmp_output" >&2
     echo >&2
