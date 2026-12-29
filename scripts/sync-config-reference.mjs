@@ -9,8 +9,22 @@ const PAGE = 'reference/configuration-options.md';
 const ZH = 'i18n/zh/docusaurus-plugin-content-docs';
 const SECTIONS = ['Standalone Mode', 'Frontend', 'Metasrv', 'Datanode', 'Flownode'];
 
+const OBJECT_STORE_WAL = {
+  'wal.durable_batch_wait':
+    "How long after its first append a batch can be written to the object store in `durable` mode, ahead of `flush_interval`.<br/>It must be greater than 0 and at most `flush_interval`. To turn off early writes, set it to the value of `flush_interval`.<br/>Early writes can raise the throughput of writers that wait for each acknowledgement, and can increase the number of object requests.<br/>**It's only used when the provider is `experimental_object_store` and `ack_mode` is `durable`**.",
+  'wal.durable_batch_wait_adaptive':
+    "Whether GreptimeDB decides at run time if batches can be written after `durable_batch_wait`.<br/>- `true`: GreptimeDB measures the write throughput and uses early writes when they raise it.<br/>- `false`: batches can always be written after `durable_batch_wait`.<br/>**It's only used when the provider is `experimental_object_store` and `ack_mode` is `durable`**.",
+  'wal.compress_segments':
+    "Whether to compress WAL objects with LZ4.<br/>After the first start with `true`, versions without this option cannot open the WAL, even if nothing else was written. Set it to `false` before the first start of the upgraded version if an older version may still read the WAL. With `false`, v1.4 pre-releases from v1.4.0-beta.1 on can read it.<br/>To go back to a version without this option after using `true`, follow the steps in the comments of `compress_segments` in the example configuration file before you start the older version.<br/>**It's only used when the provider is `experimental_object_store`**.",
+};
+
 // Descriptions that replace the ones in config.md, keyed by section and option.
 const DESCRIPTIONS = {
+  ...Object.fromEntries(
+    ['Standalone Mode', 'Datanode'].flatMap((section) =>
+      Object.entries(OBJECT_STORE_WAL).map(([key, description]) => [`${section}/${key}`, description]),
+    ),
+  ),
   'Metasrv/wal.prefix':
     'The root prefix of the `experimental_object_store` WAL in GreptimeDB Enterprise.<br/>Use the same prefix and shared object storage as the Datanodes.',
 };
