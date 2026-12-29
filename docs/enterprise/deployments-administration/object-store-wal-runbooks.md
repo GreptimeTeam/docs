@@ -41,7 +41,7 @@ This page lists the metrics to watch, example alert rules, what clients see duri
 | `greptime_mito_tail_replay_file_total` | Counter | SST files written by tail replays. |
 | `greptime_logstore_object_store_wal_read_seconds` | Histogram | Time to read the writes of one region from this Datanode's own WAL, for example when a region opens after a restart. Tail replays from other Datanodes are not included. |
 | `greptime_logstore_object_store_wal_io_permission_unavailable` | Gauge | 1 while the Datanode has no valid lease from Metasrv, including before the first grant. The WAL starts no new uploads or deletes; requests in flight may finish. |
-| `greptime_mito_write_stage_elapsed` | Histogram | Time a region worker spends on each stage of a batch of write requests, by `stage`: `prepare_ctx`, `write_wal` and `write_memtable`. |
+| `greptime_mito_write_stage_elapsed` | Histogram | Time each stage of a batch of write requests takes, by `stage`: `prepare_ctx`, `write_wal` and `write_memtable`. |
 | `greptime_mito_request_wait_time` | Histogram | Time a request waits before its region worker takes it, by `worker`. |
 | `greptime_mito_write_stall_total` | Counter | Write requests that a region worker stalled, for example because of write buffer pressure. |
 | `opendal_http_status_errors_total` | Counter | Object store requests that returned an HTTP error status, including requests that were retried. Labels include `operation`, `status_code`, `namespace` (the bucket or container) and `root`. |
@@ -189,7 +189,7 @@ sum by (job, instance, stage) (rate(greptime_mito_write_stage_elapsed_sum{job="<
 
 As in the alert rules, keep the labels that identify the cluster in `by (...)`.
 
-Then check `greptime_mito_request_wait_time`, the time a request waits before its region worker takes it, by `worker`. A high value means that requests queue while the worker is busy, for example while it waits for the WAL.
+Then check `greptime_mito_request_wait_time`, the time a request waits before its region worker takes it, by `worker`. A high value means that requests queue while the worker is busy, for example while the WAL holds writes back because uploads do not keep up, see step 3. This wait ends when the worker takes the request, so in `durable` mode it can stay normal while writes wait for a slow WAL.
 
 Both metrics record a sample only when something ends:
 
@@ -198,7 +198,9 @@ Both metrics record a sample only when something ends:
 
 If writes wait now, check whether uploads complete, as described in step 3 and in [Alert rules](#alert-rules).
 
-If the other stages take most of the measured time, check other causes, such as memtables, flushes and write stalls. `greptime_mito_write_stall_total` counts stalled write requests. This page does not cover those causes.
+In `durable` mode, `write_wal` can also include time after the WAL acknowledged the request batch. If `write_wal` is high, compare `greptime_logstore_object_store_wal_append_ack_seconds`, which ends at the acknowledgment, with its value in a normal period. If it is higher too, the WAL is slow, so continue with step 2. If it stays normal and uploads complete, the extra time is probably not spent on the WAL.
+
+In that case, or if the other stages take most of the measured time, check other causes, such as memtables, flushes and write stalls. `greptime_mito_write_stall_total` counts stalled write requests. This page does not cover those causes.
 
 Averages can hide single slow writes. To check for long WAL waits in the affected period, check `greptime_logstore_object_store_wal_append_ack_seconds` in `durable` mode or `greptime_logstore_object_store_wal_stalled_append_seconds` in `enqueued` mode, over a range whose scrapes span the end of the WAL wait, which can come after the client timeout.
 
