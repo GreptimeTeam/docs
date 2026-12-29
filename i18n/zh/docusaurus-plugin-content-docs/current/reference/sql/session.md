@@ -56,7 +56,7 @@ USE information_schema;
 KILL '192.168.50.24:4001/5';
 ```
 
-`KILL QUERY <connection_id>` 取消指定 MySQL 连接上正在运行的查询。`SELECT connection_id()` 返回当前连接的 ID：
+`KILL QUERY <connection_id>` 取消指定 MySQL 连接上正在运行的查询。`SELECT connection_id()` 返回当前连接的 ID。连接 ID 由各个 Frontend 自行分配，因此要在该连接所在的 Frontend 上执行。通过负载均衡连接时，请使用 `KILL` 加完整的进程 ID，因为同一个数字在另一个 Frontend 上可能对应别的查询。
 
 ```sql no-run
 KILL QUERY 9;

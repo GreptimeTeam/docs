@@ -259,8 +259,27 @@ ServerError { protocol_error: OffsetOutOfRange, ... }
 **解决**：
 
 1. 如果 Kafka 的备份或镜像中仍有这些记录，恢复 topic 并重启 Datanode。
-2. 否则，在 Datanode 的 `[wal]` 中设置 `overwrite_entry_start_id = true` 并重启，Datanode 会从现存最早的记录开始回放。被删除记录中未 flush 的写入会丢失，如有需要，从数据源重新写入。Region 打开后，先向每个受影响的 Region 写入新数据并 flush 所属的表，再将该项改回 `false`，这样以后 WAL 再出现缺失时，Datanode 会报错。
-3. 按照 [Remote WAL 配置](/user-guide/deployments-administration/wal/remote-wal/configuration.md#注意事项与限制)修正 WAL topic 的保留策略。
+2. 否则，在 Datanode 的 `[wal]` 中设置 `overwrite_entry_start_id = true` 并重启，Datanode 会从现存最早的记录开始回放。被删除记录中未 flush 的写入会丢失，如有需要，从数据源重新写入。
+3. Region 打开后，向每个受影响的 Region 写入新数据，并用 [`ADMIN flush_table`](/reference/sql/admin.md) flush 所属的表。对于分区表，新数据要覆盖每个受影响 Region 对应的分区。
+
+   使用 Metric Engine 时，只写入已有的逻辑表还不够，因为每个物理 Region 在 WAL 中还有元数据。请在受影响的物理表上新建一张临时逻辑表，写入覆盖受影响分区的数据，再 flush 物理表。如果物理表有分区，逻辑表需要包含分区列：
+
+   ```sql no-run
+   CREATE TABLE wal_reset (
+     ts TIMESTAMP TIME INDEX,
+     val DOUBLE,
+     host STRING PRIMARY KEY
+   ) ENGINE = metric WITH ('on_physical_table' = 'greptime_physical_table');
+
+   INSERT INTO wal_reset (ts, val, host) VALUES (now(), 0, 'host1');
+
+   ADMIN flush_table('greptime_physical_table');
+
+   DROP TABLE wal_reset;
+   ```
+
+4. 将 `overwrite_entry_start_id` 改回 `false` 并重启 Datanode，这样以后 WAL 再出现缺失时，Datanode 会报错。如果仍然出现 `OffsetOutOfRange`，说明有 Region 遗漏，将该项重新设为 `true`，对该 Region 重复第 3 步。
+5. 按照 [Remote WAL 配置](/user-guide/deployments-administration/wal/remote-wal/configuration.md#注意事项与限制)修正 WAL topic 的保留策略。
 
 ### Kafka 不可用
 

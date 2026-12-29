@@ -444,7 +444,7 @@ select database();
 
 * `schema()` 和 `current_schema()` 返回当前会话数据库，与 `database()` 相同。
 * `user()`、`current_user()` 和 `session_user()` 返回当前会话的用户名。
-* `connection_id()` 返回当前连接的 ID，PostgreSQL 中对应 `pg_backend_pid()`。该 ID 可用于 [`KILL QUERY`](../session.md#kill)。
+* `connection_id()` 返回当前连接的 ID，PostgreSQL 中对应 `pg_backend_pid()`。该 ID 可在同一个 Frontend 上用于 [`KILL QUERY`](../session.md#kill)，不同 Frontend 的 ID 可能重复。
 * `read_preference()` 返回当前会话的[读优先策略](/enterprise/read-replicas/query-read-replicas.md)。
 
 ## 可合并的聚合状态

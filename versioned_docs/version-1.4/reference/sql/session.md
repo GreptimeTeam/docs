@@ -56,7 +56,7 @@ USE information_schema;
 KILL '192.168.50.24:4001/5';
 ```
 
-`KILL QUERY <connection_id>` cancels the query that is running on a MySQL connection. `SELECT connection_id()` returns the ID of the current connection:
+`KILL QUERY <connection_id>` cancels the query that is running on a MySQL connection. `SELECT connection_id()` returns the ID of the current connection. Each Frontend assigns its own connection IDs, so run this form on the Frontend that owns the connection. If you connect through a load balancer, use `KILL` with the full process ID, because the same number can belong to another query on a different Frontend.
 
 ```sql no-run
 KILL QUERY 9;

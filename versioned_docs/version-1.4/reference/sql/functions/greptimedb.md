@@ -446,7 +446,7 @@ select database();
 
 * `schema()` and `current_schema()` retrieve the current session database, like `database()`.
 * `user()`, `current_user()`, and `session_user()` retrieve the user name of the current session.
-* `connection_id()` retrieves the ID of the current connection. `pg_backend_pid()` is the PostgreSQL equivalent. Use the ID with [`KILL QUERY`](../session.md#kill).
+* `connection_id()` retrieves the ID of the current connection. `pg_backend_pid()` is the PostgreSQL equivalent. Use the ID with [`KILL QUERY`](../session.md#kill) on the same Frontend. IDs are not unique across Frontends.
 * `read_preference()` retrieves the [read preference](/enterprise/read-replicas/query-read-replicas.md) of the current session.
 
 ## Mergeable aggregate states
