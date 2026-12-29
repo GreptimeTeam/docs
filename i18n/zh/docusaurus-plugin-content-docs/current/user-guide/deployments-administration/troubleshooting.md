@@ -279,7 +279,14 @@ ServerError { protocol_error: OffsetOutOfRange, ... }
    ```
 
 4. 将 `overwrite_entry_start_id` 改回 `false` 并重启 Datanode，这样以后 WAL 再出现缺失时，Datanode 会报错。如果仍然出现 `OffsetOutOfRange`，说明有 Region 遗漏，将该项重新设为 `true`，对该 Region 重复第 3 步。
-5. 按照 [Remote WAL 配置](/user-guide/deployments-administration/wal/remote-wal/configuration.md#注意事项与限制)修正 WAL topic 的保留策略。
+5. 使用 Metric Engine 时，查询故障前不久创建或修改过的逻辑表，它们的定义可能在被删除的记录中。如果查询返回 `RegionId ... not found` 或 `No field named ...`，对数据库执行[表元数据修复](/user-guide/deployments-administration/maintenance/table-reconciliation.md)：
+
+   ```sql no-run
+   ADMIN reconcile_database('public');
+   ```
+
+   等待 `ADMIN procedure_state('<procedure_id>')` 返回 `Done`，此时缺失的逻辑表已在物理表中重新创建。如果丢失的是列定义，修复会从表中移除该列，需要用 `ALTER TABLE` 重新添加。最后重新写入丢失的数据。
+6. 按照 [Remote WAL 配置](/user-guide/deployments-administration/wal/remote-wal/configuration.md#注意事项与限制)修正 WAL topic 的保留策略。
 
 ### Kafka 不可用
 

@@ -279,7 +279,14 @@ ServerError { protocol_error: OffsetOutOfRange, ... }
    ```
 
 4. Set `overwrite_entry_start_id` back to `false` and restart the Datanode, so that it reports any later gap in the WAL. If it still reports `OffsetOutOfRange`, a Region was missed: set the option to `true` again and repeat step 3 for that Region.
-5. Correct the retention of the WAL topics as described in [Remote WAL configuration](/user-guide/deployments-administration/wal/remote-wal/configuration.md#required-settings-and-limitations).
+5. For Metric Engine, query the logical tables that were created or altered shortly before the failure. Their definitions may have been in the deleted records. If a query returns `RegionId ... not found` or `No field named ...`, [reconcile](/user-guide/deployments-administration/maintenance/table-reconciliation.md) the database:
+
+   ```sql no-run
+   ADMIN reconcile_database('public');
+   ```
+
+   Wait until `ADMIN procedure_state('<procedure_id>')` returns `Done`. The missing logical tables are then available again in the physical table. A column whose definition was lost is removed from the table, so add it again with `ALTER TABLE`. Then load the lost rows.
+6. Correct the retention of the WAL topics as described in [Remote WAL configuration](/user-guide/deployments-administration/wal/remote-wal/configuration.md#required-settings-and-limitations).
 
 ### Kafka is unavailable
 
