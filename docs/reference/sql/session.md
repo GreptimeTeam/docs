@@ -62,7 +62,7 @@ KILL '192.168.50.24:4001/5';
 KILL QUERY 9;
 ```
 
-The client of a canceled query receives the error `Stream has been cancelled`.
+The client of a canceled query receives an error. The message is `Query has been cancelled` if the query is canceled before it returns a result stream, for example during `INSERT ... SELECT`, and `Stream has been cancelled` if it is canceled while the stream is being read.
 
 ## Cursors
 

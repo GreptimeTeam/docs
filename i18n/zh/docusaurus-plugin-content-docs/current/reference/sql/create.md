@@ -32,7 +32,7 @@ CREATE DATABASE [IF NOT EXISTS] db_name [WITH <options>]
 - `skip_wal` - 是否为数据库中的表禁用预写日志（`'true'`/`'false'`）
 - `sst_format` - 数据库中表的 SST（Sorted String Table）文件格式（`flat`、`primary_key`）
 - `storage` - 数据库中表使用的存储引擎提供商名称，参见[存储引擎提供商](/user-guide/deployments-administration/configuration/storage.md#存储引擎提供商)
-- `compaction.*` - 压缩相关设置（如 `compaction.type`、`compaction.twcs.time_window`）
+- `compaction.*` - compaction 相关设置（如 `compaction.type`、`compaction.twcs.time_window`）
 
 阅读更多关于[表选项](#表选项)的信息。
 
@@ -176,17 +176,17 @@ GreptimeDB 提供了丰富的索引实现来加速查询，请在[索引](/user-
 | `storage`                                   | 自定义表的存储引擎，存储引擎提供商的名字 | 字符串，类似 `S3`、`Gcs` 等。必须在 `[[storage.providers]]` 列表里配置，参考 [configuration](/user-guide/deployments-administration/configuration/storage.md#存储引擎提供商)。                 |
 | `compaction.type`                           | Compaction 策略                          | 字符串值。只支持 `twcs`。你可以阅读这篇[文章](https://cassandra.apache.org/doc/latest/cassandra/managing/operating/compaction/twcs.html)来了解 `twcs` compaction 策略    |
 | `compaction.experimental_output_parallelism` | Compaction 生成每个输出文件时，输入解码和 SST 列编码的并行度。两个阶段分别受此并行度限制。 | 正整数，例如 `'4'`。覆盖 `region_engine.mito.experimental_compaction_output_parallelism`（默认 `1`）。 |
-| `compaction.twcs.active_window.trigger_file_num` | 活跃时间窗口内触发 compaction 的最小 L0 文件数量 | 字符串值，如 '8'，默认为 '4'。只在 `compaction.type` 为 `twcs` 时可用。活跃窗口和非活跃窗口的说明见 [Compaction](/user-guide/deployments-administration/manage-data/compaction.md#时间窗口压缩策略twcs)。 |
+| `compaction.twcs.active_window.trigger_file_num` | 活跃时间窗口内触发 compaction 的最小 L0 文件数量 | 字符串值，如 '8'，默认为 '4'。只在 `compaction.type` 为 `twcs` 时可用。活跃窗口和非活跃窗口的说明见 [Compaction](/user-guide/deployments-administration/manage-data/compaction.md#时间窗口-compaction-策略twcs)。 |
 | `compaction.twcs.trigger_file_num`   | `compaction.twcs.active_window.trigger_file_num` 的别名 | 字符串值，如 '8'。同时指定这两个选项且取值不同时会报错。`SHOW CREATE TABLE` 使用该键显示活跃窗口的触发文件数。 |
 | `compaction.twcs.active_window.l1_merge_trigger` | 活跃时间窗口内触发 L1 文件合并的最小 L1 文件数量 | 字符串值，如 '16'，默认为 '16'，取值不能小于 2。只在 `compaction.type` 为 `twcs` 时可用 |
 | `compaction.twcs.inactive_window.trigger_file_num` | 非活跃时间窗口内触发 compaction 的最小文件数量 | 字符串值，如 '2'，默认为 '2'。只在 `compaction.type` 为 `twcs` 时可用 |
 | `compaction.twcs.inactive_window.l1_merge_trigger` | 非活跃时间窗口内触发 compaction 的最小 L1 文件数量 | 字符串值，如 '8'，默认为 '8'，取值不能小于 2。只在 `compaction.type` 为 `twcs` 时可用 |
 | `compaction.twcs.time_window`               | Compaction 时间窗口                      | 字符串值，如 '1d' 表示 1 天。该表会根据时间戳将数据分区到不同的时间窗口中。只在 `compaction.type` 为 `twcs` 时可用                                                       |
 | `compaction.twcs.max_output_file_size`      | TWCS compaction 的最大输出文件大小          | 字符串值，如 '1GB'、'512MB'。设置 TWCS compaction 产生的文件的最大大小。只在 `compaction.type` 为 `twcs` 时可用                                                        |
-| `compaction.twcs.experimental_max_groups_per_window` | 实验性选项。一轮 compaction 中，单个时间窗口最多合并的独立文件组数 | 正整数，如 '2'。默认为 '1'。调大后，符合条件的时间窗口可以利用空闲的 compaction 容量合并更多文件组，每轮 compaction 的总预算不变。启用远程 compaction 时，每个文件组作为独立任务执行。对 `merge_mode` 为 `last_non_null` 的表和严格窗口压缩（SWCS）不生效。只在 `compaction.type` 为 `twcs` 时可用。 |
+| `compaction.twcs.experimental_max_groups_per_window` | 实验性选项。一轮 compaction 中，单个时间窗口最多合并的独立文件组数 | 正整数，如 '2'。默认为 '1'。调大后，符合条件的时间窗口可以利用空闲的 compaction 容量合并更多文件组，每轮 compaction 的总预算不变。启用远程 compaction 时，每个文件组作为独立任务执行。对 `merge_mode` 为 `last_non_null` 的表和严格窗口 compaction（SWCS）不生效。只在 `compaction.type` 为 `twcs` 时可用。 |
 | `memtable.type`                             | memtable 类型                            | 字符串值：`bulk` 或 `time_series`。未设置时，Mito 根据 SST format 选择实现；默认的 flat format 使用 `bulk`。设置 `bulk` 会强制使用 `sst_format=flat`；使用 flat SST 时，即使设置了 `time_series`，Mito 也会选择 bulk 实现。旧值 `partition_tree` 仅为兼容保留，并映射到 bulk 和 flat 路径。 |
 | `append_mode`                               | 该表是否时 append-only 的                | 字符串值。默认值为 'false'，根据 'merge_mode' 按主键和时间戳删除重复行。设置为 'true' 可以开启 append 模式和创建 append-only 表，保留所有重复的行                        |
-| `merge_mode`                                | 合并重复行的策略                         | 字符串值。只有当 `append_mode` 为 'false' 时可用。默认值为 `last_row`，保留相同主键和时间戳的最后一行。设置为 `last_non_null` 则保留相同主键和时间戳的最后一个非空字段。 |
+| `merge_mode`                                | 合并重复行的策略                         | 字符串值。只有当 `append_mode` 为 'false' 时可用。默认值为 `last_row`，保留相同主键和时间戳的最后一行。设置为 `last_non_null` 则保留相同主键和时间戳的每个 Field 列的最后一个非空值。 |
 | `sst_format`                                | SST 文件的格式                            | 字符串值，支持 `primary_key`，`flat`。默认为 `flat`。`flat` 格式建议用于具有高基数主键的表。   |
 | `experimental_sst_float_field_encoding` | 实验性浮点字段 SST 编码 | 字符串值，支持 `default` 和 `byte_stream_split`，默认值为 `default`。`byte_stream_split` 对表中所有 `FLOAT` 和 `DOUBLE` 字段列应用 Parquet 的 byte-stream-split 编码，并关闭这些列的字典编码；标签列、时间索引列以及其他类型的列不受影响。 |
 | `comment`                                   | 表级注释                                 | 字符串值。                                                                                                                                                               |
@@ -344,7 +344,7 @@ create table if not exists metrics(
 with('merge_mode'='last_non_null');
 ```
 
-在 `last_non_null` 模式下，表会通过保留每个字段的最新非 NULL 值来合并具有相同主键和时间戳的行。
+在 `last_non_null` 模式下，表会通过保留每个 Field 列最新的非 NULL 值来合并具有相同主键和时间戳的行。
 
 ```sql
 INSERT INTO metrics VALUES ('host1', 0, 0, NULL), ('host2', 1, NULL, 1);

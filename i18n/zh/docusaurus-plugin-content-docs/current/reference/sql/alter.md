@@ -32,14 +32,14 @@ ALTER DATABASE db
    - 如果之前未设置 ttl，通过 `ALTER` 设置新的 ttl 后，超过保留时间的数据将被删除。
    - 如果之前已设置过 ttl，通过 `ALTER` 修改 ttl 后，新的保留时间将立即生效，超过新保留时间的数据将被删除。
    - 如果之前已设置过 ttl，通过 `ALTER` 取消 ttl 设置后，新增的数据将不会被删除，但已被删除的数据无法恢复。
-- `compaction.twcs.time_window`: TWCS 压缩策略的时间窗口参数。值应该是一个[时间长度字符串](/reference/time-durations.md)。对此选项的修改会立即影响所有没有明确设置压缩选项的表。
-- `compaction.twcs.max_output_file_size`: TWCS 压缩策略的最大允许输出文件大小。对此选项的修改会立即影响所有没有明确设置压缩选项的表。
-- `compaction.twcs.active_window.trigger_file_num`: 活跃时间窗口中触发压缩的 L0 文件数。对此选项的修改会立即影响所有没有明确设置压缩选项的表。
-- `compaction.twcs.trigger_file_num`: `compaction.twcs.active_window.trigger_file_num` 的别名。同时指定这两个选项且取值不同时会报错。对此选项的修改会立即影响所有没有明确设置压缩选项的表。
-- `compaction.twcs.active_window.l1_merge_trigger`: 活跃时间窗口中触发 L1 文件合并的 L1 文件数，取值不能小于 2。对此选项的修改会立即影响所有没有明确设置压缩选项的表。
-- `compaction.twcs.inactive_window.trigger_file_num`: 非活跃时间窗口中触发压缩的文件数。对此选项的修改会立即影响所有没有明确设置压缩选项的表。
-- `compaction.twcs.inactive_window.l1_merge_trigger`: 非活跃时间窗口中触发压缩的 L1 文件数，取值不能小于 2。对此选项的修改会立即影响所有没有明确设置压缩选项的表。
-- `compaction.twcs.experimental_max_groups_per_window`: 实验性选项。一轮 compaction 中，单个时间窗口最多合并的独立文件组数。对此选项的修改会立即影响所有没有明确设置压缩选项的表。
+- `compaction.twcs.time_window`: TWCS compaction 策略的时间窗口参数。值应该是一个[时间长度字符串](/reference/time-durations.md)。对此选项的修改会立即影响所有没有明确设置 compaction 选项的表。
+- `compaction.twcs.max_output_file_size`: TWCS compaction 策略的最大允许输出文件大小。对此选项的修改会立即影响所有没有明确设置 compaction 选项的表。
+- `compaction.twcs.active_window.trigger_file_num`: 活跃时间窗口中触发 compaction 的 L0 文件数。对此选项的修改会立即影响所有没有明确设置 compaction 选项的表。
+- `compaction.twcs.trigger_file_num`: `compaction.twcs.active_window.trigger_file_num` 的别名。同时指定这两个选项且取值不同时会报错。对此选项的修改会立即影响所有没有明确设置 compaction 选项的表。
+- `compaction.twcs.active_window.l1_merge_trigger`: 活跃时间窗口中触发 L1 文件合并的 L1 文件数，取值不能小于 2。对此选项的修改会立即影响所有没有明确设置 compaction 选项的表。
+- `compaction.twcs.inactive_window.trigger_file_num`: 非活跃时间窗口中触发 compaction 的文件数。对此选项的修改会立即影响所有没有明确设置 compaction 选项的表。
+- `compaction.twcs.inactive_window.l1_merge_trigger`: 非活跃时间窗口中触发 compaction 的 L1 文件数，取值不能小于 2。对此选项的修改会立即影响所有没有明确设置 compaction 选项的表。
+- `compaction.twcs.experimental_max_groups_per_window`: 实验性选项。一轮 compaction 中，单个时间窗口最多合并的独立文件组数。对此选项的修改会立即影响所有没有明确设置 compaction 选项的表。
 
 ### 示例
 
@@ -57,29 +57,31 @@ ALTER DATABASE db SET 'ttl'='1d';
 ALTER DATABASE db UNSET 'ttl';
 ```
 
-#### 修改数据库的压缩选项
+<AnchorAlias id="修改数据库的压缩选项" />
 
-数据库级别的压缩选项在压缩调度时动态解析。当您修改这些选项时，更改会立即影响数据库中所有没有明确设置压缩选项的表，类似于 TTL 的工作方式。
+#### 修改数据库的 compaction 选项
 
-修改数据库的压缩时间窗口：
+数据库级别的 compaction 选项在 compaction 调度时动态解析。修改这些选项时，更改会立即影响数据库中所有没有明确设置 compaction 选项的表，类似于 TTL 的工作方式。
+
+修改数据库的 compaction 时间窗口：
 
 ```sql
 ALTER DATABASE db SET 'compaction.twcs.time_window'='2h';
 ```
 
-修改压缩的最大输出文件大小：
+修改 compaction 的最大输出文件大小：
 
 ```sql
 ALTER DATABASE db SET 'compaction.twcs.max_output_file_size'='500MB';
 ```
 
-修改触发压缩的文件数：
+修改触发 compaction 的文件数：
 
 ```sql
 ALTER DATABASE db SET 'compaction.twcs.trigger_file_num'='8';
 ```
 
-取消压缩选项：
+取消 compaction 选项：
 
 ```sql
 ALTER DATABASE db UNSET 'compaction.twcs.time_window';
@@ -266,7 +268,7 @@ ALTER TABLE monitor MODIFY COLUMN load_15 DROP DEFAULT;
 - `compaction.twcs.active_window.l1_merge_trigger`: 活跃时间窗口内触发 L1 文件合并的最小 L1 文件数量，取值不能小于 2。
 - `compaction.twcs.inactive_window.trigger_file_num`: 非活跃时间窗口内触发 compaction 的最小文件数量。
 - `compaction.twcs.inactive_window.l1_merge_trigger`: 非活跃时间窗口内触发 compaction 的最小 L1 文件数量，取值不能小于 2。
-- `compaction.twcs.experimental_max_groups_per_window`: 实验性选项。一轮 compaction 中单个时间窗口最多合并的独立文件组数，取值必须为正整数。对 `merge_mode` 为 `last_non_null` 的表和严格窗口压缩（SWCS）不生效。
+- `compaction.twcs.experimental_max_groups_per_window`: 实验性选项。一轮 compaction 中单个时间窗口最多合并的独立文件组数，取值必须为正整数。对 `merge_mode` 为 `last_non_null` 的表和严格窗口 compaction（SWCS）不生效。
 - `compaction.twcs.remote_compaction`: 表后续的 compaction 是否提交到[远程 Compactor](/enterprise/deployments-administration/deploy-on-kubernetes/remote-compaction.md)，取值为 `true` 或 `false`，默认为 `false`。未[启用远程调度](/enterprise/deployments-administration/deploy-on-kubernetes/remote-compaction.md#启用远程调度)时，或远程提交被拒绝且 `compaction.twcs.fallback_to_local` 不为 `false` 时，compaction 在本地执行。旧版本会拒绝该选项，请先升级所有组件。
 - `sst_format`: 表的 SST 格式。值可以是 `flat` 或 `primary_key`。表支持双向格式转换：`primary_key` 转换为 `flat`，以及 `flat` 转换为 `primary_key`。
 - `write_buffer_size`: 表的单 region 写缓冲区阻塞阈值。设置为 `512MB` 等正值后，mutable memtable 内存用量达到该值的一半时，GreptimeDB 会调度 flush；达到该值时会阻塞写入，达到该值的 2 倍时会拒绝写入。该表选项会覆盖 `region_engine.mito.default_region_write_buffer_size`。即使引擎默认值非零，显式设置为 `0` 也会禁用单 region 限制。取消设置会移除表级覆盖，并回退到引擎默认值。
