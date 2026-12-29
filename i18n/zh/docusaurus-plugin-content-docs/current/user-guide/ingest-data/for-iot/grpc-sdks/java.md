@@ -344,7 +344,7 @@ try (BulkStreamWriter writer = client.bulkStreamWriter(schema)) {
 BulkWrite.Config cfg = BulkWrite.Config.newBuilder()
         .allocatorInitReservation(64 * 1024 * 1024L) // 自定义内存分配：64MB 初始保留
         .allocatorMaxAllocation(4 * 1024 * 1024 * 1024L) // 自定义内存分配：4GB 最大分配
-        .timeoutMsPerMessage(60 * 1000) // 每个请求 60 秒超时
+        .timeoutMsPerMessage(60 * 1000) // 每次等待的超时时间为 60 秒
         .maxRequestsInFlight(8) // 并发控制：配置 8 个最大并发请求
         .build();
 // 启用 Zstd 压缩
@@ -352,6 +352,8 @@ Context ctx = Context.newDefault().withCompression(Compression.Zstd);
 
 BulkStreamWriter writer = client.bulkStreamWriter(schema, cfg, ctx);
 ```
+
+`timeoutMsPerMessage` 分别限制每一次等待的时间：等待并发请求名额、等待流就绪、等待批次响应，以及等待流结束。超时后，该 writer 不能继续使用，需要关闭它，创建新的 writer，再重新发送这个批次。如果服务端已经写入该批次，重试会使 append-only 表中出现重复行。参见[重试示例](https://github.com/GreptimeTeam/greptimedb-ingester-java/blob/vVAR::javaSdkVersion/ingester-example/src/main/java/io/greptime/quickstart/write/BulkWriteWithRetryQuickStart.java)。
 
 ### 资源管理
 
