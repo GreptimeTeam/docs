@@ -7,7 +7,7 @@ description: Overview of GreptimeDB administration strategies and practices, inc
 
 This document addresses strategies and practices used in the administration of GreptimeDB.
 
-* [Installation](/getting-started/installation/overview.md) for GreptimeDB and the [g-t-control](/reference/gtctl.md) command line tool
+* [Installation](/getting-started/installation/overview.md) for GreptimeDB
 * [Capacity Plan](/user-guide/administration/capacity-plan.md) for GreptimeDB based on your workload
 * [Manage Data](/user-guide/administration/manage-data/overview.md) for avoiding data loss, lower cost and better performance
 * Database Configuration, please read the [Configuration](/user-guide/deployments/configuration.md) reference

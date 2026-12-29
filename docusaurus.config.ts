@@ -389,6 +389,15 @@ const config: Config = {
             redirects.push(standalone(alias));
           }
         }
+        // gtctl is no longer maintained; its page redirects to the Kubernetes deployment guide.
+        const gtctlTarget = /\/user-guide\/deployments(-administration)?\/deploy-on-kubernetes\/overview\/$/;
+        if (gtctlTarget.test(existingPath) && !existingPath.includes('/enterprise/')) {
+          const gtctl = (p: string) => p.replace(gtctlTarget, '/reference/gtctl/');
+          redirects.push(gtctl(existingPath));
+          if (alias) {
+            redirects.push(gtctl(alias));
+          }
+        }
         return redirects.length > 0 ? redirects : undefined;
       },
     }],
