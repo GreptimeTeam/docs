@@ -21,7 +21,7 @@ FROM estimate_distinct_count('request_log', 'host', INTERVAL '1 hour');
 | `estimate_rank` | KLL | Estimates the fraction of values `< x` and the fraction `<= x` for a given threshold `x`. |
 | `estimate_frequent_values` | MG | Returns frequent values and bounds on their counts. |
 
-You need `SELECT` permission on the table. You can query Mito tables and physical tables in the Metric Engine. A query on a physical table covers all logical tables that share it. You cannot query a logical table directly with these functions.
+For a Mito table, you need `SELECT` on that table. For a Metric Engine physical table, you need `SELECT` on all tables in the database. A grant on the physical table alone is not sufficient. Results cover all logical tables that share the physical table. These functions cannot query individual logical tables.
 
 ## Create sketch indexes
 
@@ -74,7 +74,7 @@ If `request_log` already exists but `latency_ms` has no KLL index, add one with 
 ALTER TABLE request_log MODIFY COLUMN latency_ms SET KLL INDEX;
 ```
 
-Adding an index does not immediately index existing SST files. A query over older data can return `incomplete_coverage` and a `NULL` estimate. If the column has no index of the required type, the query fails.
+If the column lacks the required index, the query fails. Neither `ALTER TABLE` nor `ADMIN BUILD_INDEX` adds the new sketch index to existing SST files. Queries over those files can return `incomplete_coverage` and a `NULL` estimate. The `ADMIN COMPACT_TABLE` statement in the sample data example builds the index as it rewrites the SST files.
 
 ## Query the data distribution
 

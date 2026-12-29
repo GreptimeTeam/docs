@@ -21,7 +21,7 @@ FROM estimate_distinct_count('request_log', 'host', INTERVAL '1 hour');
 | `estimate_rank` | KLL | 分别估算小于指定值和小于等于指定值的数据占比。 |
 | `estimate_frequent_values` | MG | 查询高频值及其出现次数的上下界。 |
 
-查询需要目标表的 `SELECT` 权限。支持查询 Mito 表和 Metric Engine 的物理表。查询物理表时，结果涵盖共用该物理表的所有逻辑表，不能单独查询其中一张逻辑表。
+查询 Mito 表需要该表的 `SELECT` 权限。查询 Metric Engine 的物理表需要对所在数据库中的所有表拥有 `SELECT` 权限，仅授予该物理表的 `SELECT` 权限不足以执行查询。结果涵盖共用该物理表的所有逻辑表，不能单独查询其中一张逻辑表。
 
 ## 创建 sketch 索引
 
@@ -74,7 +74,7 @@ ADMIN COMPACT_TABLE('public.request_log', 'strict_window', 'window=300');
 ALTER TABLE request_log MODIFY COLUMN latency_ms SET KLL INDEX;
 ```
 
-添加索引后，已有的 SST 文件不会立即补建索引。查询历史数据时，`status` 可能为 `incomplete_coverage`，估计值为 `NULL`。如果列上未启用所需的索引，查询会直接报错。
+如果列上未启用所需的索引，查询会直接报错。`ALTER TABLE` 和 `ADMIN BUILD_INDEX` 都不会为已有的 SST 文件补建新增的 sketch 索引。查询这些文件时，`status` 可能为 `incomplete_coverage`，估计值为 `NULL`。上方写入示例数据时使用的 `ADMIN COMPACT_TABLE` 语句会在重写 SST 文件时构建该索引。
 
 ## 查询数据分布
 
