@@ -237,6 +237,18 @@ SELECT * FROM monitor ORDER BY ts ASC;
 SELECT * FROM monitor ORDER BY ts DESC;
 ```
 
+<AnchorAlias id="hash-join-build-side" />
+
+## 选择哈希连接的构建侧
+
+哈希连接用一侧的输入构建哈希表，这一侧称为构建侧。选择行数较少的一侧可以减少哈希表占用的内存。
+
+实验性选项 `query.experimental_enable_join_scan_bounds` 默认关闭。执行 `SET query.experimental_enable_join_scan_bounds = true` 后，Frontend 可以在生成执行计划时向 Datanode 请求扫描行数上界。对于符合条件的分区哈希连接，只有当两侧的上界都已知且右侧上界更小时，Frontend 才会交换两个输入，用右侧构建哈希表。该选项不改变连接的分区模式。
+
+即使最终没有交换输入，获取上界也会增加生成计划的开销。例如，时间条件可能只匹配一个行组中的几行，但上界仍会计入整个行组。因此，上界较小的一侧实际输入的行数可能更多。
+
+要验证效果，请将 `query.parallelism` 设为至少 `2`，在开启选项前后分别对同一条查询执行 `EXPLAIN ANALYZE VERBOSE`。查看 `HashJoinExec` 的第一个输入（构建侧），并对比 `build_input_rows`，了解构建侧实际接收的行数。
+
 ## 远程动态过滤下推
 
 GreptimeDB 默认会为分布式 SQL 查询启用远程动态过滤下推。

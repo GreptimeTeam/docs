@@ -249,6 +249,16 @@ SELECT * FROM monitor ORDER BY ts ASC;
 SELECT * FROM monitor ORDER BY ts DESC;
 ```
 
+## Hash join build side
+
+A hash join builds a hash table from one input, called the build side. Building on the input with fewer rows can reduce memory use.
+
+The experimental option `query.experimental_enable_join_scan_bounds` defaults to `false`. Run `SET query.experimental_enable_join_scan_bounds = true` to let the Frontend request upper bounds on scan row counts from Datanodes during planning. For eligible partitioned hash joins, the Frontend swaps the inputs to build on the right input only if both bounds are available and the right bound is smaller. The option leaves the join's partition mode unchanged.
+
+Fetching bounds adds planning overhead even when the inputs stay in the same order. A time filter can match just a few rows in a row group while the bound counts the entire group. As a result, the input with the smaller bound can produce more rows.
+
+To check the effect, set `query.parallelism` to at least `2` and run `EXPLAIN ANALYZE VERBOSE` on the same query before and after enabling the option. Check the first input of `HashJoinExec` (the build side) and compare `build_input_rows` to see how many rows the build side consumed.
+
 ## Remote dynamic filter pushdown
 
 GreptimeDB enables remote dynamic filter pushdown by default for distributed SQL queries.

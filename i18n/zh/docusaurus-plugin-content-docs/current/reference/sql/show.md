@@ -412,6 +412,7 @@ SHOW VARIABLES query.parallelism;
 - `query.allow_query_fallback`
 - `query.enable_remote_dynamic_filter_pushdown`
 - `query.experimental_enable_factorized_join_agg`
+- [`query.experimental_enable_join_scan_bounds`](/user-guide/query-data/sql.md#hash-join-build-side)
 - `query.experimental_native_promql`
 - `query.experimental_slice_agg_cache`
 
