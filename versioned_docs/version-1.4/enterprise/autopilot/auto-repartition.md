@@ -35,15 +35,15 @@ Auto Repartition is useful in the following scenarios:
 
 ## Use a KLL sketch index to select split points
 
-We recommend a KLL sketch index when `repartition.column.hint` names the indexed column. Before switching the cluster to sketch mode, check which tables rely on automatic splits. For example, a table created with `PARTITION ON COLUMNS (host)` lacks the column hint required by sketch selection, even if `host` has a KLL index. You cannot add the hint once the table has partition metadata. Keep the default SQL sampling mode if these tables need automatic splits.
+Auto Repartition selects split points from a KLL sketch index or by SQL sampling. We recommend the index for tables whose `repartition.column.hint` names an indexed column.
 
-Sketch and SQL sampling use the same write-load checks. Metasrv first checks the load history of each Region in the table. By default, each Region needs at least three samples (`min_samples`) with a coefficient of variation no greater than 0.2 (`max_region_history_cv`). If any Region fails this check, Metasrv skips the entire table for that cycle. Once the table passes, Metasrv considers splitting Regions whose write load is at least 1.8 times the target per-Region load (`split_trigger_ratio`). Shortening the sketch window does not change these thresholds.
+To use the index, set `distribution_source = "sketch"` in the [Metasrv configuration](#configuration). This setting applies to the entire cluster. The default, `"sampling"`, uses SQL sampling and does not require an index.
 
-For an eligible Region, Metasrv reads the index for a completed event-time window to propose split points, then checks how the same split points divide rows in earlier windows. If a required window is unavailable or the split would be unbalanced, Metasrv skips the candidate for that scheduling cycle.
+Before you switch a cluster to sketch mode, check the tables that rely on automatic splits. Each table needs a column hint and a KLL index on that column. Tables that do not meet these requirements are not split in sketch mode. If some tables cannot use a column hint, as described in [Limitations](#limitations), keep SQL sampling.
 
-Set `distribution_source = "sketch"` in the Metasrv configuration as shown below. This setting applies to the cluster. The default, `"sampling"`, uses SQL sampling and does not require a sketch index. In sketch mode, tables without a usable KLL index do not fall back to SQL sampling.
+GreptimeDB builds KLL indexes during compaction and supported bulk ingestion. `ADMIN BUILD_INDEX` does not add them to existing data files. A new table needs time to build up index data before its first split: at least 20 minutes with the default five-minute index window, or eight minutes with a one-minute window.
 
-By default, the planner uses one proposal window and the two preceding windows. The proposal window must have ended at least five minutes ago. For a new table receiving data from a window boundary, the earliest split is after 20 minutes with the default five-minute index window, or eight minutes with a one-minute window. The SSTs in all three windows must have KLL coverage, and the Region must meet the write-load and stability conditions. Compaction and supported bulk ingestion paths build the index. A regular flush does not. Enabling KLL and running `ADMIN BUILD_INDEX` does not add it to older SSTs that lack it. Shorter windows capture a shorter period of traffic, so a brief change in the distribution can affect the decision.
+A Region is split only when its write load is high and stable. To adjust these conditions, see [Core options](#core-options) and [Advanced options](#advanced-options).
 
 ## Auto Repartition for unpartitioned tables
 
@@ -70,16 +70,16 @@ ALTER TABLE sensor_readings MODIFY COLUMN host SET KLL INDEX;
 ALTER TABLE sensor_readings SET 'repartition.column.hint'='host';
 ```
 
-By default, Metasrv divides the table’s write load by the number of active Datanodes to get the target load per Region. Set `repartition.partition.num.hint` to a positive `u32` to use that number as the divisor. The table can grow beyond this number of partitions. To remove either hint:
+By default, the target load per Region depends on the number of active Datanodes. To base the target on a specific number of partitions, set `repartition.partition.num.hint` to a positive `u32`. A higher number lowers the target, so Regions split earlier. The table can grow beyond this number of partitions. To remove either hint:
 
 ```sql
 ALTER TABLE sensor_readings UNSET 'repartition.column.hint';
 ALTER TABLE sensor_readings UNSET 'repartition.partition.num.hint';
 ```
 
-The hints only record metadata for future Auto Repartition planning. They do not trigger Repartition immediately. After the table meets the Auto Repartition trigger conditions, GreptimeDB Enterprise can use the hinted column to generate partition boundaries and submit a Repartition action.
+Setting a hint does not trigger Repartition immediately. GreptimeDB Enterprise splits the table by the hinted column after the table meets the trigger conditions.
 
-Specify one column for Auto Repartition. SQL accepts a comma-separated list of distinct column names, but the Enterprise planner skips unpartitioned tables with multi-column hints for both SQL sampling and sketch selection.
+Specify one column for Auto Repartition. SQL accepts a comma-separated list of distinct column names, but Auto Repartition does not split unpartitioned tables with multi-column hints.
 
 The following restrictions apply when setting the hint:
 
@@ -154,7 +154,7 @@ The following options usually do not need to be changed. Adjust them only when y
 | `sketch.history_windows` | `2` | Number of consecutive historical windows used to validate split points. Set to 0 to skip historical validation. |
 | `sketch.min_window_age` | `"5m"` | Minimum time since a window ended before it can be used to propose split points. |
 | `sketch.max_lookback` | `"24h"` | Maximum span of the historical validation windows. The number of historical windows multiplied by the window width must fit within this duration. |
-| `sketch.max_read_bytes` | `"64MiB"` | Read budget for sketch metadata and data per Region and window, including cache hits. |
+| `sketch.max_read_bytes` | `"64MiB"` | Maximum amount of sketch data read per Region and window. |
 | `sampling_budget` | `"10MB"` | For SQL sampling, the maximum amount of data sampled when computing split points for one Region. A larger budget may improve split-point quality but increases planning cost. |
 | `split_segment_min_ratio` | `0.7` | The minimum allowed segment-size ratio when validating a split recommendation. |
 | `split_segment_max_ratio` | `1.3` | The maximum allowed segment-size ratio when validating a split recommendation. |
