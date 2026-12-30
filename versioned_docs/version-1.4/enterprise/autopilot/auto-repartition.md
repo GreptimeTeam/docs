@@ -89,7 +89,7 @@ The following restrictions apply when setting the hint:
 
 ## Limitations
 
-Auto Repartition cannot split hash partitions. Metric Engine physical tables have 16 hash partitions by default. To use Auto Repartition on one, set [`metric_table_partitions = '1'`](/reference/sql/create.md#create-a-physical-table-with-metric-engine) when you create the table.
+To use Auto Repartition on a Metric Engine physical table, set [`metric_table_partitions = '1'`](/reference/sql/create.md#create-a-physical-table-with-metric-engine) when you create the table. By default, these tables have 16 hash partitions, which Auto Repartition does not split.
 
 Tables created with `PARTITION ON COLUMNS` can use SQL sampling. Sketch selection requires a column hint, which can only be set before the table has partition metadata.
 

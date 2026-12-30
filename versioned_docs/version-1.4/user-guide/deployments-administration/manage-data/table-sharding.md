@@ -190,7 +190,7 @@ The partition columns of a Narthex physical table have the following limits:
 - In open-source GreptimeDB, `__table_id` is the only supported partition column. All time series of a logical table are stored in one Region.
 - In GreptimeDB Enterprise, the partition columns can be `(__table_id)` or `(__table_id, __tsid)`, in that order. `__tsid` is the time series ID.
 
-[Auto Repartition](/enterprise/autopilot/auto-repartition.md) in GreptimeDB Enterprise cannot split hash partitions. To use it, create the physical table with `metric_table_partitions = '1'`.
+To use [Auto Repartition](/enterprise/autopilot/auto-repartition.md) in GreptimeDB Enterprise, create the physical table with `metric_table_partitions = '1'`. Auto Repartition does not split hash partitions.
 
 ## Adjust partition rules
 

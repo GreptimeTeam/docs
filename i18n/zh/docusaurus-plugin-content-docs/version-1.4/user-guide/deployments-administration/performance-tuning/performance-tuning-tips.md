@@ -117,7 +117,7 @@ staging_size = "2GB"
 
 #### 元数据缓存
 
-每个元数据缓存默认最多保存 65,536 个条目。如果集群中的表超过这一数量，可以通过环境变量 `GREPTIMEDB_<CACHE_NAME>_MAX_ENTRIES` 调高表相关缓存的上限，重启进程后生效。例如：
+每种元数据缓存默认最多保存 65,536 条记录。如果集群中的表多于这个数量，可以用环境变量 `GREPTIMEDB_<CACHE_NAME>_MAX_ENTRIES` 调高各个表缓存的上限，重启进程后生效。例如：
 
 ```bash
 GREPTIMEDB_TABLE_INFO_CACHE_MAX_ENTRIES=262144

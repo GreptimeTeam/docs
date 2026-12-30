@@ -261,7 +261,7 @@ ALTER TABLE monitor MODIFY COLUMN load_15 DROP DEFAULT;
 当前支持修改以下表选项：
 - `ttl`: 表数据的保留时间。
 - `append_mode`: 表是否为 append-only。你可以将其从 `false` 更改为 `true`，但之后不能再改回 `false`。
-- `compaction.twcs.time_window`: TWCS compaction 策略的时间窗口，其值是一个[时间范围字符段](/reference/time-durations.md)，不小于 `1s`。
+- `compaction.twcs.time_window`: TWCS compaction 策略的时间窗口，其值是一个[时间长度字符串](/reference/time-durations.md)，不小于 `1s`。
 - `compaction.twcs.max_output_file_size`: TWCS compaction 策略的最大允许输出文件大小。
 - `compaction.twcs.active_window.trigger_file_num`: 活跃时间窗口内触发 compaction 的最小 L0 文件数量。
 - `compaction.twcs.trigger_file_num`: `compaction.twcs.active_window.trigger_file_num` 的别名。同时指定这两个选项且取值不同时会报错。
@@ -359,7 +359,7 @@ ALTER DATABASE logs UNSET 'ingest_rows_rate_limit';
 ALTER TABLE table_name SET 'repartition.column.hint'='column_name';
 ```
 
-使用 Auto Repartition 时，请只指定一列。GreptimeDB 允许在 SQL 中用逗号分隔多个不重复的列名，但企业版调度器会跳过指定了多列 hint 的未分区表。Narthex 物理表不支持设置列 hint。
+使用 Auto Repartition 时，请只指定一列。GreptimeDB 允许在 SQL 中用逗号分隔多个不重复的列名，但 Auto Repartition 会跳过指定了多列 hint 的未分区表。Narthex 物理表不支持设置列 hint。
 
 你还可以设置后续 Auto Repartition 规划使用的目标分区数。该值必须是 `u32` 范围内的正整数：
 

@@ -197,7 +197,7 @@ curl -X POST \
 | --- | --- |
 | `retryable` | 稍后重试可能成功。 |
 | `retry_after_route_refresh` | Region 路由刷新后重试可能成功，请稍等片刻再重试。 |
-| `non_retryable` | 重试同一请求预计仍会失败。 |
+| `non_retryable` | 原样重试通常仍会失败。 |
 
 失败的写入可能已部分生效。在 append-only 表上重试，可能会重复写入相同的行。
 

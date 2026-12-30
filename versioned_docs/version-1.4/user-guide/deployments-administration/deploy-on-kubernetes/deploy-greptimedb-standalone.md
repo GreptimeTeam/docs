@@ -19,7 +19,7 @@ import PreKindHelm from './_pre_kind_helm.mdx';
 
 ### Basic Installation
 
-Set `image.tag` to install the GreptimeDB version covered by this guide. The `GreptimeDB Standalone version` in the Helm installation notes shows the chart’s default application version even when you override the image tag.
+Set `image.tag` to install the GreptimeDB version covered by this guide. The `GreptimeDB Standalone version` in the Helm installation notes is the chart's default version, not the image tag you set.
 
 ```bash
 helm upgrade --install greptimedb-standalone greptime/greptimedb-standalone \

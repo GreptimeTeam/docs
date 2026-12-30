@@ -357,7 +357,7 @@ For an unpartitioned table, you can set the preferred column used by Auto Repart
 ALTER TABLE table_name SET 'repartition.column.hint'='column_name';
 ```
 
-Use a single column for Auto Repartition. GreptimeDB accepts a comma-separated list of distinct column names in SQL, but the Enterprise planner skips unpartitioned tables with multi-column hints. Narthex physical tables reject this hint.
+Use a single column for Auto Repartition. GreptimeDB accepts a comma-separated list of distinct column names in SQL, but Auto Repartition skips unpartitioned tables with multi-column hints. Narthex physical tables reject this hint.
 
 You can set a target partition count for future Auto Repartition planning. The value must be a positive integer within the `u32` range:
 

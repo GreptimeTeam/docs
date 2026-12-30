@@ -39,7 +39,7 @@ Fields in the `COMPACTION_PROGRESS` table are described as follows:
 
 - `region_id`: The ID of the physical Region.
 - `table_id`: The ID of the physical table. Join with [`TABLES`](./tables.md) to find its name.
-- `node_id`: The ID of the Datanode that reports the row; `0` in standalone mode.
+- `node_id`: The ID of the Datanode that hosts the Region; `0` in standalone mode.
 - `window_start`: The start of the time window, inclusive.
 - `window_end`: The end of the time window, exclusive.
 - `window_seconds`: The length of the time window in seconds.

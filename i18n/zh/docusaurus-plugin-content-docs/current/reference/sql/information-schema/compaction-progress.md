@@ -39,7 +39,7 @@ DESC COMPACTION_PROGRESS;
 
 - `region_id`：物理 Region 的 ID。
 - `table_id`：物理表的 ID。与 [`TABLES`](./tables.md) 关联可以查到表名。
-- `node_id`：上报该行的 Datanode ID，单机模式下为 `0`。
+- `node_id`：Region 所在 Datanode 的 ID，单机模式下为 `0`。
 - `window_start`：时间窗口的起点（包含）。
 - `window_end`：时间窗口的终点（不包含）。
 - `window_seconds`：时间窗口的长度，单位为秒。

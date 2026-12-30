@@ -192,7 +192,7 @@ Narthex 物理表的分区列有以下限制：
 - 开源版 GreptimeDB 仅支持使用 `__table_id` 作为分区列。同一张逻辑表的所有时间序列都存储在一个 Region 中。
 - GreptimeDB Enterprise 支持使用 `(__table_id)` 或 `(__table_id, __tsid)` 作为分区列，且顺序不能颠倒。`__tsid` 是时间序列 ID。
 
-GreptimeDB Enterprise 的 [Auto Repartition](/enterprise/autopilot/auto-repartition.md) 无法拆分哈希分区。如需使用该功能，请在创建物理表时设置 `metric_table_partitions = '1'`。
+如需使用 GreptimeDB Enterprise 的 [Auto Repartition](/enterprise/autopilot/auto-repartition.md)，请在创建物理表时设置 `metric_table_partitions = '1'`。Auto Repartition 不会拆分哈希分区。
 
 ## 调整分区规则
 

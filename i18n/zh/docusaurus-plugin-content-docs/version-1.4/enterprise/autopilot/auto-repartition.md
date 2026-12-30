@@ -89,7 +89,7 @@ ALTER TABLE sensor_readings UNSET 'repartition.partition.num.hint';
 
 ## 限制
 
-Auto Repartition 无法拆分哈希分区。Metric Engine 物理表默认有 16 个哈希分区，如需使用 Auto Repartition，请在创建物理表时设置 [`metric_table_partitions = '1'`](/reference/sql/create.md#创建-metric-engine-的物理表)。
+如需对 Metric Engine 物理表使用 Auto Repartition，请在建表时设置 [`metric_table_partitions = '1'`](/reference/sql/create.md#创建-metric-engine-的物理表)。这类表默认有 16 个哈希分区，Auto Repartition 不会拆分哈希分区。
 
 通过 `PARTITION ON COLUMNS` 创建的表可以使用 SQL 采样。使用 sketch 需要指定列 hint，而该 hint 只能在表具有分区元数据前设置。
 
