@@ -98,7 +98,7 @@ On `/query` and `/query_range`, `experimental_narthex` selects the query engine 
 
 The native engine also runs on tables stored in the default Parquet format; Narthex storage is not required. A query that the native engine does not support fails with an error instead of falling back to the default engine.
 
-On Narthex tables, the native engine answers `/series`, `/labels`, and `/label/<name>/values` requests without reading samples. It filters by the time ranges of the series index, so the result can include series that have no sample in the requested range. To match an exact range, query the table with SQL.
+On Narthex tables, the native engine answers `/series`, `/labels`, and `/label/<name>/values` requests without reading samples. Time filtering is approximate, so the result can include series that have no sample in the requested range.
 
 For dashboards, review the [query cache settings](/user-guide/deployments-administration/configuration.md#native-promql-and-query-caches) before enabling caching. When the PromQL range cache is enabled, add `nocache=true` to `/query_range` to check late or backfilled data.
 

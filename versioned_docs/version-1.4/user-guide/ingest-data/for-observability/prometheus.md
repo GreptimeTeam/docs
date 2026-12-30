@@ -112,7 +112,7 @@ remote_write:
 
 The first write creates a physical table with `sst_format = 'narthex'`. The request fails if it targets an existing Parquet physical table. See [Native PromQL](/user-guide/query-data/promql.md#native-promql) to query the new database.
 
-The automatically created Narthex table stores float samples. When the first native histogram arrives, GreptimeDB creates a second physical table for histograms, named after the first with the suffix `_metrics_native_histogram`, such as `greptime_physical_table_metrics_native_histogram`. If the float table already exists, the histogram table copies its compaction options and its TTL, except `ttl = 'instant'`. If histograms arrive first, there is no float table to copy from. The two tables are independent after creation, so set the retention of the histogram table separately:
+Native histograms are stored in a second physical table, which is created on the first histogram write and named with the suffix `_metrics_native_histogram`. The two tables have separate TTLs. To set the retention of histograms, change the TTL of the histogram table:
 
 ```sql
 ALTER TABLE narthex_demo.greptime_physical_table_metrics_native_histogram SET 'ttl' = '30d';
