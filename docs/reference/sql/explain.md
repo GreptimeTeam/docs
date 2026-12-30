@@ -1,11 +1,11 @@
 ---
 keywords: [SQL EXPLAIN, SQL execution plan, SQL ANALYZE, SQL query optimization, SQL examples]
-description: Provides information on the SQL EXPLAIN statement to obtain the execution plan of a query, including the optional ANALYZE clause to measure execution time and output rows, with examples.
+description: Inspect a query plan with EXPLAIN and compare estimated and actual row counts for each operator with EXPLAIN ANALYZE.
 ---
 
 # EXPLAIN
 
-`EXPLAIN` is used to provide the execution plan of a statement.
+`EXPLAIN` shows the query plan without running the query. `EXPLAIN ANALYZE` runs the query and reports execution time and output rows for individual operators.
 
 ## Syntax
 
@@ -13,14 +13,12 @@ description: Provides information on the SQL EXPLAIN statement to obtain the exe
 EXPLAIN [ANALYZE] [VERBOSE] [FORMAT format] SELECT ...
 ```
 
-The `ANALYZE` clause will execute the statement and measure time spent at each plan node and the total rows of the output etc.
+`VERBOSE` adds plan details. The available formats depend on whether you use `ANALYZE`.
 
-The `VERBOSE` clause will provide more detailed information about the execution plan.
+- `EXPLAIN` supports `FORMAT TREE` for a tree view of the physical plan and `FORMAT GRAPHVIZ` for DOT output. It does not support `FORMAT JSON` or combining `VERBOSE` with `FORMAT`.
+- `EXPLAIN ANALYZE` supports `FORMAT TEXT` (the default) and `FORMAT JSON`. You can combine either format with `VERBOSE`.
 
-The `FORMAT` clause sets the output format. It cannot be combined with `VERBOSE`:
-
-- `EXPLAIN` supports `TREE`, which draws the physical plan as a tree, and `GRAPHVIZ`, which returns the plan in the DOT language.
-- `EXPLAIN ANALYZE` supports `TEXT` (default) and `JSON`.
+You cannot nest `EXPLAIN` or `EXPLAIN ANALYZE` inside another `EXPLAIN` statement.
 
 ```sql
 EXPLAIN FORMAT TREE SELECT * FROM monitor;
@@ -29,83 +27,110 @@ EXPLAIN ANALYZE FORMAT JSON SELECT * FROM monitor;
 
 ## Examples
 
-Explains the following query:
+### Inspect the query plan
 
-```sql only=mysql
-EXPLAIN SELECT * FROM monitor where host='host1'\G
+```sql
+EXPLAIN SELECT * FROM monitor WHERE host = 'host1';
 ```
 
-Example:
+The examples below use abbreviated MySQL vertical output (`\G`).
 
 ```text
 *************************** 1. row ***************************
 plan_type: logical_plan
-     plan: MergeScan [is_placeholder=false]
+     plan: MergeScan [is_placeholder=false, remote_input=[...]]
 *************************** 2. row ***************************
 plan_type: physical_plan
-     plan: MergeScanExec: peers=[4612794875904(1074, 0), ]
+     plan: CooperativeExec
+             MergeScanExec: peers=[4612794875904(1074, 0), ]
 ```
 
-The column `plan_type` indicates whether it's a`logical_plan` or `physical_plan`. And the column `plan` explains the plan in detail.
+The `plan_type` column identifies the logical or physical plan. In the `plan` column, `MergeScan` combines results from multiple Regions. The `peers` array in `MergeScanExec` lists the Regions to scan.
 
-The `MergeScan` plan merges the results from multiple regions. The `peers` array in the `MergeScanExec` physical plan contains the IDs of the regions that the plan will scan.
+### Inspect runtime metrics
 
-Explains the execution of the plan by `ANALYZE`:
-
-The following ANALYZE outputs are illustrative; timing metrics are abbreviated,
-and some scanner display fields are omitted. For example, these scans also
-include an unbounded `time_range` even though the query has no time predicate.
-
-```sql only=mysql
-EXPLAIN ANALYZE SELECT * FROM monitor where host='host1'\G
-```
-
-Example:
-
-```text
-*************************** 1. row ***************************
-stage: 0
- node: 0
- plan:  MergeScanExec: peers=[4612794875904(1074, 0), ] metrics=[output_rows: 0, greptime_exec_read_cost: 0, finish_time: 3301415, first_consume_time: 3299166, ready_time: 3104209, ]
-
-*************************** 2. row ***************************
-stage: 1
- node: 0
- plan:  SeqScan: region=4612794875904(1074, 0), "partition_count":{"count":0,"mem_ranges":0,"files":0,"file_ranges":0}, "projection": ["host", "ts", "cpu", "memory"], "filters": ["host = Utf8(\"host1\")"], "file_summary":{"files":0,"rows":0,"row_groups":0,"size":0,"index_size":0} metrics=[output_rows: 0, ...]
-
-*************************** 3. row ***************************
-stage: NULL
- node: NULL
- plan: Total rows: 0
-```
-
-The `EXPLAIN ANALYZE` command provides metrics about the execution of each stage. The `SeqScan` plan scans the data from a single region.
-
-Explains the verbose information of the plan execution:
 ```sql
-EXPLAIN ANALYZE VERBOSE SELECT * FROM monitor where host='host1';
+EXPLAIN ANALYZE SELECT * FROM monitor WHERE host = 'host1';
 ```
 
-Example:
+In this example, two rows match the filter.
 
 ```text
 *************************** 1. row ***************************
 stage: 0
  node: 0
- plan:  MergeScanExec: peers=[4612794875904(1074, 0), ] metrics=[output_rows: 0, greptime_exec_read_cost: 0, finish_time: 3479084, first_consume_time: 3476000, ready_time: 3209041, ]
+ plan:  CooperativeExec metrics=[]
+          MergeScanExec: peers=[...] metrics=[output_rows: 2, ...]
 
 *************************** 2. row ***************************
 stage: 1
  node: 0
- plan:  SeqScan: region=4612794875904(1074, 0), {"partition_count":{"count":0,"mem_ranges":0,"files":0,"file_ranges":0}, "projection": ["host", "ts", "cpu", "memory"], "filters": ["host = Utf8(\"host1\")"], "file_summary":{"files":0,"rows":0,"row_groups":0,"size":0,"index_size":0}, "flat_format": true} metrics=[output_rows: 0, ...]
+ plan:  CooperativeExec metrics=[]
+          SeqScan: region=4612794875904(1074, 0), ... metrics=[output_rows: 2, ...]
 
 *************************** 3. row ***************************
 stage: NULL
  node: NULL
- plan: Total rows: 0
+ plan: Total rows: 2
 ```
 
-The `EXPLAIN ANALYZE VERBOSE` command provides the detail metrics about the execution of scan plans.
+In stage 1, `SeqScan` reads one Region. Stage 0 merges the results. `Total rows` counts the rows returned by the query. The full scan output also shows an unbounded `time_range` because the query has no time predicate.
+
+Use `VERBOSE` to see per-partition scan metrics and operators with missing estimates.
+
+```sql
+EXPLAIN ANALYZE VERBOSE SELECT * FROM monitor WHERE host = 'host1';
+```
+
+Here the planner had no row estimate for the remote scan. The operator still returned two rows.
+
+```text
+MergeScanExec: ... metrics=[output_rows: 2, ..., estimated_rows: Absent, ]
+```
+
+### Compare estimated and actual rows
+
+To inspect estimates before execution, enable planner statistics with `SET datafusion.explain.show_statistics = true;`. Run `EXPLAIN` on the same MySQL or PostgreSQL connection.
+
+```sql
+EXPLAIN SELECT * FROM monitor WHERE host = 'host1' LIMIT 10;
+```
+
+In the physical plan, look for `Rows` in the operator's `statistics` block. In this example, `MergeScanExec` scans one Region and shows `statistics=[Rows=Inexact(10), ...]`. Without the limit, the same scan shows `Rows=Absent`.
+
+For `MergeScanExec`, the pushed-down limit gives an upper bound of 10 rows per Region. If the scan covers two Regions, this operator can report `Inexact(20)` even though the query returns at most 10 rows.
+
+Use `SHOW VARIABLES datafusion.explain.show_statistics;` to check the setting and `SET datafusion.explain.show_statistics = false;` to restore the default.
+
+`EXPLAIN ANALYZE` reports estimates independently of this setting. It captures each operator's estimate before execution. Compare `estimated_rows` with `output_rows` on the same operator.
+
+```sql
+EXPLAIN ANALYZE SELECT * FROM monitor WHERE host = 'host1' LIMIT 10;
+```
+
+Only 2 rows match the filter, so `output_rows` is 2. Because the upper bound comes from `LIMIT`, the gap between 10 and 2 does not measure how accurately the planner estimated filter selectivity.
+
+```text
+MergeScanExec: ... metrics=[output_rows: 2, ..., estimated_rows: Inexact(10), ]
+```
+
+With `FORMAT JSON`, the `plan` column contains a JSON tree for each stage and node. Look for `estimated_rows` next to `output_rows` on the operator, outside the `metrics` object.
+
+```sql
+EXPLAIN ANALYZE VERBOSE FORMAT JSON SELECT * FROM monitor WHERE host = 'host1' LIMIT 10;
+```
+
+| Text | JSON `estimated_rows` | Meaning |
+| --- | --- | --- |
+| `Exact(0)` | `{"rows":0,"precision":"exact"}` | The planner knows the exact row count, for example zero for `WHERE false`. |
+| `Inexact(10)` | `{"rows":10,"precision":"inexact"}` | The row count is an estimate. For `MergeScanExec` in this example, 10 is an upper bound. |
+| `Absent` | `{"rows":null,"precision":"absent"}` | The planner has no row count for this operator. |
+
+By default, `EXPLAIN ANALYZE` omits unavailable estimates. `VERBOSE` makes them explicit in JSON and on text lines with runtime metrics.
+
+Default text output also hides known estimates on operators without runtime metrics. For example, `WHERE false` produces `EmptyExec metrics=[]`. Use `VERBOSE` or `FORMAT JSON` to see its `Exact(0)` estimate.
+
+For operators without runtime metrics, such as `CooperativeExec` above, JSON `output_rows` defaults to `0`. Use `Total rows` for the query's result count.
 
 ## Scanner Metrics
 

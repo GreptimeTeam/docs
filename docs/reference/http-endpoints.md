@@ -313,7 +313,9 @@ Each event has an `event:` line and a `data:` line containing JSON, separated fr
 | `reason` | String | Failure or cancellation reason, present only in `error` and `canceled` events. |
 | `code` | Integer | GreptimeDB status code, present only in `error` and `canceled` events; cancellation uses `1005` (`Cancelled`). |
 
-Snapshots contain all collected metrics, not deltas; values can change during collection. Snapshots are throttled but never truncated.
+Each snapshot contains the metrics collected so far. Values can change during collection. Snapshots are throttled but never truncated.
+
+Periodic `metrics` events omit the plan node's `estimated_rows` field. To [compare estimated and actual rows](/reference/sql/explain.md#compare-estimated-and-actual-rows), read `estimated_rows` and `output_rows` on the same plan node in the `final` event.
 
 | Event | Behavior |
 | --- | --- |

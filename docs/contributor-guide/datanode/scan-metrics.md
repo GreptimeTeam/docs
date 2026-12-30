@@ -62,10 +62,10 @@ Verbose mode layout:
 
 ## Aggregate Metrics
 
-The trailing `metrics=[...]` section is DataFusion's aggregate output for the
-scanner plan node. Scanner partitions record these values through
-`ExecutionPlanMetricsSet`, and the plan output aggregates them across
-partitions.
+Scanner partitions record runtime metrics through `ExecutionPlanMetricsSet`.
+The trailing `metrics=[...]` section aggregates them across partitions and can
+also show the planner's [row estimate](/reference/sql/explain.md#compare-estimated-and-actual-rows)
+for the entire scan node.
 
 The exact aggregate fields can vary by version and execution path. The output
 may include additional runtime fields such as `mem_used`, `elapsed_poll`, and
@@ -74,6 +74,7 @@ may include additional runtime fields such as `mem_used`, `elapsed_poll`, and
 | Metric | Meaning |
 | --- | --- |
 | `output_rows` | Rows returned by the scanner plan node. |
+| `estimated_rows` | Estimated output rows for the scan node. The separate `max_part_range.estimated_rows` field covers only the selected partition range. |
 | `elapsed_compute` | Aggregate scanner compute time reported to DataFusion. |
 | `build_parts_cost` | Aggregate time spent building SST file ranges. |
 | `build_reader_cost` | Aggregate time spent building readers or merge readers. |

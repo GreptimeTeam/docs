@@ -59,8 +59,8 @@ verbose 模式结构：
 
 ## 聚合指标
 
-末尾的 `metrics=[...]` 部分是扫描器计划节点的 DataFusion 聚合输出。
-扫描器分区会通过 `ExecutionPlanMetricsSet` 记录这些值，计划输出会跨分区聚合它们。
+扫描器的各个分区通过 `ExecutionPlanMetricsSet` 记录运行时指标。
+末尾的 `metrics=[...]` 汇总了各分区的指标，也可以显示规划器对整个扫描节点的[预估行数](/reference/sql/explain.md#对比预估行数和实际行数)。
 
 具体的聚合字段可能随版本和执行路径变化。输出中也可能包含其他运行时字段，
 例如 `mem_used`、`elapsed_poll` 和 `elapsed_await`。
@@ -68,6 +68,7 @@ verbose 模式结构：
 | 指标 | 含义 |
 | --- | --- |
 | `output_rows` | 扫描器计划节点返回的行数。 |
+| `estimated_rows` | 整个扫描节点预计输出的行数。扫描器展示字段中的 `max_part_range.estimated_rows` 只针对选中的分区范围。 |
 | `elapsed_compute` | DataFusion 上报的扫描器聚合计算耗时。 |
 | `build_parts_cost` | 构建 SST 文件范围的聚合耗时。 |
 | `build_reader_cost` | 构建 reader 或 merge reader 的聚合耗时。 |
