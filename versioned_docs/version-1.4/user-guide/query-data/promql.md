@@ -43,7 +43,9 @@ curl -X POST \
 If authentication is enabled in GreptimeDB, the authentication header is required. Refer to the [authentication documentation](/user-guide/protocols/http.md#authentication) for more details.
 You need to either set it in the HTTP URL query param `db` like the example above, or set it using `--header 'x-greptime-db-name: <database name>'` as HTTP header.
 
-For standard range parameters, see the [Prometheus API](https://prometheus.io/docs/prometheus/latest/querying/api/#range-queries). `/query` and `/query_range` accept `lookback` as seconds or a duration. An omitted value, zero or a negative number of seconds selects the default `5m`. Invalid or overflowing values fail the request.
+For standard range parameters, see the [Prometheus API](https://prometheus.io/docs/prometheus/latest/querying/api/#range-queries). `/query` and `/query_range` accept `lookback` as seconds or a duration. An omitted value, zero or a negative number of seconds selects the default `5m`. Invalid or overflowing values fail the request. The Prometheus parameter `lookback_delta` is also accepted; if both are set, `lookback` takes precedence.
+
+`timeout` cancels a query that runs longer than the given duration, for example `timeout=5s`. The value must be positive. The [request timeout](/user-guide/protocols/http.md#timeout) still applies if it is shorter.
 
 The output format is compatible with the Prometheus API:
 
@@ -95,6 +97,8 @@ curl -G 'http://localhost:4000/v1/prometheus/api/v1/query' \
 On `/query` and `/query_range`, `experimental_narthex` selects the query engine for that request. In Grafana, set `experimental_narthex=true` in the Prometheus data source's custom query parameters. This option does not convert existing tables. In a SQL session, use `SET query.experimental_native_promql = true` for PromQL in TQL statements.
 
 The native engine also runs on tables stored in the default Parquet format; Narthex storage is not required. A query that the native engine does not support fails with an error instead of falling back to the default engine.
+
+On Narthex tables, the native engine answers `/series`, `/labels`, and `/label/<name>/values` requests without reading samples. Time filtering is approximate, so the result can include series that have no sample in the requested range.
 
 For dashboards, review the [query cache settings](/user-guide/deployments-administration/configuration.md#native-promql-and-query-caches) before enabling caching. When the PromQL range cache is enabled, add `nocache=true` to `/query_range` to check late or backfilled data.
 

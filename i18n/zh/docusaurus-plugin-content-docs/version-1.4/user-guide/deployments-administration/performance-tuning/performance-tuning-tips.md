@@ -115,6 +115,18 @@ staging_size = "2GB"
 - 如果缓存命中率低于 50%，则可以将缓存大小翻倍。
 - 只有当索引搜索工作负载中 `greptime_mito_cache_bytes{type="index_staging"}` 接近容量，或暂存目录未命中和淘汰显示存在压力时，才需要调大 `index.staging_size`。并非每个部署都需要增大该设置。
 
+#### 元数据缓存
+
+每种元数据缓存默认最多保存 65,536 条记录。如果集群中的表多于这个数量，可以用环境变量 `GREPTIMEDB_<CACHE_NAME>_MAX_ENTRIES` 调高各个表缓存的上限，重启进程后生效。例如：
+
+```bash
+GREPTIMEDB_TABLE_INFO_CACHE_MAX_ENTRIES=262144
+GREPTIMEDB_TABLE_NAME_CACHE_MAX_ENTRIES=262144
+GREPTIMEDB_TABLE_ROUTE_CACHE_MAX_ENTRIES=262144
+```
+
+设为零或无效值时使用默认上限。缓存越大，占用的内存越多。
+
 ### SST 格式
 
 GreptimeDB 默认使用 `flat` 格式将数据存储在 SST 文件中。它适用于所有主键基数，包括 `trace_id` 或 `uuid` 等高基数主键，因此通常不需要手动设置 `sst_format` 选项。对于具有高基数主键的表，还可以考虑使用 [append-only](/reference/sql/create.md#创建-append-only-表) 表来进一步提升性能。

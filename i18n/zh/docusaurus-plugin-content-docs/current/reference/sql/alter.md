@@ -32,7 +32,7 @@ ALTER DATABASE db
    - 如果之前未设置 ttl，通过 `ALTER` 设置新的 ttl 后，超过保留时间的数据将被删除。
    - 如果之前已设置过 ttl，通过 `ALTER` 修改 ttl 后，新的保留时间将立即生效，超过新保留时间的数据将被删除。
    - 如果之前已设置过 ttl，通过 `ALTER` 取消 ttl 设置后，新增的数据将不会被删除，但已被删除的数据无法恢复。
-- `compaction.twcs.time_window`: TWCS compaction 策略的时间窗口参数。值应该是一个[时间长度字符串](/reference/time-durations.md)。对此选项的修改会立即影响所有没有明确设置 compaction 选项的表。
+- `compaction.twcs.time_window`: TWCS compaction 策略的时间窗口参数。值应该是一个[时间长度字符串](/reference/time-durations.md)，不小于 `1s`。对此选项的修改会立即影响所有没有明确设置 compaction 选项的表。
 - `compaction.twcs.max_output_file_size`: TWCS compaction 策略的最大允许输出文件大小。对此选项的修改会立即影响所有没有明确设置 compaction 选项的表。
 - `compaction.twcs.active_window.trigger_file_num`: 活跃时间窗口中触发 compaction 的 L0 文件数。对此选项的修改会立即影响所有没有明确设置 compaction 选项的表。
 - `compaction.twcs.trigger_file_num`: `compaction.twcs.active_window.trigger_file_num` 的别名。同时指定这两个选项且取值不同时会报错。对此选项的修改会立即影响所有没有明确设置 compaction 选项的表。
@@ -261,7 +261,7 @@ ALTER TABLE monitor MODIFY COLUMN load_15 DROP DEFAULT;
 当前支持修改以下表选项：
 - `ttl`: 表数据的保留时间。
 - `append_mode`: 表是否为 append-only。你可以将其从 `false` 更改为 `true`，但之后不能再改回 `false`。
-- `compaction.twcs.time_window`: TWCS compaction 策略的时间窗口，其值是一个[时间范围字符段](/reference/time-durations.md)。
+- `compaction.twcs.time_window`: TWCS compaction 策略的时间窗口，其值是一个[时间长度字符串](/reference/time-durations.md)，不小于 `1s`。
 - `compaction.twcs.max_output_file_size`: TWCS compaction 策略的最大允许输出文件大小。
 - `compaction.twcs.active_window.trigger_file_num`: 活跃时间窗口内触发 compaction 的最小 L0 文件数量。
 - `compaction.twcs.trigger_file_num`: `compaction.twcs.active_window.trigger_file_num` 的别名。同时指定这两个选项且取值不同时会报错。

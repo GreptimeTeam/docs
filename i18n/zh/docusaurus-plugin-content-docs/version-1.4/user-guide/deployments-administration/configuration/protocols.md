@@ -99,6 +99,8 @@ OTLP/HTTP 累积或增量指数直方图。
 关闭某个协议的 exemplar 存储后，GreptimeDB 会跳过该协议新收到的 exemplar，照常写入指标数据点。
 已存储的 exemplar 仍可通过 `/v1/prometheus/api/v1/query_exemplars` 查询。
 
+Exemplar 存储在单独的表中，表名为物理表名加后缀 `_metrics_exemplar`，例如 `greptime_physical_table_metrics_exemplar`。修改物理表的 TTL 不会影响该表的 TTL。
+
 下表描述了每个选项的详细信息：
 
 | 选项       | 键                 | 类型   | 描述                                                         |

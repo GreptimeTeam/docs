@@ -23,7 +23,7 @@ Metric 引擎面向指标数据：表的数量多，每张表较小，列也相�
 
 多张逻辑表共享一张物理宽表，复用列和元数据，不需要为每张逻辑表建立单独的物理存储。这样可以减少存储和元数据开销，提高压缩率和指标查询效率。物理表由 Mito 存储。
 
-应用仍然独立创建和查询各个逻辑表。共享物理表是内部存储优化，不会合并这些表的逻辑 schema 或查询接口。
+你可以独立创建和查询每张逻辑表。SQL 示例和存储格式的选择见 [Metric Engine 用户指南](/user-guide/deployments-administration/manage-data/metric-engine.md)。
 
 ### File 引擎
 

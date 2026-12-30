@@ -34,6 +34,7 @@ The output is as follows:
 | region_role              | String               |      | YES  |         | FIELD         |
 | min_timestamp            | TimestampMillisecond |      | YES  |         | FIELD         |
 | max_timestamp            | TimestampMillisecond |      | YES  |         | FIELD         |
+| compaction_progress      | Float64              |      | YES  |         | FIELD         |
 +--------------------------+----------------------+------+------+---------+---------------+
 ```
 
@@ -56,6 +57,7 @@ Fields in the `REGION_STATISTICS` table are described as follows:
 - `region_role`: The region's role, `Leader` or `Follower`.
 - `min_timestamp`: The earliest timestamp of the data in the region, in milliseconds precision.
 - `max_timestamp`: The latest timestamp of the data in the region, in milliseconds precision.
+- `compaction_progress`: The share of data file bytes in the region that compaction has moved to level 1, from `0.0` to `1.0`. For details by time window, see [`COMPACTION_PROGRESS`](./compaction-progress.md).
 
 Retrieve a table's region statistics information as follows:
 
@@ -65,9 +67,9 @@ WHERE t.table_name = 'system_metrics';
 ```
 Output:
 ```text
-+---------------+----------+---------------+-------------+--------------------------+-----------------------+---------------------+-----------+---------------+---------------+----------+---------+------------+--------+-------------+-------------------------+-------------------------+
-| region_id     | table_id | region_number | region_rows | written_bytes_since_open | query_cpu_time_millis | query_scanned_bytes | disk_size | memtable_size | manifest_size | sst_size | sst_num | index_size | engine | region_role | min_timestamp           | max_timestamp           |
-+---------------+----------+---------------+-------------+--------------------------+-----------------------+---------------------+-----------+---------------+---------------+----------+---------+------------+--------+-------------+-------------------------+-------------------------+
-| 4398046511104 |     1024 |             0 |           8 |                      515 |                     0 |                   0 |      7746 |             0 |          2180 |     5566 |       1 |          0 | mito   | Leader      | 2022-11-03 03:39:57.450 | 2022-11-03 03:39:58.150 |
-+---------------+----------+---------------+-------------+--------------------------+-----------------------+---------------------+-----------+---------------+---------------+----------+---------+------------+--------+-------------+-------------------------+-------------------------+
++---------------+----------+---------------+-------------+--------------------------+-----------------------+---------------------+-----------+---------------+---------------+----------+---------+------------+--------+-------------+-------------------------+-------------------------+---------------------+
+| region_id     | table_id | region_number | region_rows | written_bytes_since_open | query_cpu_time_millis | query_scanned_bytes | disk_size | memtable_size | manifest_size | sst_size | sst_num | index_size | engine | region_role | min_timestamp           | max_timestamp           | compaction_progress |
++---------------+----------+---------------+-------------+--------------------------+-----------------------+---------------------+-----------+---------------+---------------+----------+---------+------------+--------+-------------+-------------------------+-------------------------+---------------------+
+| 4398046511104 |     1024 |             0 |           8 |                      515 |                     0 |                   0 |      7746 |             0 |          2180 |     5566 |       1 |          0 | mito   | Leader      | 2022-11-03 03:39:57.450 | 2022-11-03 03:39:58.150 |                   0 |
++---------------+----------+---------------+-------------+--------------------------+-----------------------+---------------------+-----------+---------------+---------------+----------+---------+------------+--------+-------------+-------------------------+-------------------------+---------------------+
 ```

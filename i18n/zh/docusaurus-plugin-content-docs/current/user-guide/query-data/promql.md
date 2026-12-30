@@ -44,7 +44,9 @@ curl -X POST \
 ```
 
 如果你使用启用了身份验证的 GreptimeDB，则需要 Authorization header，请参阅[鉴权](/user-guide/protocols/http.md#鉴权)。
-范围查询的通用参数见 [Prometheus API](https://prometheus.io/docs/prometheus/latest/querying/api/#range-queries)。`/query` 和 `/query_range` 的 `lookback` 参数可传入秒数或时长。省略该参数、传入零或负数秒时使用默认值 `5m`。格式错误或溢出会导致请求失败。
+范围查询的通用参数见 [Prometheus API](https://prometheus.io/docs/prometheus/latest/querying/api/#range-queries)。`/query` 和 `/query_range` 的 `lookback` 参数可传入秒数或时长。省略该参数、传入零或负数秒时使用默认值 `5m`。格式错误或溢出会导致请求失败。也可以使用 Prometheus 的 `lookback_delta` 参数，同时设置时以 `lookback` 为准。
+
+`timeout` 设置查询的最长执行时间，例如 `timeout=5s`，超时的查询会被取消。取值必须大于零。如果[请求超时](/user-guide/protocols/http.md#请求超时设置)更短，则以请求超时为准。
 你需要在 HTTP 的 query param 设置 `db` 参数，或者通过 `--header 'x-greptime-db-name: <database name>'` 设置在 HTTP 请求头中。
 
 输出格式与 Prometheus API 完全兼容：
@@ -97,6 +99,8 @@ curl -G 'http://localhost:4000/v1/prometheus/api/v1/query' \
 在 `/query` 和 `/query_range` 接口中，`experimental_narthex` 为本次请求选择查询引擎。使用 Grafana 时，可在 Prometheus 数据源的自定义查询参数中设置 `experimental_narthex=true`。该选项不会转换已有表。在 SQL 会话中可用 `SET query.experimental_native_promql = true` 为 TQL 语句中的 PromQL 启用原生引擎。
 
 原生引擎同样适用于以默认 Parquet 格式存储的表，不要求使用 Narthex 存储。原生引擎尚不支持的查询会直接返回错误，不会回退到默认引擎。
+
+对于 Narthex 表，原生引擎处理 `/series`、`/labels` 和 `/label/<name>/values` 请求时不需要读取样本。时间过滤的精度较粗，结果中可能有一些序列在请求的时间段内没有样本。
 
 为仪表盘开启缓存前，请先了解[查询缓存设置](/user-guide/deployments-administration/configuration.md#原生-promql-和查询缓存)。如果启用了 PromQL 范围查询缓存，可在 `/query_range` 请求中加入 `nocache=true` 来核对迟到或补写的数据。
 

@@ -52,7 +52,9 @@ v0.16 和 v0.17 可以直接升级到 v1.0。更早的版本须先升级到 v0.1
 
 <AnchorAlias id="指标-exemplar-存储" />
 
-### 从 v1.4.0-beta.1 升级
+<AnchorAlias id="从-v140-beta1-升级" />
+
+### 从 v1.4 预发布版升级
 
 如果使用过 v1.4 预发布版，请参见[从 v1.4 预发布版升级](/user-guide/deployments-administration/upgrade/v1-4.md#从-v14-预发布版升级)。
 

@@ -103,14 +103,20 @@ New Parquet physical tables created automatically by the Metric Engine include a
 
 ### Write to Narthex
 
-To try the experimental Narthex format, leave `prom_store.with_metric_engine = true` and create a separate database with `CREATE DATABASE narthex_demo`. Start with float samples.
+To try the experimental Narthex format, leave `prom_store.with_metric_engine = true` and create a separate database with `CREATE DATABASE narthex_demo`.
 
 ```yaml
 remote_write:
   - url: "http://localhost:4000/v1/prometheus/write?db=narthex_demo&experimental_narthex=true"
 ```
 
-The first write creates a physical table with `sst_format = 'narthex'`. The request fails if it targets an existing Parquet physical table. The automatically created Narthex table has a single float value field and cannot add a second field for native histograms. See [Native PromQL](/user-guide/query-data/promql.md#native-promql) to query the new database.
+The first write creates a physical table with `sst_format = 'narthex'`. The request fails if it targets an existing Parquet physical table. See [Native PromQL](/user-guide/query-data/promql.md#native-promql) to query the new database.
+
+Native histograms are stored in a second physical table, which is created on the first histogram write and named with the suffix `_metrics_native_histogram`. The two tables have separate TTLs. To set the retention of histograms, change the TTL of the histogram table:
+
+```sql
+ALTER TABLE narthex_demo.greptime_physical_table_metrics_native_histogram SET 'ttl' = '30d';
+```
 
 To customize the physical table, [choose a storage format](/user-guide/deployments-administration/manage-data/metric-engine.md#choose-a-storage-format) and create the table before sending data. For an existing Narthex table, specify `physical_table` in the URL. You can omit `experimental_narthex=true`.
 

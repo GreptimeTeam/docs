@@ -191,6 +191,22 @@ You also can use one command to install or upgrade the GreptimeDB Operator with 
 helm -n greptimedb-admin upgrade --install greptimedb-operator greptime/greptimedb-operator -f values.yaml
 ```
 
+#### Watch Specific Namespaces
+
+By default, the GreptimeDB Operator watches `GreptimeDBCluster` and `GreptimeDBStandalone` resources in **all namespaces**.
+
+Requires GreptimeDB Operator `v1.4.0-beta.2` or later (Helm chart `1.3.1` or later). If you want the operator to reconcile only the resources in specific namespaces, set the `watchNamespaces` value:
+
+```yaml
+watchNamespaces: ["ns-a", "ns-b"]
+```
+
+:::warning
+Run one GreptimeDB Operator per set of namespaces. All operators watch the same `GreptimeDBCluster`/`GreptimeDBStandalone` CRDs, and `watchNamespaces` is an allow-list: an operator that watches all namespaces cannot be excluded from a tenant namespace, so it reconciles the same resources as a namespace-scoped operator installed next to it. Two operators whose namespaces overlap write the same resources and status concurrently, which causes churn and conflicting updates.
+
+The leader-election lease is named `greptimedb-operator` in the release namespace. If you install a second operator release in the same namespace, the two compete for that lease and only one becomes leader; the other silently stops reconciling. To run multiple operator releases for disjoint namespaces, install each additional release in its own namespace with a distinct release name (or `fullnameOverride`) and `crds.install: false` so they do not collide on the cluster-scoped CRDs, `ClusterRole`, or `ClusterRoleBinding`.
+:::
+
 ### Uninstallation
 
 You can use the `helm` command to uninstall the GreptimeDB Operator:

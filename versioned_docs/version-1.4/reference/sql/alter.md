@@ -33,7 +33,7 @@ Currently following options are supported:
   - If `ttl` was not previously set, defining a new `ttl` using `ALTER` will result in the deletion of data that exceeds the specified retention time.
   - If `ttl` was already set, modifying it via `ALTER` will enforce the updated retention time immediately, removing data that exceeds the new retention threshold.
   - If `ttl` was previously set and is unset using `ALTER`, new data will no longer be deleted. However, data that was previously deleted due to the retention policy cannot be restored.
-- `compaction.twcs.time_window`: the time window parameter of TWCS compaction strategy. The value should be a [time duration string](/reference/time-durations.md). Changes to this option will immediately affect all tables that don't have their own explicit compaction settings.
+- `compaction.twcs.time_window`: the time window parameter of TWCS compaction strategy. The value should be a [time duration string](/reference/time-durations.md) of at least `1s`. Changes to this option will immediately affect all tables that don't have their own explicit compaction settings.
 - `compaction.twcs.max_output_file_size`: the maximum allowed output file size of TWCS compaction strategy. Changes to this option will immediately affect all tables that don't have their own explicit compaction settings.
 - `compaction.twcs.active_window.trigger_file_num`: the number of L0 files in the active time window to trigger a compaction. Changes to this option will immediately affect all tables that don't have their own explicit compaction settings.
 - `compaction.twcs.trigger_file_num`: alias of `compaction.twcs.active_window.trigger_file_num`. Specifying both options with different values returns an error. Changes to this option will immediately affect all tables that don't have their own explicit compaction settings.
@@ -258,7 +258,7 @@ Currently following options are supported:
 
 - `ttl`: the retention time of data in table.
 - `append_mode`: whether the table is append-only. You can change it from `false` to `true`, but not from `true` to `false`.
-- `compaction.twcs.time_window`: the time window parameter of TWCS compaction strategy. The value should be a [time duration string](/reference/time-durations.md).
+- `compaction.twcs.time_window`: the time window parameter of TWCS compaction strategy. The value should be a [time duration string](/reference/time-durations.md) of at least `1s`.
 - `compaction.twcs.max_output_file_size`: the maximum allowed output file size of TWCS compaction strategy.
 - `compaction.twcs.active_window.trigger_file_num`: the number of L0 files in the active time window to trigger a compaction.
 - `compaction.twcs.trigger_file_num`: alias of `compaction.twcs.active_window.trigger_file_num`. Specifying both options with different values returns an error.
@@ -266,6 +266,7 @@ Currently following options are supported:
 - `compaction.twcs.inactive_window.trigger_file_num`: the number of files in an inactive time window to trigger a compaction.
 - `compaction.twcs.inactive_window.l1_merge_trigger`: the number of L1 files in an inactive time window to trigger a compaction. The value must be at least 2.
 - `compaction.twcs.experimental_max_groups_per_window`: experimental. The maximum number of independent file groups compacted from one time window in a compaction round. The value must be a positive integer. Has no effect on tables with `merge_mode = 'last_non_null'` or on strict window (SWCS) compaction.
+- `compaction.twcs.remote_compaction`: whether to submit subsequent compactions of the table to [remote Compactors](/enterprise/deployments-administration/deploy-on-kubernetes/remote-compaction.md). The value is `true` or `false`, and the default is `false`. Compaction runs locally if [remote scheduling](/enterprise/deployments-administration/deploy-on-kubernetes/remote-compaction.md#enable-remote-scheduling) is not enabled, or if a remote submission is rejected and `compaction.twcs.fallback_to_local` is not `false`. Earlier versions reject this option, so upgrade all components first.
 - `sst_format`: the SST format of the table. The value can be `flat` or `primary_key`. A table supports changing the format in both directions: `primary_key` to `flat` and `flat` to `primary_key`.
 - `write_buffer_size`: the per-region write buffer stall threshold of the table. For a positive value such as `512MB`, GreptimeDB schedules a flush when mutable memtable usage reaches half the value, stalls writes at the value, and rejects writes at twice the value. The table option overrides `region_engine.mito.default_region_write_buffer_size`. Setting it to `0` explicitly disables the per-region limit even when the engine default is nonzero. Unsetting it removes the table override and falls back to the engine default.
 - `auto_flush_interval`: how long a region of this table may go without a flush before one is triggered. The value is a [time duration string](/reference/time-durations.md) and must be greater than zero. The table option overrides the engine-wide `region_engine.mito.auto_flush_interval`.
@@ -356,7 +357,7 @@ For an unpartitioned table, you can set the preferred column used by Auto Repart
 ALTER TABLE table_name SET 'repartition.column.hint'='column_name';
 ```
 
-Use a single column for Auto Repartition. GreptimeDB accepts a comma-separated list of distinct column names in SQL, but the Enterprise planner skips unpartitioned tables with multi-column hints.
+Use a single column for Auto Repartition. GreptimeDB accepts a comma-separated list of distinct column names in SQL, but Auto Repartition skips unpartitioned tables with multi-column hints. Narthex physical tables reject this hint.
 
 You can set a target partition count for future Auto Repartition planning. The value must be a positive integer within the `u32` range:
 
@@ -380,6 +381,8 @@ When using `ALTER TABLE`, repartition hints can be set or unset together, but se
 ### Repartition, split, or merge partitions
 
 GreptimeDB checks the **target** partition columns against the [CREATE TABLE constraints](/reference/sql/create.md#table-constraints). A deduplicating table can move from a rule that uses a field column to a rule based on primary key columns or the time index. A split that retains an invalid column fails.
+
+For Narthex physical tables, the target partition columns must be `(__table_id)` or `(__table_id, __tsid)`, in that order. This restriction also applies in append mode. Partitioning a Metric Engine physical table by `__tsid` requires GreptimeDB Enterprise. If you omit `ON COLUMNS` when splitting a partition, GreptimeDB checks the inherited columns. For example, a split that inherits `host` from a legacy partition rule fails.
 
 Use `PARTITION ON COLUMNS` to repartition an unpartitioned table into multiple partitions:
 

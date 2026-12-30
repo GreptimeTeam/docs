@@ -35,15 +35,15 @@ Auto Repartition 适合以下场景：
 
 ## 使用 KLL sketch 索引选择拆分点
 
-如果表的 `repartition.column.hint` 指向建有 KLL sketch 索引的列，推荐使用该索引选择拆分点。切换集群配置前，请确认哪些表依赖自动拆分。例如，通过 `PARTITION ON COLUMNS (host)` 创建的表，即使在 `host` 上建有 KLL 索引，也缺少 sketch 所需的列 hint。表已有分区元数据后，无法再添加该 hint。如果这些表仍需自动拆分，请保留默认的 SQL 采样模式。
+Auto Repartition 可以通过 KLL sketch 索引或 SQL 采样选择拆分点。如果 `repartition.column.hint` 指定的列建有 KLL 索引，推荐使用索引。
 
-sketch 和 SQL 采样使用相同的写负载检查。Metasrv 先检查表内各 Region 的写负载历史。默认情况下，每个 Region 至少需要 3 个样本（`min_samples`），且变异系数不超过 0.2（`max_region_history_cv`）。任一 Region 未达标，Metasrv 就会在本轮跳过整张表。通过这项检查后，Metasrv 才会考虑拆分写负载达到目标单 Region 写负载 1.8 倍（`split_trigger_ratio`）的 Region。缩短 sketch 窗口不会改变这些阈值。
+如需使用索引，请在 [Metasrv 配置](#配置)中设置 `distribution_source = "sketch"`。该设置对整个集群生效。默认值 `"sampling"` 使用 SQL 采样，不需要建立索引。
 
-对于满足条件的 Region，Metasrv 读取一个已结束的事件时间窗口的索引，计算候选拆分点，再用之前的窗口检查同一组拆分点能否均匀划分行数。如果缺少所需窗口的索引，或按该拆分点划分后行数不均，Metasrv 会在本轮调度中跳过该候选 Region。
+切换到 sketch 模式前，请检查依赖自动拆分的表。每张表都要设置列 hint，并在该列上建立 KLL 索引，否则在 sketch 模式下不会拆分。如果有的表无法设置列 hint（见[限制](#限制)），请继续使用 SQL 采样。
 
-在 Metasrv 配置中设置 `distribution_source = "sketch"`，完整示例见下文。此配置对整个集群生效。默认值 `"sampling"` 使用 SQL 采样，无需建立 sketch 索引。选择 sketch 后，没有可用 KLL 索引的表不会自动回退到 SQL 采样。
+KLL 索引在 compaction 和支持该索引的批量写入过程中生成，`ADMIN BUILD_INDEX` 不会为已有的数据文件补建。新表需要先积累一段时间的索引数据才能拆分：使用默认的 5 分钟索引窗口时，至少需要 20 分钟；使用 1 分钟窗口时，至少需要 8 分钟。
 
-默认使用一个窗口计算候选拆分点，再用它之前连续的两个窗口验证。用于计算拆分点的窗口还须已结束至少 5 分钟。以从窗口边界开始写入的新表为例，使用默认的 5 分钟索引窗口时，最早 20 分钟后可以拆分；改为 1 分钟窗口后，最早为 8 分钟。三个窗口涉及的 SST 都须有 KLL 索引，Region 也须满足写负载和稳定性条件。Compaction 和支持该索引的批量写入路径会构建索引，常规 flush 不会。启用 KLL 后执行 `ADMIN BUILD_INDEX`，也不会给原先没有该索引的 SST 补建索引。窗口越短，覆盖的写入时段越短，短时分布变化也更容易影响拆分决策。
+Region 的写入负载足够高且保持稳定时才会拆分。如需调整触发条件，请参考[核心配置项](#核心配置项)和[高级配置项](#高级配置项)。
 
 ## 未分区表的 Auto Repartition
 
@@ -70,16 +70,16 @@ ALTER TABLE sensor_readings MODIFY COLUMN host SET KLL INDEX;
 ALTER TABLE sensor_readings SET 'repartition.column.hint'='host';
 ```
 
-默认情况下，Metasrv 将表的写负载除以活跃 Datanode 数，得到每个 Region 的目标负载。设置 `repartition.partition.num.hint` 后，Metasrv 改用该值作为除数。该值必须是 `u32` 范围内的正整数，实际分区数可以超过它。取消任意 hint：
+默认情况下，每个 Region 的目标负载取决于活跃 Datanode 的数量。如需按指定的分区数计算目标负载，请设置 `repartition.partition.num.hint`，取值为 `u32` 范围内的正整数。该值越大，目标负载越低，Region 越早拆分。实际分区数可以超过该值。取消任意 hint：
 
 ```sql
 ALTER TABLE sensor_readings UNSET 'repartition.column.hint';
 ALTER TABLE sensor_readings UNSET 'repartition.partition.num.hint';
 ```
 
-这些 hint 只会记录供后续 Auto Repartition 规划使用的元信息，不会立即触发重分区。当表满足 Auto Repartition 的触发条件后，GreptimeDB Enterprise 可以使用该 hint 指定的列生成分区边界，并提交 Repartition 操作。
+设置 hint 不会立即触发重分区。表满足触发条件后，GreptimeDB Enterprise 会按 hint 指定的列拆分。
 
-使用 Auto Repartition 时，请只指定一列。SQL 允许用逗号分隔多个不重复的列名，但无论选择 SQL 采样还是 sketch，企业版调度器都会跳过指定了多列 hint 的未分区表。
+使用 Auto Repartition 时，请只指定一列。SQL 允许用逗号分隔多个不重复的列名，但 Auto Repartition 不会拆分指定了多列 hint 的未分区表。
 
 设置重分区列 hint 时有以下限制：
 
@@ -88,6 +88,8 @@ ALTER TABLE sensor_readings UNSET 'repartition.partition.num.hint';
 - 使用 `ALTER TABLE` 时，可以同时设置或取消多个重分区 hint，但不能和其他 table options 一起修改。
 
 ## 限制
+
+如需对 Metric Engine 物理表使用 Auto Repartition，请在建表时设置 [`metric_table_partitions = '1'`](/reference/sql/create.md#创建-metric-engine-的物理表)。这类表默认有 16 个哈希分区，Auto Repartition 不会拆分哈希分区。
 
 通过 `PARTITION ON COLUMNS` 创建的表可以使用 SQL 采样。使用 sketch 需要指定列 hint，而该 hint 只能在表具有分区元数据前设置。
 
@@ -152,7 +154,7 @@ max_read_bytes = "64MiB"
 | `sketch.history_windows` | `2` | 用于验证拆分点的连续历史窗口数。设为 0 可跳过历史验证。 |
 | `sketch.min_window_age` | `"5m"` | 从窗口结束到可以用它计算候选拆分点的最短时间。 |
 | `sketch.max_lookback` | `"24h"` | 验证窗口可覆盖的最长历史时段，即历史窗口数乘以每个窗口的宽度不能超过此值。 |
-| `sketch.max_read_bytes` | `"64MiB"` | 读取一个 Region 的一个窗口时，sketch 元数据和数据的累计读取预算，包括缓存命中。 |
+| `sketch.max_read_bytes` | `"64MiB"` | 每个 Region 在每个窗口内最多读取的 sketch 数据量。 |
 | `sampling_budget` | `"10MB"` | 使用 SQL 采样为单个 Region 计算拆分点时最多采样的数据量。较大的采样量可能提升拆分点质量，但也会增加规划成本。 |
 | `split_segment_min_ratio` | `0.7` | 校验拆分建议时，允许的最小分段大小比例。 |
 | `split_segment_max_ratio` | `1.3` | 校验拆分建议时，允许的最大分段大小比例。 |

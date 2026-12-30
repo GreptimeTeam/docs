@@ -108,7 +108,7 @@ x-greptime-hint-key2: value2
 | `ttl` | 时间字符串 | 无 | 设置表的[数据过期时间](/user-guide/manage-data/overview.md#使用-ttl-策略保留数据)，例如 `7d`、`24h`。过期数据将被自动清理。 |
 | `append_mode` | Boolean | `false` | 启用表的 [append-only 模式](/reference/sql/create.md#创建-append-only-表)，该模式禁用按主键去重，支持重复行。对于 InfluxDB 行协议写入，显式设置 `append_mode=true` hint 时，会使用 `append_mode = 'true'` 和 `merge_mode = 'last_row'` 创建表。 |
 | `merge_mode` | String | 无 | 设置表的 [merge 模式](/reference/sql/create.md#创建带有-merge-模式的表)，例如 `last_non_null`、`last_row`。对于通过 InfluxDB 行协议自动创建的表，该 hint 优先于 [`influxdb.default_merge_mode`](/user-guide/deployments-administration/configuration.md) 配置；该配置默认值为 `last_non_null`。启用 `append_mode` 时，仅允许使用 `last_row`。 |
-| `physical_table` | String | 无 | 指定 [metric 引擎](/contributor-guide/datanode/metric-engine.md)的物理表名。 |
+| `physical_table` | String | 无 | 指定 [Metric Engine](/user-guide/deployments-administration/manage-data/metric-engine.md)的物理表名。 |
 | `query.enable_remote_dynamic_filter_pushdown` | Boolean | `true` | 为 SQL 查询启用远程动态过滤下推。设置为 `false` 可为当前请求关闭 Frontend 到 Datanode 的动态过滤传播。请参阅[远程动态过滤下推](/user-guide/query-data/sql.md#远程动态过滤下推)。 |
 | `compaction.twcs.time_window` | 时长 | 表默认值 | 自动建表时设置 Compaction 窗口，例如 `x-greptime-hints: compaction.twcs.time_window=1h`。 |
 | `compaction.type` 及其他 `compaction.twcs.*` 选项 | 字符串 | 表默认值 | 自动建表时设置其他 [compaction 表选项](/reference/sql/create.md#表选项)，例如 `compaction.twcs.trigger_file_num=8`。只指定 `compaction.twcs.*` 而未指定 `compaction.type` 时，`compaction.type` 自动设为 `twcs`。 |
@@ -190,6 +190,16 @@ curl -X POST \
 
 - `output`: SQL 执行结果，请参阅下面的示例以了解详细信息。
 - `execution_time_ms`: 语句的执行时间（毫秒）。
+
+请求失败时，响应头 `x-greptime-err-retry-hint` 说明是否适合重试：
+
+| 值 | 含义 |
+| --- | --- |
+| `retryable` | 稍后重试可能成功。 |
+| `retry_after_route_refresh` | Region 路由刷新后重试可能成功，请稍等片刻再重试。 |
+| `non_retryable` | 原样重试通常仍会失败。 |
+
+失败的写入可能已部分生效。在 append-only 表上重试，可能会重复写入相同的行。
 
 ### 示例
 
@@ -277,7 +287,7 @@ Response 包含以下字段：
 #### 时区
 
 GreptimeDB 支持 HTTP 请求中的 `X-Greptime-Timezone` header。
-它用于为当前 SQL 查询指定时区。
+它用于为当前 SQL 查询指定时区。值无效时返回 HTTP `400`。
 
 例如，以下请求使用时区 `+1:00` 进行查询：
 

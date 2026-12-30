@@ -194,7 +194,7 @@ GreptimeDB 提供了丰富的索引实现来加速查询，请在[索引](/user-
 | `index.granularity` | 跳数索引中每个索引块覆盖的行数 | **仅用于 metric engine** 字符串值，如 `'1024'`，默认为 `'102400'`。只在 `index.type` 为 `skipping` 时可用。 |
 | `index.false_positive_rate` | 跳数索引的误判率 | **仅用于 metric engine** 字符串值，如 `'0.05'`，默认为 `'0.01'`。只在 `index.type` 为 `skipping` 时可用。 |
 | `physical_metric_table` | 创建 Metric Engine 的物理表 | **仅用于 metric engine** 字符串值。设置该选项即表示创建物理表，值可以为空。参见[创建 metric engine 的物理表](#创建-metric-engine-的物理表)。 |
-| `on_physical_table` | 创建 Metric Engine 的逻辑表 | **仅用于 metric engine** 存储数据的物理表名称。参见[表引擎](/reference/about-greptimedb-engines.md)。 |
+| `on_physical_table` | 创建 Metric Engine 的逻辑表 | **仅用于 metric engine** 存储数据的物理表名称。参见 [Metric Engine](/user-guide/deployments-administration/manage-data/metric-engine.md#使用-sql-创建和查询指标表)。 |
 | `skip_wal`                                | 是否关闭表的预写日志                               | 字符串类型。当设置为 `'true'` 时表的写入数据将不会持久化到预写日志，可以避免存储磨损同时提升写入吞吐。但是当进程重启时，尚未 flush 的数据会丢失。请仅在数据源本身可以确保可靠性的情况下使用此功能。 |
 | `write_buffer_size`                       | 该表的单 region 写缓冲区阻塞阈值                   | 字符串类型，例如 `'512MB'` 或 `'1GB'`。设置为正值后，mutable memtable 内存用量达到该值的一半时，GreptimeDB 会调度 flush；达到该值时会阻塞写入，达到该值的 2 倍时会拒绝写入。该表选项会覆盖 `region_engine.mito.default_region_write_buffer_size`。即使引擎默认值非零，显式设置为 `'0'` 也会禁用单 region 限制。取消设置会移除表级覆盖，并回退到引擎默认值。 |
 | `auto_flush_interval`                     | 该表的 region 最长多久没有 flush 就触发一次 flush | 字符串类型，是一个时间范围字符串，例如 `'5m'` 或 `'1h'`，必须大于 0。该表选项会覆盖引擎级的 `region_engine.mito.auto_flush_interval`。用 `ALTER TABLE` 将其设为 `NULL` 可以移除表级覆盖、回退到引擎级配置。 |
@@ -375,9 +375,8 @@ CREATE TABLE IF NOT EXISTS temperatures(
 
 #### 创建 metric engine 的物理表
 
-Metric Engine 将多个逻辑指标表存储在共享的物理宽表中，在逻辑表之间复用列和元数据。详见 [Metric Engine 架构](/contributor-guide/datanode/metric-engine.md)和[表引擎](/reference/about-greptimedb-engines.md)。
+将表引擎设为 `ENGINE = metric`，并指定 `physical_metric_table` 选项来创建物理表。使用 `on_physical_table` 创建逻辑表的示例见 [Metric Engine](/user-guide/deployments-administration/manage-data/metric-engine.md#使用-sql-创建和查询指标表)。
 
-创建一个使用 metric engine 的物理表。
 ```sql
 CREATE TABLE greptime_physical_table (
     greptime_timestamp TIMESTAMP(3) NOT NULL,
@@ -390,9 +389,33 @@ with (
 );
 ```
 
+使用实验性的 Narthex 格式时，设置 `sst_format = 'narthex'`，建表时不要指定 `PARTITION ON COLUMNS` 或 `repartition.column.hint`。如需在建表后分区，请参考[表分片](/user-guide/deployments-administration/manage-data/table-sharding.md#为-narthex-物理表分区)。
+
+`metric_table_partitions` 选项指定物理表的哈希分区数，适用于 Narthex 和 Parquet 格式。GreptimeDB 根据逻辑表 ID（`__table_id`）为每张逻辑表分配分区，同一张逻辑表的所有时间序列都写入同一个分区。仅 GreptimeDB Enterprise 支持按时间序列 ID（`__tsid`）分区。
+
+- 取值为 1 到 1024 之间的整数。设为 `1` 时创建未分区表。
+- 默认值为 `16`，同样适用于 GreptimeDB 自动创建的物理表。如果建表语句包含 `PARTITION ON COLUMNS` 或 `repartition.column.hint`，默认值不生效。
+- 该选项不能与 `PARTITION ON COLUMNS` 同时使用。
+
+以下示例将分区数设为 32：
+
+```sql
+CREATE TABLE metrics_phy (
+    ts TIMESTAMP TIME INDEX,
+    val DOUBLE
+) ENGINE = metric
+WITH (
+    physical_metric_table = 'true',
+    sst_format = 'narthex',
+    metric_table_partitions = '32'
+);
+```
+
+只要分区规则仍与初始规则一致，`SHOW CREATE TABLE` 就会显示该选项。[Auto Repartition](/enterprise/autopilot/auto-repartition.md) 无法拆分哈希分区。如需使用该功能，请设置 `metric_table_partitions = '1'`。
+
 #### 创建一个带有跳数索引的物理表
 
-默认情况下，metric engine 不会为列创建索引。你可以通过设置 `index.type` 为 `skipping` 来设置索引类型。
+默认情况下，Metric Engine 不会为自动添加的标签列创建跳数索引。如需启用跳数索引，请将 `index.type` 设为 `skipping`。
 
 创建一个带有跳数索引的物理表。所有自动添加的列都将应用跳数索引。
 

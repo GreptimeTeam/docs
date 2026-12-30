@@ -101,14 +101,20 @@ Metric Engine 自动创建的 Parquet 物理表现在同时包含浮点值列和
 
 ### 写入 Narthex
 
-要试用实验性的 Narthex 格式，请保持 `prom_store.with_metric_engine = true`，执行 `CREATE DATABASE narthex_demo` 创建独立的数据库，先写入浮点样本。
+要试用实验性的 Narthex 格式，请保持 `prom_store.with_metric_engine = true`，执行 `CREATE DATABASE narthex_demo` 创建独立的数据库。
 
 ```yaml
 remote_write:
   - url: "http://localhost:4000/v1/prometheus/write?db=narthex_demo&experimental_narthex=true"
 ```
 
-首次写入时会创建 `sst_format = 'narthex'` 的物理表。如果目标是已有的 Parquet 物理表，请求会失败。自动创建的 Narthex 表只有一个浮点值列，不能再添加第二个值列来存储原生直方图。查询新库的示例见[原生 PromQL](/user-guide/query-data/promql.md#原生-promql)。
+首次写入时会创建 `sst_format = 'narthex'` 的物理表。如果目标是已有的 Parquet 物理表，请求会失败。查询新库的示例见[原生 PromQL](/user-guide/query-data/promql.md#原生-promql)。
+
+原生直方图存储在另一张物理表中，首次写入直方图时自动创建，表名带有后缀 `_metrics_native_histogram`。两张表的 TTL 相互独立，如需调整直方图的保留时间，请修改直方图表的 TTL：
+
+```sql
+ALTER TABLE narthex_demo.greptime_physical_table_metrics_native_histogram SET 'ttl' = '30d';
+```
 
 如需自定义物理表，请先[选择存储格式](/user-guide/deployments-administration/manage-data/metric-engine.md#选择存储格式)，再提前创建物理表。写入已有的 Narthex 物理表时，在 URL 中指定 `physical_table` 即可，无需设置 `experimental_narthex=true`。
 

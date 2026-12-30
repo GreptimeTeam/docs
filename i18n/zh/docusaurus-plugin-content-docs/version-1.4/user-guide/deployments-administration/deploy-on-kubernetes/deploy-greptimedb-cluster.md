@@ -232,22 +232,13 @@ http://etcd-2.etcd-headless.etcd-cluster.svc.cluster.local:2379 is healthy: succ
 ## 配置 `values.yaml`
 
 `values.yaml` 文件设置了 GreptimeDB 的一些参数和配置，是定义 helm chart 的关键。
-例如一个最小规模 GreptimeDB 集群定义如下：
+以下示例使用 GreptimeDB 开源版。部署企业版时，请将 `image` 中的仓库地址、镜像名称和标签替换为 Greptime 提供的值。
 
 ```yaml
 image:
-  # 镜像仓库地址:
-  # OSS GreptimeDB 使用 `greptime-registry.cn-hangzhou.cr.aliyuncs.com`,
-  # Enterprise GreptimeDB 请咨询工作人员
-  registry: <registry>
-  # 镜像仓库：
-  # OSS GreptimeDB 使用 `greptime/greptimedb`，
-  # Enterprise GreptimeDB 请咨询工作人员
-  repository: <repository>
-  # 镜像标签：
-  # OSS GreptimeDB 使用数据库版本，例如 `VAR::greptimedbVersion`
-  # Enterprise GreptimeDB 请咨询工作人员
-  tag: <tag>
+  registry: greptime-registry.cn-hangzhou.cr.aliyuncs.com
+  repository: greptime/greptimedb
+  tag: "VAR::greptimedbVersion"
   pullSecrets: []
 
 initializer:

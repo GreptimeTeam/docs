@@ -196,7 +196,7 @@ Users can add table options by using `WITH`. The valid options contain the follo
 | `index.granularity` | Number of rows covered by each block of a skipping index | **Only for metric engine** String value, such as `'1024'`. Default is `'102400'`. Only available when `index.type` is `skipping`. |
 | `index.false_positive_rate` | False positive rate of a skipping index | **Only for metric engine** String value, such as `'0.05'`. Default is `'0.01'`. Only available when `index.type` is `skipping`. |
 | `physical_metric_table` | Creates a physical table of the metric engine | **Only for metric engine** String value. The key marks the table as physical; the value can be empty. See [Create a physical table with metric engine](#create-a-physical-table-with-metric-engine). |
-| `on_physical_table` | Creates a logical table of the metric engine | **Only for metric engine** Name of the physical table that stores the data. See [Table Engines](/reference/about-greptimedb-engines.md). |
+| `on_physical_table` | Creates a logical table of the metric engine | **Only for metric engine** Name of the physical table that stores the data. See [Metric Engine](/user-guide/deployments-administration/manage-data/metric-engine.md#create-and-query-metric-tables-with-sql). |
 
 #### Create a table with byte-stream-split float encoding
 
@@ -366,9 +366,8 @@ CREATE TABLE IF NOT EXISTS temperatures(
 
 #### Create a physical table with metric engine
 
-The Metric Engine stores many logical metric tables in shared physical wide tables. This design reuses columns and metadata across logical tables. See the [Metric Engine architecture](/contributor-guide/datanode/metric-engine.md) and [Table Engines](/reference/about-greptimedb-engines.md).
+Set `ENGINE = metric` and specify `physical_metric_table` to create a physical table. For an example of creating a logical table with `on_physical_table`, see [Metric Engine](/user-guide/deployments-administration/manage-data/metric-engine.md#create-and-query-metric-tables-with-sql).
 
-Create a physical table with the metric engine.
 ```sql
 CREATE TABLE greptime_physical_table (
     greptime_timestamp TIMESTAMP(3) NOT NULL,
@@ -381,9 +380,33 @@ with (
 );
 ```
 
+To use the experimental Narthex format, set `sst_format = 'narthex'`. Omit `PARTITION ON COLUMNS` and `repartition.column.hint`. To partition the table later, see [Table Sharding](/user-guide/deployments-administration/manage-data/table-sharding.md#partition-a-narthex-physical-table).
+
+The `metric_table_partitions` option sets the number of hash partitions of a physical table in Narthex or Parquet format. GreptimeDB assigns each logical table to a partition by its table ID (`__table_id`), so all time series of a logical table share one partition. Partitioning by time series ID (`__tsid`) requires GreptimeDB Enterprise.
+
+- The value is an integer from 1 to 1024. The value `1` creates an unpartitioned table.
+- The default is `16`, including for physical tables that GreptimeDB creates automatically. If the statement contains `PARTITION ON COLUMNS` or `repartition.column.hint`, the default does not apply.
+- You cannot combine this option with `PARTITION ON COLUMNS`.
+
+The following example sets the number of partitions to 32:
+
+```sql
+CREATE TABLE metrics_phy (
+    ts TIMESTAMP TIME INDEX,
+    val DOUBLE
+) ENGINE = metric
+WITH (
+    physical_metric_table = 'true',
+    sst_format = 'narthex',
+    metric_table_partitions = '32'
+);
+```
+
+`SHOW CREATE TABLE` displays the option while the partition rules match the original ranges. To use [Auto Repartition](/enterprise/autopilot/auto-repartition.md), which cannot split hash partitions, set `metric_table_partitions = '1'`.
+
 #### Create a physical table with enable skipping index for columns
 
-By default, the metric engine won't create indexes for columns. You can enable it by setting the `index.type` to `skipping`.
+By default, the Metric Engine does not create skipping indexes on automatically added tag columns. To enable them, set `index.type` to `skipping`.
 
 Create a physical table with a skipping index; all automatically added columns will have this index applied.
 

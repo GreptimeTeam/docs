@@ -104,6 +104,10 @@ metric. When storage is disabled for a protocol, GreptimeDB skips new exemplars
 and ingests metric points as usual. Previously stored exemplars remain queryable
 at `/v1/prometheus/api/v1/query_exemplars`.
 
+Exemplars are stored in a table named after the physical table with the suffix
+`_metrics_exemplar`, such as `greptime_physical_table_metrics_exemplar`. Changing the
+TTL of the physical table does not change the TTL of this table.
+
 The following table describes the options in detail:
 
 | Option     | Key                  | Type    | Description                                                                                                                                                                                                                                                                                                                                                                                |

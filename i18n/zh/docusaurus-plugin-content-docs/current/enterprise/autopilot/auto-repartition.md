@@ -48,7 +48,7 @@ distribution_source = "sketch"
 
 在 `public` 数据库中执行以下语句。列 hint 指定按 `host` 拆分，KLL 索引记录主机名的分布。
 
-此示例假设集群中至少有两个活跃的 Datanode。如果分布式测试集群中只有一个活跃的 Datanode，请在 `WITH` 子句中添加 `'repartition.partition.num.hint'='2'`。否则，初始 Region 的写入负载始终等于目标负载，无法达到默认的 1.8 倍拆分阈值。
+此示例假设集群中至少有两个活跃的 Datanode。如果分布式测试集群中只有一个活跃的 Datanode，请在 `WITH` 子句中添加 `'repartition.partition.num.hint'='2'`。否则该表不会拆分。
 
 ```sql
 CREATE TABLE sensor_readings (
@@ -104,7 +104,7 @@ ALTER TABLE sensor_readings SET 'repartition.column.hint'='host';
 
 ### Metric Engine 表
 
-请在多个指标共用的物理表上配置 Auto Repartition。物理表默认有 16 个哈希分区，而 Auto Repartition 无法拆分哈希分区。如需使用 Auto Repartition，请在创建物理表时设置 `metric_table_partitions = '1'`。
+请在多个指标共用的物理表上配置 Auto Repartition。物理表默认有 16 个哈希分区，而 Auto Repartition 不会拆分哈希分区。如需使用 Auto Repartition，请在创建物理表时设置 `metric_table_partitions = '1'`。
 
 对于未分区的 Parquet 物理表，可按上面的步骤操作。Parquet 物理表的内部列默认没有 KLL 索引。
 
@@ -130,31 +130,26 @@ GreptimeDB Enterprise 默认会为这两个内部列建立 KLL 索引。如需�
 ALTER TABLE metrics SET 'repartition.column.hint'='host,instance';
 ```
 
-Auto Repartition 先按 `host` 拆分。假设某个 Region 的分区规则为 `host >= 'a' AND host < 'b'`。如果数据分布表明拆分后的两个分区都有数据，且满足均衡要求，Auto Repartition 可以将该 Region 拆分为以下两个分区：
-
-- `host = 'a'`
-- `host > 'a' AND host < 'b'`
-
-后续拆分第一个分区时，可以继续按 `instance` 拆分，例如拆分为 `host = 'a' AND instance < 'm'` 和 `host = 'a' AND instance >= 'm'`。如果原 Region 中所有样本的 `host` 都是 `'a'`，Auto Repartition 会跳过本次拆分，避免产生空分区。
+Auto Repartition 先按 `host` 拆分。当某个分区只包含一个 `host` 值（例如 `host = 'a'`）时，后续可以继续按 `instance` 拆分，例如拆分为 `host = 'a' AND instance < 'm'` 和 `host = 'a' AND instance >= 'm'`。
 
 ### 调整目标写入负载
 
-默认情况下，Metasrv 将表的写负载除以活跃 Datanode 数，得到每个 Region 的目标负载。设置 `repartition.partition.num.hint` 后，Metasrv 改用该值作为除数。该值必须是 `u32` 范围内的正整数，实际分区数可以超过它。
+默认情况下，每个 Region 的目标负载取决于活跃 Datanode 的数量。如需按指定的分区数计算目标负载，请设置 `repartition.partition.num.hint`，取值为 `u32` 范围内的正整数。该值越大，目标负载越低，Region 越早拆分。实际分区数可以超过该值。
 
 ## 限制
 
-- Auto Repartition 无法拆分哈希分区，包括通过 `metric_table_partitions` 创建的分区。
+- Auto Repartition 不会拆分哈希分区，包括通过 `metric_table_partitions` 创建的分区。
 - 除 Narthex 物理表外，使用 sketch 模式需要指定列 hint。表已有分区元数据后，无法再添加列 hint。
 - 如果已有表直接按列值范围分区且没有列 hint，可以改用 SQL 采样。在 Metasrv 上设置 `distribution_source = "sampling"` 会让整个集群使用 SQL 采样。sketch 模式不会自动回退到 SQL 采样。
 
 ## 故障排查
 
-如果 Region 一直没有拆分，请先核对上面的表配置，再依次检查以下条件。下文使用默认配置值。
+如果 Region 一直没有拆分，请先核对表的配置，再检查以下几项：
 
-1. **写入负载是否足够高且稳定？** 表中每个 Region 至少需要 3 个写入负载样本，且变异系数不超过 0.2。某个 Region 的写入负载达到目标负载的 1.8 倍时，才会成为拆分候选。
-2. **KLL 数据是否完整？** sketch 模式需要一个已结束至少 5 分钟的窗口，以及之前连续的两个窗口。如果任一窗口的 KLL 数据不完整，本轮调度会跳过该 Region。
-3. **拆分后能否分散写入？** 如果所有行的分区键都相同，就无法划分出两个都有数据的分区。
-4. **是否刚提交过重分区请求？** 请求提交成功后，Auto Repartition 至少等待 60 秒才会再次为同一张表提交请求。
+1. **写入负载**：Region 的写入负载足够高且保持稳定时才会拆分。如需调整触发条件，请参考[核心配置项](#核心配置项)和[高级配置项](#高级配置项)。
+2. **索引数据**：在 sketch 模式下，新表需要先积累一段时间的索引数据才能拆分：使用默认的 5 分钟索引窗口时，至少需要 20 分钟；使用 1 分钟窗口时，至少需要 8 分钟。
+3. **列值**：拆分列在该 Region 内需要有多个不同的值。如果所有行的值都相同，请在表分区之前将其他列加入 hint。
+4. **最近的拆分**：提交拆分请求后，同一张表要等 `table_repartition_cooldown_period` 设置的时间过后，才会提交下一次请求。
 
 ## 配置
 
@@ -180,7 +175,7 @@ Auto Repartition 先按 `host` 拆分。假设某个 Region 的分区规则为 `
 | `sketch.history_windows` | `2` | 用于验证拆分点的连续历史窗口数。设为 0 可跳过历史验证。 |
 | `sketch.min_window_age` | `"5m"` | 从窗口结束到可以用它计算候选拆分点的最短时间。 |
 | `sketch.max_lookback` | `"24h"` | 验证窗口可覆盖的最长历史时段，即历史窗口数乘以每个窗口的宽度不能超过此值。 |
-| `sketch.search_progress_ttl` | `"0s"` | 在多个列上查找拆分点时，搜索暂停后保留进度的时长。设为 `"0s"` 时，进度会一直保留到被缓存淘汰。 |
+| `sketch.search_progress_ttl` | `"0s"` | 在多个列上查找拆分点时，搜索暂停后保留进度的时长。设为 `"0s"` 时不限时长。 |
 | `sketch.search_timeout` | Datanode RPC 超时时间 | 每轮 Autopilot 在单张表的多个列上查找拆分点的最长时间。如需设置，时长必须大于零。 |
 | `sampling_budget` | `"10MB"` | 使用 SQL 采样为单个 Region 计算拆分点时最多采样的数据量。较大的采样量可能提升拆分点质量，但也会增加规划成本。 |
 | `split_segment_min_ratio` | `0.7` | 校验拆分建议时，允许的最小分段大小比例。 |

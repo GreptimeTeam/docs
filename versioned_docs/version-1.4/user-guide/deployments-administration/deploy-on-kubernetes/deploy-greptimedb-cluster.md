@@ -198,22 +198,13 @@ http://etcd-2.etcd-headless.etcd-cluster.svc.cluster.local:2379 is healthy: succ
 ## Setup `values.yaml`
 
 The `values.yaml` file contains parameters and configurations for GreptimeDB and is the key to defining the Helm chart.
-For example, a minimal GreptimeDB cluster configuration is as follows:
+This example uses GreptimeDB OSS. For Enterprise, replace the registry, repository, and tag under `image` with the values provided by Greptime.
 
 ```yaml
 image:
-  # Image registry:
-  # Use `docker.io` for OSS GreptimeDB,
-  # consult staff for Enterprise GreptimeDB
-  registry: <registry>
-  # Image repository:
-  # Use `greptime/greptimedb` for OSS GreptimeDB,
-  # consult staff for Enterprise GreptimeDB
-  repository: <repository>
-  # Image tag:
-  # use database version for OSS GreptimeDB, for example, `VAR::greptimedbVersion`
-  # consult staff for Enterprise GreptimeDB
-  tag: <tag>
+  registry: docker.io
+  repository: greptime/greptimedb
+  tag: "VAR::greptimedbVersion"
   pullSecrets: []
 
 initializer:
