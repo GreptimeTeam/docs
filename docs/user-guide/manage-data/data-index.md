@@ -254,7 +254,7 @@ On an append-mode table with a case-insensitive `inverted` index, the index alon
 For these predicates:
 
 - `COUNT(*)` over an SST file that the time range covers entirely is computed from the index without reading the file's data. For a file that the time range cuts, or when other columns have conditions, the count reads only the matching rows.
-- A query without `LIMIT` that does not read the indexed column outside these predicates, such as one that selects other columns as they are or aggregates them, reads only the matching rows and skips the indexed column. Conditions on other columns are evaluated on those rows.
+- A query without `ORDER BY`, with or without `LIMIT` and `OFFSET`, that does not read the indexed column outside these predicates, such as one that selects other columns as they are or aggregates them, reads only the matching rows and skips the indexed column. Conditions on other columns are evaluated on those rows.
 - `ORDER BY` the time index with `LIMIT n` reads the time index of the matching rows first and fetches other columns only for rows that can be in the result.
 
 These optimizations require `region_engine.mito.experimental_metadata_aggr`, which is enabled by default. Memtable data and SST files without a usable index are scanned and filtered by the original predicate. `EXPLAIN ANALYZE VERBOSE` reports the files and rows decided by the index as `files_proven` and `rows_proven`, and the other files as `files_undecided`.
