@@ -48,7 +48,7 @@ distribution_source = "sketch"
 
 Run the following statement in the `public` database. The column hint selects `host` as the split column. The KLL index tracks the distribution of host names.
 
-This example assumes at least two active Datanodes. If your distributed test cluster has only one active Datanode, add `'repartition.partition.num.hint'='2'` to the `WITH` clause. Otherwise, the initial Region’s write load equals the target and cannot reach the default split threshold of 1.8 times the target.
+This example assumes at least two active Datanodes. If your distributed test cluster has only one active Datanode, add `'repartition.partition.num.hint'='2'` to the `WITH` clause. Otherwise, the table does not split.
 
 ```sql
 CREATE TABLE sensor_readings (
@@ -104,7 +104,7 @@ To use shorter sketch windows, set `index.sketch.time_window` separately, for ex
 
 ### Metric Engine tables
 
-Configure the physical table shared by the metrics. By default, GreptimeDB creates physical tables with 16 hash partitions, which Auto Repartition cannot split. To use Auto Repartition, set `metric_table_partitions = '1'` when you create the physical table.
+Configure the physical table shared by the metrics. By default, GreptimeDB creates physical tables with 16 hash partitions, which Auto Repartition does not split. To use Auto Repartition, set `metric_table_partitions = '1'` when you create the physical table.
 
 For an unpartitioned Parquet physical table, follow the same steps as for an unpartitioned table above. Parquet physical tables do not get KLL indexes on the internal columns by default.
 
@@ -130,31 +130,26 @@ For example, suppose the unpartitioned table `metrics` has the primary key `(hos
 ALTER TABLE metrics SET 'repartition.column.hint'='host,instance';
 ```
 
-Auto Repartition starts with `host`. Consider a Region with the rule `host >= 'a' AND host < 'b'`. If the data shows that both partitions would contain rows and meet the balance requirements, Auto Repartition can split the Region into:
-
-- `host = 'a'`
-- `host > 'a' AND host < 'b'`
-
-A later split of the first Region can use `instance`, for example, `host = 'a' AND instance < 'm'` and `host = 'a' AND instance >= 'm'`. If every sample in the original Region has the same `host` value of `'a'`, Auto Repartition skips the split to avoid creating an empty partition.
+Auto Repartition splits by `host` first. When a partition contains a single `host` value, such as `host = 'a'`, a later split can use `instance`, for example, `host = 'a' AND instance < 'm'` and `host = 'a' AND instance >= 'm'`.
 
 ### Adjust the target write load
 
-By default, Metasrv divides the table’s write load by the number of active Datanodes to get the target load per Region. Set `repartition.partition.num.hint` to a positive `u32` to use that number as the divisor. The table can grow beyond this number of partitions.
+By default, the target load per Region depends on the number of active Datanodes. To base the target on a specific number of partitions, set `repartition.partition.num.hint` to a positive `u32`. A higher number lowers the target, so Regions split earlier. The table can grow beyond this number of partitions.
 
 ## Limitations
 
-- Auto Repartition cannot split hash partitions, including those created by `metric_table_partitions`.
+- Auto Repartition does not split hash partitions, including those created by `metric_table_partitions`.
 - Except for Narthex physical tables, sketch mode requires a column hint. You cannot add one after a table has partition metadata.
 - If an existing table uses direct range rules without a hint, SQL sampling is an alternative. Set `distribution_source = "sampling"` on Metasrv to use it cluster-wide. Sketch mode never falls back to sampling.
 
 ## Troubleshooting
 
-If a Region has not split, check the table configuration above, then check these conditions in order. The values below are the defaults.
+If a Region has not split, check the table configuration, then check the following:
 
-1. **Is the write load high and stable enough?** Each Region in the table needs at least three samples with a coefficient of variation of at most 0.2. A Region becomes a candidate when its write load reaches 1.8 times the target per Region.
-2. **Does the KLL index cover enough data?** Sketch mode needs a window that ended at least five minutes ago and the two preceding windows. If any window lacks coverage, the Region is skipped for that cycle.
-3. **Can the split distribute the writes?** If all rows have the same split key, no boundary can divide them into two nonempty partitions.
-4. **Did the table just split?** After a successful submission, Auto Repartition waits 60 seconds before submitting another request for the same table.
+1. **Write load**: A Region is split only when its write load is high and stable. To adjust these conditions, see [Core options](#core-options) and [Advanced options](#advanced-options).
+2. **Index data**: In sketch mode, a new table needs time to build up index data before its first split: at least 20 minutes with the default five-minute index window, or eight minutes with a one-minute window.
+3. **Column values**: The split column needs multiple distinct values in the Region. If all rows have the same value, add another column to the hint before the table is partitioned.
+4. **Recent splits**: After a split request is submitted, the same table waits for `table_repartition_cooldown_period` before the next request.
 
 ## Configuration
 
@@ -180,7 +175,7 @@ The following options usually do not need to be changed. Adjust them only when y
 | `sketch.history_windows` | `2` | Number of consecutive historical windows used to validate split points. Set to 0 to skip historical validation. |
 | `sketch.min_window_age` | `"5m"` | Minimum time since a window ended before it can be used to propose split points. |
 | `sketch.max_lookback` | `"24h"` | Maximum span of the historical validation windows. The number of historical windows multiplied by the window width must fit within this duration. |
-| `sketch.search_progress_ttl` | `"0s"` | How long to keep progress on an idle search for split points across multiple columns. With `"0s"`, progress is kept until the cache evicts it. |
+| `sketch.search_progress_ttl` | `"0s"` | How long to keep progress on an idle search for split points across multiple columns. `"0s"` sets no time limit. |
 | `sketch.search_timeout` | Datanode RPC timeout | Time limit for searching for split points across multiple columns in one table during each Autopilot tick. If set, the duration must be positive. |
 | `sampling_budget` | `"10MB"` | For SQL sampling, the maximum amount of data sampled when computing split points for one Region. A larger budget may improve split-point quality but increases planning cost. |
 | `split_segment_min_ratio` | `0.7` | The minimum allowed segment-size ratio when validating a split recommendation. |
