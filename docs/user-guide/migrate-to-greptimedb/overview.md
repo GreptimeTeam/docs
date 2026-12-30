@@ -1,6 +1,6 @@
 ---
-keywords: [migrate from MySQL, migrate from InfluxDB, migrate from PostgreSQL, migrate from Prometheus, migrate from ClickHouse, migrate from Loki, migrate from Elasticsearch]
-description: The overview of migrating data to GreptimeDB from various databases and observability systems, including InfluxDB, MySQL, PostgreSQL, Prometheus, Loki, Elasticsearch, and more.
+keywords: [migrate from MySQL, migrate from InfluxDB, migrate from PostgreSQL, migrate from Prometheus, migrate from VictoriaMetrics, migrate from ClickHouse, migrate from Loki, migrate from Elasticsearch]
+description: The overview of migrating data to GreptimeDB from various databases and observability systems, including InfluxDB, MySQL, PostgreSQL, Prometheus, VictoriaMetrics, Loki, Elasticsearch, and more.
 ---
 
 # Migrate to GreptimeDB
@@ -8,6 +8,6 @@ description: The overview of migrating data to GreptimeDB from various databases
 import DocCardList from '@theme/DocCardList';
 
 You can migrate data from various databases and observability systems to GreptimeDB,
-including InfluxDB, MySQL, PostgreSQL, Prometheus, Loki, Elasticsearch, and more.
+including InfluxDB, MySQL, PostgreSQL, Prometheus, VictoriaMetrics, Loki, Elasticsearch, and more.
 
 <DocCardList />

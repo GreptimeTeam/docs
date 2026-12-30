@@ -176,7 +176,7 @@ GreptimeDB 接受任意时间戳的写入，没有写入时间窗口或顺序要
 
 ### 如何从其他数据库迁移到 GreptimeDB？
 
-按源系统选择迁移指南：[Prometheus](/user-guide/migrate-to-greptimedb/migrate-from-prometheus.md)、[Loki](/user-guide/migrate-to-greptimedb/migrate-from-loki.md)、[InfluxDB](/user-guide/migrate-to-greptimedb/migrate-from-influxdb.md)、[ClickHouse](/user-guide/migrate-to-greptimedb/migrate-from-clickhouse.md)、[MySQL](/user-guide/migrate-to-greptimedb/migrate-from-mysql.md) 或 [PostgreSQL](/user-guide/migrate-to-greptimedb/migrate-from-postgresql.md)。
+按源系统选择迁移指南：[Prometheus](/user-guide/migrate-to-greptimedb/migrate-from-prometheus.md)、[VictoriaMetrics](/user-guide/migrate-to-greptimedb/migrate-from-victoriametrics.md)、[Loki](/user-guide/migrate-to-greptimedb/migrate-from-loki.md)、[InfluxDB](/user-guide/migrate-to-greptimedb/migrate-from-influxdb.md)、[ClickHouse](/user-guide/migrate-to-greptimedb/migrate-from-clickhouse.md)、[MySQL](/user-guide/migrate-to-greptimedb/migrate-from-mysql.md) 或 [PostgreSQL](/user-guide/migrate-to-greptimedb/migrate-from-postgresql.md)。
 
 Prometheus 的查询沿用 PromQL。LogQL 和 Elasticsearch Query DSL 查询需要在切换前改写为 SQL。
 

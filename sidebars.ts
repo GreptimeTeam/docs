@@ -272,6 +272,7 @@ const sidebars: SidebarsConfig = {
           label: 'Overview',
         },
         'user-guide/migrate-to-greptimedb/migrate-from-prometheus',
+        'user-guide/migrate-to-greptimedb/migrate-from-victoriametrics',
         'user-guide/migrate-to-greptimedb/migrate-from-loki',
         'user-guide/migrate-to-greptimedb/migrate-from-elasticsearch',
         'user-guide/migrate-to-greptimedb/migrate-from-influxdb',

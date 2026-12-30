@@ -176,7 +176,7 @@ Choose a data source by what you want to view. You can add several to the same G
 
 ### How can I migrate from other databases?
 
-Follow the guide for your source system: [Prometheus](/user-guide/migrate-to-greptimedb/migrate-from-prometheus.md), [Loki](/user-guide/migrate-to-greptimedb/migrate-from-loki.md), [InfluxDB](/user-guide/migrate-to-greptimedb/migrate-from-influxdb.md), [ClickHouse](/user-guide/migrate-to-greptimedb/migrate-from-clickhouse.md), [MySQL](/user-guide/migrate-to-greptimedb/migrate-from-mysql.md), or [PostgreSQL](/user-guide/migrate-to-greptimedb/migrate-from-postgresql.md).
+Follow the guide for your source system: [Prometheus](/user-guide/migrate-to-greptimedb/migrate-from-prometheus.md), [VictoriaMetrics](/user-guide/migrate-to-greptimedb/migrate-from-victoriametrics.md), [Loki](/user-guide/migrate-to-greptimedb/migrate-from-loki.md), [InfluxDB](/user-guide/migrate-to-greptimedb/migrate-from-influxdb.md), [ClickHouse](/user-guide/migrate-to-greptimedb/migrate-from-clickhouse.md), [MySQL](/user-guide/migrate-to-greptimedb/migrate-from-mysql.md), or [PostgreSQL](/user-guide/migrate-to-greptimedb/migrate-from-postgresql.md).
 
 Prometheus queries keep working as PromQL. Rewrite LogQL and Elasticsearch Query DSL queries in SQL before cutover.
 
