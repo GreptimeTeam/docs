@@ -100,6 +100,8 @@ curl -G 'http://localhost:4000/v1/prometheus/api/v1/query' \
 
 原生引擎同样适用于以默认 Parquet 格式存储的表，不要求使用 Narthex 存储。原生引擎尚不支持的查询会直接返回错误，不会回退到默认引擎。
 
+启用原生引擎后，对 Narthex 表请求 `/series`、`/labels` 和 `/label/<name>/values` 时，时间范围是近似的，结果可能包含在该范围内没有样本的序列。如需确认精确时间范围内是否有样本，请用 SQL 查询该表。
+
 为仪表盘开启缓存前，请先了解[查询缓存设置](/user-guide/deployments-administration/configuration.md#原生-promql-和查询缓存)。如果启用了 PromQL 范围查询缓存，可在 `/query_range` 请求中加入 `nocache=true` 来核对迟到或补写的数据。
 
 ## SQL

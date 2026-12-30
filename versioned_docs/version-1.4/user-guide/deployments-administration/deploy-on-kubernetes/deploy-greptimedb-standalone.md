@@ -19,10 +19,12 @@ import PreKindHelm from './_pre_kind_helm.mdx';
 
 ### Basic Installation
 
-For a quick start with default configuration:
+Set `image.tag` to install the GreptimeDB version covered by this guide. The `GreptimeDB Standalone version` in the Helm installation notes shows the chart’s default application version even when you override the image tag.
 
 ```bash
-helm upgrade --install greptimedb-standalone greptime/greptimedb-standalone -n default
+helm upgrade --install greptimedb-standalone greptime/greptimedb-standalone \
+  --set-string image.tag=VAR::greptimedbVersion \
+  --namespace default
 ```
 
 <details>
@@ -66,6 +68,8 @@ greptimedb-standalone-0   1/1     Running   0          40s
 For production or customized deployments, create a `values.yaml` file:
 
 ```yaml
+image:
+  tag: "VAR::greptimedbVersion"
 resources:
   requests:
     cpu: "2"
