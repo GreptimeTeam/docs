@@ -56,6 +56,7 @@ description: INFORMATION_SCHEMA 提供对系统元数据的访问，例如数据
 |表名 | 描述|
 | --- | --- |
 | [`BUILD_INFO`](./build-info.md) | 提供了系统构建的信息。 |
+| [`CACHES`](./caches.md) | 按节点查看 Mito 各项缓存的容量和使用情况。 |
 | [`COMPACTION_PROGRESS`](./compaction-progress.md) | 提供各 Region 在每个时间窗口内已合并到 level 1 的数据占比。 |
 | [`COMPACTION_TASKS`](./compaction-tasks.md) | 提供当前 compaction 任务的状态、阶段和参数。 |
 | [`REGION_PEERS`](./region-peers.md) | 提供了表的 Region 存储的详细信息。 |
@@ -69,6 +70,7 @@ description: INFORMATION_SCHEMA 提供对系统元数据的访问，例如数据
 | [`RECYCLE_BIN`](./recycle-bin.md) | GreptimeDB 企业版提供。列出仍可恢复的 soft-dropped table。 |
 | [`TABLE_SEMANTICS`](./table-semantics.md) | 提供表语义层元数据的实验性视图。 |
 | [`SSTS_INDEX_META`](./ssts-index-meta.md) | 提供 SST 索引元数据，包括倒排索引、全文索引和布隆过滤器。|
+| [`SSTS_CACHE`](./ssts-cache.md) | 按节点和 Region 查看每个 SST 文件及其索引当前缓存在本地磁盘上的字节数。 |
 | [`SSTS_MANIFEST`](./ssts-manifest.md) | 提供从 manifest 获取的 SST 文件信息，包括文件路径、大小、时间范围、行数和编码后的主键范围。|
 | [`SSTS_STORAGE`](./ssts-storage.md) | 提供从存储层获取的 SST 文件信息，用于验证和调试。|
 | [`TRIGGERS`](./triggers.md) | GreptimeDB 企业版提供。包含 Trigger 的相关信息。 |

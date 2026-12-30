@@ -56,6 +56,7 @@ The tables below distinguish implemented metadata tables from compatibility tabl
 | Table Name | Description |
 | --- | --- |
 | [`BUILD_INFO`](./build-info.md) | Provides the system build info. |
+| [`CACHES`](./caches.md) | Shows capacity and usage for each enabled Mito cache on each node. |
 | [`COMPACTION_PROGRESS`](./compaction-progress.md) | Provides the share of data that has reached level 1 in each region and time window. |
 | [`COMPACTION_TASKS`](./compaction-tasks.md) | Provides the state, phase, and parameters of current compaction tasks. |
 | [`REGION_PEERS`](./region-peers.md) | Provides details about where regions are stored. |
@@ -69,6 +70,7 @@ The tables below distinguish implemented metadata tables from compatibility tabl
 | [`RECYCLE_BIN`](./recycle-bin.md) | Available in GreptimeDB Enterprise. Provides soft-dropped tables that are still eligible for restore. |
 | [`TABLE_SEMANTICS`](./table-semantics.md) | Provides an experimental view over table semantic metadata. |
 | [`SSTS_INDEX_META`](./ssts-index-meta.md) | Provides SST index metadata including inverted indexes, fulltext indexes, and bloom filters.|
+| [`SSTS_CACHE`](./ssts-cache.md) | Shows how many bytes of each SST file and its index are currently cached on disk by node and Region. |
 | [`SSTS_MANIFEST`](./ssts-manifest.md) | Provides SST file information from the manifest including file paths, sizes, time ranges, row counts, and encoded primary key ranges.|
 | [`SSTS_STORAGE`](./ssts-storage.md) | Provides SST file information from the storage layer for verification and debugging.|
 | [`TRIGGERS`](./triggers.md) | Available in GreptimeDB Enterprise. Provides the trigger information. |
