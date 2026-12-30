@@ -110,7 +110,11 @@ remote_write:
 
 首次写入时会创建 `sst_format = 'narthex'` 的物理表。如果目标是已有的 Parquet 物理表，请求会失败。查询新库的示例见[原生 PromQL](/user-guide/query-data/promql.md#原生-promql)。
 
-自动创建的 Narthex 表存储浮点样本。首次写入原生直方图时，GreptimeDB 会另建一张物理表存储直方图，表名为原物理表名加后缀 `_metrics_native_histogram`，例如 `greptime_physical_table_metrics_native_histogram`。该表创建时沿用浮点表的 TTL 和 compaction 选项，之后两张表的设置互不影响，修改 TTL 时需要分别修改。
+自动创建的 Narthex 表存储浮点样本。首次写入原生直方图时，GreptimeDB 会另建一张物理表存储直方图，表名为原物理表名加后缀 `_metrics_native_histogram`，例如 `greptime_physical_table_metrics_native_histogram`。如果浮点表已经存在，直方图表会沿用它的 compaction 选项和 TTL（`ttl = 'instant'` 除外）。如果先写入的是直方图，则没有浮点表的设置可以沿用。建表后两张表的设置互不影响，请单独设置直方图表的保留时间：
+
+```sql
+ALTER TABLE narthex_demo.greptime_physical_table_metrics_native_histogram SET 'ttl' = '30d';
+```
 
 如需自定义物理表，请先[选择存储格式](/user-guide/deployments-administration/manage-data/metric-engine.md#选择存储格式)，再提前创建物理表。写入已有的 Narthex 物理表时，在 URL 中指定 `physical_table` 即可，无需设置 `experimental_narthex=true`。
 
