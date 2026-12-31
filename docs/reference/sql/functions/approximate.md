@@ -11,6 +11,9 @@ GreptimeDB provides functions for approximate distinct counts and quantiles.
 These functions are experimental and may change in future releases.
 :::
 
+To query existing HLL, KLL, or MG indexes in GreptimeDB Enterprise, see [Query Data Distributions with Sketch Indexes](/enterprise/sketch-indexes.md).
+The `estimate_*` table functions read the indexes directly, so you don't need to create or merge sketch states in SQL.
+
 ## Approximate Count Distinct (HLL)
 
 GreptimeDB implements [HyperLogLog](https://algo.inria.fr/flajolet/Publications/FlFuGaMe07.pdf) (HLL) for memory-efficient, fast approximate distinct counts. Three functions create a sketch, merge sketches, and read the approximate count.

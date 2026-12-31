@@ -824,6 +824,7 @@ const sidebars: SidebarsConfig = {
           ],
         },
         'enterprise/iceberg',
+        'enterprise/sketch-indexes',
         'enterprise/trigger',
         'enterprise/soft-drop',
         'enterprise/ingestion-rate-limit',

@@ -11,6 +11,8 @@ GreptimeDB 提供近似去重计数和近似分位数函数。
 这些函数仍处于实验阶段，后续版本可能会调整。
 :::
 
+如果已在 GreptimeDB 企业版中建立 HLL、KLL 或 MG 索引，可以用 `estimate_*` 表函数直接查询索引，无需在 SQL 中创建或合并 sketch 状态。请参阅[使用 sketch 索引查询数据分布](/enterprise/sketch-indexes.md)。
+
 ## 近似去重计数 (HLL)
 
 GreptimeDB 使用 [HyperLogLog](https://algo.inria.fr/flajolet/Publications/FlFuGaMe07.pdf) (HLL) 快速计算近似去重计数，并控制内存使用。三个函数分别用于创建 sketch、合并 sketch 和读取近似计数。
