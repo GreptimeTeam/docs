@@ -162,7 +162,7 @@ wal/datanodes/0/epochs/0/objects/
 - 旧的 WAL 数据在 flush 之后的下一次写入时才会删除。因此没有新写入的实例会一直保留旧的 WAL 数据，直到再次有写入。
 - 持续有写入但很少 flush 的表会让 WAL 数据无法删除，其他表的 WAL 数据也会受影响。这会增加存储占用和启动时间。对于这类表，请定期执行 flush，例如使用 [`ADMIN flush_table`](/reference/sql/admin.md)。
 - 如果 `greptime_logstore_object_store_wal_indexed_objects` 持续增长，而 `greptime_logstore_object_store_wal_deleted_objects_total` 不再变化，说明垃圾回收没有进展。请检查是否存在这类表，或者是否有旧版本在删除表时崩溃的情况，参见[限制](#限制)。
-- 如果 GreptimeDB 在删除表或数据库的过程中崩溃，可能会残留 WAL 数据。重新启动后，GreptimeDB 会在后台删除这些数据：每 10 分钟检查一次，删除操作过去至少 10 分钟后才会清理。
+- 如果 GreptimeDB 在删除表或数据库的过程中崩溃，可能会残留 WAL 数据。重新启动后，GreptimeDB 每 10 分钟检查一次。删除操作过去至少 10 分钟后，GreptimeDB 会释放残留的 WAL 数据，之后这些数据就能像其他已删除表的 WAL 数据一样被删除。
 
 ## 限制
 

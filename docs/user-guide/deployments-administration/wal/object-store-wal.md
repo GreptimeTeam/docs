@@ -162,7 +162,7 @@ Things to know:
 - Old WAL data is deleted after the next write that follows a flush, so an instance that receives no writes keeps its old WAL data until it receives writes again.
 - A table that keeps receiving writes but is rarely flushed prevents WAL data from being deleted, also for other tables. This increases storage usage and startup time. Flush such tables regularly, for example with [`ADMIN flush_table`](/reference/sql/admin.md).
 - If `greptime_logstore_object_store_wal_indexed_objects` keeps growing while `greptime_logstore_object_store_wal_deleted_objects_total` stays the same, garbage collection is not making progress. Look for such a table, or for tables dropped during a crash of an earlier version, as described in [Limitations](#limitations).
-- A crash while GreptimeDB drops a table or a database can leave WAL data behind. After GreptimeDB starts again, it deletes this data in the background: it looks for it every 10 minutes, and deletes it once the drop is at least 10 minutes old.
+- A crash while GreptimeDB drops a table or a database can leave WAL data behind. After a restart, GreptimeDB checks for such drops every 10 minutes. Once a drop is at least 10 minutes old, GreptimeDB releases its WAL data, which can then be deleted like that of any other dropped table.
 
 ## Limitations
 
