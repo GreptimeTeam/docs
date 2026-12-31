@@ -74,7 +74,15 @@ ADMIN COMPACT_TABLE('public.request_log', 'strict_window', 'window=300');
 ALTER TABLE request_log MODIFY COLUMN latency_ms SET KLL INDEX;
 ```
 
-如果列上未启用所需的索引，查询会直接报错。`ALTER TABLE` 和 `ADMIN BUILD_INDEX` 都不会为已有的 SST 文件补建新增的 sketch 索引。查询这些文件时，`status` 可能为 `incomplete_coverage`，估计值为 `NULL`。上方写入示例数据时使用的 `ADMIN COMPACT_TABLE` 语句会在重写 SST 文件时构建该索引。
+如果表定义中未为目标列配置所需的索引，查询会在 SQL 规划阶段失败。添加索引后，查询已有的 SST 文件时仍可能返回 `incomplete_coverage`，估计值为 `NULL`。`ALTER TABLE` 和 `ADMIN BUILD_INDEX` 都不会为这些文件补建新的 sketch 索引。
+
+以下命令在重写 SST 文件时构建索引，不指定新的 compaction 窗口大小：
+
+```sql
+ADMIN COMPACT_TABLE('public.request_log', 'strict_window');
+```
+
+如需指定时间范围，请参阅[限定手动 compaction 的时间范围](/user-guide/deployments-administration/manage-data/compaction.md#限定手动-compaction-的时间范围)。
 
 ## 查询数据分布
 
@@ -204,7 +212,7 @@ FROM estimate_distinct_count('request_log', 'host',
 | `available` | 所选文件的索引完整。若列值全为 `NULL`，分位数仍可能是 `NULL`。 |
 | `empty` | 索引在指定时间范围内没有记录。请检查时间范围以及数据是否已写入 SST 文件。 |
 | `incomplete_coverage` | 至少一个所选文件缺少可用索引。未采样时，`candidate_files` 和 `sampled_files` 为 `NULL`。 |
-| `not_configured` | 该 Region 未配置所需的索引。 |
+| `not_configured` | 表定义中已配置所需的索引，但该 Region 未配置该索引。 |
 | `unavailable` | 无法读取该 Region 的索引。 |
 
 这些函数不读取 memtable 中尚未写入 SST 文件的数据。`represented_rows` 表示索引覆盖的行数，可能包含后来被覆盖或删除的记录。一次查询返回多个分位数或高频值时，每个 Region 的 `represented_rows` 只算一次。需要精确统计当前可见的行时，请直接查询原表。

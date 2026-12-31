@@ -74,7 +74,15 @@ If `request_log` already exists but `latency_ms` has no KLL index, add one with 
 ALTER TABLE request_log MODIFY COLUMN latency_ms SET KLL INDEX;
 ```
 
-If the column lacks the required index, the query fails. Neither `ALTER TABLE` nor `ADMIN BUILD_INDEX` adds the new sketch index to existing SST files. Queries over those files can return `incomplete_coverage` and a `NULL` estimate. The `ADMIN COMPACT_TABLE` statement in the sample data example builds the index as it rewrites the SST files.
+If the table definition lacks the required index on the column, the query fails during SQL planning. After you add the index, queries over existing SST files can still return `incomplete_coverage` and a `NULL` estimate. Neither `ALTER TABLE` nor `ADMIN BUILD_INDEX` builds the new sketch index on those files.
+
+To build the index, rewrite the SST files without specifying a new compaction window size:
+
+```sql
+ADMIN COMPACT_TABLE('public.request_log', 'strict_window');
+```
+
+See [Limit manual compaction to a time range](/user-guide/deployments-administration/manage-data/compaction.md#limit-manual-compaction-to-a-time-range).
 
 ## Query the data distribution
 
@@ -204,7 +212,7 @@ Check `status` for each Region before using an estimate:
 | `available` | The index covers the selected files. A quantile can still be `NULL` if all values are `NULL`. |
 | `empty` | The index represents no rows in the time range. Check the timestamps and whether the data has reached SST files. |
 | `incomplete_coverage` | At least one selected file lacks a usable index. Without sampling, `candidate_files` and `sampled_files` are `NULL`. |
-| `not_configured` | The Region does not have the required index configured. |
+| `not_configured` | The table definition includes the required index, but the Region does not have it configured. |
 | `unavailable` | The function could not read the Region's index. |
 
 The functions exclude data still in the memtable. `represented_rows` counts rows represented by the index and can include records that were later overwritten or deleted. When a query returns multiple quantiles or frequent values, count `represented_rows` only once per Region. For an exact count of visible rows, query the table directly.
