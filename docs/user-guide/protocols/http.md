@@ -116,6 +116,7 @@ Supported hints:
 | `compaction.twcs.time_window` | Duration | Table default | Set the compaction window at table creation, for example `x-greptime-hints: compaction.twcs.time_window=1h`. |
 | `compaction.type`, other `compaction.twcs.*` options | String | Table default | Set other [compaction table options](/reference/sql/create.md#table-options) at table creation, for example `compaction.twcs.trigger_file_num=8`. A `compaction.twcs.*` hint without `compaction.type` sets `compaction.type` to `twcs`. |
 | `query.experimental_enable_factorized_join_agg` | Boolean | `false` | Allow an experimental rewrite of eligible join aggregations. Reordering floating-point operations can change results substantially, even their sign. Leave disabled when accuracy matters. |
+| `query.experimental_enable_join_scan_bounds` | Boolean | `false` | Let the Frontend use scan row bounds to choose the build side of partitioned hash joins. See [Hash join build side](/user-guide/query-data/sql.md#hash-join-build-side). |
 | `query.experimental_native_promql` | Boolean | Server setting | Request native execution for compatible PromQL queries. |
 | `query.experimental_slice_agg_cache` | Boolean | Server setting | Enable or disable the [slice aggregation cache](/user-guide/deployments-administration/configuration.md#native-promql-and-query-caches) for this request. |
 | `skip_wal` | Boolean | `false` | Disables WAL (Write-Ahead Log) for automatically created tables. Does not change existing tables. |

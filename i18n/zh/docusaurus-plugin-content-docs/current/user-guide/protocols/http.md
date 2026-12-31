@@ -113,6 +113,7 @@ x-greptime-hint-key2: value2
 | `compaction.twcs.time_window` | 时长 | 表默认值 | 自动建表时设置 Compaction 窗口，例如 `x-greptime-hints: compaction.twcs.time_window=1h`。 |
 | `compaction.type` 及其他 `compaction.twcs.*` 选项 | 字符串 | 表默认值 | 自动建表时设置其他 [compaction 表选项](/reference/sql/create.md#表选项)，例如 `compaction.twcs.trigger_file_num=8`。只指定 `compaction.twcs.*` 而未指定 `compaction.type` 时，`compaction.type` 自动设为 `twcs`。 |
 | `query.experimental_enable_factorized_join_agg` | Boolean | `false` | 允许对符合条件的连接聚合查询进行实验性改写。浮点运算顺序的变化可能使结果产生较大偏差，甚至改变正负号。对精度有要求时请保持关闭。 |
+| `query.experimental_enable_join_scan_bounds` | Boolean | `false` | 允许 Frontend 根据扫描行数上界选择分区哈希连接的构建侧。参见[选择哈希连接的构建侧](/user-guide/query-data/sql.md#hash-join-build-side)。 |
 | `query.experimental_native_promql` | Boolean | 服务端配置 | 请求使用原生引擎执行兼容的 PromQL 查询。 |
 | `query.experimental_slice_agg_cache` | Boolean | 服务端配置 | 为本次请求启用或关闭[时间片聚合缓存](/user-guide/deployments-administration/configuration.md#原生-promql-和查询缓存)。 |
 | `skip_wal` | Boolean | `false` | 为自动创建的表禁用预写日志（WAL），不修改已有表的设置。 |
