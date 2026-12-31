@@ -13,6 +13,19 @@ Choose a data source by what you want to view:
 - [Jaeger](#jaeger-data-source): trace search and the trace view.
 - [MySQL](#mysql-data-source): SQL with a data source that is built into Grafana.
 
+:::tip Use a read-only user
+If authentication is enabled in GreptimeDB, connect Grafana with a read-only user.
+Grafana runs every query as the user configured in the data source, and does not block
+SQL statements that change or delete data. A GreptimeDB user without a
+[permission mode](/user-guide/deployments-administration/authentication/static.md#permission-modes)
+has read and write access. To create a read-only user, add `:ro` after the username in the
+user configuration file:
+
+```
+grafana:ro=<password>
+```
+:::
+
 ## GreptimeDB data source plugin
 
 The [GreptimeDB data source plugin](https://github.com/GreptimeTeam/greptimedb-grafana-datasource) is tailored for GreptimeDB: it provides better GreptimeDB SQL query support, plus Logs and Traces query types with OpenTelemetry presets and configurable column mappings. It is modified from the ClickHouse data source plugin.

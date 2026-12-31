@@ -13,6 +13,14 @@ GreptimeDB 服务可以配置为 [Grafana 数据源](https://grafana.com/docs/gr
 - [Jaeger](#jaeger-数据源)：搜索和查看 Trace。
 - [MySQL](#mysql-数据源)：使用 Grafana 内置的数据源执行 SQL。
 
+:::tip 使用只读用户
+如果 GreptimeDB 开启了认证，请为 Grafana 配置只读用户。Grafana 会以数据源中配置的用户执行所有查询，并且不会拦截修改或删除数据的 SQL 语句。未指定[权限模式](/user-guide/deployments-administration/authentication/static.md#权限模式)的 GreptimeDB 用户拥有读写权限。在用户配置文件中的用户名后添加 `:ro` 即可创建只读用户：
+
+```
+grafana:ro=<password>
+```
+:::
+
 ## GreptimeDB 数据源插件
 
 [GreptimeDB 数据源插件](https://github.com/GreptimeTeam/greptimedb-grafana-datasource)专为 GreptimeDB 打造：更好地适配 GreptimeDB SQL 查询，并提供 Logs 与 Traces 查询类型（支持 OpenTelemetry 预设及自定义列映射）。基于 ClickHouse 数据源插件修改。
