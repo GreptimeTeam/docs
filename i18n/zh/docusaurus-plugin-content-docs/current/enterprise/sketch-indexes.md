@@ -1,15 +1,15 @@
 ---
-keywords: [GreptimeDB Enterprise, sketch 索引, HLL, KLL, MG, 分位数, 高频值]
+keywords: [GreptimeDB 企业版, sketch 索引, HLL, KLL, MG, 分位数, 高频值]
 description: 使用 SQL 查询 sketch 索引，估算每个 Region 中不同值的数量、分位数、分位排名和高频值。
 ---
 
 # 使用 sketch 索引查询数据分布
 
-GreptimeDB Enterprise 的 `estimate_*` 表函数直接读取 SST 文件中的 sketch 索引，无需扫描原始数据。例如，如果 `request_log` 表的 `host` 列已有 HLL 索引，可以用以下语句估算最近一小时内每个 Region 中不同主机的数量：
+GreptimeDB 企业版的 `estimate_*` 表函数直接读取 SST 文件中的 sketch 索引，无需扫描原始数据。如果 `request_log` 表的 `host` 列已有 HLL 索引，可以用以下语句估算最近一小时内每个 Region 中不同主机的数量：
 
 ```sql
 SELECT region_id, status, distinct_count
-FROM estimate_distinct_count('request_log', 'host', INTERVAL '1 hour');
+FROM estimate_distinct_count('request_log', 'host', '1 hour'::INTERVAL);
 ```
 
 ## 支持的函数
@@ -21,7 +21,7 @@ FROM estimate_distinct_count('request_log', 'host', INTERVAL '1 hour');
 | `estimate_rank` | KLL | 分别估算小于指定值和小于等于指定值的数据占比。 |
 | `estimate_frequent_values` | MG | 查询高频值及其出现次数的上下界。 |
 
-查询 Mito 表需要该表的 `SELECT` 权限。查询 Metric Engine 的物理表需要对所在数据库中的所有表拥有 `SELECT` 权限，仅授予该物理表的 `SELECT` 权限不足以执行查询。结果涵盖共用该物理表的所有逻辑表，不能单独查询其中一张逻辑表。
+查询 Mito 表需要该表的 `SELECT` 权限。查询 Metric Engine 的物理表时，需要对该数据库中的所有表具有 `SELECT` 权限。仅授予物理表的 `SELECT` 权限无法执行此查询。结果涵盖共用该物理表的所有逻辑表，不能单独查询其中一张逻辑表。
 
 ## 创建 sketch 索引
 
@@ -74,7 +74,7 @@ ADMIN COMPACT_TABLE('public.request_log', 'strict_window', 'window=300');
 ALTER TABLE request_log MODIFY COLUMN latency_ms SET KLL INDEX;
 ```
 
-如果表定义中未为目标列配置所需的索引，查询会在 SQL 规划阶段失败。添加索引后，查询已有的 SST 文件时仍可能返回 `incomplete_coverage`，估计值为 `NULL`。`ALTER TABLE` 和 `ADMIN BUILD_INDEX` 都不会为这些文件补建新的 sketch 索引。
+如果目标列未配置所需的索引，SQL 规划会失败。添加索引后，查询已有的 SST 文件时仍可能返回 `incomplete_coverage`，估计值为 `NULL`。`ALTER TABLE` 和 `ADMIN BUILD_INDEX` 都不会为这些文件补建新的 sketch 索引。
 
 以下命令在重写 SST 文件时构建索引，不指定新的 compaction 窗口大小：
 
@@ -165,7 +165,7 @@ FROM estimate_frequent_values('request_log', 'host', 1,
 
 四个函数都支持两种时间范围写法。sketch 窗口大小由 `index.sketch.time_window` 指定，默认为 5 分钟。
 
-- 指定时长：`INTERVAL '1 hour'` 查询最近一小时的完整窗口。例如，当前时间为 10:03，窗口为 5 分钟时，查询范围为 09:00 至 10:00。时长必须是窗口大小的正整数倍。
+- 指定时长：`'1 hour'::INTERVAL` 查询最近一小时的完整窗口。例如，当前时间为 10:03，窗口为 5 分钟时，查询范围为 09:00 至 10:00。时长必须是窗口大小的正整数倍。
 - 指定起止时间：时间范围包含起点，不包含终点。起止时间都必须与窗口边界对齐。
 
 可以在 `SELECT` 中指定 `window_start` 和 `window_end`，查看实际查询范围。

@@ -9,7 +9,7 @@ The `estimate_*` table functions in GreptimeDB Enterprise read sketch indexes in
 
 ```sql
 SELECT region_id, status, distinct_count
-FROM estimate_distinct_count('request_log', 'host', INTERVAL '1 hour');
+FROM estimate_distinct_count('request_log', 'host', '1 hour'::INTERVAL);
 ```
 
 ## Supported functions
@@ -21,7 +21,7 @@ FROM estimate_distinct_count('request_log', 'host', INTERVAL '1 hour');
 | `estimate_rank` | KLL | Estimates the fraction of values `< x` and the fraction `<= x` for a given threshold `x`. |
 | `estimate_frequent_values` | MG | Returns frequent values and bounds on their counts. |
 
-For a Mito table, you need `SELECT` on that table. For a Metric Engine physical table, you need `SELECT` on all tables in the database. A grant on the physical table alone is not sufficient. Results cover all logical tables that share the physical table. These functions cannot query individual logical tables.
+Querying a Mito table requires `SELECT` on the table. Querying a Metric Engine physical table requires `SELECT` on all tables in the database. A grant on the physical table alone is not sufficient. Results cover all logical tables that share the physical table. These functions cannot query individual logical tables.
 
 ## Create sketch indexes
 
@@ -123,7 +123,7 @@ P50 is 200 ms and P90 is 400 ms. Both rows describe the same ten requests. Two h
 
 ### Estimate the quantile rank
 
-Use `estimate_rank` to estimate the fraction of requests that took more than 200 ms:
+The following query estimates the fraction of requests that took more than 200 ms:
 
 ```sql
 SELECT fraction_lt, fraction_le, 1 - fraction_le AS timeout_ratio
@@ -165,7 +165,7 @@ FROM estimate_frequent_values('request_log', 'host', 1,
 
 All four functions accept either a duration or two timestamps. The sketch window defaults to five minutes (`index.sketch.time_window`).
 
-- `INTERVAL '1 hour'` selects the most recent complete windows totaling one hour. At 10:03 with five-minute windows, the query covers 09:00 to 10:00. The duration must be a positive multiple of the window size.
+- `'1 hour'::INTERVAL` selects the most recent complete windows totaling one hour. At 10:03 with five-minute windows, the query covers 09:00 to 10:00. The duration must be a positive multiple of the window size.
 - Two timestamps specify a range that includes the start and excludes the end. Both timestamps must align with window boundaries.
 
 Select `window_start` and `window_end` to see the actual range.
