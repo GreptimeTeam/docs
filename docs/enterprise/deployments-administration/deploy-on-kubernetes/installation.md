@@ -414,6 +414,27 @@ auditLog:
   # Maximum number of audit log files to retain. Default: 30.
   maxLogFiles: 30
 
+# Enterprise Cache Server configuration (optional)
+# Cache Server requires objectStorage and an Enterprise image containing the cache-server subcommand.
+# See https://docs.greptime.com/enterprise/deployments-administration/deploy-on-kubernetes/cache-server/
+# cacheServer:
+#   enabled: true
+#   replicas: 2
+#   availabilityZone: az-a
+#   storage:
+#     fs:
+#       storageSize: 64Gi
+#       storageRetainPolicy: Retain
+#       mountPath: /data/greptimedb
+#   limits:
+#     capacity: 50GiB
+#     indexCapacity: 20GiB
+#     maxStaging: 20GiB
+#     maxObject: 6GiB
+#   podTemplate:
+#     main:
+#       image: <enterprise-image-with-cache-server>
+
 # Remote WAL related configuration, enable as needed
 # remoteWal:
 #   enabled: true
