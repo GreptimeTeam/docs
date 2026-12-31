@@ -140,9 +140,11 @@ You can also configure the `experimental_remote_cache` plugin manually through `
 Upgrade the Helm release:
 
 ```shell
+helm repo add greptime https://greptimeteam.github.io/helm-charts/
+helm repo update greptime
 helm upgrade --install greptimedb \
   --create-namespace \
-  oci://greptime-registry.cn-hangzhou.cr.aliyuncs.com/charts/greptimedb-cluster \
+  greptime/greptimedb-cluster \
   -n greptimedb --values greptimedb-cluster-values.yaml
 ```
 
