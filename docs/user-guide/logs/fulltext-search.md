@@ -44,17 +44,17 @@ The `matches_term` function finds an exact character sequence and applies bounda
 - `text`: The text column to search, which should contain textual data of type `String`.
 - `term`: The search term or phrase, following these rules:
   - Case-sensitive matching
-  - For terms without Han characters, word-boundary rules apply. ASCII alphanumeric edges cannot be adjacent to ASCII alphanumeric characters; other Unicode alphanumeric edges cannot be adjacent to alphanumeric or Han characters.
-  - Terms containing Han characters match as contiguous substrings without requiring word boundaries.
+  - Terms containing CJK characters match as contiguous substrings without requiring word boundaries. CJK characters are Han, Hiragana, Katakana, Hangul, and Bopomofo characters, including the marks used inside their words, such as the prolonged sound mark `ー`.
+  - Other terms follow word-boundary rules at each edge that is a letter or digit. If all letters and digits in the term are ASCII, such an edge cannot be adjacent to an ASCII letter or digit. If the term contains other letters or digits, such as `é`, such an edge cannot be adjacent to any letter or digit outside the CJK scripts; a CJK character next to it counts as a boundary.
   - Supports whole-word matching and phrase matching
 
-`matches_term` can use the `bloom` full-text index, which is the default backend, to skip row groups that cannot contain the term. That index keeps one Bloom filter for every `granularity` rows and adds every token in those rows to it. The `inverted` backend records the rows that contain each term, so `matches_term` can skip individual rows. See [Choosing a granularity](/user-guide/manage-data/data-index.md#choosing-a-granularity) for how `granularity` trades rows read against row groups pruned.
+`matches_term` can use the `bloom` full-text index, which is the default backend, to skip row groups that cannot contain the term. That index keeps one Bloom filter for every `granularity` rows and adds every token in those rows to it. The `inverted` backend records the rows that contain each term, so `matches_term` can skip individual rows. With `positions = 'true'`, the `inverted` backend also decides phrases from the index. See [Exact predicates on the inverted backend](/user-guide/manage-data/data-index.md#exact-predicates-on-the-inverted-backend). See [Choosing a granularity](/user-guide/manage-data/data-index.md#choosing-a-granularity) for how `granularity` trades rows read against row groups pruned.
 
 ## Query Statements
 
 ### Simple Term Matching
 
-For terms without Han characters, `matches_term` performs exact word matching. The match must have the boundaries described above or occur at the start or end of the text. This is particularly useful for finding specific error messages, status codes, version numbers, or paths in logs.
+For terms without CJK characters, `matches_term` performs exact word matching. The match must have the boundaries described above or occur at the start or end of the text. This is particularly useful for finding specific error messages, status codes, version numbers, or paths in logs.
 
 Error messages:
 ```sql
@@ -86,19 +86,33 @@ Examples of matches and non-matches for '/checkout':
 - ❌ "checkout" - no match because it's missing the leading slash
 - ❌ "checkout/cart" - no match because "/checkout" is not a complete term
 
-### Han Term Matching
+<AnchorAlias id="han-term-matching" />
 
-Terms containing Han characters use contiguous substring matching and do not require word boundaries.
+### CJK Term Matching
+
+Terms containing CJK characters use contiguous substring matching and do not require word boundaries. Chinese, Japanese, and Korean text follow the same rule.
 
 ```sql
 SELECT * FROM logs WHERE matches_term(message, '手机');
+
+SELECT * FROM logs WHERE matches_term(message, 'エラー');
+
+SELECT * FROM logs WHERE matches_term(message, '오류');
 ```
 
-The sample data has no Chinese text, so this query returns no rows on it.
+The sample data has no CJK text, so these queries return no rows on it.
 
 Examples of matches and non-matches:
-- ✅ "登录手机号18888888888的动态key" - matches because it contains the exact substring "手机"
-- ❌ "手持设备" - no match because it does not contain the exact substring "手机"
+- ✅ "登录手机号18888888888的动态key" - matches `'手机'` because it contains the exact substring
+- ❌ "手持设备" - no match for `'手机'` because it does not contain the exact substring
+- ✅ "接続エラーが発生しました" - matches `'エラー'` even though `が` follows it directly
+- ✅ "연결 오류가 발생했습니다" - matches `'오류'` even though `가` follows it directly
+- ❌ "エ ラー" - no match for `'エラー'` because the space breaks the substring
+
+A term without CJK characters still needs word boundaries, but CJK characters next to it count as boundaries:
+- ✅ "用户José登录" - matches `'José'`
+- ✅ "ユーザーJoséがログイン" - matches `'José'`
+- ❌ "用户Josée登录" - no match for `'José'` because it is followed by the letter `e`
 
 ### Multiple Term Searches
 

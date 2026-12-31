@@ -120,7 +120,7 @@ When creating or modifying a full-text index, you can specify the following opti
 - `analyzer`: Sets the language analyzer for the full-text index
   - Supported values: `English`, `Chinese`
   - Default: `English`
-  - Both settings use word boundaries aligned with `matches_term` and adjacent Han-character pairs (bigrams). Chinese text does not require a different analyzer.
+  - Both settings use word boundaries aligned with `matches_term` and split runs of CJK characters (Han, Hiragana, Katakana, Hangul, and Bopomofo) into adjacent pairs (bigrams); a single CJK character is indexed as itself. Chinese, Japanese, and Korean text do not require a different analyzer.
 
 - `case_sensitive`: Determines whether the full-text index is case-sensitive
   - Supported values: `true`, `false`
@@ -130,6 +130,12 @@ When creating or modifying a full-text index, you can specify the following opti
 - `backend`: Sets the backend for the full-text index
   - Supported values: `bloom`, `inverted`. `tantivy` is accepted as another name for `inverted`, and `SHOW CREATE TABLE` displays `tantivy`.
   - Default: `bloom`
+
+- `positions`: (For `inverted` backend) Whether the index records the position of each term in a row, so that phrases are answered from the index. See [Exact predicates on the inverted backend](#exact-predicates-on-the-inverted-backend).
+  - Supported values: `true`, `false`
+  - Default: `false`
+  - Requires `case_sensitive = 'false'`. Positions make the index larger and slower to build.
+  - After `positions` is turned on for an existing column, `ADMIN BUILD_INDEX` rebuilds the indexes of SST files written without positions. Until then, phrase queries on those files evaluate the text.
 
 - `granularity`: (For `bloom` backend) The number of rows covered by each Bloom filter. A smaller granularity typically means fewer candidate rows for a sparse present term when no other false positive occurs, but makes the index larger and makes a false positive more likely to keep a row group; a larger granularity keeps the index small and prunes absent terms more reliably, and at the size of a row group it trades a whole row group of candidate rows for each group that survives. See [Choosing a granularity](#choosing-a-granularity).
   - Supported values: positive integer
@@ -228,13 +234,30 @@ The index sizes below come from Greptime's testing. Actual sizes depend on the d
      - Bloom index: ~1GB
 
 2. **Inverted Backend**
-   - Best for: High-selectivity queries (e.g., unique values like TraceID)
+   - Best for: High-selectivity queries (e.g., unique values like TraceID), and counting or fetching the rows that contain specific terms
    - Features:
      - Records the rows that contain each term, so it can skip individual rows
+     - Counts or locates the rows of supported predicates from the index alone. See [Exact predicates on the inverted backend](#exact-predicates-on-the-inverted-backend).
    - Limitations:
      - Higher storage overhead than the Bloom backend
 
-Both backends serve `matches_term`, `matches()`, and the `LIKE` and regular expression predicates from which index terms can be extracted. The index skips data that cannot match, and the remaining rows are evaluated against the original predicate.
+Both backends serve `matches_term`, `matches()`, and the `LIKE` and regular expression predicates from which index terms can be extracted. The index skips data that cannot match, and the remaining rows are evaluated against the original predicate, except in the queries described in [Exact predicates on the inverted backend](#exact-predicates-on-the-inverted-backend).
+
+#### Exact predicates on the inverted backend
+
+On an append-mode table with a case-insensitive `inverted` index, the index alone decides these predicates:
+
+- `matches_term(lower(column), 'term')`, where `term` is one lowercase word of ASCII letters and digits, such as `'error'`, or two CJK characters, such as `'手机'`.
+- With `positions = 'true'`, phrases: lowercase ASCII phrases that start and end with a letter or digit, such as `'connection refused'`, and phrases that start and end with two CJK characters, such as `'连接失败'`.
+- An `AND` of such conditions on one column, where each condition is a term or phrase, an `OR` of them, or a `NOT` of either, and at least one condition is not negated.
+
+For these predicates:
+
+- `COUNT(*)` over an SST file that the time range covers entirely is computed from the index without reading the file's data. For a file that the time range cuts, or when other columns have conditions, the count reads only the matching rows.
+- A query without `ORDER BY`, with or without `LIMIT` and `OFFSET`, that does not read the indexed column outside these predicates, such as one that selects other columns as they are or aggregates them, reads only the matching rows and skips the indexed column. Conditions on other columns are evaluated on those rows.
+- `ORDER BY` the time index with `LIMIT n` reads the time index of the matching rows first and fetches other columns only for rows that can be in the result.
+
+These optimizations require `region_engine.mito.experimental_metadata_aggr`, which is enabled by default. Memtable data and SST files without a usable index are scanned and filtered by the original predicate. `EXPLAIN ANALYZE VERBOSE` reports the files and rows decided by the index as `files_proven` and `rows_proven`, and the other files as `files_undecided`.
 
 #### Performance Comparison
 
@@ -242,7 +265,7 @@ Index effectiveness depends on the predicate and the distribution of terms acros
 
 #### LIKE queries
 
-Full-text indexes support case-sensitive, non-negated `LIKE` predicates with the default backslash (`\`) escape character. The pattern must contain a complete term or Han bigram that every matching value contains. For example:
+Full-text indexes support case-sensitive, non-negated `LIKE` predicates with the default backslash (`\`) escape character. The pattern must contain a complete term or CJK bigram that every matching value contains. For example:
 
 ```sql
 SELECT * FROM logs WHERE message LIKE '%disk quota exceeded%';
@@ -250,7 +273,7 @@ SELECT * FROM logs WHERE message LIKE '%手机%';
 SELECT * FROM logs WHERE lower(message) LIKE '%disk quota exceeded%';
 ```
 
-The first pattern contains the complete middle term `quota`; the second contains the Han bigram `手机`. The third pattern requires `case_sensitive=false` on the index.
+The first pattern contains the complete middle term `quota`; the second contains the CJK bigram `手机`. The third pattern requires `case_sensitive=false` on the index.
 `LIKE '%error%'` has no guaranteed word boundaries and does not use full-text pruning. `ILIKE` and `NOT LIKE` do not use the index either.
 These restrictions affect index use, not query results.
 

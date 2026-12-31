@@ -467,6 +467,7 @@ You can specify the following options using `FULLTEXT INDEX WITH` when enabling 
 - `analyzer`: Sets the language analyzer for the full-text index. Supported values are `English` and `Chinese`. Default is `English`.
 - `case_sensitive`: Determines whether the full-text index is case-sensitive. Supported values are `true` and `false`. Default is `false`.
 - `backend`: Sets the backend for the full-text index. Supported values are `bloom` and `inverted`. `tantivy` is accepted as another name for `inverted`. Default is `bloom`.
+- `positions`: (For `inverted` backend) Whether the index records term positions, so that phrases are answered from the index. Supported values are `true` and `false`. Default is `false`. Requires `case_sensitive = 'false'`. Run `ADMIN BUILD_INDEX` to rebuild the indexes of existing SST files after turning it on.
 - `granularity`: (For `bloom` backend) The size of data chunks covered by each filter. A smaller granularity improves filtering but increases index size. Default is `10240`.
 - `false_positive_rate`: (For `bloom` backend) The probability of misidentifying a block. A lower rate improves accuracy (better filtering) but increases index size. Value is a float between `0` and `1`. Default is `0.01`.
 

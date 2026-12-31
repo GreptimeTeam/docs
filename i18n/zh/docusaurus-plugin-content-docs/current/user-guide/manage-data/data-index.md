@@ -121,7 +121,7 @@ JSON2 也支持为显式声明 `STRING` type hint 的子路径创建 `FULLTEXT I
 - `analyzer`：设置全文索引的语言分析器
   - 支持的值：`English`、`Chinese`
   - 默认值：`English`
-  - 两种分析器使用相同的分词规则：词边界与 `matches_term` 一致，连续汉字按相邻的两个字切分（bigram）。处理中文不需要切换分析器。
+  - 两种分析器使用相同的分词规则：词边界与 `matches_term` 一致，连续的 CJK 字符（汉字、平假名、片假名、韩文和注音符号）按相邻的两个字切分（bigram），单个 CJK 字符按单字索引。处理中文、日文和韩文都不需要切换分析器。
 
 - `case_sensitive`：决定全文索引是否区分大小写
   - 支持的值：`true`、`false`
@@ -131,6 +131,12 @@ JSON2 也支持为显式声明 `STRING` type hint 的子路径创建 `FULLTEXT I
 - `backend`：设置全文索引的后端实现
   - 支持的值：`bloom`、`inverted`。`tantivy` 是 `inverted` 的别名，`SHOW CREATE TABLE` 显示为 `tantivy`。
   - 默认值：`bloom`
+
+- `positions`：（适用于 `inverted` 后端）索引是否记录每个词项在行内的位置，记录后短语查询可以直接由索引判定。参见[倒排后端的精确判定](#倒排后端的精确判定)。
+  - 支持的值：`true`、`false`
+  - 默认值：`false`
+  - 要求 `case_sensitive = 'false'`。记录位置会使索引变大、构建变慢。
+  - 对已有列开启 `positions` 后，`ADMIN BUILD_INDEX` 会为不带位置信息的 SST 文件重建索引。重建之前，这些文件上的短语查询仍需读取文本判断。
 
 - `granularity`:（适用于 `bloom` 后端）每个 Bloom filter 覆盖的行数。粒度越小，在没有其他误判的情况下，稀疏词项的候选行通常越少，但索引越大，且误判导致行组被保留的可能性更高；粒度越大，索引越小，跳过不含该词项的行组也更可靠，而粒度增大到行组大小时，每个被保留的行组都要以整个行组作为候选行。参见[如何选择 granularity](#如何选择-granularity)。
   - 支持的值：正整数
@@ -190,13 +196,30 @@ GreptimeDB 提供两种全文索引后端用于高效日志搜索：
      - Bloom 索引：约 1GB
 
 2. **Inverted 后端**
-   - 最适合：高选择性查询（如 TraceID 等唯一值）
+   - 最适合：高选择性查询（如 TraceID 等唯一值），以及统计或读取包含特定词项的行
    - 特点：
      - 记录每个词项所在的行，可以按行跳过数据
+     - 对支持的条件，只用索引计数或定位匹配行。参见[倒排后端的精确判定](#倒排后端的精确判定)。
    - 限制：
      - 存储开销高于 Bloom 后端
 
-两种后端都可以加速 `matches_term`、`matches()`，以及能提取出索引词项的 `LIKE` 和正则条件。索引跳过不可能匹配的数据，剩余行仍按原始条件过滤。
+两种后端都可以加速 `matches_term`、`matches()`，以及能提取出索引词项的 `LIKE` 和正则条件。索引跳过不可能匹配的数据，剩余行仍按原始条件过滤；[倒排后端的精确判定](#倒排后端的精确判定)中所列的查询除外。
+
+#### 倒排后端的精确判定
+
+在 append 模式的表上，如果列使用不区分大小写的 `inverted` 索引，以下条件只用索引即可判定：
+
+- `matches_term(lower(column), 'term')`，其中 `term` 是一个由小写 ASCII 字母和数字组成的词（如 `'error'`），或两个 CJK 字符（如 `'手机'`）。
+- 设置 `positions = 'true'` 后的短语：首尾都是字母或数字的小写 ASCII 短语（如 `'connection refused'`），以及首尾各有两个 CJK 字符的短语（如 `'连接失败'`）。
+- 同一列上这类条件的 `AND` 组合。每个条件可以是单个词或短语、它们的 `OR`，或者对前两者取 `NOT`，且至少有一个条件不是 `NOT`。
+
+对这些条件：
+
+- 时间范围完整覆盖的 SST 文件，`COUNT(*)` 直接由索引计算，不读取文件数据。被时间范围截断的文件，或者其他列也有条件时，只读取匹配的行。
+- 不带 `ORDER BY`（带不带 `LIMIT`、`OFFSET` 均可）、且除这些条件外不读取该索引列的查询（例如直接选取其他列，或对其他列做聚合），只读取匹配的行，并跳过该索引列。其他列上的条件在这些行上计算。
+- 按时间索引 `ORDER BY` 并带 `LIMIT n` 的查询，先读取匹配行的时间索引，只为可能进入结果的行读取其他列。
+
+这些优化需要开启 `region_engine.mito.experimental_metadata_aggr`（默认开启）。memtable 中的数据和没有可用索引的 SST 文件仍按原始条件扫描过滤。`EXPLAIN ANALYZE VERBOSE` 中，`files_proven` 和 `rows_proven` 表示由索引判定的文件数和行数，`files_undecided` 表示其余文件数。
 
 #### 性能对比
 
@@ -204,7 +227,7 @@ GreptimeDB 提供两种全文索引后端用于高效日志搜索：
 
 #### LIKE 查询
 
-全文索引支持区分大小写的 `LIKE` 条件，要求使用默认反斜杠转义符（`\`）。匹配模式必须保证所有匹配结果都包含完整词项或相邻的两个汉字（bigram）。例如：
+全文索引支持区分大小写的 `LIKE` 条件，要求使用默认反斜杠转义符（`\`）。匹配模式必须保证所有匹配结果都包含完整词项或相邻的两个 CJK 字符（bigram）。例如：
 
 ```sql
 SELECT * FROM logs WHERE message LIKE '%disk quota exceeded%';
@@ -212,7 +235,7 @@ SELECT * FROM logs WHERE message LIKE '%手机%';
 SELECT * FROM logs WHERE lower(message) LIKE '%disk quota exceeded%';
 ```
 
-第一个模式包含中间完整词项 `quota`；第二个包含汉字 bigram `手机`。第三种模式要求索引设置 `case_sensitive=false`。
+第一个模式包含中间完整词项 `quota`；第二个包含 CJK bigram `手机`。第三种模式要求索引设置 `case_sensitive=false`。
 `LIKE '%error%'` 的两端没有词边界保证，因此不使用全文索引剪枝。`ILIKE` 和 `NOT LIKE` 也不使用该索引。
 这些限制只影响索引使用，不改变查询结果。
 
