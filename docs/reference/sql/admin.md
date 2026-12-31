@@ -20,6 +20,7 @@ GreptimeDB provides some administration functions to manage the database and dat
 
 * `flush_table(table_name)` to flush a table's memtables into SST file by table name.
 * `flush_region(region_id)` to flush a region's memtables into SST file by region id. Find the region id through [PARTITIONS](./information-schema/partitions.md) table.
+* [`warmup_table(table_name, [options])`](#warmup_table) loads a table's SST data and indexes into the local disk cache.
 * `discard_unflushed(table_name_or_region_id)` to permanently discard unflushed data from every physical region of a table or from one region.
 * `compact_table(table_name, [type], [options])` to schedule a compaction task for a table by table name, read [compaction](/user-guide/deployments-administration/manage-data/compaction.md#strict-window-compaction-strategy-swcs-and-manual-compaction) for more details.
 * `compact_region(region_id, [type], [options])` to schedule a compaction task for a region by region id. `type` and `options` are the same as in `compact_table`.
@@ -88,6 +89,35 @@ admin gc_regions(1, 2, 3, true);
 
 -- Permanently purge a soft-dropped table --
 admin purge_table('test');
+```
+
+## WARMUP_TABLE
+
+Use `ADMIN WARMUP_TABLE` before querying historical data to download SST files and indexes into the local disk cache. Enable `enable_write_cache` under `[region_engine.mito]` on the target Datanodes or on the standalone instance.
+
+Warm the whole table or supply both `start_time` and `end_time`. The start must precede the end. Timestamps without an explicit time zone use the session time zone. GreptimeDB selects whole files whose time ranges overlap the half-open interval `[start_time, end_time)`.
+
+```sql
+ADMIN WARMUP_TABLE('public.metrics');
+ADMIN WARMUP_TABLE('public.metrics',
+    'start_time=2026-01-01T00:00:00Z,end_time=2026-01-02T00:00:00Z');
+```
+
+Each Datanode orders files across all Regions of the table for which it is the leader, newest `max_ts` first. Data and indexes have separate budgets. Warmup uses only the remaining space in each budget and stops for that category at the first file that does not fit. The other category can continue. For example, with 4 GiB free and data files of 3, 2, and 1 GiB in newest-first order, only the 3 GiB file is downloaded.
+
+Warmup runs asynchronously. If the queue is full, the statement waits for a slot. The return value counts leader Regions accepted for warmup. Nodes with the disk cache disabled contribute zero. Files can still be evicted. To check what remains cached, repeat this query against [`SSTS_CACHE`](./information-schema/ssts-cache.md) for the same time interval as the second example.
+
+```sql
+SELECT node_id, region_id, file_id, max_ts,
+       cached_size, file_size, cached_index_size, index_file_size
+FROM information_schema.ssts_cache
+WHERE table_id = (
+    SELECT table_id FROM information_schema.tables
+    WHERE table_schema = 'public' AND table_name = 'metrics'
+)
+AND max_ts >= '2026-01-01T00:00:00Z'
+AND min_ts < '2026-01-02T00:00:00Z'
+ORDER BY node_id, max_ts DESC;
 ```
 
 ## Discard Unflushed Data

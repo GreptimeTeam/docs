@@ -23,4 +23,4 @@ description: 按节点和 Region 查看每个 SST 文件及其索引当前缓存
 
 未缓存的文件也会显示。多分片文件可能只缓存了部分分片。独立的 Narthex 序列索引（`narthex_series`）只计入索引字节数，两个数据大小字段均为 0。
 
-查看节点缓存总量请查询 [`CACHES`](./caches.md)。
+参阅 [按时间范围预热和查询缓存的示例](../admin.md#warmup_table)。查看节点缓存总量请查询 [`CACHES`](./caches.md)。

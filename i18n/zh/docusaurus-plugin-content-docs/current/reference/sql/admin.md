@@ -19,6 +19,7 @@ GreptimeDB 提供了一些管理函数来管理数据库和数据：
 
 * `flush_table(table_name)` 根据表名将表的 Memtable 刷新到 SST 文件中。
 * `flush_region(region_id)` 根据 Region ID 将 Region 的 Memtable 刷新到 SST 文件中。通过 [PARTITIONS](./information-schema/partitions.md) 表查找 Region ID。
+* [`warmup_table(table_name, [options])`](#warmup_table) 将指定表的 SST 数据和索引预热到本地磁盘缓存。
 * `discard_unflushed(table_name_or_region_id)` 永久丢弃表中所有物理 Region 或指定 Region 的未刷盘数据。
 * `compact_table(table_name, [type], [options])` 为表启动一个 compaction 任务，详细信息请阅读 [compaction](/user-guide/deployments-administration/manage-data/compaction.md#严格窗口-compaction-策略swcs和手动-compaction)。
 * `compact_region(region_id, [type], [options])` 根据 Region ID 为 Region 启动一个 compaction 任务。`type` 和 `options` 与 `compact_table` 相同。
@@ -87,6 +88,35 @@ admin gc_regions(1, 2, 3, true);
 
 -- 永久 purge 一个 soft-dropped table --
 admin purge_table('test');
+```
+
+## WARMUP_TABLE
+
+在查询历史数据前，可以用 `ADMIN WARMUP_TABLE` 提前下载相关的 SST 文件和索引。先在目标 Datanode 的 `[region_engine.mito]` 中启用 `enable_write_cache`。单机模式使用相同的配置。
+
+可以预热整张表，也可以同时指定 `start_time` 和 `end_time`。开始时间必须早于结束时间。未指定时区时使用会话时区。只要文件的时间范围与左闭右开区间 `[start_time, end_time)` 相交，就会选中整个文件。
+
+```sql
+ADMIN WARMUP_TABLE('public.metrics');
+ADMIN WARMUP_TABLE('public.metrics',
+    'start_time=2026-01-01T00:00:00Z,end_time=2026-01-02T00:00:00Z');
+```
+
+每个 Datanode 汇总本节点作为 Leader 的所有目标 Region 的 SST 文件，按 `max_ts` 从新到旧预热。数据和索引分别使用各自的剩余容量。某一类遇到第一个装不下的文件时，就停止预热这一类，另一类继续。例如，数据缓存还剩 4 GiB，待下载文件从新到旧依次为 3 GiB、2 GiB、1 GiB 时，只下载第一个文件。
+
+预热在后台执行。队列满时，语句会等待空位。返回值是已受理的 Leader Region 数量，未启用磁盘缓存的节点贡献 0。文件仍可能被淘汰。要确认哪些文件还在缓存中，可重复查询 [`SSTS_CACHE`](./information-schema/ssts-cache.md)。下面的查询使用与第二条预热语句相同的时间范围。
+
+```sql
+SELECT node_id, region_id, file_id, max_ts,
+       cached_size, file_size, cached_index_size, index_file_size
+FROM information_schema.ssts_cache
+WHERE table_id = (
+    SELECT table_id FROM information_schema.tables
+    WHERE table_schema = 'public' AND table_name = 'metrics'
+)
+AND max_ts >= '2026-01-01T00:00:00Z'
+AND min_ts < '2026-01-02T00:00:00Z'
+ORDER BY node_id, max_ts DESC;
 ```
 
 ## 丢弃未刷盘数据
