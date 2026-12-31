@@ -20,7 +20,6 @@ GreptimeDB 企业版支持开源版[部署与管理](/user-guide/deployments-adm
 - [Datanode 组](./deploy-on-kubernetes/configure-datanode-groups.md)：将不同负载分配到不同的 Datanode。
 - [基于环境亲和性的 Region 放置](./env-affinity-region-placement.md)：新建表的 Region 与发起建表的 Frontend 位于同一可用区。
 - [在 Kubernetes 上部署 Compactor](./deploy-on-kubernetes/remote-compaction.md)：在专用节点上执行 Region Compaction。
-- [在 Kubernetes 上部署 Cache Server](./deploy-on-kubernetes/cache-server.md)：部署企业版 Cache Server，并在 Datanode 或 Frontend 上开启远程缓存客户端。
 - [定时 Compaction](./scheduled-compaction.md)：在固定的维护时段执行 Compaction。
 - [集群模式的对象存储 WAL](./object-store-wal.md)（预览）：将集群的 WAL 存放在对象存储中，另见其[告警与处理手册](./object-store-wal-runbooks.md)。
 

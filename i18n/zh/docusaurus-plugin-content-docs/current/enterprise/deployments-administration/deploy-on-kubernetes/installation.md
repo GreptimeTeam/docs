@@ -413,27 +413,6 @@ auditLog:
   # 最多保留的审计日志文件数量。默认：30。
   maxLogFiles: 30
 
-# 企业版 Cache Server 配置（可选）
-# Cache Server 需要配置 objectStorage，并使用包含 cache-server 子命令的企业版镜像。
-# 参见 https://docs.greptime.cn/enterprise/deployments-administration/deploy-on-kubernetes/cache-server/
-# cacheServer:
-#   enabled: true
-#   replicas: 2
-#   availabilityZone: az-a
-#   storage:
-#     fs:
-#       storageSize: 64Gi
-#       storageRetainPolicy: Retain
-#       mountPath: /data/greptimedb
-#   limits:
-#     capacity: 50GiB
-#     indexCapacity: 20GiB
-#     maxStaging: 20GiB
-#     maxObject: 6GiB
-#   podTemplate:
-#     main:
-#       image: <enterprise-image-with-cache-server>
-
 # Remote WAL相关配置，按需打开
 # remoteWal:
 #   enabled: true
