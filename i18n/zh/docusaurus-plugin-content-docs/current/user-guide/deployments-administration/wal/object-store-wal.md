@@ -161,7 +161,8 @@ wal/datanodes/0/epochs/0/objects/
 
 - 旧的 WAL 数据在 flush 之后的下一次写入时才会删除。因此没有新写入的实例会一直保留旧的 WAL 数据，直到再次有写入。
 - 持续有写入但很少 flush 的表会让 WAL 数据无法删除，其他表的 WAL 数据也会受影响。这会增加存储占用和启动时间。对于这类表，请定期执行 flush，例如使用 [`ADMIN flush_table`](/reference/sql/admin.md)。
-- 如果 `greptime_logstore_object_store_wal_indexed_objects` 持续增长，而 `greptime_logstore_object_store_wal_deleted_objects_total` 不再变化，说明垃圾回收没有进展。请检查是否存在这类表，或者是否出现了[限制](#限制)中“删除表时发生崩溃”的情况。
+- 如果 `greptime_logstore_object_store_wal_indexed_objects` 持续增长，而 `greptime_logstore_object_store_wal_deleted_objects_total` 不再变化，说明垃圾回收没有进展。请检查是否存在这类表，或者是否有旧版本在删除表时崩溃的情况，参见[限制](#限制)。
+- 如果 GreptimeDB 在删除表或数据库的过程中崩溃，可能会残留 WAL 数据。重新启动后，GreptimeDB 每 10 分钟检查一次。删除操作过去至少 10 分钟后，GreptimeDB 会释放残留的 WAL 数据，之后这些数据就能像其他已删除表的 WAL 数据一样被删除。
 
 ## 限制
 
@@ -171,4 +172,4 @@ wal/datanodes/0/epochs/0/objects/
 - **已有实例不能切换提供者**：表会沿用创建时的 WAL 提供者。在 `raft_engine` 或 `kafka` 下创建的表，在实例切换到 `experimental_object_store` 后无法打开，反之亦然。GreptimeDB 会报错 `Incompatible WAL provider change`，默认情况下无法启动。即使切换前已执行 flush，仍无法打开这些表。请在创建实例时就选定 WAL 提供者。
 - **不能修改前缀**：表也会沿用创建时的 WAL `prefix`。修改 `prefix` 后，这些表打开时会报错 `Object store WAL prefix mismatch`。
 - **更改 WAL 存储位置**：更改 `storage_provider`，或它所指向存储提供商的 bucket、根路径时，需要先把 WAL 文件复制到新位置，参见[迁移 WAL](#迁移-wal)。如果没有复制，或者这些文件被删除，GreptimeDB 发现历史缺失的表将无法打开，默认情况下 GreptimeDB 无法启动。GreptimeDB 并不能识别所有错误的位置。
-- **删除表时发生崩溃**：如果 GreptimeDB 在删除表的过程中崩溃，或者在 WAL 未能记录删除操作之后、对象存储恢复接受写入之前崩溃，被删除表的 WAL 数据将不会被删除，还会导致其他旧的 WAL 数据也无法删除。此时可以看到 `greptime_logstore_object_store_wal_indexed_objects` 持续增长，而 `greptime_logstore_object_store_wal_deleted_objects_total` 不再变化。第一种情况由 [GreptimeTeam/greptimedb#9577](https://github.com/GreptimeTeam/greptimedb/issues/9577) 跟踪。
+- **v1.4.0-beta.3 及更早版本在删除表时崩溃**：如果这些版本在删除表或数据库的过程中崩溃，或者在 WAL 未能记录删除操作之后、对象存储恢复接受写入之前崩溃，被删除表的 WAL 数据将不会被删除，升级后也不会，还会导致其他旧的 WAL 数据也无法删除。此时可以看到 `greptime_logstore_object_store_wal_indexed_objects` 持续增长，而 `greptime_logstore_object_store_wal_deleted_objects_total` 不再变化。

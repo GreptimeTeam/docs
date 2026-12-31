@@ -80,6 +80,7 @@ unknown_file_lingering_time = "1d" # 未记录 expel time 的文件保留时长�
 - 如果需要重分区，请开启 GC，以便跨 region 引用在删除前安全释放。
 - 对于有长时间 follower-region 查询的集群，开启 GC 并将 `lingering_time` 设为大于 `gc_cooldown_period`，确保 GC 周期内创建或引用的文件保持存活（在用或 lingering）直到至少下个周期。
 - 如果不进行重分区且不需要延迟删除，可保持 GC 关闭。
+- 清理 `DROP TABLE` 或 `DROP DATABASE` 的残留不需要开启 GC。如果永久删除的表留下了文件（例如删除过程中发生崩溃），即使 `gc.enable` 为 `false`，GreptimeDB 也会在后台删除这些文件，对象存储和本地文件系统都是如此。GreptimeDB 每 10 分钟检查一次，[维护模式](/user-guide/deployments-administration/maintenance/maintenance-mode.md)下不检查。这只适用于由 v1.4.0-beta.3 之后的版本删除的表。
 
 ## 运维注意事项
 

@@ -82,6 +82,7 @@ being written.
 - Turn on GC if need to repartition so cross-region references can drain safely before deletion.
 - For clusters with long-running follower-region queries, turn on GC and set `lingering_time` longer than `gc_cooldown_period` so files created or referenced during a GC cycle stay alive (in-use or lingering) until at least the next cycle.
 - Leave GC off if you are not repartitioning and do not need delayed deletion.
+- You do not need GC to clean up after `DROP TABLE` or `DROP DATABASE`. If files of a permanently dropped table are left behind, for example by a crash, GreptimeDB deletes them in the background even when `gc.enable` is `false`, on object storage and on local filesystems. It looks for them every 10 minutes, except in [maintenance mode](/user-guide/deployments-administration/maintenance/maintenance-mode.md). This applies to tables dropped by versions later than v1.4.0-beta.3.
 
 ## Operational notes
 
