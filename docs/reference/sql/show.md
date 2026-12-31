@@ -413,6 +413,7 @@ Other supported query options take `true` or `false`:
 - `query.experimental_enable_factorized_join_agg`
 - `query.experimental_native_promql`
 - `query.experimental_slice_agg_cache`
+- [`datafusion.explain.show_statistics`](./explain.md#compare-estimated-and-actual-rows)
 
 For other session variables, see [Session Statements](./session.md#set).
 

@@ -35,6 +35,7 @@ GreptimeDB 支持以下变量：
 | `read_preference` | MySQL、PostgreSQL | 会话中的查询读取哪类副本。参见[从读副本查询](/enterprise/read-replicas/query-read-replicas.md)。 |
 | `skip_wal` | MySQL、PostgreSQL | 会话中的 `INSERT` 是否跳过 WAL：`true` 或 `false`。跳过 WAL 写入且尚未 flush 的数据，在进程重启后会丢失。参见[在当前会话中禁用 WAL](/user-guide/ingest-data/for-iot/sql.md#在当前会话中禁用-wal)。 |
 | `query.*` | MySQL、PostgreSQL | 查询选项。参见 [SHOW VARIABLES](./show.md#show-variables)。 |
+| `datafusion.explain.show_statistics` | MySQL、PostgreSQL | 是否在 [EXPLAIN](./explain.md#对比预估行数和实际行数) 的物理计划中显示规划器的统计信息。默认为 `false`。 |
 
 设置不支持的变量不会生效，服务端会返回警告。使用 MySQL 协议时，可以在同一连接上执行 `SHOW WARNINGS` 查看。
 

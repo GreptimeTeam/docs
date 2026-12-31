@@ -414,6 +414,7 @@ SHOW VARIABLES query.parallelism;
 - `query.experimental_enable_factorized_join_agg`
 - `query.experimental_native_promql`
 - `query.experimental_slice_agg_cache`
+- [`datafusion.explain.show_statistics`](./explain.md#对比预估行数和实际行数)
 
 其他会话变量参见[会话语句](./session.md#set)。
 

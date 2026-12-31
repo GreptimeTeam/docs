@@ -313,7 +313,9 @@ curl -N -X POST 'http://127.0.0.1:4000/v1/sql/analyze/stream' \
 | `reason` | 字符串 | 错误或取消原因，仅出现在 `error` 和 `canceled` 事件中。 |
 | `code` | 整数 | GreptimeDB 状态码，仅出现在 `error` 和 `canceled` 事件中；取消状态码为 `1005`（`Cancelled`）。 |
 
-快照包含已收集的完整指标，不是增量；收集期间指标值可能变化。快照会被限流，但不会被截断。
+每份快照都包含截至当前已收集的完整指标。收集期间指标值可能变化。快照会被限流，但不会被截断。
+
+周期性的 `metrics` 事件会省略计划节点的 `estimated_rows` 字段。要[对比预估行数和实际行数](/reference/sql/explain.md#对比预估行数和实际行数)，请查看 `final` 事件中同一计划节点的 `estimated_rows` 和 `output_rows`。
 
 | 事件 | 行为 |
 | --- | --- |
