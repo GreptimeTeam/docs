@@ -20,6 +20,7 @@ GreptimeDB Enterprise supports everything in the open-source [Deployments & Admi
 - [Datanode Groups](./deploy-on-kubernetes/configure-datanode-groups.md): run different workloads on separate Datanodes.
 - [Environment Affinity for Region Placement](./env-affinity-region-placement.md): place the Regions of new tables in the availability zone of the Frontend that creates them.
 - [Compactors on Kubernetes](./deploy-on-kubernetes/remote-compaction.md): run Region compaction on dedicated nodes.
+- [Cache Server on Kubernetes](./deploy-on-kubernetes/cache-server.md): deploy Enterprise Cache Servers and enable remote cache clients on Datanodes or Frontends.
 - [Scheduled Compaction](./scheduled-compaction.md): compact Regions in a fixed maintenance window.
 - [Object Store WAL for Clusters](./object-store-wal.md) (preview): store the WAL of a cluster in an object store. See also its [alerts and runbooks](./object-store-wal-runbooks.md).
 
