@@ -23,4 +23,4 @@ The `SSTS_CACHE` table shows how many bytes of each SST file and its index are c
 
 Uncached files also appear. For multipart files, only some parts may be cached. A separate Narthex series index (`narthex_series`) contributes only index bytes. Both data size columns are zero for that row.
 
-See the [time-range warmup and inspection example](../admin.md#warmup_table). For node-level usage, query [`CACHES`](./caches.md).
+For node-level usage, query [`CACHES`](./caches.md).
